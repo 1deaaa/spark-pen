@@ -1,0 +1,8 @@
+{
+  "file": "length_smoke.jsonl",
+  "sha256": "2f8433ad6a5312081d29c0e69a8febfd0a243d154ebafcedf2d4c5ebf695a838",
+  "lines": 24,
+  "bytes": 268000,
+  "regen": "cd benchmark && python -m sparkbench.runner build-tasks",
+  "note": "确定性生成物：种子(sparkbench/seeds.py)+渲染器(prompts.py)+SparkArc 真相源不变时再生哈希一致；真相源哈希见各 run 的 reports/contract_snapshot.json"
+}

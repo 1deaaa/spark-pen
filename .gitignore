@@ -52,9 +52,20 @@ mlruns/
 unsloth_compiled_cache/
 *.log
 
+# 数据合成 Agent 工作区（训练数据/候选/评审/种子/报告均为运行产物，不进版本库）
+sft-data-gen/workspace/
+
+# benchmark 运行产物（目录内另有 .gitignore 双保险）
+benchmark/reports/
+
+# length_smoke 任务清单为确定性生成物（build-tasks 可字节级再生，268KB 零消费者）；
+# 冻结语义由 tasks/*.manifest.json 的 sha256 + reports/contract_snapshot.json 真相源哈希保证
+benchmark/tasks/*.jsonl
+
 # 临时文件
 .tmp/
 tmp/
 *.tmp
 *.bak
 *.swp
+desktop.ini

@@ -4,7 +4,8 @@
 >
 > 项目事实同步基线：`9372b4b7fbca0474e5a8eabe078c320c3a600e66`（新实验开始前必须重新核对当前 HEAD）
 >
-> 目标基座：Qwen3.5-9B；验证成功后迁移到 Qwen3.5-27B
+> 目标基座：`Jackrong/Qwopus3.5-9B-v3`（Qwen3.5-9B 官方权重的 Claude-4.6-Opus 推理蒸馏三代目，架构未改动，Apache-2.0）
+> 基座变更（2026-08-22，研究负责人决策）：由官方 Qwen3.5-9B 切换为 Qwopus3.5-9B-v3；官方对照基线取消；训练精度主线由 BF16 LoRA 调整为本地 BitsAndBytes INT8 LoRA（备选 Unsloth FP8）；thinking 由默认关闭改为默认开启。原 27B 迁移计划待 9B 验证后重议。本文正文其余部分为 2026-08-21 调研记录，与上述决策冲突处以上述决策为准。
 > 训练框架：最新版 Unsloth；部署目标：GGUF Q4 级别量化
 
 ## 0. 执行摘要
@@ -17,7 +18,7 @@
 4. **SparkPen 不是“文学续写模型”，而是 SparkArc Scriptwriter harness 的策略模型。**训练必须同时覆盖 ARC/小说双格式、三模态、PreWrite、只读补查、工具顺序、局部 Patch、StoryMemory/GraphRAG 证据边界、长度软目标和真实保存回执。
 5. **论文的核心实验应是 2×2 因子设计。**比较通用 Qwen 与 SparkPen，在最小 harness 与完整 SparkArc harness 中的表现，并计算交互效应。这样才能实证“harness + model 的 1+1>2”，而不是只报告微调模型比基座高几分。
 6. **9B 首轮采用最小可验证规模，而不是直接生产万条数据。**最多生成 1,500 个候选，严格验收 1,200 条 SFT 样本，并冻结 `200 → 600 → 1200` 三个项目级嵌套子集观察学习曲线。评测任务缩减为 `dev_public=96`、`test_blind=192`；偏好数据只在 SFT 已证明有价值且错误适合偏好学习时构造首批 480 对。
-7. **SparkPen v1 默认关闭 thinking。**SparkArc 已通过 PreWrite、`<conception>`、StoryMemory 和工具循环提供外部规划结构；训练隐藏长思维链既浪费输出预算，也可能污染正文。`<conception>` 只保存最终设计结论，不保存内部推理。
+7. **SparkPen v1 默认开启 thinking（2026-08-22 决策修订，取代早前"默认关闭"结论）。**think 链是模型的真实推理工作区；各模型思考链风格迥异甚至不可读（加密 CoT），因此 `<conception>` 作为模型无关的简短设计契约单独保留：只写最终设计结论（场景功能、视角边界、连续性约束、表现策略），面向用户展示并帮助模型收束思路，不复述推理过程，也不与 think 职责重叠。正文指标在剥离 think 后统计；think 的长度与 token 效率单列为诊断项；训练数据中的 think 链必须是高质量中文叙事规划。
 
 ### 0.2 推荐路线
 
@@ -255,7 +256,7 @@ Unsloth 另有真正的 FP8 LoRA 路径：`load_in_fp8=True`，冻结基座和�
 - 教师模型、生成参数、来源许可与去重簇；
 - 训练、dev 或 test split。
 
-完整字段和合成流程见 [instruction.md](../instruction.md)。
+完整字段和合成流程见 [sft-data-gen/agents.md](../sft-data-gen/agents.md)。
 
 ### 4.4 避免合成数据单一化
 
@@ -286,7 +287,7 @@ Unsloth 另有真正的 FP8 LoRA 路径：`load_in_fp8=True`，冻结基座和�
 | 逻辑便利 | 为推进剧情临时添加事实、能力或巧合 | 输入 oracle 事实表；未知即中性写法，冲突则停止 | 让评委凭印象判连贯 |
 | 重复与复读 | 同义反复、续写复述前文、段末重申 | 加入最后一行锚点和重复率检测；训练“从锚点后继续” | 单纯提高 repetition penalty |
 
-核心原则是评价“表达是否服务当前作品契约”，而不是把一种现代简洁风格强加给全部题材。数据合成 Agent 的完整自检清单见 [instruction.md](../instruction.md)。
+核心原则是评价“表达是否服务当前作品契约”，而不是把一种现代简洁风格强加给全部题材。数据合成 Agent 的完整自检清单见 [sft-data-gen/agents.md](../sft-data-gen/agents.md)。
 
 ## 6. 是否需要 RL：分级决策
 
@@ -474,7 +475,7 @@ SFT v1 进入偏好阶段前，至少满足：
 
 ## 11. 配套文件
 
-- [instruction.md](../instruction.md)：文学数据合成 Agent 的完整生产规范。
+- [sft-data-gen/agents.md](../sft-data-gen/agents.md)：文学数据合成 Agent 的完整生产规范。
 - [workflows.md](../workflows.md)：低成本稳定执行 Agent 的逐步训练、评测、迭代与停止流程。
 - [sources.md](sources.md)：项目证据和学术/官方一手来源台账。
 - [autodl.md](../autodl.md)：单 vGPU 32GB 的 AutoDL 镜像、学术加速、目录与环境固化手册。

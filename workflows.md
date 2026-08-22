@@ -8,7 +8,7 @@
 
 1. **没有冻结基线，不开始训练。**
 2. **没有数据 manifest 和泄漏报告，不加载训练集。**
-3. **BF16/16-bit LoRA 是质量主线；INT8 必须先通过配对资格试验；Q4 QLoRA 只允许作为明确标记的显存极限消融。**
+3. **训练精度主线为 BitsAndBytes INT8 LoRA（2026-08-22 负责人决策，本地 16GB 硬件约束；备选 Unsloth FP8 LoRA）；BF16 锚点以"本地 4B BF16 方法验证 + 云端 32GB 待授权补 9B P0/P1 资格试验"补救；Q4 QLoRA 只允许作为明确标记的显存极限消融。**
 4. **一次迭代只验证一个主要假设。**补数据、改 LoRA、改训练长度、换偏好算法不能同时做。
 5. **评测分下降或奖励异常时立即停止，不用更多 step 赌反弹。**
 
@@ -139,7 +139,7 @@ CPU/RAM offload 仅允许定位兼容性问题，不允许作为论文主实验�
 
 ### 3.1 数据审计
 
-输入：`instruction.md` 产出的 manifest。输出 `data_audit.md`，必须包含：
+输入：`sft-data-gen/agents.md` 流程产出的 manifest。输出 `data_audit.md`，必须包含：
 
 - 各主类精确计数；
 - 剧本/小说、模态、难度、长度分布；
@@ -154,14 +154,14 @@ CPU/RAM offload 仅允许定位兼容性问题，不允许作为论文主实验�
 
 ### 3.2 四个初始基线
 
-至少运行：
+至少运行（2026-08-22 修订：基座已切换为 Qwopus3.5-9B-v3，官方对照取消）：
 
-- `B0`: Qwen3.5-9B BF16 + 完整 harness；
-- `B1`: Qwen3.5-9B Q8_0 + 完整 harness；
-- `B2`: Qwen3.5-9B Q4_K_M + 完整 harness；
-- `B3`: Qwen3.5-9B BF16 + 最小 harness。
+- `B0`: Qwopus3.5-9B-v3 GGUF `Q8_0`（由本地 HF 权重量化产出）+ 完整 harness，作为"原版"基线；
+- `B1`: SparkPen 合并模型 GGUF `Q8_0` + 完整 harness（训练后主对照）；
+- `B2`: SparkPen GGUF `Q4_K_M` + 完整 harness（部署回归）；
+- 最小 harness H0 消融与 BF16 参照待云端授权后补。
 
-推理默认 `enable_thinking=false`。温度、top-p、top-k、max output 在所有可比 run 中相同。创意评测至少使用两个固定 seed；确定性协议评测使用 temperature 0 或等价确定性设置，文学评测使用产品候选设置。
+推理默认 `enable_thinking=true`（think 链为产品功能；正文指标在剥离 think 后统计，think token 效率单列诊断）。温度、top-p、top-k、max output 在所有可比 run 中相同。创意评测至少使用两个固定 seed；确定性协议评测使用 temperature 0 或等价确定性设置，文学评测使用产品候选设置。
 
 ### 3.3 基线产物
 

@@ -57,6 +57,25 @@
 | B | [Qwen3.5-9B GGUF 量化报告](https://huggingface.co/eaddario/Qwen3.5-9B-GGUF) | 提供 KLD/top-token 等量化误差方向性数据 | 社区转换与测试设置，非官方训练基准 |
 | C | [LocalLLaMA Qwen3.5-9B 量化比较](https://www.reddit.com/r/LocalLLaMA/comments/1rr72lr/qwen359b_quantization_comparison/) | Q8 与不同 Q4 方法的退化并不相同，支持保留三点量化曲线 | 社区单次测试，只用于形成部署消融假设 |
 
+## 5.1 候选第三方基座调研：Jackrong Claude-4.6-Opus 蒸馏系（2026-08-22）
+
+背景：评估社区模型 `Jackrong/Qwen3.5-9B-Claude-4.6-Opus-Reasoning-Distilled(-v2)` 替代官方 `Qwen/Qwen3.5-9B` 作为 SparkPen 微调基座的可行性。
+
+| 等级 | 来源 | 本项目采用的事实 | 边界 |
+|---|---|---|---|
+| A | [v2 HF 模型卡](https://huggingface.co/Jackrong/Qwen3.5-9B-Claude-4.6-Opus-Reasoning-Distilled-v2) | 基于 `Qwen/Qwen3.5-9B` 的 SFT+LoRA（Unsloth，response-only 掩码 `<|im_start|>assistant\n<think>`），已合并为完整 BF16 safetensors（4 分片约 19.3GB）；config 为 `Qwen3_5ForConditionalGeneration` / `model_type=qwen3_5`，**架构未改动**；Apache-2.0 | 模型卡自称 "test version intended solely for learning and demonstration purposes" |
+| A | [v1 HF 模型卡](https://huggingface.co/Jackrong/Qwen3.5-9B-Claude-4.6-Opus-Reasoning-Distilled)、[v1 GGUF](https://huggingface.co/Jackrong/Qwen3.5-9B-Claude-4.6-Opus-Reasoning-Distilled-GGUF) | v1 数据：`nohurry/Opus-4.6-Reasoning-3000x-filtered`（约 2.33k）+ `TeichAI/claude-4.5-opus-high-reasoning-250x` + `Jackrong/Qwen3.5-reasoning-700x`（约 633），后追加 Qwen3.5-27B 蒸馏数据；微调上下文 16,384；loss 0.5138→0.35786；v1 未公布任何基准 | 训练超参（lr/epoch/rank）未公开，训练本身不可复现 |
+| A | [v2 GGUF 模型卡](https://huggingface.co/Jackrong/Qwen3.5-9B-Claude-4.6-Opus-Reasoning-Distilled-v2-GGUF) | v2 新增 `Roman1111111/claude-opus-4.6-10000x`（约 9.63k），总量约 14,000 条通用域推理样本（数学、文字题、逻辑演绎、常识与指令混合，刻意非代码密集）；目标是 "think more economically"：推理 token/字符减少 20% 以上且 HumanEval/HumanEval+ 峰值准确率超基线（具体分数仅在截图，无文本数值） | 官方公告明示 "broad general-purpose capabilities might be slightly impacted"；基准仅 HumanEval 系，无中文、无创意写作、无 Agent 工具任务证据 |
+| A | v2 仓库 `chat_template.jinja`（2026-08-22 实拉比对） | 生成提示恒为 `<|im_start|>assistant\n<think>\n`，**无 `enable_thinking=false` 路径**，思考强制开启；工具调用回退为旧版 `<tool_call>{"name":..,"arguments":..}</tool_call>` JSON 风格，而官方 Qwen3.5 模板为 `<function=..><parameter=..>` 嵌套格式 | 模板偏离官方协议；若部署需推理后端按该格式解析工具调用，与 SparkArc 工具链的兼容性必须单独验证 |
+| A | [Qwopus3.5-9B-v3 HF 仓库](https://huggingface.co/Jackrong/Qwopus3.5-9B-v3)、[GGUF](https://huggingface.co/Jackrong/Qwopus3.5-9B-v3-GGUF) | v3（2026-04 发布，Claude 系三代目）：完整 BF16 safetensors 四分片 + 标准 `qwen3_5` 架构 + Apache-2.0；仓库内附作者同 harness（同 hash `fe585eb`）的 HumanEval/HumanEval+ 原始结果 JSON，2026-08-22 实算（164 题）：官方 Qwen3.5-9B 81.7%/76.2%，v2 82.3%/78.7%，**v3 87.2%/82.3%**；v3 主打"复杂任务保持深度推理 + 削减废话思考"的平衡 | 作者自评、非独立复现；训练数据为非代码通用推理，仍无中文/写作/Agent 域证据，须由 SparkPen 基线实测补齐 |
+| C | [Reddit H2H 帖](https://www.reddit.com/r/LocalLLaMA/comments/1s89udc/h2h_testing_of_jackrongs)、[AkitaOnRails 实测](https://www.akitaonrails.com/en/2026/04/05/testing-llms-open-source-and-commercial-can-anyone-beat-claude-opus) | 社区确认推理风格迁移成功（更像 Opus、更简洁）；但 27B 蒸馏版在真实 Agent 编码任务中出现 "deeper hallucination"，另有知识深度下降报告 | 社区单次测试，仅用于形成假设与故障注入项；幻觉纪律必须进 SparkPen 基线预注册标准 |
+
+调研结论（2026-08-22 已由研究负责人最终拍板）：
+
+1. **架构没有大改。**它是标准 Qwen3.5-9B 权重上的 LoRA SFT 合并产物，config/tokenizer 均为原生 `qwen3_5`；可直接按 `workflows.md` 用 Unsloth 在其上继续 LoRA 微调（该模型本身就是用 Unsloth 训练出来的）。
+2. **基座决策：`Jackrong/Qwopus3.5-9B-v3` 为唯一微调基座与"原版"基线。**thinking 开启政策消除了原主冲突；v3 修复了 v2 自认的通用能力自损问题（HumanEval/+, 同 harness +5.5/+6.1pp）；Claude 教师血统与文学用途对齐。官方 Qwen3.5-9B 对照基线取消，SparkPen 增益只相对未训练 v3 归因。
+3. **遗留风险由基线实测覆盖**：中文文学底子、幻觉纪律（社区对 27B 版的主要投诉）、工具调用稳定性必须在 SparkArc harness 基线（B0）中量化，作为 SFT 前置验收；若 B0 暴露致命缺陷，基座决策可回滚（届时需重新授权下载官方模型）。
+
 ## 6. 长输出、偏好优化与 Agent 后训练
 
 | 等级 | 来源 | 用途 |
