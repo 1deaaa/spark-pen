@@ -7,6 +7,7 @@ SparkPen 是面向 SparkArc Scriptwriter harness 的专属模型层项目。当�
 ## 仓库入口
 
 - [AGENTS.md](AGENTS.md)：所有 Agent 必须遵守的项目协议。
+- [HANDOFF.md](HANDOFF.md)：新对话必须读取的当前状态与下一工作包。
 - [instruction.md](instruction.md)：文学与工具轨迹数据合成指令。
 - [workflows.md](workflows.md)：训练、评测和迭代执行流程。
 - [windows.md](windows.md)：Windows 本地 Unsloth 环境手册。
