@@ -5,18 +5,18 @@
 任何没有本对话历史的新 Agent，开始工作前必须按顺序执行：
 
 1. 完整读取本文件，不能只读摘要。
-2. 完整读取根目录 `HANDOFF.md`，确认当前阶段、已完成事项、阻塞项和下一工作包。
+2. 完整读取根目录 `HANDOFF.md`，确认当前阶段、已完成事项、阻塞项和下一工作包；**特别阅读其 §5.1 决策分层清单**——用户拍板项不得单方面推翻，上一任主 Agent 的工程决策应独立评估对错（可推翻，推翻时同步更新对应契约与闸机），未探索方向只作方向建议、不预设成绝对死路。
 3. 运行只读状态检查：SparkPen 的 `git status --short --branch`、`git log -1`，以及 SparkArc 的 `git status --short`、`git rev-parse HEAD`。
 4. 定位 `SPARKARC_ROOT`。当前嵌套布局通常是 SparkPen 仓库的父目录，但必须通过实际文件存在性验证，不能硬编码猜测。
 5. 将 `HANDOFF.md` 记录的 SparkArc 基线与当前 HEAD 比较；只要第 3 节真相源路径有变化，就先形成协议漂移清单，再改 schema、数据或评测代码。若用户确认只是缓存/布局优化，应聚焦消息顺序、稳定前缀、动态尾部和 hash，不擅自推断业务结构发生变化。
-6. 按以下顺序读取任务材料：`research/README.md` → `research/length-benchmark.md` → `instruction.md` → `workflows.md` → 与当前工作包直接相关的 SparkArc 代码。
+6. 按以下顺序读取任务材料：`research/README.md` → `research/length-benchmark.md` → `workflows.md` → `sft-data-gen/agents.md` → 与当前工作包直接相关的 SparkArc 代码。
 7. 复述本轮的目标、禁止事项、输入真相源、预期产物和验收命令后再动手。若用户已直接给出明确任务，可在内部完成这一步，不必用长篇确认打断用户。
 
-新对话不得从“下载模型”或“开始训练”起步。除非 `HANDOFF.md` 已记录前置门禁全部通过且用户明确授权，否则当前默认入口是评测协议、schema、validator、fixture 和基线运行器的工程化。
+新对话不得从"下载模型"或"开始训练"起步；当前模型与评测基建均已就位，默认入口见 `HANDOFF.md` §1 工作队列与 §9 摘要模板。
 
 ## 1. 项目定位
 
-SparkPen 是 SparkArc Scriptwriter harness 的专属模型层项目。当前目标是验证 Qwen3.5-9B 经后训练后，能否在相同 SparkArc harness、推理预算和量化条件下稳定改善：
+SparkPen 是 SparkArc Scriptwriter harness 的专属模型层项目。当前基座为 `Jackrong/Qwopus3.5-9B-v3`（官方 Qwen3.5-9B 权重上的 Claude-4.6-Opus 推理蒸馏三代目，标准 `qwen3_5` 架构未改动；2026-08-22 经研究负责人决策切换，替代官方 Qwen/Qwen3.5-9B，且不再下载官方模型作对照基线）。训练精度主线为本地 BitsAndBytes INT8 LoRA（备选 Unsloth FP8 LoRA）。当前目标是验证该基座经后训练后，能否在相同 SparkArc harness、推理预算和量化条件下稳定改善：
 
 - 单个 `story_unit` 的正文质量与篇幅遵循；
 - ARC/Markdown 正文格式；
@@ -24,7 +24,7 @@ SparkPen 是 SparkArc Scriptwriter harness 的专属模型层项目。当前目�
 - StoryMemory、GraphRAG、大纲和角色事实的证据使用；
 - 短输出与较长输出之间的可控切换。
 
-9B 验证有效后才迁移到 27B。不得把更大模型的能力提升冒充 SparkPen 后训练收益。
+9B 验证有效后才迁移到 27B。不得把更大模型的能力提升冒充 SparkPen 后训练收益；由于基座本身含 Opus 蒸馏层，基座增益与 SparkPen 后训练增益必须分开归因——所有对比以未训练的 Qwopus3.5-9B-v3 为"原版"基线。
 
 ## 2. 强制语言与事实纪律
 
@@ -78,7 +78,7 @@ SparkPen 不复制 SparkArc 的运行协议。每个数据版本和评测版本�
 - `research/README.md`：总体研究方案与论文设计。
 - `research/sources.md`：可追溯证据台账。
 - `research/length-benchmark.md`：篇幅评测、统计和奖励边界。
-- `instruction.md`：高质量数据合成 Agent 的执行指令。
+- `sft-data-gen/agents.md`：数据合成 Agent 的工作契约（v2：松绑流程、强化质量红线与题材通用性，挂接 B0 病灶清单）；其工作区在 `sft-data-gen/workspace/`。
 - `workflows.md`：低成本稳定执行 Agent 的训练与迭代流程。
 - `windows.md`、`autodl.md`：环境和算力运行手册。
 
@@ -155,7 +155,7 @@ SparkPen 不复制 SparkArc 的运行协议。每个数据版本和评测版本�
 
 ### 11.2 数据合成 Agent
 
-文学能力强、指令遵循稳定的 Agent 只按 `instruction.md` 工作：
+文学能力强、指令遵循稳定的 Agent 只按 `sft-data-gen/agents.md` 工作：
 
 - 先造项目与 oracle，再逐条生成单个 `story_unit`；
 - 生成候选、修订、评审证据和 manifest；
