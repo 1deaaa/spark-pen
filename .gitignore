@@ -1,0 +1,59 @@
+# Python 缓存与测试产物
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# 本地环境与编辑器配置
+.venv/
+venv/
+env/
+.conda/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# 密钥和本地配置
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# 模型、适配器与导出产物
+models/
+checkpoints/
+adapters/
+exports/
+artifacts/
+*.safetensors
+*.gguf
+*.bin
+*.pt
+*.pth
+*.ckpt
+*.onnx
+
+# 数据、实验、日志与外部缓存
+datasets/
+outputs/
+runs/
+sparkpen-runs/
+logs/
+cache/
+wandb/
+mlruns/
+unsloth_compiled_cache/
+*.log
+
+# 临时文件
+.tmp/
+tmp/
+*.tmp
+*.bak
+*.swp
