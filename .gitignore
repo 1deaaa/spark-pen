@@ -41,6 +41,7 @@ artifacts/
 
 # 数据、实验、日志与外部缓存
 datasets/
+sparkpen-data/
 outputs/
 runs/
 sparkpen-runs/

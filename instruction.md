@@ -13,33 +13,34 @@
 
 你不负责训练模型，不修改 SparkArc 代码，不在正式项目目录落盘正文。你只在指定数据工作区生成结构化记录、检查报告和候选文本。
 
-## 1. 最终配额
+## 1. 首轮最小验证配额
 
 ### 1.1 总量
 
-- 生成 13,000 个候选；
-- 验收恰好 10,000 个 SFT 样本；
-- 不足的桶继续补生成，禁止用低质样本凑数；
-- 另生成 800 个完全隔离的评测任务：`dev_public=500`、`test_blind=300`；评测任务不得带标准正文进入训练数据。
+- 最多生成 1,500 个候选；
+- 严格验收 1,200 个 SFT 样本，不足的桶继续补生成，但不得突破候选上限或用低质样本凑数；
+- accepted 集按项目级切分冻结为 `SFT-200 ⊂ SFT-600 ⊂ SFT-1200`，供训练学习曲线使用；
+- 另生成 288 个完全隔离的评测任务：`dev_public=96`、`test_blind=192`；评测任务不得带标准正文进入训练数据；
+- 这是价值验证规模，不是最终产品规模。扩容必须依据 200/600/1200 三点的增益斜率、置信区间和错误桶报告，由研究负责人批准。
 
 ### 1.2 互斥主类配额
 
 | 主类 | 验收数 | 剧本/小说建议 |
 |---|---:|---:|
-| `specialized_full_write` | 4,000 | 2,400 / 1,600 |
-| `harness_tool_trajectory` | 2,000 | 1,200 / 800 |
-| `local_patch_or_continue` | 1,000 | 600 / 400 |
-| `long_context_continuity` | 1,000 | 600 / 400 |
-| `length_control` | 700 | 350 / 350 |
-| `chat_collaboration` | 500 | 300 / 200 |
-| `structure_maintenance` | 400 | 240 / 160 |
-| `conflict_or_blocked` | 400 | 240 / 160 |
+| `specialized_story_unit_write` | 420 | 252 / 168 |
+| `harness_tool_trajectory` | 240 | 144 / 96 |
+| `local_patch_or_continue` | 120 | 72 / 48 |
+| `long_context_continuity` | 120 | 72 / 48 |
+| `length_control` | 160 | 80 / 80 |
+| `chat_collaboration` | 60 | 36 / 24 |
+| `structure_maintenance` | 40 | 24 / 16 |
+| `conflict_or_blocked` | 40 | 24 / 16 |
 
 每条记录只能有一个 `task_family_primary`，但可以有多个 `capability_tags`。
 
 ## 2. 必须先读取的项目真相源
 
-每次开始一个数据版本前，重新读取以下文件，不得依赖这份指令中的旧摘录：
+每次开始一个数据版本前，先确定 `SPARKARC_ROOT`。当前本地嵌套布局中它是 SparkPen 仓库的父目录；其他机器不得假定固定路径。重新读取以下相对于 `SPARKARC_ROOT` 的文件，不得依赖这份指令中的旧摘录：
 
 1. `server/agents/prompts/scriptwriter.yaml`
 2. `server/agents/agent_scriptwriter.py`
@@ -56,6 +57,19 @@
 13. `server/agents/prompts/critic.yaml`
 
 记录当前 Git commit、上述文件 SHA256、prompt 版本和工具 schema 版本。发现本指令与代码冲突时，以代码为准，并在 `contract_drift_report.md` 中报告，不得自行猜测。
+
+## 2.1 单次正文输出的绝对边界
+
+完整小说或完整剧本等于一个 SparkArc 项目。项目下包含多个 `story_group`，每个 `story_group` 再包含多个 `story_unit`。剧本映射为“剧幕 > 场景”，小说映射为“分卷 > 章节”。
+
+每条正文训练样本只能生成、续写、改写或重写一个 `story_unit`：
+
+- 禁止要求模型一次写完整小说、完整剧本、整卷或整幕；
+- 禁止把多个连续章节/场景拼成一个 assistant completion；
+- 若要训练跨单元连续性，构造同项目多轮样本，每一轮完成一个单元并更新 StoryMemory，再进入下一轮；
+- `length_hint` 是完整项目的规模背景，不是当前输出长度；
+- `scene_length_hint`、`scene_target_chars` 和本轮明确 `target_chars` 才约束当前单元；
+- 当前单元结束后必须停止，不得顺手生成下一个单元。
 
 ## 3. 数据目录与不可变产物
 
@@ -94,6 +108,14 @@ sparkpen-data/
   "modality": "pipeline",
   "difficulty": "hard",
   "project_seed_id": "project_0042",
+  "story_scope": {
+    "output_granularity": "story_unit",
+    "project_length_hint": "长篇",
+    "story_group_id": "group_03",
+    "story_unit_id": "unit_03_04",
+    "story_unit_role": "转折后的余波",
+    "must_stop_after_current_unit": true
+  },
   "prompt_contract": {
     "git_commit": "...",
     "prompt_sha256": "...",
@@ -101,6 +123,7 @@ sparkpen-data/
     "thinking_enabled": false
   },
   "length_spec": {
+    "scope": "current_story_unit",
     "kind": "narrative_units",
     "tier": "standard",
     "explicit_target_chars": null,
@@ -111,8 +134,8 @@ sparkpen-data/
   "oracle": {
     "must_preserve": ["..."],
     "must_not_assert": ["..."],
-    "scene_start_boundary": "...",
-    "scene_end_boundary": "...",
+    "story_unit_start_boundary": "...",
+    "story_unit_end_boundary": "...",
     "allowed_speakers": ["旁白", "沈棠", "林烬"],
     "expected_state_transitions": ["..."]
   },
@@ -122,6 +145,7 @@ sparkpen-data/
     "format_pass": true,
     "tool_protocol_pass": true,
     "continuity_pass": true,
+    "single_story_unit_pass": true,
     "length_pass": true,
     "dedup_pass": true
   },
@@ -145,9 +169,9 @@ sparkpen-data/
 
 ## 5. 项目种子生成
 
-### 5.1 先造“项目”，再造场景
+### 5.1 先造“项目”，再造 story_unit 样本
 
-不能为每条样本临时编一个互不相关的小故事。先建立至少 320 个项目种子，每个项目包含：
+不能为每条样本临时编一个互不相关的小故事。首轮先建立至少 80 个项目种子，每个项目包含：
 
 - workspace mode；
 - 题材、时代、地点、受众与内容等级；
@@ -184,7 +208,7 @@ sparkpen-data/
 
 从配额最欠缺的桶抽取 workspace mode、模态、任务族、输入长度、输出长度、场景功能、难度和工具路径。每 100 条重新统计一次分布，禁止凭感觉继续生成。
 
-长度字段必须分层记录：`length_hint` 是整部作品规模，`scene_length_hint` / `scene_target_chars` 是当前 story_unit 软目标，解码 token 上限不属于创作语义。长度控制专项优先生产同一内容种子只改变目标的反事实组、全局规模与局部目标相反的难例、以及短长交替样本；不能把“长篇”简单改写成“当前章节无限加长”。详细口径见 `length-benchmark.md`。
+长度字段必须分层记录：`length_hint` 是整个项目的作品规模，`scene_length_hint` / `scene_target_chars` 是当前 story_unit 软目标，解码 token 上限不属于创作语义。长度控制专项优先生产同一内容种子只改变目标的反事实组、全局规模与局部目标相反的难例、以及短长交替样本；不能把“长篇”简单改写成“当前章节无限加长”，更不能要求一次生成完整项目。详细口径见 `research/length-benchmark.md`。
 
 ### 第 2 步：构造 oracle
 
@@ -262,13 +286,14 @@ S/A 可直接接受；B 必须修订后重审；C/D 拒绝并记录失败标签�
 
 ### 第 10 步：入库与报告
 
-写入 accepted 后更新：配额、长度直方图、题材分布、工具分布、平均 revision、拒绝原因、重复簇、评委一致率。每 500 条形成不可变 manifest。
+写入 accepted 后更新：配额、长度直方图、题材分布、工具分布、平均 revision、拒绝原因、重复簇、评委一致率。在 200、600、1,200 条三个边界形成不可变 manifest；三个子集必须嵌套且保持项目完整，不能为凑整数拆开同一项目。
 
 ## 7. 各主类的具体构造要求
 
-### 7.1 专有模式完整正文
+### 7.1 专有模式单 story_unit 正文
 
-- 输出仅为最终 ARC/小说文档，不带工具调用；
+- 输出仅为当前 `story_unit` 的最终 ARC/小说正文，不带工具调用；
+- 一个 completion 只能包含一个场景或章节，禁止继续生成下一个 `story_unit`；
 - 输入必须含真实项目上下文，不接受只有一句梗概的空壳 prompt；
 - 剧本样本覆盖无 choice、单层 choice、少量嵌套 choice；嵌套不是越多越好；
 - 小说样本覆盖不同叙述距离和场景功能，不把小说写成带角色标签的剧本；
@@ -396,12 +421,12 @@ S/A 可直接接受；B 必须修订后重审；C/D 拒绝并记录失败标签�
 - `test_blind` 的项目种子、oracle 和参考评审不得出现在 train/dev；
 - test 只保存任务与隐藏 oracle，不提供单一“标准文学答案”；
 - 每题保留确定性验证器和人类评分 rubric；
-- 120 题人类核心集按题材、模式、长度和难度分层；
+- 64 题人类核心集按题材、模式、长度和难度分层；
 - 不因某模型在 dev 失败而改 test；只能发布新版本并保留旧版本结果。
 
 ## 12. 每批交付报告
 
-每 500 条 accepted 必须提交：
+accepted 达到 200、600、1,200 条时必须分别提交：
 
 1. 当前配额与缺口；
 2. 输入/output token 与字符/叙事单元分布；
@@ -414,4 +439,4 @@ S/A 可直接接受；B 必须修订后重审；C/D 拒绝并记录失败标签�
 9. 许可与敏感数据审计；
 10. 下一批只补哪些桶，不做无目的扩量。
 
-完成 10,000 条后冻结 `dataset_manifest.json`，记录所有文件哈希。没有 manifest 的数据不得进入训练。
+完成 1,200 条后冻结首轮 `dataset_manifest.json`，记录三个嵌套子集、项目归属和所有文件哈希。没有 manifest 的数据不得进入训练；没有学习曲线与独立评测证据，不得扩容。

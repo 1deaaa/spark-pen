@@ -1,5 +1,18 @@
 # SparkPen
 
-SparkPen 是面向 SparkArc Scriptwriter harness 的专属模型层项目。当前阶段聚焦 Qwen3.5-9B 的后训练、确定性协议评测、篇幅控制与量化部署验证；9B 路线验证有效后，再将工作流扩展到 27B。
+SparkPen 是面向 SparkArc Scriptwriter harness 的专属模型层项目。当前阶段聚焦 Qwen3.5-9B 的后训练、确定性协议评测、单个 `story_unit` 的篇幅控制与量化部署验证；9B 路线验证有效后，再将工作流扩展到 27B。
 
-研究方案、证据台账、数据合成指令和低成本执行工作流位于 [`research/`](research/README.md)。模型权重、训练数据、缓存和运行产物不进入 Git。
+完整小说或剧本对应一个 SparkArc 项目；Scriptwriter 每次只生成一个 `story_unit`（剧本场景或小说章节），不会在一次 completion 中生成整部作品。
+
+## 仓库入口
+
+- [AGENTS.md](AGENTS.md)：所有 Agent 必须遵守的项目协议。
+- [instruction.md](instruction.md)：文学与工具轨迹数据合成指令。
+- [workflows.md](workflows.md)：训练、评测和迭代执行流程。
+- [windows.md](windows.md)：Windows 本地 Unsloth 环境手册。
+- [autodl.md](autodl.md)：AutoDL 环境与镜像手册。
+- [research/README.md](research/README.md)：总体研究方案。
+- [research/sources.md](research/sources.md)：研究来源台账。
+- [research/length-benchmark.md](research/length-benchmark.md)：篇幅控制基准。
+
+模型权重、训练数据、缓存和运行产物不进入 Git。
