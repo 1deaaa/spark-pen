@@ -2,11 +2,13 @@
 
 > 调研日期：2026-08-21
 >
-> 项目事实同步基线：`9372b4b7fbca0474e5a8eabe078c320c3a600e66`（新实验开始前必须重新核对当前 HEAD）
+> 项目事实同步基线：以 SparkArc 真相源文件的当前内容和 SHA256 为准；每个新实验开始前重新读取受影响文件并生成文件级快照。协议变化写入 `contract_drift_report.md`，不以 SparkArc 主项目 Git 状态、分支或提交号作为前置条件。
 >
 > 目标基座：`Jackrong/Qwopus3.5-9B-v3`（Qwen3.5-9B 官方权重的 Claude-4.6-Opus 推理蒸馏三代目，架构未改动，Apache-2.0）
 > 基座变更（2026-08-22，研究负责人决策）：由官方 Qwen3.5-9B 切换为 Qwopus3.5-9B-v3；官方对照基线取消；训练精度主线由 BF16 LoRA 调整为本地 BitsAndBytes INT8 LoRA（备选 Unsloth FP8）；thinking 由默认关闭改为默认开启。原 27B 迁移计划待 9B 验证后重议。本文正文其余部分为 2026-08-21 调研记录，与上述决策冲突处以上述决策为准。
 > 训练框架：最新版 Unsloth；部署目标：GGUF Q4 级别量化
+
+> 数据合成的逐步执行、输入/输出来源和真实工具轨迹样例见 [sft-data-gen/production-guide.md](../sft-data-gen/production-guide.md)。
 
 ## 0. 执行摘要
 
