@@ -560,7 +560,16 @@ sft-data-gen/workspace/
                  "single_story_unit_pass": true, "length_pass": true, "dedup_pass": true},
   "quality": {"overall": "A", "dimension_grades": {}, "judge_votes": [],
               "human_reviewed": false, "revision_count": 1},
-  "provenance": {"generator": "...", "generator_config": {}, "source_license": "synthetic", "created_at": "..."}
+  "provenance": {
+    "source_kind": "synthetic_harness_native",
+    "generator": "...",
+    "generator_config": {},
+    "source_license": "synthetic",
+    "source_id": null,
+    "source_content_sha256": null,
+    "transformation": "generated",
+    "created_at": "..."
+  }
 }
 ```
 
@@ -577,13 +586,13 @@ sft-data-gen/workspace/
 
 两条带的统一标准：**小众不等于猎奇堆砌**。任何题材样本都必须在世界观自洽、人物逻辑、信息控制上达到与大众带相同的密度；风格实验必须服务作品意图并能向评审说明其功能。评委不得以"读起来不 mainstream"扣分，只能以"逻辑、完成度、语言功能"扣分。
 
-## 7. 生产管线（v5：四段式，写作与装配分离）
+## 7. 生产管线（v6：四段式，写作与装配分离）
 
 > 设计动机（首批 10 条试产被全数否决的教训）：一体化生成让模型把注意力花在"满足 schema 与检查清单"上，正文塌成空壳（实测 43-523 字符 vs 目标 150-1500），且自报元数据造假（自报 1100-1380）。旗舰模型的才华只应花在写作上；拼装、测量、记账一律交给确定性代码。
 
 ### 阶段 0 · 上游策划（先于一切生成；一切"委任"而非事后"抽取"）
 
-#### 0.1 预生成资产池（先建池、后抽取；由文学模型批量预产，脚本按矩阵配额随机抽取）
+#### 0.1 预生成资产池（先建池、后抽取；文学模型与执行器按职责生产，脚本按矩阵配额随机抽取）
 
 | 池 | 内容与规模 | 生成方式 |
 |---|---|---|
@@ -592,10 +601,45 @@ sft-data-gen/workspace/
 | **冲突核心池** | "任何写法都破坏关键事实"的矛盾构造：时间线冲突、知情边界冲突、设定规则冲突 | 批量预产，供 conflict_or_blocked 抽取 |
 | **续写锚点池** | 末行锚点短句（供 15% 正文样本的接力续写） | 批量预产或从已生成正文的末行截取 |
 | **评委校准集** | 少量已标定分歧样本（一次性） | 人工+评委共创，不随批再生 |
+| **授权真人文本池（实验分支）** | 边界完整的小说章节/场景、剧本或戏剧单元；附来源、许可、字符区间和内容哈希 | 只由执行 Agent 从负责人批准的许可清单导入；文学 Agent 不自行搜索、复制或声称某段是“真人原文” |
 
 **暂缓项（2026-08-23 负责人指示）**：Critic 修正意见池与风格执行卡暂不建设——正文样本暂不附挂 Critic 意见（`feedback` 一律渲染 `None`，与无修正意见的真实运行态一致）；项目种子不创建风格绑定，`style_profile` 由运行时代码按 §2.3 产生默认 fallback。两项均待负责人后续点名再启用。
 
 抽取规则：脚本按配额矩阵随机抽取；同项目单元按顺序生成（前文依赖链）；一个种子可服务同 split 内多个样本，但不得跨 split。
+
+#### 0.1.1 授权真人锚点实验（只有 run manifest 明确启用时执行）
+
+默认主线仍是 `synthetic_harness_native`。只有研究负责人发出 `human_anchor_ablation` 的 run manifest 后，才执行真人锚点分支；不能因为本节存在就自行导入小说。
+
+执行 Agent 提供以下只读输入：
+
+```json
+{
+  "source_id": "licensed_work_0007_unit_0012",
+  "source_kind": "human_verbatim_authorized",
+  "work_id": "licensed_work_0007",
+  "author_or_rightsholder_id": "rights_0004",
+  "license_basis": "负责人批准的许可证或合同编号",
+  "redistribution_allowed": false,
+  "source_content_sha256": "执行器实算值",
+  "body_chars": 1860,
+  "workspace_mode": "novel",
+  "text": "授权、边界完整的当前 story_unit 原文"
+}
+```
+
+文学 Agent 依次完成：
+
+1. 判断片段是否有独立的开始状态、变化和停止边界；若只是跨章截断、人物来源不清或必须复制大量原作前文才能成立，拒绝并写 `source_unit_not_self_contained`。
+2. 从片段中提取本单元已明确出现的事实、角色关系、知情边界、情绪 beat 和场景功能；只提取片段能支持的内容。
+3. 反向构造 SparkArc 真实项目文件包、前置单元摘要和当前委任，使运行时 context 足以支持该答案。不得为了“对上答案”写入与正文矛盾的设定，也不得复制同一作品未获授权的其他章节。
+4. 构造完成后做双向检查：输入中的每个 must-have 都能在正文找到证据；正文中的关键事实都能在输入、当前场景自然新信息或允许的未知边界中得到解释。
+5. `human_verbatim_authorized` 的正文逐字保持，只允许执行器做编码、换行和隐藏字段的确定性规范化。文学 Agent 生成 `<think>` 与 `<conception>`，但不能改写真人正文。
+6. 若把小说转换成 ARC、补写对白、删改或润色，`source_kind` 必须改为 `human_transformed`，`transformation` 记录真实操作；此样本不能计入纯真人锚点配额。
+
+来源配额与研究门槛：许可试批 8–12 条、至少 4 部作品；`HL200` 使用 40 条、约 5–10 万中文可见字符，至少覆盖 10 部作品、7 位作者或独立权利主体。只有研究报告批准后才可累计到 120–240 条、约 15–60 万字符；扩容阶段至少覆盖 12 部作品、8 位作者或独立权利主体。单作品不超过真人训练字符的 10%，单作者或独立权利主体不超过 15%。训练和评测作品完全隔离。
+
+真人文本不覆盖工具轨迹、聊天、结构维护、冲突停止或保存回执。剧本 ARC 只有在来源本身是已授权剧本/戏剧且可保持格式语义时才可记为真人锚点；小说自动转 ARC 一律是 `human_transformed`。
 
 #### 0.2 逐批委任（每批 = 一个项目）
 

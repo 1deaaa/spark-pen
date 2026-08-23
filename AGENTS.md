@@ -9,7 +9,7 @@
 3. 运行只读状态检查：SparkPen 的 `git status --short --branch`、`git log -1`。主项目 SparkArc 不再要求 Git 状态、分支或 HEAD 校验；需要使用其协议时，直接读取 §3 的真相源文件。
 4. 定位 `SPARKARC_ROOT`。当前嵌套布局通常是 SparkPen 仓库的父目录，但必须通过实际文件存在性验证，不能硬编码猜测。
 5. 需要使用 SparkArc 协议时，直接读取 §3 的真相源文件并核对实际内容；若文件内容或运行时行为发生变化，先形成协议漂移清单，再改 schema、数据或评测代码。不要通过主项目 Git 状态、分支或提交号推断协议是否变化。
-6. 按以下顺序读取任务材料：`research/README.md` → `research/length-benchmark.md` → `workflows.md` → `sft-data-gen/agents.md` → 与当前工作包直接相关的 SparkArc 代码。
+6. 按以下顺序读取任务材料：`research/README.md` → `research/literary-multitask-and-semantic-reward.md` → `research/length-benchmark.md` → `workflows.md` → `sft-data-gen/agents.md` → 与当前工作包直接相关的 SparkArc 代码。
 7. 复述本轮的目标、禁止事项、输入真相源、预期产物和验收命令后再动手。若用户已直接给出明确任务，可在内部完成这一步，不必用长篇确认打断用户。
 
 新对话不得从"下载模型"或"开始训练"起步；当前模型与评测基建均已就位，默认入口见 `HANDOFF.md` §1 工作队列与 §9 摘要模板。
@@ -77,6 +77,7 @@ SparkPen 不复制 SparkArc 的运行协议。每个数据版本和评测版本�
 
 - `research/README.md`：总体研究方案与论文设计。
 - `research/sources.md`：可追溯证据台账。
+- `research/literary-multitask-and-semantic-reward.md`：协议/文学联合训练、真人锚点、轻量语义模型与条件化奖励的专项决策。
 - `research/length-benchmark.md`：篇幅评测、统计和奖励边界。
 - `sft-data-gen/agents.md`：数据合成 Agent 的工作契约（v4：四段式生产、真相源读取、质量红线与题材通用性）；其工作区在 `sft-data-gen/workspace/`。
 - `sft-data-gen/production-guide.md`：逐步生产手册，给文学 Agent 和执行 Agent 展示每步输入、输出、工具轨迹和具体样例。
@@ -106,6 +107,8 @@ SparkPen 不复制 SparkArc 的运行协议。每个数据版本和评测版本�
 - 严格解析失败必须暴露，不能用产品容错回退掩盖。
 - 任何触及 `max_new_tokens` 的结果标记为基础设施截断，不归咎于模型主动偷懒。
 - 奖励不得与绝对长度单调正相关；长度达标、重复注水和场景完整度必须分开。
+- 真人文学数据只能按授权锚点实验使用，不能把整本小说切段后当裸 SFT，也不能把改写文本标成真人原文；主线仍由 harness-native 合成数据覆盖协议。
+- Qwen3-Embedding-0.6B、NLI 或小型 reward model 在本项目人工校准前只属于 L1 probe，不得自动决定 accepted、chosen/rejected 或 RL reward；AI-generated text detector 永不作为文学质量门禁。
 
 ## 8. 实验变更与验证
 

@@ -1,6 +1,6 @@
 # SparkPen 后训练来源台账
 
-> 最后核验：2026-08-22
+> 最后核验：2026-08-24
 > 证据等级：A = 论文/官方模型卡/官方文档；B = 官方仓库 issue 或可复现实验报告；C = 社区经验，仅用于形成假设。
 
 本文件只记录可追溯证据。推理量化结果不得冒充训练稳定性证据，框架宣称的显存与 loss 结果不得冒充 SparkPen 任务质量结果。
@@ -78,23 +78,58 @@
 
 ## 6. 长输出、偏好优化与 Agent 后训练
 
-| 等级 | 来源 | 用途 |
-|---|---|---|
-| A | [WritingBench](https://arxiv.org/abs/2503.05244) | 开放式写作的多维评测与写作任务覆盖参考 |
-| A | [DPO](https://arxiv.org/abs/2305.18290) | 无显式奖励模型的直接偏好优化主线 |
-| A | [SimPO](https://arxiv.org/abs/2405.14734) | 无参考模型、长度归一化偏好目标的消融候选 |
-| A | [Length Desensitization in DPO](https://arxiv.org/abs/2409.06411) | 偏好优化中的长度偏差风险与长度控制评测依据 |
-| A | [AgentTuning](https://arxiv.org/abs/2310.12823) | Agent 交互轨迹与通用指令数据混合，避免只学最终答案 |
-| A | [ReAct](https://arxiv.org/abs/2210.03629) | 推理与动作交错轨迹的理论背景；SparkPen 只保留可审计的外显行动结论 |
-| A | [Toolformer](https://arxiv.org/abs/2302.04761) | 工具选择与调用行为的训练背景 |
-| A | [LongWriter / LongBench-Write](https://arxiv.org/abs/2408.07055) | 6,000 条长输出 SFT 解锁 9B 长生成；中文以字符计；公开 120 题基准。其长度分数对 SparkPen 单章控制过宽，质量仍依赖 LLM 评委 |
-| A | [HelloBench](https://arxiv.org/abs/2409.16191) | 长文本常见约 2,000 词上限，专门长输出模型仍可能严重重复和质量下降；通用长文本结论不能直接等同于中文叙事或 SparkArc 工具协议 |
-| A | [Suri](https://aclanthology.org/2024.findings-emnlp.94/) | 提供 20K 长文多约束数据与 I-ORPO；强 LLM 对长文约束判断与人类一致率仍有限，不能把单一 LLM 评委当作约束真相源 |
-| A | [LongWriter-Zero](https://arxiv.org/abs/2506.18841) | 使用长度、写作质量和结构复合奖励做超长 RL，并公开讨论重复注水与奖励关键词偏好；其 32B 超长设置不能直接外推到 9B Scriptwriter |
-| A | [LitBench](https://arxiv.org/abs/2507.00769) | 长度去偏的人类创意写作成对偏好基准，可用于校准奖励模型；英文 Reddit 社区偏好不代表中文商业叙事审美 |
-| A/B | [中国作家网：短篇小说的体裁与评价之惑](https://www.chinawriter.com.cn/n1/2024/0327/c404033-40204435.html) | 引述鲁迅文学奖、茅盾文学奖相关条例中的短篇、中篇、长篇字数范围，同时说明文体划分并无统一定论；仅作为中文纸媒体裁锚点，不直接充当 SparkArc 产品契约 |
+| 等级 | 来源 | 本项目采用的事实 | 边界 |
+|---|---|---|---|
+| A | [WritingBench](https://arxiv.org/abs/2503.05244) | 开放式写作的多维评测与写作任务覆盖参考 | 评委与训练任务存在同源风险 |
+| A | [DPO](https://arxiv.org/abs/2305.18290) | 无显式奖励模型的直接偏好优化主线 | 仍依赖可靠的 chosen/rejected 数据 |
+| A | [SimPO](https://arxiv.org/abs/2405.14734) | 无参考模型、长度归一化偏好目标的消融候选 | 不保证自动消除文学偏好中的长度偏差 |
+| A | [Length Desensitization in DPO](https://arxiv.org/abs/2409.06411) | 偏好优化中的长度偏差风险与长度控制评测依据 | 非中文剧本研究，需本地复核 |
+| A | [AgentTuning](https://arxiv.org/abs/2310.12823) | Agent 交互轨迹与通用指令数据混合，避免只学最终答案 | 其工具与任务分布不等于 SparkArc |
+| A | [ReAct](https://arxiv.org/abs/2210.03629) | 推理与动作交错轨迹的理论背景 | SparkPen 只保留可审计的外显行动结论 |
+| A | [Toolformer](https://arxiv.org/abs/2302.04761) | 工具选择与调用行为的训练背景 | 不提供 SparkArc 的具体工具协议 |
+| A | [LongWriter / LongBench-Write](https://arxiv.org/abs/2408.07055) | 6,000 条长输出 SFT 解锁 9B 长生成；中文以字符计；公开 120 题基准 | 长度分数对 SparkPen 单章控制过宽，质量仍依赖 LLM 评委 |
+| A | [HelloBench](https://arxiv.org/abs/2409.16191) | 长文本常见约 2,000 词上限，专门长输出模型仍可能严重重复和质量下降 | 通用长文本结论不能直接等同于中文叙事或 SparkArc 工具协议 |
+| A | [Suri](https://aclanthology.org/2024.findings-emnlp.94/) | 提供 20K 长文多约束数据与 I-ORPO | 强 LLM 对长文约束判断与人类一致率仍有限，不能把单一 LLM 评委当作约束真相源 |
+| A | [LongWriter-Zero](https://arxiv.org/abs/2506.18841) | 使用长度、写作质量和结构复合奖励做超长 RL，并公开讨论重复注水与奖励关键词偏好 | 32B 超长设置不能直接外推到 9B Scriptwriter |
+| A | [LitBench](https://arxiv.org/abs/2507.00769) | 长度去偏的人类创意写作成对偏好基准，可用于校准奖励模型 | 英文 Reddit 社区偏好不代表中文商业叙事审美 |
+| A | [Writing-RL](https://arxiv.org/abs/2506.05760) | 在 Qwen2.5-7B 上，三项长写作 benchmark 平均分由基座 69.88、12K SFT 的 82.17 提升到 RL 的 84.49；1.5K 精选 RL prompt 优于 5K 全量，且 100 题人评支持其相对 SFT 的增益 | 2026-04 修订版的评委与任务仍不同于 SparkPen，不能只复用 PPO/GRPO 算法名 |
+| A | [RLMR：创意写作混合奖励](https://arxiv.org/abs/2508.18642) | Qwen2.5-32B 上，写作单 reward 将写作分 6.14→6.35，却使 ComplexBench 74.78%→68.42%、IFEval 83.36%→80.41%；约束单 reward 又使写作分降至 5.73、WriteEval 降至 1.24%；混合奖励写作分达到 7.13 | 直接支持“文学质量与约束不可单目标优化”，但 32B、reward model 和 benchmark 均不能直接外推到 9B 中文剧本 |
+| A | [LIMA](https://openreview.net/forum?id=KBMOKmX2he) | 65B 基座仅用 1,000 条精选 SFT 学到强交互格式；人类比较中对 GPT-4 为等价或更优 43% | 证明少量高质量示范可能有效，不证明 9B 可凭少量样本学到基座没有的文学能力；作者也明确指出鲁棒性不足 |
+| A | [LoRA Learns Less and Forgets Less](https://arxiv.org/abs/2405.09673) | 在代码/数学的约 100K 指令对与约 10B continued-pretraining token 实验中，LoRA 通常比全参微调学得少、忘得也少；rank、target module 和学习率影响学习—遗忘权衡 | 非创意写作实验；不能把 LoRA 当成“不会遗忘”的保证 |
+| A | [Weaver](https://arxiv.org/abs/2401.17268) | 创意写作专模采用 continued pretraining、SFT、偏好优化；约 1M 指令候选筛至 400K SFT，并报告自建 benchmark 与人评增益 | 训练语料、算力与评测不可充分复现，规模远超 SparkPen；只作为成熟多阶段路线参考 |
+| A | [Writing-Zero](https://arxiv.org/abs/2506.00103) | Qwen3-32B-Base 使用原则驱动的 pairwise GenRM 与 BRPO，不经 SFT；WritingBench `6.89 -> 8.29`，内部测试 `1.23 -> 3.84` | 私有评委、32B 和内部集不能外推；只借鉴组内成对比较和临时参考，不把 GenRM 称为客观文学真值 |
+| A | [RLSVR / SpyRL](https://arxiv.org/abs/2607.23802)、[官方仓库](https://github.com/wangqinsi1/RLSVR) | 将开放任务变换为预置 spy 身份的可验证多 Agent 自博弈；Qwen3-4B/8B 有 WritingPrompts/WritingBench 结果，10 名博士生对 400 题盲评中对三种基线总体胜率约 74%–80% | spy 识别仍是质量代理；多 Agent rollout 与中文 ARC/连续性尚未验证，列为远期候选 |
+| A | [OPERA](https://arxiv.org/abs/2606.25757) | 用反思关键状态的 perplexity 动态构造内在 reward，并用合成反思轨迹冷启动；Qwen3-8B 多项开放任务改善 | perplexity 下降不等于文学改善；依赖特定反思轨迹，且为 2026 预印本，不进入首轮 reward |
+| A | [From Coarse to Fine / WRL](https://arxiv.org/abs/2604.27453)、[官方仓库](https://github.com/Rainier-rq1/From_Coarse_to_Fine) | 7B 写作 RM 的 Correlation/IL/PL 为 `94.6/97.3/78.0`，论文人类为 `95.7/97.9/79.4`；Qwen3-8B WRL 边际增益约 1.3 | 7B RM 超过本地 1 GiB 预算；评测域不等于中文单 story unit，数值不能直接用作采用证明 |
+| A | [R2-Write](https://arxiv.org/abs/2604.03004) | 3K SFT 后用答案奖励与反思/修订过程奖励做 PPO；Qwen3-8B 的 pointwise PPO 与 pairwise PPO 约 73.42/78.42 | 奖励依赖 DeepSeek-V3.1，过程轨迹平均数千 token；适合未来 Critic 修订链，不适合首轮低成本 RL |
+| A/B | [UniCreative](https://arxiv.org/abs/2604.05517)、[官方仓库](https://github.com/weixiaolong94-hub/UniCreative) | 动态 criteria 的 AC-GenRM；论文报告 0.6B/8B 在 LitBench 为 0.728/0.807，Qwen3-8B 经 ACPO 后 WritingBench 提升约 5.31 | 截至核验日官方模型列表只见 8B AC-GenRM；英文 LitBench 与中文短祝福集不能证明中文剧本/小说能力 |
+| A/B | [中国作家网：短篇小说的体裁与评价之惑](https://www.chinawriter.com.cn/n1/2024/0327/c404033-40204435.html) | 引述鲁迅文学奖、茅盾文学奖相关条例中的短篇、中篇、长篇字数范围，同时说明文体划分并无统一定论 | 仅作为中文纸媒体裁锚点，不直接充当 SparkArc 产品契约 |
 
-## 6.1 Windows 原生训练环境
+## 6.1 写作案例的关键数字与可迁移结论
+
+| 来源 | 关键数字 | SparkPen 采用方式 |
+|---|---|---|
+| [WritingBench v4](https://arxiv.org/html/2503.05244v4) | 1,000 个中英写作查询、6 大域、100 子域；critic 与人类一致率 84%；24K SFT 按子域筛到 12K 后，Qwen2.5-7B 由 5.64→7.44，Llama3.1-8B 由 4.42→7.39 | 借鉴“任务依赖 rubric + 先筛后训”；必须另做中文剧本校准，防止训练/筛选/评测同源 |
+| [Suri](https://aclanthology.org/2024.findings-emnlp.94/) | 20K 真人长文本 + 反向生成约束指令 + 损坏指令；Mistral-7B 输出约 1K→5K token | 借鉴真人答案的 instruction backtranslation；不照搬其超长目标和 I-ORPO 假设 |
+| [LongWriter](https://arxiv.org/abs/2408.07055) | 6K 合成长输出 SFT；LongWriter-9B-DPO 在英文 LongBench-Write 总分 84.4；120 题中英 benchmark | 证明 8B/9B 长度能力可后训练；SparkPen 只学单个 story_unit，不训练单次整部作品 |
+| [LitBench](https://arxiv.org/abs/2507.00769) | 43,827 训练偏好对、2,480 去偏测试对；训练的 8B RM 达 78% 人类一致，最佳零样本 judge 73%；新故事在线人评 57% 选择 RM preferred、41% 选择 rejected | 支持写作 RM 必须做人类成对校准和长度去偏；不直接使用其英文 Reddit reward |
+
+## 6.2 小型语义模型、文学评判与 AI 文本检测
+
+| 等级 | 来源 | 本项目采用的事实 | 边界 |
+|---|---|---|---|
+| A | [Qwen3 Embedding 论文](https://arxiv.org/abs/2506.05176)、[0.6B 官方模型卡](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B) | 0.6B、28 层、32K、最多 1024 维、支持 MRL；官方 C-MTEB `Mean(Task)=66.33`、检索 71.03 | 检索/相似 benchmark 不证明能判断矛盾、叙事因果、“AI 味”或文学质量；Q8 权重小于 1GiB 不保证长上下文运行峰值小于 1GiB |
+| A | [Qwen3-Reranker-0.6B 官方模型卡](https://huggingface.co/Qwen/Qwen3-Reranker-0.6B) | 0.6B、32K；官方 `CMTEB-R=71.31`、`MLDR=67.28` | 可重排事实/beat 与正文证据，相关性不等于事实一致性；与 embedding 功能重叠，首轮不同时引入 |
+| A/B | [mDeBERTa-v3 multilingual NLI 模型卡](https://huggingface.co/MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7) | 约 0.3B；模型卡报告中文 XNLI accuracy 0.803，可输出 entailment/neutral/contradiction | 模型卡自报且 XNLI 是短句域；用于中文叙事前必须做本地项目隔离校准 |
+| A | [Skywork-Reward-V2 论文](https://arxiv.org/abs/2507.01352)、[0.6B 官方模型卡](https://huggingface.co/Skywork/Skywork-Reward-V2-Qwen3-0.6B) | 0.6B Bradley-Terry RM，训练混合约 26M 偏好对；七个通用 RM benchmark 平均 70.9 | 没有中文长篇文学的人类校准；只能先做离线 baseline probe，未过 SparkPen `75%/72%/90%` 门槛不得参与自动偏好或 RL |
+| A/B | [PairRM 0.4B 模型卡](https://huggingface.co/llm-blender/PairRM)、[SPPO](https://arxiv.org/abs/2405.00675) | 小型成对偏好模型被多项在线偏好工作采用；模型卡候选最大长度约 412 token | 英文通用短回答分布和长度上限不匹配中文 story unit，不列为首轮主候选 |
+| A | [RAID](https://arxiv.org/abs/2405.07940) | 600 万以上文本、11 生成器、8 领域、11 攻击、4 采样策略；现有 detector 对未见模型/领域、采样变化和攻击明显失稳 | 直接反对把通用 AI detector 当 SparkPen 文学质量 reward |
+| A | [Ghostbuster](https://aclanthology.org/2024.naacl-long.95/) | 域内 98.4 F1、跨域平均 97.0 F1；仅 perplexity 在部分域外/非母语数据可低于随机 | 英文新闻、学生作文、创意写作分布；高检测准确率仍不等于文学质量判断 |
+| A | [Rethinking Creativity Evaluation](https://arxiv.org/abs/2508.05470) | 其创意写作实验中，即使联合逻辑、原创性等 LLM 分数筛选，识别专家创意标签的准确率仍约 0.51 | 单篇论文和特定数据不能否定所有 judge，但足以要求 SparkPen 做人工校准，禁止把自动分当真值 |
+| A | [LLM-as-a-Judge Survey](https://arxiv.org/abs/2411.15594) | 汇总位置、长度、自偏好等系统偏差；A/B 换位、重复判分和校准只能缓解而非证明无偏 | 支持现有盲评去偏协议，不支持宣称换位后评委绝对可靠 |
+| A | [Lost in Stories / ConStory-Bench](https://arxiv.org/abs/2603.05890) | 长故事仍集中出现事实细节与时间逻辑错误；其直接检测在 character/factual/coherence 三类 F1 分别约 0.742/0.718/0.507 | 2026 arXiv 预印本，检测 pipeline 使用较强模型；说明长程一致性本身不是小 embedding 可解决的简单任务 |
+
+## 6.3 Windows 原生训练环境
 
 | 等级 | 来源 | 本项目采用的事实 | 边界 |
 |---|---|---|---|

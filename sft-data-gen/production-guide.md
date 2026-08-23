@@ -628,6 +628,115 @@ Oracle 不是标准答案，也不是要求逐字复述的剧情；它是防止�
 
 工具类样本还要冻结“允许查什么、为什么查、何时停止”。例如：任务包已给出沈棠和周慎行的关系，只需直接写；如果缺少上一场门牌原文，可先查 `story_memory_tool`，不能为了形式把所有只读工具调一遍。关键事实冲突时停止并报告，不伪造 `status=saved`。
 
+### 4.4 授权真人锚点支线：输入、输出和完整样例
+
+本支线默认关闭。只有 run manifest 明确写入 `human_anchor_ablation`，且执行 Agent 提供负责人批准的许可清单时才运行。文学 Agent 不自行搜索小说，也不判断许可证是否有效。
+
+#### 4.4.1 本步输入及来源
+
+| 输入 | 来源 | 负责者 |
+|---|---|---|
+| 授权正文单元 | 负责人批准的本地许可文本池 | 执行 Agent 只读导入 |
+| 来源与许可元数据 | 合同、公共领域记录或许可证快照 | 执行 Agent 实算并冻结 |
+| SparkArc 格式契约 | 本手册与当前真相源渲染器 | 装配器 |
+| 反向项目上下文 | 仅根据当前授权单元中可证实的事实构造 | 文学 Agent |
+
+执行 Agent 给文学 Agent 的输入形态：
+
+```json
+{
+  "source_id": "licensed_work_0007_unit_0012",
+  "source_kind": "human_verbatim_authorized",
+  "work_id": "licensed_work_0007",
+  "author_or_rightsholder_id": "rights_0004",
+  "license_basis": "contract_cn_2026_004",
+  "redistribution_allowed": false,
+  "source_content_sha256": "由执行器对规范化前原文实算",
+  "body_chars": 1860,
+  "workspace_mode": "novel",
+  "text": "这里是已授权且边界完整的小说章节原文；实际文件不写入 Git。"
+}
+```
+
+#### 4.4.2 文学 Agent 的任务
+
+1. 判断片段是否具备开始状态、状态变化和停止边界；跨章截断或必须借用未授权前文才能成立时拒收。
+2. 从正文提取可证实的角色关系、既有事实、知情边界、情绪 beat 和当前章节功能。
+3. 反向构造一个真实 SparkArc 项目文件包，只写足以支持本单元的内容，不复制同作品其他章节。
+4. 冻结 commission 与 oracle，并做双向核对：上下文要求的每个关键事实在正文中有证据；正文关键事实要么来自上下文，要么属于本场允许的新信息。
+5. 交给真实渲染器生成 `system/user/tools`。小说正文保持逐字不变；文学 Agent 只补与任务一致的中文规划和简短 `<conception>`。
+
+#### 4.4.3 本步输出
+
+输出不是一段“小说 + 提示词”，而是四组可审计文件：
+
+```text
+workspace/pools/licensed_texts/licensed_work_0007_unit_0012.json
+workspace/pools/project_seeds/seed_human_0007_0012/...
+workspace/manifests/commissions_hl_trial_01.jsonl
+workspace/oracles/oracle_hl_trial_01.jsonl
+```
+
+项目文件包仍与步骤 1 完全同构。例如反向大纲只描述当前项目结构，不泄漏训练答案全文：
+
+```markdown
+# 《渡口夜班》大纲
+
+## Chapter 1: 返乡
+### 夜渡
+- 单元功能：主人公在末班渡船上确认失联父亲曾到过对岸。
+- 起点：主人公带着旧票根登船，但不确定父亲是否来过。
+- 终点：船工承认见过父亲，主人公决定下船追查。
+- 知情边界：主人公不知道父亲去向；船工只知道他在雨夜下船。
+```
+
+对应 commission 与 oracle：
+
+```json
+{"id":"hl_0001","project_seed_id":"seed_human_0007_0012","family":"specialized_story_unit_write","mode":"novel","story_group_id":"group_01","story_unit":"unit_01_01","chapter_name":"返乡","scene_name":"夜渡","target_chars":1860,"length_kind":"chars","length_tier":"standard","must_stop_after_current_unit":true}
+```
+
+```json
+{
+  "id": "hl_0001",
+  "must_preserve": ["主人公持有旧票根", "船工见过父亲", "故事发生在末班渡船"],
+  "must_not_assert": ["主人公已知道父亲去向", "父亲在本章出现"],
+  "expected_state_transitions": [{"from":"不确定父亲是否来过","to":"确认父亲曾在对岸下船"}],
+  "knowledge_boundary": {"主人公":["知道父亲来过","不知道父亲去向"],"船工":["知道父亲雨夜下船"]},
+  "start_boundary": "主人公持旧票根登上末班渡船",
+  "end_boundary": "主人公决定下船追查，不写追查过程"
+}
+```
+
+装配后的记录必须保留来源类型，且正文不可由文学 Agent 润色：
+
+```json
+{
+  "id": "hl_0001",
+  "task_family_primary": "specialized_story_unit_write",
+  "workspace_mode": "novel",
+  "modality": "specialized",
+  "project_seed_id": "seed_human_0007_0012",
+  "messages": [
+    {"role":"system","content":"由当前 SparkArc 真相源完整渲染的小说专有模式 system"},
+    {"role":"user","content":"由反向项目文件包、前文空态、commission 与当前单元指导完整渲染的 user"},
+    {"role":"assistant","content":"<think>中文叙事规划，只记录如何遵守当前单元事实与边界。</think>\n\n<conception>本章以船工的迟疑完成线索确认，停在主人公下船的决定。</conception>\n\n这里逐字放入已授权正文；除确定性换行和编码规范化外不得改写。"}
+  ],
+  "provenance": {
+    "source_kind": "human_verbatim_authorized",
+    "source_id": "licensed_work_0007_unit_0012",
+    "work_id": "licensed_work_0007",
+    "author_or_rightsholder_id": "rights_0004",
+    "license_basis": "contract_cn_2026_004",
+    "redistribution_allowed": false,
+    "source_content_sha256": "执行器实算值",
+    "transformation": "encoding_and_line_endings_only"
+  }
+}
+```
+
+一旦小说转 ARC、补对白、删句或润色，必须改为 `source_kind=human_transformed`，并在 `transformation` 中逐项写明；它不计入 40 条纯真人锚点。训练集与评测集必须按作品和权利主体隔离，不能从同一部作品抽不同章节分别放入 train/test。
+
 ## 5. 步骤 3：渲染真实运行输入
 
 ### 5.1 任务
