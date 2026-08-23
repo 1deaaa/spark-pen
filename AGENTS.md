@@ -6,9 +6,9 @@
 
 1. 完整读取本文件，不能只读摘要。
 2. 完整读取根目录 `HANDOFF.md`，确认当前阶段、已完成事项、阻塞项和下一工作包；**特别阅读其 §5.1 决策分层清单**——用户拍板项不得单方面推翻，上一任主 Agent 的工程决策应独立评估对错（可推翻，推翻时同步更新对应契约与闸机），未探索方向只作方向建议、不预设成绝对死路。
-3. 运行只读状态检查：SparkPen 的 `git status --short --branch`、`git log -1`，以及 SparkArc 的 `git status --short`、`git rev-parse HEAD`。
+3. 运行只读状态检查：SparkPen 的 `git status --short --branch`、`git log -1`。主项目 SparkArc 不再要求 Git 状态、分支或 HEAD 校验；需要使用其协议时，直接读取 §3 的真相源文件。
 4. 定位 `SPARKARC_ROOT`。当前嵌套布局通常是 SparkPen 仓库的父目录，但必须通过实际文件存在性验证，不能硬编码猜测。
-5. 将 `HANDOFF.md` 记录的 SparkArc 基线与当前 HEAD 比较；只要第 3 节真相源路径有变化，就先形成协议漂移清单，再改 schema、数据或评测代码。若用户确认只是缓存/布局优化，应聚焦消息顺序、稳定前缀、动态尾部和 hash，不擅自推断业务结构发生变化。
+5. 需要使用 SparkArc 协议时，直接读取 §3 的真相源文件并核对实际内容；若文件内容或运行时行为发生变化，先形成协议漂移清单，再改 schema、数据或评测代码。不要通过主项目 Git 状态、分支或提交号推断协议是否变化。
 6. 按以下顺序读取任务材料：`research/README.md` → `research/length-benchmark.md` → `workflows.md` → `sft-data-gen/agents.md` → 与当前工作包直接相关的 SparkArc 代码。
 7. 复述本轮的目标、禁止事项、输入真相源、预期产物和验收命令后再动手。若用户已直接给出明确任务，可在内部完成这一步，不必用长篇确认打断用户。
 
@@ -35,7 +35,7 @@ SparkPen 是 SparkArc Scriptwriter harness 的专属模型层项目。当前基�
 
 ## 3. SparkArc 真相源
 
-SparkPen 不复制 SparkArc 的运行协议。每个数据版本和评测版本都必须读取实际 SparkArc 代码并记录 commit/hash。
+SparkPen 不复制 SparkArc 的运行协议。每个数据版本和评测版本都必须读取实际 SparkArc 代码，并记录本次使用的真相源文件路径与 SHA256。主项目 Git 状态、分支和提交号不是 SparkPen 的前置校验条件。
 
 本地当前布局中 SparkArc 位于本仓库父目录；在其他机器上先显式设置或记录 `SPARKARC_ROOT`。以下路径均相对于 `SPARKARC_ROOT`：
 
@@ -78,7 +78,8 @@ SparkPen 不复制 SparkArc 的运行协议。每个数据版本和评测版本�
 - `research/README.md`：总体研究方案与论文设计。
 - `research/sources.md`：可追溯证据台账。
 - `research/length-benchmark.md`：篇幅评测、统计和奖励边界。
-- `sft-data-gen/agents.md`：数据合成 Agent 的工作契约（v2：松绑流程、强化质量红线与题材通用性，挂接 B0 病灶清单）；其工作区在 `sft-data-gen/workspace/`。
+- `sft-data-gen/agents.md`：数据合成 Agent 的工作契约（v4：四段式生产、真相源读取、质量红线与题材通用性）；其工作区在 `sft-data-gen/workspace/`。
+- `sft-data-gen/production-guide.md`：逐步生产手册，给文学 Agent 和执行 Agent 展示每步输入、输出、工具轨迹和具体样例。
 - `workflows.md`：低成本稳定执行 Agent 的训练与迭代流程。
 - `windows.md`、`autodl.md`：环境和算力运行手册。
 
@@ -109,7 +110,7 @@ SparkPen 不复制 SparkArc 的运行协议。每个数据版本和评测版本�
 ## 8. 实验变更与验证
 
 - 一次实验只改变一个主要变量，并在运行前写出成功阈值和失败阈值。
-- 所有可比实验固定模型版本、chat template、harness commit、prompt hash、工具 schema、采样参数、seed 和输出上限。
+- 所有可比实验固定模型版本、chat template、harness 真相源文件哈希、prompt hash、工具 schema、采样参数、seed 和输出上限。
 - 至少分别报告高精度训练收益与最终 GGUF `Q8_0` 部署收益。
 - 复杂改动必须运行对应的确定性测试、数据审计和配对评测；不能只检查脚本能启动。
 - 临时脚本和输出放在 `.tmp/`，完成后清理。正式可复现实验代码才进入版本库。
@@ -133,7 +134,7 @@ SparkPen 不复制 SparkArc 的运行协议。每个数据版本和评测版本�
 
 1. 是否仍保持“一次正文任务 = 一个 `story_unit`”；
 2. 是否把项目级规模、当前单元目标和解码上限分开；
-3. 是否引用了真实 SparkArc commit/schema；
+3. 是否引用了真实 SparkArc 真相源文件和 schema；
 4. 是否破坏项目级数据隔离；
 5. 是否扩大了首轮数据量或计算预算；
 6. 是否把缓存、权重、数据或密钥加入 Git；

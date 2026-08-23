@@ -51,7 +51,7 @@ sparkpen-runs/<run_id>/
 
 每次运行记录：
 
-- GPU、VRAM、驱动、CUDA、PyTorch、Transformers、TRL、PEFT、Unsloth、unsloth_zoo、llama.cpp commit；
+- GPU、VRAM、驱动、CUDA、PyTorch、Transformers、TRL、PEFT、Unsloth、unsloth_zoo、llama.cpp 构建版本与二进制标识；
 - 基座仓库与精确 revision；
 - 数据 manifest/hash、prompt/hash、tool schema/hash；
 - seed、完整命令、环境变量白名单；

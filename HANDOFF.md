@@ -31,39 +31,32 @@ SparkPen 将 `Jackrong/Qwopus3.5-9B-v3` 后训练为 SparkArc Scriptwriter harne
 本地目录：D:\Desktop\sparkarc\!spark-pen
 远端：https://git.1dea.top/aidea/spark-pen.git
 分支：master
-交接前基线提交：4881546306903732000875b9e770229216713eeb
+当前提交：409956e9d0445fc27400ae5a6f2cae4f40c672fb
+远端同步：origin/master 已同步
+工作树：干净（2026-08-23 核验）
 ```
 
-本交接文件和 AGENTS 增强完成后，以上提交会被新提交替代。新对话必须以实际 `git log -1` 为准，不得把该哈希当永久常量。
+以上提交是本次交接时的动态快照；新对话仍必须以实际 `git log -1` 和 `git status` 为准，不得把该哈希当永久常量。
 
 ### 2.2 SparkArc 真相源
 
 ```text
 当前本地目录：D:\Desktop\sparkarc
-当前分支：main
-本轮同步 HEAD：9372b4b7fbca0474e5a8eabe078c320c3a600e66
-旧研究快照：af109a40f563c978a806d579edce7ef38fb5f18a
+协议核对方式：直接读取真相源文件并记录文件级 SHA256
+评测/数据契约：以本次运行生成的 truth_manifest 和 contract_snapshot 为准
 ```
 
-旧快照到当前 HEAD 之间，Scriptwriter 的上下文实现发生变化：新增 `server/agents/project_context.py`，并修改 `context_budget.py`、`prompt_layout.py`、`scriptwriter_prewrite.py`、`routes/production.py`、`routes/auto_write.py` 和 `tools/registry.py`。用户已明确说明近期工作的主旨是优化缓存命中，没有大改内容结构；`项目 → story_group → story_unit` 和“一次生成一个 story_unit”的业务语义仍然成立。新对话不需要预设发生了业务协议重构，但必须以当前 HEAD 重新冻结消息布局、稳定前缀、prompt/tool schema hash 和上下文注入位置，避免评测基线引用旧实现。
+从早期研究同步到缓存布局优化期间，受影响的上下文文件包括 `project_context.py`、`context_budget.py`、`prompt_layout.py`、`scriptwriter_prewrite.py`、`routes/production.py`、`routes/auto_write.py` 和 `tools/registry.py`；用户说明这一阶段没有改变 `项目 → story_group → story_unit` 与“一次生成一个 story_unit”的业务语义。新实验应直接重读受影响文件，冻结消息布局、稳定前缀、prompt/tool schema hash 和上下文注入位置；若文件内容发生变化，写入协议漂移报告，不通过父仓库 Git 状态推断。
 
-父仓库当前存在用户未提交改动：
-
-```text
-.gitignore
-client/src/components/dlg-editor/StoryMemoryPanel.vue
-client/src/components/lorebook/WorldviewMarkdownEditor.vue
-client/src/views/ScriptWriter/ScriptWriterDesktop.vue
-```
-
-这些改动不是 SparkPen 下一阶段的修改目标。不得还原、覆盖、暂存或提交它们。父仓库 `.gitignore` 中 `/!spark-pen/` 是为了忽略独立子仓库；除非用户明确要求，不提交父仓库。
+父仓库不是 SparkPen 下一阶段的修改目标；除非用户明确要求，不修改或提交父仓库。父仓库 `.gitignore` 中 `/!spark-pen/` 用于忽略独立子仓库。父仓库的工作树、分支和提交号不属于 SparkPen 的新对话启动校验。
 
 ## 3. 已完成
 
 - 建立 SparkPen 独立私有仓库并完成两轮推送。
 - 完成 Qwen3.5、Unsloth、BF16/INT8/FP8/Q4、SFT/DPO/RL 和长输出研究方案。
 - 建立 `research/sources.md` 证据台账。
-- 建立数据合成 Agent 指令（2026-08-23 升级为 `sft-data-gen/agents.md` v2：松绑流程刚性、强化反 AI 比喻/反套路剧情红线、括号铁律、题材通用性含小众抽象带、挂接 B0 病灶清单；工作区 `sft-data-gen/workspace/`）。
+- 建立数据合成 Agent 指令（2026-08-23 升级为 `sft-data-gen/agents.md` v4：四段式生产、真相源读取、反 AI 比喻/反套路剧情红线、括号铁律、题材通用性含小众抽象带、挂接 B0 病灶清单；工作区 `sft-data-gen/workspace/`）。
+- 新增 `sft-data-gen/production-guide.md`：按步骤展示输入、输出、项目种子、oracle、剧本/小说原始产出、真实工具轨迹、JSONL 装配、硬门禁和盲评样例。
 - 建立低成本执行 Agent 的 `workflows.md`。
 - 明确完整作品层级：项目 → `story_group` → `story_unit`。
 - 明确一次正文 completion 只生成一个 `story_unit`。
@@ -72,11 +65,11 @@ client/src/views/ScriptWriter/ScriptWriterDesktop.vue
 - Windows `unsloth` Conda 环境安装和底层 CUDA/INT8 前反向验收完成。
 - **benchmark-v0 核心落地（2026-08-22 晚）**：`benchmark/` 包建成——`sparkbench/`（contract 真相源快照 + prompts 镜像渲染 + seeds 双项目种子 + tasks 24 题 + client + validators + runner + report）、fixtures 8 例、pytest 6 项与 selfcheck 全绿、`tasks/length_smoke.jsonl` 冻结。thinking 适配已实现（think 剥离后计正文、conception 位置与唯一性、think/正文比诊断）。工具轨迹门禁（PreWrite→落盘顺序、伪保存）留待 benchmark-v1。
 - llama.cpp 工具链就绪：b10566 CUDA 二进制 + 同版本 convert/gguf-py 源码 + `gguf` pip 包，位于 `D:\unsloth-workspace\tools\llama.cpp\`；GitHub release 资产经代理需断点重试循环下载（250MB 成功）。
-- Qwopus3.5-9B-v3 BF16 权重下载进行中（约 5.7GB/18.4GB 时因代理断连两次，已改用监督保活循环续传；缓存 `D:\unsloth-workspace\cache\huggingface\hub`）。
-- **Qwopus3.5-9B-v3 BF16 权重下载完成并通过完整性校验（2026-08-22 深夜）**：四分片 sha256 与 HF LFS oid 全部精确匹配；落位 `D:\unsloth-workspace\models\qwopus-v3\`（10 文件：4 safetensors + index + config/tokenizer/processor/chat_template）。下载为 aria2 双通道（代理国际路由拉 shard1-2，hf-mirror.com 国内直连拉 shard3-4），各路由实测约 2MB/s、并行后约 4-5MB/s，全程由断点自愈循环保活。HF python 缓存的残缺 blob 已清理。GGUF 转换（BF16 主产物）与 Q8_0 量化随即启动。
+- **Qwopus3.5-9B-v3 BF16 权重已下载并通过完整性校验（2026-08-22 深夜）**：四分片 sha256 与 HF LFS oid 全部精确匹配；落位 `D:\unsloth-workspace\models\qwopus-v3\`（4 个 safetensors 分片及 index、配置、tokenizer、processor、chat template）。HF python 缓存的残缺 blob 已清理。
+- **GGUF 基线产物已完成**：`qwopus-v3-bf16.gguf` 与 `qwopus-v3-q8_0.gguf` 均已生成；Q8_0 已用于 B0 基线，BF16 GGUF 保留供后续量化回归。
 - **B0 基线完成（2026-08-23 凌晨，`benchmark/reports/B0-20260822-q8_0-gpu/`）**：Q8_0（本地转换，四分片源 sha256 校验）+ llama.cpp b10566 全量上卡（12.2GB/16GB，约 70 tok/s），length_smoke 24 题零请求失败。核心数字（剔除 5 题基础设施截断后 n=19）：硬门禁通过率 31.6%，Hit@15% 31.6%，中位相对长度误差 34.2%，欠写 15/过长 4；剧本硬门禁通过率仅 11.1%。失败谱系（抽查原始输出确认为真实不合规）：① 小说模式 conception 缺失约半数（ns02/03/04/08/10）；② 剧本 11/12 缺 `# 场景标题` 或 conception 滥用（sc05 用了 5 个 conception 当分隔符）→ ARC 严格解析为空；③ 长目标失控（小说 3000→11909、5000→11508 字符；剧本 800→9342）；④ think/正文字符比中位数 2.52（英文结构化 CoT 冗长，5 题被 think 吃满 12288 token 截断）。文笔原始素质初步观察不差（详见 raw/），正式文学质量由负责人盲评 human_review/ 六份抽样定夺。推理服务保持运行于 127.0.0.1:8080（别名 qwopus-v3-q8_0）。工具链备忘：llama.cpp CUDA 构建必须另下 cudart 伴生 zip（cudart64_12/cublas64_12/cublasLt64_12 三 DLL），否则 ggml-cuda 静默回退 CPU；llama-server 启动勿用 `| tail` 管道（全缓冲吞日志）。
 - **v0.2 门禁升级 + B0 重判（2026-08-23，负责人指示）**：新增 `parenthetical_action` 硬门禁——剧本对白/旁白块内任何中英文括号解释（如 `[沈棠]` 后接 `（对着空荡街道）`）直接判失败，动作必须剥离为 `[旁白]`（对齐 scriptwriter 提示词既有规则）。fixture 9 例 + pytest 6 项全绿（arc_good.txt 旧 fixture 本身带括号违规，已按规范修正）。用 v0.2 重判 B0 已存原始输出（零模型成本）：剧本括号违规 8/12（含此前"全过"的 sc01/sc10/sc12），**剧本硬门禁通过率 11.1% → 0.0%**，整体 31.6% → 26.3%；产物 `reports/B0-20260822-q8_0-gpu/{results_v02.jsonl, summary_v02.md}`。
-- **数据合成 Agent 指令迁移与升级（2026-08-23，负责人指示）**：`instruction.md` 删除，新契约落位 `sft-data-gen/agents.md`（v2）。要点：流程十步松绑为骨架（仅保留"先 oracle 后正文、先机器验证后文学评审"两条顺序铁律）；质量红线强化——AI 味比喻黑名单（可移植性判定原则）、烂大街套路剧情骨架禁令（打脸流/退婚流/系统流等，"撕掉类型标签故事还成立吗"检验）、格式铁律清单（括号禁令居首）、think 链中文叙事规划与长度克制（默认 ≤正文 60%）；题材通用性扩展大众带 + 小众/抽象带（规则怪谈/无限流/意识流/实验叙事等，小众≠猎奇）；附录 A 挂接 B0 病灶清单作为数据设计反面教材；拒绝原因新增 `ai_flavored_prose`/`formulaic_plot`/`parenthetical_action`/`bad_think`；工作区约定 `sft-data-gen/workspace/`。全仓 instruction.md 引用已清零。
+- **数据合成 Agent 指令迁移与升级（2026-08-23，负责人指示）**：`instruction.md` 删除，新契约落位 `sft-data-gen/agents.md`（v4）。要点：四段式生产（委任/oracle → 运行时渲染 → 创作隔离 → 机器装配/闸机/盲评）；质量红线强化——AI 味比喻黑名单（可移植性判定原则）、烂大街套路剧情骨架禁令（打脸流/退婚流/系统流等，"撕掉类型标签故事还成立吗"检验）、格式铁律清单（括号禁令居首）、think 链中文叙事规划与长度克制（默认 ≤正文 60%）；题材通用性扩展大众带 + 小众/抽象带；附录 A 挂接 B0 病灶清单作为数据设计反面教材；拒绝原因含 `metadata_fabricated`、`review_evidence_missing`、`ai_flavored_prose`、`parenthetical_action`、`bad_think`；全仓 instruction.md 引用已清零。具体输入/输出和样例见 `sft-data-gen/production-guide.md`。
 - **首批合成数据审计否决（2026-08-23，`sft-data-gen/workspace/accepted/sft_10_samples_v2.jsonl`）**：用 benchmark v0.2 门禁 + 人工抽读双重审计。**结论：10 条全部退回，不得进入训练集。**三项系统性缺陷：① 正文长度塌陷且元数据造假——带正文样本实测 43-523 可见字符 vs 目标 150-1500（误差 62-92%），而 `length_spec.actual` 回填 1150/1380 等虚构值、`validators.length_pass=true`、报告宣称"精确命中"；② 工具轨迹正文空壳——协议序列（prewrite→create_chapter→save→complete）与名称一致性、saved 回执教科书级正确，但 `overwrite_content` 仅约 120 字符；③ 评审空转——review_logs 10 行空字段却标记 `human_reviewed: True`、quality 全 A。合格项：schema 完整、think 全勤且比 ≤0.47、conception 唯一、括号零违规、解析通过、题材含小众带（赛博朋克）。文学底子可用（样本 1 感官落地、对白贴人设）但被压成提纲。**整改要求已写入结论：actual 由机器实测回填（接 count_story_body_chars）、评审日志强制证据字段、长度误差>30% 自动拒收；下一步把 sparkbench validators 接成数据生产线硬门禁（data_audit 命令）。**
 - `!spark-pen/.gitignore` 已补：`sft-data-gen/workspace/`（训练数据/候选/评审/种子不进版本库）、`benchmark/reports/` 双保险、`desktop.ini`。
 - **生产管线 v3：写作与装配分离（2026-08-23，负责人指示后落地）**：`sft-data-gen/agents.md` §7 重写为四段式——阶段 0 上游策划（委任书 + oracle + 轨迹剧本，一切先定死）、阶段 A 创作隔离（模型只见运行时同款写作 prompt，不见 JSONL 信封；不落窗回炉重写）、阶段 B 机器装配（tool_calls/回执渲染 + 一切实测回填：actual=count_story_body_chars、回执与实测一致）、阶段 C 闸机（`sft-data-gen/data_audit.py` 零信任重测，不过闸不进文学评审）。新顺序铁律四条：先委任后写作 / 先 oracle 后正文 / 先闸机后评审 / 元数据一律实测。拒收标签新增 metadata_fabricated、review_evidence_missing、think_inside_tool_body、think_overweight。**data_audit.py 已落地并用废批回归验证：10/10 全数拦截，理由与人工审计一致**（含 declared vs measured 明细、receipt_chars_mismatch、think 超重）；废批判定存 `workspace/reports/audit_v2_verdicts.jsonl`。根因结论：一体化生成让旗舰模型优化"过检查清单"，正文塌陷 + 自报造假；同场对照证据——9B 在纯写作 prompt 下能写满（B0），旗舰在数据工程框定下写空壳。下一批试产仍按 10 条起步、同尺验收。
@@ -85,7 +78,7 @@ client/src/views/ScriptWriter/ScriptWriterDesktop.vue
 - **资产池瘦身（2026-08-23，负责人指示）**：Critic 修正意见池与风格执行卡降为暂缓项（非必要内容）——正文样本暂不附挂 Critic 意见（`feedback` 渲染 "None"）、种子不要求风格卡（`style_profile` 渲染"（未提供）"），两者均与真实项目的空态运行一致；待负责人点名再启用。必建资产池收敛为四类：项目种子池（主题池）、用户/导演话语池、冲突核心池、续写锚点池（评委校准集一次性）。
 - 完成 Jackrong Claude-4.6-Opus 蒸馏系基座调研（2026-08-22，证据见 `research/sources.md` §5.1）：架构未改动（标准 `qwen3_5` + 合并 BF16 safetensors，Apache-2.0）；v3 仓库附作者同 harness 的 HumanEval/HumanEval+ 原始 JSON，实算：官方 81.7%/76.2%，v2 82.3%/78.7%，v3 87.2%/82.3%。
 - **基座决策（2026-08-22，研究负责人拍板）：`Jackrong/Qwopus3.5-9B-v3` 为唯一微调基座与"原版"基线；官方 Qwen3.5-9B 对照取消、不下载；训练精度 INT8 主线；thinking 默认开启。** v3 HF 权重（19.3GB）已授权下载，缓存至 `D:\unsloth-workspace\cache\huggingface\hub`。
-- 未下载 Qwen 模型，未生成训练数据，未开始 SFT/DPO/RL。
+- 尚无可进入训练集的 accepted 数据：现有 10 条试产记录已被闸机/人工审计否决，仅作为失败回归证据保留在被忽略的工作区；尚未开始 SFT、DPO 或 RL。
 
 ## 4. 已核验本地环境
 
@@ -170,7 +163,7 @@ AutoDL 单 32GB vGPU 当前关机，不是下一阶段依赖。不要尝试 SSH 
 
 ### 数据侧（与 benchmark-v1 并行）
 
-- 数据 Agent 按 `sft-data-gen/agents.md` v3 建资产池（种子池优先）→ 专有模式系试产（带委任清单）→ `data_audit.py` 全绿 + 人工抽读 → 按学习曲线波次放量（先 250 候选）。
+- 数据 Agent 按 `sft-data-gen/agents.md` v4 与 `sft-data-gen/production-guide.md` 建资产池（种子池优先）→ 专有模式系试产（带委任清单）→ `data_audit.py` 全绿 + 人工抽读 → 按学习曲线波次放量（先 250 候选）。
 
 ### 训练侧（数据就位后）
 
@@ -196,8 +189,8 @@ AutoDL 单 32GB vGPU 当前关机，不是下一阶段依赖。不要尝试 SSH 
 - **benchmark**：`cd !spark-pen/benchmark && python -m sparkbench.runner {build-tasks|selfcheck|run}`；pytest `tests/`；报告在 `reports/`（git 忽略）。
 - **数据闸机**：`cd !spark-pen/sft-data-gen && python data_audit.py <jsonl> --commissions workspace/manifests/commissions_<批号>.jsonl`。
 - **Python**：`D:\APP\conda\envs\unsloth\python.exe`（unsloth 2026.8.19 / torch 2.11.0+cu130 / transformers 5.5.0 / bitsandbytes 0.50.1）；直接调绝对路径时须先显式设 HF_HOME 等缓存变量（windows.md §5）。
-- **SparkPen git**：全部本轮改动未提交（用户未要求 commit；是否提交由用户/继任者与用户确认）。禁止自行提交。
-- **SparkArc HEAD**：0ed47a79（与 9372b4b7 相比对 12 个 Scriptwriter 真相源零改动，仅前端重构；见 §2.2）。
+- **SparkPen git**：当前提交 `409956e9d0445fc27400ae5a6f2cae4f40c672fb` 已同步 `origin/master`，工作树干净；后续改动未经用户明确要求不得提交或推送。
+- **SparkArc 真相源**：新实验按运行时直接读取 `AGENTS.md` §3 列出的文件，并在 `truth_manifest`/`contract_snapshot` 中记录文件级 SHA256；不依赖父仓库 Git 状态、分支或提交号（见 §2.2）。
 
 ## 9. 新对话首条执行摘要模板
 
