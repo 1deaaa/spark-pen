@@ -1,6 +1,6 @@
 # SparkPen 新对话交接状态
 
-> 更新日期：2026-08-23（项目整体转交给继任主 Agent）
+> 更新日期：2026-08-24（文学多目标、真人锚点与轻量奖励模型专项研究后）
 >
 > 本文件记录会变化的项目状态；长期强约束以 `AGENTS.md` 为准。
 > 转交要点：§5.1 的"冻结 vs 可挑战 vs 未探索"分层清单是本文件的核心——继任者应独立评估上一任的工程决策，但不得单方面推翻用户拍板项。
@@ -18,7 +18,7 @@ SparkPen 将 `Jackrong/Qwopus3.5-9B-v3` 后训练为 SparkArc Scriptwriter harne
 1. 负责人文学盲评 6 份抽样（决策门）；
 2. 数据 Agent 建 4 类资产池（项目种子池优先，≥80 项目）；
 3. benchmark-v1：pipeline/chat 模态渲染器（tool reference + tool_rules + registry schema）+ 工具轨迹门禁 + 回执逐字段校验；
-4. 专有模式系样本试产（必须带委任清单）→ 闸机 + 人工抽读；
+4. 专有模式系 20–40 条候选试产（必须带委任清单）→ 闸机 + 人工抽读；
 5. 解冻工具绑定类家族（会话式轨迹）；
 6. SFT 前置：INT8 烟雾测试（workflows.md §2.3，8 条非正式样本全生命周期）；
 7. 数据审计 → SFT-200 → 200/600/1200 学习曲线。
@@ -31,9 +31,9 @@ SparkPen 将 `Jackrong/Qwopus3.5-9B-v3` 后训练为 SparkArc Scriptwriter harne
 本地目录：D:\Desktop\sparkarc\!spark-pen
 远端：https://git.1dea.top/aidea/spark-pen.git
 分支：master
-当前提交：409956e9d0445fc27400ae5a6f2cae4f40c672fb
+当前提交：9aeeb4cb1dea92845d777b4739eafa5396555c65
 远端同步：origin/master 已同步
-工作树：干净（2026-08-23 核验）
+工作树：有 2026-08-24 本轮研究文档改动，尚未提交；以 `git status --short` 实时结果为准
 ```
 
 以上提交是本次交接时的动态快照；新对话仍必须以实际 `git log -1` 和 `git status` 为准，不得把该哈希当永久常量。
@@ -55,6 +55,9 @@ SparkPen 将 `Jackrong/Qwopus3.5-9B-v3` 后训练为 SparkArc Scriptwriter harne
 - 建立 SparkPen 独立私有仓库并完成两轮推送。
 - 完成 Qwen3.5、Unsloth、BF16/INT8/FP8/Q4、SFT/DPO/RL 和长输出研究方案。
 - 建立 `research/sources.md` 证据台账。
+- **文学多目标、真人锚点与语义奖励专项研究（2026-08-24）**：新增 `research/literary-multitask-and-semantic-reward.md`。结论是同一 LoRA 可联合学习 SparkArc 协议与通用文学能力，但必须交错混合、分轴评测；首轮不做几本小说的裸 CPT/SFT，改用 `H200/HL200/HLR200` 配方消融。`HL200` 用 40 条授权真人锚点替换等 token 合成正文，约 5–10 万字符，至少覆盖 10 部作品、7 位作者或独立权利主体；胜出后才扩到 120–240 条、约 15–60 万字符。已同步 `research/README.md`、`workflows.md`、`sft-data-gen/agents.md` 与真人锚点逐步样例。
+- **Benchmark/RL 奖励专项审计（2026-08-24）**：确定性门禁保留，原固定六项权重降级为候选特征；改为任务相关不可补偿门禁 + reward mask + 同 prompt 组内排序。Qwen3-Embedding-0.6B 只做近重复/检索/漂移/污染，显式矛盾另用本地校准 NLI；AI-generated text detector 禁止进入文学门禁、DPO 排序或 RL。`Skywork-Reward-V2-Qwen3-0.6B` 仅列为待授权的零样本 RM probe，未过 SparkPen 人类 `75%/72%/90%` 门槛不得参与训练奖励。
+- **2026 开放写作前沿核验（2026-08-24）**：补充 Writing-Zero、RLSVR/SpyRL、OPERA、WRL、R2-Write、UniCreative。它们支持成对 GenRM、可验证任务变换和过程奖励等二阶段候选，但基座、评委、算力或语言域不匹配，未改变 `SFT -> DPO/SimPO -> 条件满足才小规模 RL` 主线。
 - 建立数据合成 Agent 指令（2026-08-23 升级为 `sft-data-gen/agents.md` v4：四段式生产、真相源读取、反 AI 比喻/反套路剧情红线、括号铁律、题材通用性含小众抽象带、挂接 B0 病灶清单；工作区 `sft-data-gen/workspace/`）。
 - 新增 `sft-data-gen/production-guide.md`：按步骤展示输入、输出、项目种子、oracle、剧本/小说原始产出、真实工具轨迹、JSONL 装配、硬门禁和盲评样例。
 - 建立低成本执行 Agent 的 `workflows.md`。
@@ -135,12 +138,14 @@ AutoDL 单 32GB vGPU 当前关机，不是下一阶段依赖。不要尝试 SSH 
 5. **think ≤ 正文 60% 指引、≤80% 拒收线；长度窗口 ±30% 拒收；tier 目标取区间中点**。阈值均为拍脑袋初值，`length_contract_version` 从未用真实项目分布校准过——这是一整块待做的研究。
 6. **双源盲评强制、评委分歧进校准集**。实际由谁当评委未定；若都用同源旗舰，独立性存疑，校准集必要性上升。
 7. **B0 用 llama.cpp Q8_0 跑基线而非 transformers INT8**。理由：部署现实 + 速度。代价：与训练精度（BnB INT8）不同链路，基线≠训练侧参考，解释结论时须留意。
+8. **协议/文学联合 adapter + `H200/HL200/HLR200` 消融**。理由：文献支持高质量混合数据，但没有证据证明几本小说裸训练能提升通用文学；用共享 160 条和等 token 替换隔离真人锚点、general replay 的边际价值。代价：40 条和 55% 偏好分是工程预注册起点，尚未实测；55% 只触发扩大评测，95% CI 下界超过 50% 才扩大真人训练配额。
+9. **轻量模型只作分工明确的 probe**。Embedding 负责召回/去重，NLI 负责显式矛盾候选，小 RM 负责偏好 baseline；未经中文 story unit 人工校准不进入 reward。代价：需额外构造 360 对语义 probe，并复用偏好校准集做人类一致性测试。
 
 #### C. 未探索方向（**开放问题，不是死路**——只提供方向建议，避免把未探索之地写成绝对禁令）
 
 1. 基座中文文学质量的正式盲评结论（6 份抽样等负责人）——一切下游计划的前置；
 2. **think 语言问题**：基座 CoT 是英文结构化腔，SFT 目标是中文叙事规划——覆写是否干净、会不会互相干扰、甚至"保留英文 think 是否更好"，完全未验证；
-3. 训练数据是否混入通用语料防灾难性遗忘（IFEval 护栏），比例与来源未研究；
+3. `HLR200` 的 5% 通用 replay 是否真能改善 IFEval 风格护栏且不损伤 SparkPen 主指标尚未实测；比例、匹配和晋级阈值已预注册，不再属于“未研究”；
 4. 云端 32GB 的 BF16 锚点与 INT8 资格试验（P0/P1）——待用户授权开机，是补归因缺口的现成路径；
 5. 27B 迁移目标（官方 vs 蒸馏系）——9B 验证后重议；
 6. 轨迹数据用真实 SparkArc 沙箱项目生成（真工具真回执）vs oracle 投影——更真但更贵，未评估成本差；
@@ -148,6 +153,7 @@ AutoDL 单 32GB vGPU 当前关机，不是下一阶段依赖。不要尝试 SSH 
 8. DPO/RL 资格门槛是否过严——按 SFT 证据走，不要预先神圣化；
 9. SparkArc harness 侧要不要为模型做适配（当前红线"只读父仓库"适用于评测期；模型成熟后产品侧适配是用户决策）；
 10. 长度产品契约的真实分布校准（需要真实项目数据或产品统计）。
+11. RLSVR/SpyRL、OPERA、Writing-Zero/UniCreative 的成对 GenRM 或过程奖励是否值得二阶段复现；必须等 SFT+DPO 暴露稳定剩余缺陷后一次只选一种机制。
 
 ## 6. 下一大型工作包
 
@@ -163,7 +169,8 @@ AutoDL 单 32GB vGPU 当前关机，不是下一阶段依赖。不要尝试 SSH 
 
 ### 数据侧（与 benchmark-v1 并行）
 
-- 数据 Agent 按 `sft-data-gen/agents.md` v4 与 `sft-data-gen/production-guide.md` 建资产池（种子池优先）→ 专有模式系试产（带委任清单）→ `data_audit.py` 全绿 + 人工抽读 → 按学习曲线波次放量（先 250 候选）。
+- 数据 Agent 按 `sft-data-gen/agents.md` 与 `sft-data-gen/production-guide.md` 建资产池（种子池优先）→ 专有模式系 20–40 条候选试产（带委任清单）→ `data_audit.py` 全绿 + 人工抽读 → 冻结 `H200`。不得直接跳到 250 候选。
+- 真人锚点支线默认关闭；负责人批准 `human_anchor_ablation` 与许可清单后，先做 8–12 条装配试批，再冻结与 `H200` 等 token 匹配的 `HL200`。文学 Agent 不自行搜索或导入小说。
 
 ### 训练侧（数据就位后）
 
@@ -200,6 +207,7 @@ AutoDL 单 32GB vGPU 当前关机，不是下一阶段依赖。不要尝试 SSH 
 当前阶段：B0 基线完成（待负责人文学盲评 6 份抽样）；数据管线 v3 就绪待产；benchmark-v1 待建。
 当前粒度：一次 completion = 一个 story_unit；think 开启，正文指标剥离 think 后统计。
 基座：Jackrong/Qwopus3.5-9B-v3（本地已就位：HF 源 + Q8_0 GGUF；推理服务 8080 端口常驻）。
+专项研究：协议/文学联合训练走 H200/HL200/HLR200 消融；真人锚点不是裸小说；embedding/NLI/小 RM 只作校准后的 probe；前沿 RL 不改变 SFT→DPO→条件化 RL 主线。
 决策分层：先读 HANDOFF §5.1——用户冻结项不可动；上一任工程决策（四段式管线/闸机/家族冻结等）应独立评估、可推翻；未探索方向保持开放。
 本轮允许：只读 SparkArc；修改 SparkPen 的 benchmark/、sft-data-gen/ 与文档；跑闸机与本地推理。
 本轮禁止：下载其他模型、训练、启动 AutoDL、放行未过闸数据批、git 写操作。

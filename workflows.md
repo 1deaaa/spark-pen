@@ -148,6 +148,7 @@ CPU/RAM offload 仅允许定位兼容性问题，不允许作为论文主实验�
 - tool schema 和消息 schema 验证；
 - 完整末尾/EOS/保存回执检查；
 - 许可和 provenance 缺失条数；
+- `source_kind` 的样本数与 assistant target token 占比；真人锚点按作品/作者/权利主体的集中度；
 - 随机 60 条人工可读抽查。
 
 任何硬失败不允许自动修补进 accepted；退回数据合成流程生成新 revision。
@@ -173,6 +174,32 @@ CPU/RAM offload 仅允许定位兼容性问题，不允许作为论文主实验�
 - 失败样本 ID、原始输出、validator 证据；
 - 50 个错误的人工归因抽样；
 - 冻结的最小可检测效应。
+
+### 3.4 语义 probe 校准（不阻塞确定性 v1，但阻塞其进入 reward）
+
+按 `research/literary-multitask-and-semantic-reward.md` 建 360 对项目隔离人工校准集：无效复述/合理呼应 120 对，相关/转场/跑题 120 对，一致/中性/矛盾 120 对。
+
+首轮只比较：
+
+- `Qwen3-Embedding-0.6B`：近重复、检索覆盖、主题漂移；
+- 可选 `mDeBERTa-v3-base-xnli-multilingual-nli-2mil7`：检索后的原子事实矛盾；
+- 现有 MinHash/n-gram 确定性基线。
+
+输出 `semantic_probe_report.md`，必须报告项目隔离 test 的 AUROC/F1、各题材最差分桶、precision/recall、校准曲线、512/1,024-token batch 1 的 CPU/GPU 时延与峰值显存。未达到预注册门槛时保留连续诊断分，不输出自动真值标签。任何 probe 进入 reward 必须另获负责人批准。
+
+### 3.5 小型 reward model 资格探针（可选，不授权下载）
+
+这一步与 3.4 的语义 probe 分开：embedding 判断相关/相似，reward model 预测偏好。只有负责人授权取得模型且 120 个偏好校准题已经冻结后才执行。
+
+首选零样本 baseline 为 `Skywork-Reward-V2-Qwen3-0.6B`；`PairRM` 0.4B 因候选长度约 412 token 且偏英文短回答，不作为主候选。`UniCreative` 的 0.6B AC-GenRM 目前只采用论文结果，不把未找到公开 checkpoint 的模型写入环境依赖。
+
+执行顺序：
+
+1. 先用 CPU 或 batch 1、512/1,024-token 切片测延迟和峰值；INT8 权重小于 1 GiB 不代表完整运行峰值小于 1 GiB。
+2. 在 120 个 preference calibration 题和 64 题三人类核心集上评分；固定 A/B 顺序与交换顺序各跑一次。
+3. 报告总准确率、长度匹配准确率、A/B 交换一致率、重复一致率、各题材最差分桶和控制长度后的增量效度。
+4. 未达到 GenRM 人类成对准确率 75%、长度匹配 72%、A/B 交换 90% 时，只保留为报告中的 baseline 列，不参与 DPO 自动排序或 RL。
+5. 即使达标，也只能作为任务相关 reward 的一个有上限分量；协议硬门禁、人工核心集和独立 eval 不被替代。
 
 ## 4. 阶段 2：SFT 超参筛选
 
@@ -204,6 +231,20 @@ CPU/RAM offload 仅允许定位兼容性问题，不允许作为论文主实验�
 若两个配置差异低于噪声，选 rank 更小/学习率更低的配置。训练 loss 更低不能单独决定胜者。
 
 若所有配置都比基线差：先检查标签 mask、chat template、数据截断和数据质量；不得直接扩大 rank 或训练轮数。
+
+### 4.3 真人锚点配方消融
+
+超参筛选后，用同一胜出配置分别从相同基座训练：
+
+- `H200`：200 条 harness-native 合成样本；
+- `HL200`：与 `H200` 共用 160 条，另外 40 条用授权真人锚点替换匹配正文样本；
+- `HLR200`：只有 `HL200` 胜出后才运行，在其基础上用 10 条通用保持样本做等 token 替换。
+
+40 条替换按 workspace mode、任务族、题材、目标长度、输入长度和 assistant target token 匹配。三个 run 的总训练 target token 差异控制在 2% 内；不能让真人正文更长成为隐变量。
+
+文学偏好分固定为 `(胜 + 0.5 × 平) / 总题数`。`HL200` 进入 600/1,200 配方必须同时满足：长度匹配文学偏好分至少 55%，且任务级 bootstrap 95% CI 下界超过 50%；协议成功率下降不超过 1 个百分点；通用护栏下降不超过 3 个百分点；来源记忆测试无越界复现。若偏好分达到 55% 但人类核心集 CI 仍跨 50%，只扩大独立评测，不增加真人训练字数。
+
+`HLR200` 只有在通用护栏相对 `HL200` 改善至少 2 个百分点、SparkPen 主指标下降不超过 1 个百分点时，才保留最多 5% general replay。每次比较只改变一个主要变量。
 
 ## 5. 阶段 3：SFT v1 主训练
 
@@ -346,6 +387,9 @@ CPU/RAM offload 仅允许定位兼容性问题，不允许作为论文主实验�
 - A/B 交换一致率 ≥90%；
 - 重复判分一致率 ≥85%；
 - 控制人类质量后 reward 与长度无明显虚假相关；
+- reward 已按单一任务族定义适用掩码，不给无工具正文计算工具分、不让聊天任务获得正文长度分；
+- 至少 20% RL prompt 是 reward 对抗题：更长但更差、更华丽但矛盾、格式完美但空洞；
+- embedding/NLI 若参与，已证明对人工偏好或事实判断有增量效度；AI-generated text detector 不参与；
 - 有回滚 checkpoint 和完整 BF16/Q4 eval；
 - 已获得负责人明确批准。
 
@@ -359,18 +403,20 @@ CPU/RAM offload 仅允许定位兼容性问题，不允许作为论文主实验�
 - BF16/16-bit LoRA，不用 4-bit QLoRA；
 - 先 8K-16K，`num_generations=4`；稳定后最多 6；
 - 首轮 prompt 128-256 个，独立评测确认净收益后最多扩大到 512 个；
+- 首轮只训练一个同质任务族和一个稳定缺陷，不混合正文、聊天、结构维护等不同 reward 空间；
 - 从最佳 SFT+DPO 或最佳 SFT 初始化，两者做对照；
 - 不直接声称复现 Writing-Zero BRPO，除非实现和公式完全一致。
 
 ### 10.2 奖励流水线
 
-1. 运行确定性硬门禁；
-2. 硬失败总 reward=-1；
-3. 通过后计算写作、连续性、harness、格式、长度、风格六分量；
-4. 每分量组内归一化至 `[-1,1]`；
-5. 按主报告初始权重组合；
-6. 写出每个样本的分量、证据和最终 reward；
-7. 每个 checkpoint 重新做独立评委评测，训练 reward 不能充当 eval。
+1. 根据当前任务族加载适用的 hard gate 与 reward mask；
+2. `fake_success`、越过 `story_unit`、非法工具参数、严重知情泄漏等 critical failure 固定为最低 reward；
+3. 非 critical 但无效的输出按已通过子检查给 `[-1,-0.5]` 有限 shaping；任何无效输出上限低于最差合法输出；
+4. 合法输出才计算当前任务适用的写作、场景 rubric、连续性、工具成功、修改保持、长度平台等分量；
+5. 每分量只在同一 prompt 的候选组内归一化或排序；无关分量标 `not_applicable`，不得补 0 后参与平均；
+6. 权重只从校准集小网格选择，记录每分量对总 reward 方差的贡献；
+7. 写出每个样本的门禁、分量、证据、适用 mask 和最终 reward；
+8. 每个 checkpoint 重新做独立评委评测，训练 reward 不能充当 eval。
 
 长度 reward 规则：目标 ±15% 内平台，不因更长继续增加；超过后平滑下降，±30% 仍不视作硬失败；超长注水和中途截断分别由文学/完整度惩罚。
 
