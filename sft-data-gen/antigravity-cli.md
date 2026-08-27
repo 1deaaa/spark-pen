@@ -1,0 +1,199 @@
+# SparkPen Antigravity CLI 外部文学执行器手册
+
+本手册规定 Codex 如何把 Google Antigravity CLI（命令 `agy`）当作文学数据合成的外部执行器。它不改变数据 schema、配额、评审标准或 SparkArc 上下文契约；这些内容仍以 [agents.md](agents.md)、[production-guide.md](production-guide.md) 和当前 SparkArc 真相源为准。
+
+## 1. 角色边界
+
+调用关系固定为：
+
+```text
+Codex（研究与编排）
+  -> agy CLI（Gemini 文学执行器）
+      -> 可选 Antigravity 内部子代理（默认关闭）
+  -> 本地确定性装配、data_audit.py、评审与决策
+```
+
+Codex 必须掌握以下责任：冻结本轮目标、给出完整任务提示、锁定模型和 effort、控制工作目录与权限、监控运行、读取产物、运行审计并决定接受/退回。`agy` 不负责决定配额、改写 schema、放宽硬门禁或开始训练。
+
+文学执行器的唯一写入范围是：
+
+```text
+sft-data-gen/workspace/
+```
+
+日志、中间 NDJSON 和 stderr 放在 SparkPen 根目录的 `.tmp/antigravity/`。不得把模型权重、训练输出、凭据、Git 提交或 SparkArc 父项目改动交给 `agy`。
+
+## 2. 已核实的 CLI 事实
+
+官方文档：
+
+- [Antigravity CLI 概览](https://antigravity.google/docs/cli/overview)
+- [Headless/print 模式](https://antigravity.google/docs/cli/headless)
+- [后台任务与子代理](https://antigravity.google/docs/cli/subagents)
+- [自定义子代理规范](https://antigravity.google/docs/subagents)
+- [权限](https://antigravity.google/docs/cli/permissions)
+
+本机只读核验（2026-08-25）：
+
+- 可执行文件：`C:\Users\AIDEA\AppData\Local\agy\bin\agy.exe`；版本 `1.1.19`。
+- `agy --help` 支持 `-p/--prompt`、`--model`、`--effort low|medium|high`、`--agent`、`--output-format text|json|stream-json`、`--conversation`、`--continue`、`--json-schema`、`--print-timeout`、`--mode plan|accept-edits`、`--add-dir`，以及 `models`、`agents` 等子命令。
+- Headless 模式使用本机缓存凭据；未完成交互认证时应明确失败，不能期待它在无交互命令中等待登录。
+- `stream-json` 是 NDJSON 事件流，包含 `init`、`step_update` 和最终 `result`；工具调用、子代理信息、错误和 token 用量可从中观察。
+
+官方文档示例列出过 `gemini-3.7-flash-high` 这类带 effort 的模型 slug，但可用模型由本机账号、版本和配置决定。因此每次新环境必须先运行 `agy models`，以实际返回的精确 slug 为准。只有实际列表中存在 Gemini 3.7 Flash 的 high 变体，才允许继续；不得把不存在的 `gemini-3.7-flash`、旧版本 slug 或 Medium 变体当作等价替代。
+
+## 3. 每次运行前的只读核验
+
+PowerShell 中使用单引号包裹含 `!` 的路径，避免历史记录展开或转义问题：
+
+```powershell
+$Agy = 'C:\Users\AIDEA\AppData\Local\agy\bin\agy.exe'
+$SftRoot = 'D:\Desktop\sparkarc\!spark-pen\sft-data-gen'
+
+& $Agy --version
+& $Agy models
+& $Agy agents
+Test-Path -LiteralPath $SftRoot
+Test-Path -LiteralPath (Join-Path $SftRoot 'agents.md')
+Test-Path -LiteralPath (Join-Path $SftRoot 'production-guide.md')
+```
+
+核验规则：
+
+1. `models` 中找不到 Gemini 3.7 Flash high 变体时立即停止并报告，不自动切模型。
+2. `agents` 只用于确认当前已发现的主 Agent；没有自定义 Agent 时不要伪造 `--agent sparkpen-literary`。
+3. 工作目录、`agents.md`、`production-guide.md` 任一不存在时不得生成数据。
+4. 不要求或记录主 SparkArc 仓库的 Git 状态；需要协议时读取实际真相源。
+
+## 4. 标准驱动方式
+
+### 4.1 只读侦察回合
+
+第一回合只让 `agy` 阅读当前数据契约、检查工作区和设计本轮最小任务，不允许写入：
+
+```powershell
+Push-Location $SftRoot
+try {
+  & $Agy `
+    -p '阅读当前目录的 agents.md 和 production-guide.md。只做只读侦察：总结本轮适用的阶段、输入文件、输出目录、硬门禁和最小试批计划。不要创建、修改或删除任何文件，不要运行模型训练，不要调用网络下载。' `
+    --model gemini-3.7-flash-high `
+    --effort high `
+    --mode plan `
+    --output-format json `
+    --print-timeout 15m
+}
+finally {
+  Pop-Location
+}
+```
+
+这里的 `gemini-3.7-flash-high` 只是官方文档和当前配置可能提供的候选 slug；实际执行前必须用 `agy models` 的结果替换或确认它。`--effort high` 必须保留，作为独立的思考强度锁定。
+
+### 4.2 正式小批量回合
+
+侦察结果无冲突后，再启动一个明确阶段的写入回合。首次只允许项目种子/候选试批，不直接生产 `SFT-200`：
+
+```powershell
+$RunId = Get-Date -Format 'yyyyMMdd-HHmmss'
+$LogDir = 'D:\Desktop\sparkarc\!spark-pen\.tmp\antigravity'
+New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
+
+Push-Location $SftRoot
+try {
+  & $Agy `
+    -p '按当前 agents.md 与 production-guide.md 执行本轮已批准的项目种子试批。先检查输入和委任清单，再生成与 SparkArc 真实协议一致的项目文件；只写 sft-data-gen/workspace/，一次只处理一个 story_unit。不要生成 JSONL 信封，不要填写 actual、validators、judge_votes、保存回执或 provenance，不要修改任何代码、研究文档、Git 文件或父项目。完成后只汇报产物路径、未通过项和下一步建议。' `
+    --model gemini-3.7-flash-high `
+    --effort high `
+    --output-format stream-json `
+    --print-timeout 30m `
+    2> (Join-Path $LogDir "$RunId.stderr") `
+    | Tee-Object -FilePath (Join-Path $LogDir "$RunId.ndjson")
+}
+finally {
+  Pop-Location
+}
+```
+
+生产提示必须明确“只写 `workspace/`”，但不能把完整 JSONL schema塞进同一个文学创作请求。模型生成与机器装配继续分离：`agy` 负责文学内容和真实工具决策，外部脚本负责记录化、实测计数、回执和审计。
+
+### 4.3 续接与长任务
+
+Headless 默认是无状态单回合。同一项目的种子细化、同一 `story_unit` 的诊断修订或同一工具轨迹的下一步，使用首次侦察返回的 `conversation_id`，通过 `--conversation <id>` 续接，从而避免反复读取长契约并保持项目事实连续。不要依赖 `--continue`：并发或穿插运行时它可能接到错误的“最近会话”。
+
+不同项目、不同 split 或互不相关的样本必须新开会话，防止人物、事实和措辞跨项目泄漏。每个续接提示仍要重申当前阶段、允许写入路径和停止条件，不能只写“继续”。`conversation_id` 记录在运行报告中，但不能写进训练样本的模型上下文。
+
+长任务使用 `--print-timeout` 明确上限。命令在 Codex 侧保持可观察的前台会话，禁止启动脱离控制的后台 `agy` 进程；结束状态必须是 `result.status=SUCCESS`，否则整批暂停。
+
+## 5. 输出监控与接管
+
+解析 `stream-json` 时至少记录：
+
+- `init.cwd`、实际 `model`、实际 `agent`、`permission_mode`；
+- 每个 `tool` 步骤的工具名、参数摘要、结果或错误；
+- 是否出现写入工作区外、命令权限软拒绝、网络请求或模型降级；
+- 最终 `result.status`、`conversation_id`、输入/输出/思考/cache token；
+- 实际新增、修改和删除的文件清单。
+
+任何一项出现以下情况，立即停止，不让模型自行修补：模型 slug 不符、effort 不是 high、写入工作区外、调用未授权网络、生成跨越多个 `story_unit`、工具回执伪造、或 `result.status` 非 `SUCCESS`。
+
+`agy` 的自然语言汇报不是验收证据。Codex/执行 Agent 必须随后运行：
+
+```powershell
+conda run -n unsloth python .\data_audit.py `
+  .\workspace\candidates\<records>.jsonl `
+  --commissions .\workspace\manifests\commissions_<批次>.jsonl `
+  -o .\workspace\reports\audit_<批次>.jsonl
+```
+
+实际命令以当前环境和 [production-guide.md](production-guide.md) 为准；审计失败的记录只能退回或废弃，不能由 `agy` 在原文件上静默覆盖。
+
+## 6. 权限与内部子代理
+
+Headless 默认对当前工作区内的读写较宽松，而命令执行、外部 URL、MCP 和工作区外路径需要权限；无交互时无法获得的权限可能被软拒绝。不要使用 `--dangerously-skip-permissions`，也不要为了让一批数据跑完而配置 `command(*)`、`write_file(*)` 或全网 URL 白名单。
+
+本项目允许在 Antigravity 权限配置中自动批准 `python`、`python.exe`、负责人指定的 Python 绝对路径及其参数，用于运行 `raw_candidate_audit.py` 等已审核脚本。也允许工作区内必要的读取、写入、创建和枚举操作。允许 Python 不代表允许任意任务扩权：提示词必须限定脚本路径与候选目录，外层启动器仍会再次运行同一硬门禁。Git 命令及其间接调用在 `D:\Desktop\sparkarc` 全目录树中一律禁止；启动器还应从子进程 `PATH` 移除 Git 入口。
+
+`--agent` 与 `invoke_subagent` 是两件事：
+
+- `--agent`：为本次 CLI 会话选择一个已发现的主 Agent；它不是“让 Codex 委派文学 Agent”的必要条件。
+- `invoke_subagent`：由 Antigravity 主 Agent 在其内部启动并行子代理。默认关闭，因为多个写入者会破坏项目种子、委任清单和 split 的一致性。
+
+只有在任务可明确拆成互不写冲突的部分时，才考虑内部子代理：研究/审计子代理只读，单一生产子代理写入；禁止多个子代理同时写 `workspace/`。需要隔离时优先使用官方支持的隔离 workspace，不要让共享目录产生并行覆盖。
+
+## 7. 推荐的高效循环
+
+每一批按以下固定循环执行，减少无效 token 和返工：
+
+1. Codex 先冻结一个主假设、一个任务族、一个批次上限和成功/失败阈值。
+2. `agy` 为当前项目新建会话，只读侦察并复述当前契约；发现冲突就停。
+3. 同一项目用明确的 `conversation_id` 续接，生成项目种子、oracle 和单个 story_unit；不接触 JSONL 审计字段。
+4. 外部脚本机器装配、重测字数、检查工具轨迹和保存闭合。
+5. `data_audit.py` 通过后才进入文学评审；评审不能反过来掩盖硬失败。
+6. Codex 按错误桶决定接受、退回、少量修订或停止；不在同一轮同时换提示、换模型、扩配额和改 schema。
+7. 只有试批证据满足 `agents.md` 和 `workflows.md` 的阶段门禁，才允许进入下一个数据规模点。
+
+## 8. 交接清单
+
+每次 `agy` 回合结束，运行报告至少包含：
+
+```text
+run_id
+working_directory
+agy_version
+model_slug
+effort
+agent_selection
+conversation_id
+permission_mode
+prompt_summary
+allowed_write_root
+changed_files
+stream_log
+result_status
+tool_errors
+audit_command
+audit_result
+decision: accept | revise | reject | escalate
+```
+
+不要把完整 stream 日志、思考内容、凭据或外部缓存复制进 Git；它们只保留在被 `.gitignore` 忽略的 `.tmp/` 或本地运行目录中。进入 accepted 的训练记录仍必须遵守 `agents.md` 的真实消息、工具和 provenance 结构。

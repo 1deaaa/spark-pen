@@ -1,0 +1,212 @@
+"""文学 Agent 原始候选硬门禁。
+
+本脚本只检查机器可确定的事实，不判断文学质量。正文计数与可见文本清理复用
+SparkArc 真相源；重复率复用 SparkPen benchmark。文学 Agent 可在写完 Markdown/ARC
+原稿后直接运行本脚本，失败时按样本 ID 返工，无需等待 JSONL 装配。
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+
+
+PEN_ROOT = Path(__file__).resolve().parent.parent
+BENCH_ROOT = PEN_ROOT / "benchmark"
+sys.path.insert(0, str(BENCH_ROOT))
+
+from sparkbench.contract import import_sparkarc_story_modules  # noqa: E402
+from sparkbench.validators import (  # noqa: E402
+    duplicate_paragraph_ratio,
+    ngram_repeat_ratio,
+    strip_think,
+)
+
+
+_THINK_RE = re.compile(r"<think>[\s\S]*?</think>")
+_CONCEPTION_RE = re.compile(r"<conception>[\s\S]*?</conception>")
+_PRODUCTION_META_RE = re.compile(
+    r"(AI味|返修|原稿|审查意见|评审要求|用户要求|提示词|字数检查|"
+    r"上一章|下一章|本文|该场景|按设定|根据指令)"
+)
+_ARC_MARKER_RE = re.compile(r"^(?:@intro|\[[^\]\r\n]+\])\s*$", re.MULTILINE)
+
+
+def load_commissions(path: Path) -> list[dict]:
+    """按委任文件顺序读取任务，拒绝重复 ID。"""
+    rows = [
+        json.loads(line)
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    ids = [str(row.get("id") or "") for row in rows]
+    if any(not rid for rid in ids):
+        raise ValueError("委任存在空 id")
+    if len(ids) != len(set(ids)):
+        raise ValueError("委任存在重复 id")
+    return rows
+
+
+def audit_candidate(
+    path: Path,
+    commission: dict,
+    *,
+    min_chars: int,
+    window: float,
+    allow_over_target: bool,
+    max_think_chars: int,
+) -> dict:
+    """审计单个原稿，返回可写入 JSONL 的判定记录。"""
+    _arc, novel, metrics = import_sparkarc_story_modules()
+    raw = path.read_text(encoding="utf-8") if path.is_file() else ""
+    reasons: list[str] = []
+
+    if not path.is_file():
+        reasons.append("candidate_missing")
+        return {
+            "id": commission["id"],
+            "path": str(path),
+            "measured_chars": 0,
+            "target": commission.get("target_chars"),
+            "rel_err": None,
+            "verdict": "REJECT",
+            "reasons": reasons,
+            "diagnostics": {},
+        }
+
+    think_count = len(_THINK_RE.findall(raw))
+    conception_count = len(_CONCEPTION_RE.findall(raw))
+    if think_count != 1:
+        reasons.append(f"think_count_{think_count}")
+    if conception_count != 1:
+        reasons.append(f"conception_count_{conception_count}")
+    if "```" in raw:
+        reasons.append("code_fence")
+
+    think, submission, _had_think = strip_think(raw)
+    meta_hits = sorted(set(_PRODUCTION_META_RE.findall(raw)))
+    if meta_hits:
+        reasons.append("production_meta:" + ",".join(meta_hits))
+
+    mode = str(commission.get("mode") or "novel")
+    fmt = "novel" if mode == "novel" else "arc"
+    if mode == "novel" and _ARC_MARKER_RE.search(submission):
+        reasons.append("arc_marker_in_novel")
+
+    measured = metrics.count_story_body_chars(submission, fmt)
+    target = int(commission.get("target_chars") or 0)
+    rel_err = abs(measured - target) / target if target else None
+    if measured < min_chars:
+        reasons.append(f"length_below_min:{measured}<{min_chars}")
+    if target and rel_err is not None and rel_err > window:
+        if not (allow_over_target and measured > target):
+            reasons.append(f"length_out_of_window:{rel_err:.0%}")
+
+    try:
+        visible = novel.clean_novel_visible_text(submission) if mode == "novel" else submission
+    except Exception:  # noqa: BLE001 - 诊断失败不能掩盖其他硬门禁
+        visible = _CONCEPTION_RE.sub("", submission)
+
+    think_chars = len(re.sub(r"\s+", "", think))
+    if think_chars > max_think_chars:
+        reasons.append(f"think_too_long:{think_chars}>{max_think_chars}")
+
+    diagnostics = {
+        "think_chars": think_chars,
+        "ngram_repeat": round(ngram_repeat_ratio(visible), 4),
+        "duplicate_paragraph_ratio": round(duplicate_paragraph_ratio(visible), 4),
+        "length_direction": (
+            "over" if target and measured > target
+            else "under" if target and measured < target
+            else "exact" if target and measured == target
+            else None
+        ),
+    }
+    return {
+        "id": commission["id"],
+        "path": str(path),
+        "measured_chars": measured,
+        "target": target or None,
+        "rel_err": round(rel_err, 4) if rel_err is not None else None,
+        "verdict": "PASS" if not reasons else "REJECT",
+        "reasons": reasons,
+        "diagnostics": diagnostics,
+    }
+
+
+def audit_directory(
+    candidate_dir: Path,
+    commissions_path: Path,
+    *,
+    min_chars: int = 3000,
+    window: float = 0.30,
+    allow_over_target: bool = True,
+    max_think_chars: int = 800,
+) -> list[dict]:
+    """按委任 ID 审计目录；小说用 .md，剧本用 .arc。"""
+    verdicts = []
+    for commission in load_commissions(commissions_path):
+        suffix = ".md" if commission.get("mode") == "novel" else ".arc"
+        path = candidate_dir / f"{commission['id']}{suffix}"
+        verdicts.append(
+            audit_candidate(
+                path,
+                commission,
+                min_chars=min_chars,
+                window=window,
+                allow_over_target=allow_over_target,
+                max_think_chars=max_think_chars,
+            )
+        )
+    return verdicts
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="审计文学 Agent 生成的原始正文候选")
+    parser.add_argument("candidate_dir", type=Path)
+    parser.add_argument("--commissions", type=Path, required=True)
+    parser.add_argument("--min-chars", type=int, default=3000)
+    parser.add_argument("--window", type=float, default=0.30)
+    parser.add_argument("--reject-over-target", action="store_true")
+    parser.add_argument("--max-think-chars", type=int, default=800)
+    parser.add_argument("-o", "--out", type=Path)
+    args = parser.parse_args()
+
+    if args.min_chars <= 0:
+        parser.error("--min-chars 必须为正整数")
+    if args.window < 0:
+        parser.error("--window 不能为负数")
+
+    verdicts = audit_directory(
+        args.candidate_dir,
+        args.commissions,
+        min_chars=args.min_chars,
+        window=args.window,
+        allow_over_target=not args.reject_over_target,
+        max_think_chars=args.max_think_chars,
+    )
+    for verdict in verdicts:
+        reasons = "; ".join(verdict["reasons"])
+        print(
+            f"[{verdict['verdict']}] {verdict['id']} "
+            f"measured={verdict['measured_chars']} target={verdict['target']} "
+            f"err={verdict['rel_err']} {reasons}"
+        )
+
+    if args.out:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(
+            "\n".join(json.dumps(row, ensure_ascii=False) for row in verdicts) + "\n",
+            encoding="utf-8",
+        )
+
+    passed = sum(row["verdict"] == "PASS" for row in verdicts)
+    print(f"\n原稿审计汇总：{passed}/{len(verdicts)} 通过")
+    raise SystemExit(0 if passed == len(verdicts) else 1)
+
+
+if __name__ == "__main__":
+    main()
