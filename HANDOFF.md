@@ -33,10 +33,10 @@ SparkPen 将 `Jackrong/Qwopus3.5-9B-v3` 后训练为 SparkArc Scriptwriter harne
 分支：master
 当前提交：9aeeb4cb1dea92845d777b4739eafa5396555c65
 远端同步：origin/master 已同步
-工作树：有 2026-08-24 本轮研究文档改动，尚未提交；以 `git status --short` 实时结果为准
+工作树：此处只保留交接时的历史说明；后续不得通过 Git 命令复核
 ```
 
-以上提交是本次交接时的动态快照；新对话仍必须以实际 `git log -1` 和 `git status` 为准，不得把该哈希当永久常量。
+以上提交仅是本次交接时的历史快照，不得把该哈希当永久常量，也不得为复核它而执行 Git 命令。
 
 ### 2.2 SparkArc 真相源
 
@@ -126,7 +126,7 @@ AutoDL 单 32GB vGPU 当前关机，不是下一阶段依赖。不要尝试 SSH 
 5. 一次 completion = 一个 `story_unit`；
 6. 首轮配额 1,500 候选 / 1,200 accepted、嵌套 200/600/1200、dev 96 / blind 192；
 7. 文学质量红线：反 AI 比喻、反烂大街套路剧情、剧本括号动作解释**绝对禁止**（用户原话）；
-8. 权重/数据/运行产物不进 Git；未经用户明确要求不执行任何 git 写操作；
+8. 权重、数据和运行产物不得放入正式源码目录；在 `D:\Desktop\sparkarc` 全目录树中禁止执行任何 Git 命令；
 9. Critic 修正意见池与风格执行卡为暂缓项（用户裁定非必要）。
 
 #### B. 上一任主 Agent 的工程决策（**继任者应独立评估对错，可推翻**；每条附当时的理由与已知代价，推翻时同步更新 agents.md 与 data_audit.py）
@@ -186,7 +186,7 @@ AutoDL 单 32GB vGPU 当前关机，不是下一阶段依赖。不要尝试 SSH 
 - 不把项目总字数当作当前 completion 目标；不把多章节/多场景拼成单条训练答案。
 - 不用 test_blind 选择规模或调参。
 - 不放行任何未过 `data_audit.py`（含委任清单）的数据批；闸机红线不因赶进度豁免——除非用户明示取舍。
-- 未经用户明确要求不执行 git commit/push 等写操作。
+- 在 `D:\Desktop\sparkarc` 及其全部子目录中禁止执行一切 Git 命令，包括只读命令和任何间接调用。
 
 ## 8. 运行态快照与环境备忘（2026-08-23 转交时）
 
@@ -196,7 +196,7 @@ AutoDL 单 32GB vGPU 当前关机，不是下一阶段依赖。不要尝试 SSH 
 - **benchmark**：`cd !spark-pen/benchmark && python -m sparkbench.runner {build-tasks|selfcheck|run}`；pytest `tests/`；报告在 `reports/`（git 忽略）。
 - **数据闸机**：`cd !spark-pen/sft-data-gen && python data_audit.py <jsonl> --commissions workspace/manifests/commissions_<批号>.jsonl`。
 - **Python**：`D:\APP\conda\envs\unsloth\python.exe`（unsloth 2026.8.19 / torch 2.11.0+cu130 / transformers 5.5.0 / bitsandbytes 0.50.1）；直接调绝对路径时须先显式设 HF_HOME 等缓存变量（windows.md §5）。
-- **SparkPen git**：当前提交 `409956e9d0445fc27400ae5a6f2cae4f40c672fb` 已同步 `origin/master`，工作树干净；后续改动未经用户明确要求不得提交或推送。
+- **SparkPen 历史快照**：曾记录提交 `409956e9d0445fc27400ae5a6f2cae4f40c672fb` 已同步 `origin/master`；该信息只用于理解旧交接背景，当前禁止执行任何 Git 命令复核或更新。
 - **SparkArc 真相源**：新实验按运行时直接读取 `AGENTS.md` §3 列出的文件，并在 `truth_manifest`/`contract_snapshot` 中记录文件级 SHA256；不依赖父仓库 Git 状态、分支或提交号（见 §2.2）。
 
 ## 9. 新对话首条执行摘要模板

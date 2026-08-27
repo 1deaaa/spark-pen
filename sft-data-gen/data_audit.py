@@ -8,6 +8,7 @@
 
 用法：
     python data_audit.py <records.jsonl> [--window 0.30] [-o verdicts.jsonl]
+    python data_audit.py <records.jsonl> --min-chars 3000 --allow-over-target
 
 退出码：全部通过 0；存在拒收 1（供管线 CI 使用）。
 """
@@ -66,7 +67,12 @@ def _extract_body(record: dict) -> tuple[str, str]:
     return "final_assistant", assistants[-1]["content"] if assistants else ""
 
 
-def audit_record(record: dict, window: float) -> dict:
+def audit_record(
+    record: dict,
+    window: float,
+    min_chars: int | None = None,
+    allow_over_target: bool = False,
+) -> dict:
     arc, novel, metrics = import_sparkarc_story_modules()
     rid = record.get("id", "?")
     mode = record.get("workspace_mode", "script")
@@ -123,15 +129,18 @@ def audit_record(record: dict, window: float) -> dict:
         if abs(declared - measured) / measured > 0.02:
             fails.append(f"metadata_fabricated:declared={declared},measured={measured}")
 
-    # ── 长度窗口 ──
+    # ── 长度策略 ──
     target = ls.get("explicit_target_chars")
     if target is None and isinstance(ls.get("acceptable_min"), int):
         target = (ls["acceptable_min"] + ls.get("acceptable_max", ls["acceptable_min"])) // 2
     rel_err = None
     if body_required and target and measured:
         rel_err = abs(measured - target) / target
-        if rel_err > window:
+        over_target = measured > target
+        if rel_err > window and not (allow_over_target and over_target):
             fails.append(f"length_out_of_window:{rel_err:.0%}")
+    if body_required and min_chars is not None and measured < min_chars:
+        fails.append(f"length_below_min:{measured}<{min_chars}")
 
     # ── 工具轨迹协议 ──
     names = [n for n, _ in _iter_tool_calls(record)]
@@ -187,6 +196,14 @@ def audit_record(record: dict, window: float) -> dict:
         "declared_chars": declared,
         "target": target,
         "rel_err": round(rel_err, 3) if rel_err is not None else None,
+        "length_direction": (
+            "over" if target and measured > target
+            else "under" if target and measured < target
+            else "exact" if target and measured == target
+            else None
+        ),
+        "minimum_chars": min_chars,
+        "over_target_allowed": bool(allow_over_target and target and measured > target),
         "think_chars": len(re.sub(r"\s+", "", all_think)),
         "verdict": "PASS" if not fails else "REJECT",
         "reasons": fails,
@@ -197,6 +214,17 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("paths", nargs="+")
     ap.add_argument("--window", type=float, default=0.30)
+    ap.add_argument(
+        "--min-chars",
+        type=int,
+        default=None,
+        help="创作类正文的绝对最低可见字符数；不改变委任目标，仅额外执行下限门禁。",
+    )
+    ap.add_argument(
+        "--allow-over-target",
+        action="store_true",
+        help="超过委任目标时只记录偏差，不因超过长度窗口拒收；低于目标仍按 --window 检查。",
+    )
     ap.add_argument("-o", "--out", default=None)
     ap.add_argument(
         "--commissions", default=None,
@@ -204,6 +232,8 @@ def main() -> None:
         "提供后逐条核对 target 与委任一致；不提供则警告 target 真实性未验证。",
     )
     args = ap.parse_args()
+    if args.min_chars is not None and args.min_chars <= 0:
+        ap.error("--min-chars 必须为正整数")
 
     commissions: dict[str, dict] = {}
     if args.commissions:
@@ -220,7 +250,12 @@ def main() -> None:
             if not line.strip():
                 continue
             record = json.loads(line)
-            v = audit_record(record, args.window)
+            v = audit_record(
+                record,
+                args.window,
+                min_chars=args.min_chars,
+                allow_over_target=args.allow_over_target,
+            )
             if args.commissions:
                 c = commissions.get(v["id"])
                 if c is None:
@@ -241,7 +276,12 @@ def main() -> None:
               f"target={v['target']} err={v['rel_err']} {'; '.join(v['reasons'])}")
 
     n_pass = sum(1 for v in verdicts if v["verdict"] == "PASS")
-    print(f"\n审计汇总：{n_pass}/{len(verdicts)} 通过（窗口 ±{args.window:.0%}）")
+    policy = f"窗口 ±{args.window:.0%}"
+    if args.min_chars is not None:
+        policy += f"，最低 {args.min_chars} 字符"
+    if args.allow_over_target:
+        policy += "，超目标仅记录"
+    print(f"\n审计汇总：{n_pass}/{len(verdicts)} 通过（{policy}）")
     if args.out:
         Path(args.out).write_text(
             "\n".join(json.dumps(v, ensure_ascii=False) for v in verdicts), encoding="utf-8"

@@ -6,7 +6,7 @@
 
 1. 完整读取本文件，不能只读摘要。
 2. 完整读取根目录 `HANDOFF.md`，确认当前阶段、已完成事项、阻塞项和下一工作包；**特别阅读其 §5.1 决策分层清单**——用户拍板项不得单方面推翻，上一任主 Agent 的工程决策应独立评估对错（可推翻，推翻时同步更新对应契约与闸机），未探索方向只作方向建议、不预设成绝对死路。
-3. 运行只读状态检查：SparkPen 的 `git status --short --branch`、`git log -1`。主项目 SparkArc 不再要求 Git 状态、分支或 HEAD 校验；需要使用其协议时，直接读取 §3 的真相源文件。
+3. 直接检查任务所需文件与目录是否存在、内容是否完整；不得执行 Git 命令，也不以仓库状态、分支或提交号作为启动条件。
 4. 定位 `SPARKARC_ROOT`。当前嵌套布局通常是 SparkPen 仓库的父目录，但必须通过实际文件存在性验证，不能硬编码猜测。
 5. 需要使用 SparkArc 协议时，直接读取 §3 的真相源文件并核对实际内容；若文件内容或运行时行为发生变化，先形成协议漂移清单，再改 schema、数据或评测代码。不要通过主项目 Git 状态、分支或提交号推断协议是否变化。
 6. 按以下顺序读取任务材料：`research/README.md` → `research/literary-multitask-and-semantic-reward.md` → `research/length-benchmark.md` → `workflows.md` → `sft-data-gen/agents.md` → 与当前工作包直接相关的 SparkArc 代码。
@@ -81,6 +81,7 @@ SparkPen 不复制 SparkArc 的运行协议。每个数据版本和评测版本�
 - `research/length-benchmark.md`：篇幅评测、统计和奖励边界。
 - `sft-data-gen/agents.md`：数据合成 Agent 的工作契约（v4：四段式生产、真相源读取、质量红线与题材通用性）；其工作区在 `sft-data-gen/workspace/`。
 - `sft-data-gen/production-guide.md`：逐步生产手册，给文学 Agent 和执行 Agent 展示每步输入、输出、工具轨迹和具体样例。
+- `sft-data-gen/antigravity-cli.md`：由 Codex 驱动 Google Antigravity CLI 作为外部文学执行器的命令、权限、监控和交接规范。
 - `workflows.md`：低成本稳定执行 Agent 的训练与迭代流程。
 - `windows.md`、`autodl.md`：环境和算力运行手册。
 
@@ -129,7 +130,7 @@ SparkPen 不复制 SparkArc 的运行协议。每个数据版本和评测版本�
 - 模型权重、adapter、checkpoint、训练数据、用户文本、缓存、日志、密钥和运行输出不得提交 Git。
 - 不下载模型、不启动付费训练、不删除远端数据，除非用户明确授权。
 - 不在日志或文档中记录令牌、密码、Cookie 或带认证参数的 URL。
-- 未经用户明确要求，不执行 Git 提交、推送、强制更新或历史改写。
+- 在 `D:\Desktop\sparkarc` 及其全部子目录中禁止执行一切 Git 命令，包括只读查询、提交、推送、同步、分支、历史和清理操作。不得通过其他 CLI、脚本、子进程、别名或 IDE 间接调用 Git。
 
 ## 10. 完成前检查
 
@@ -140,7 +141,7 @@ SparkPen 不复制 SparkArc 的运行协议。每个数据版本和评测版本�
 3. 是否引用了真实 SparkArc 真相源文件和 schema；
 4. 是否破坏项目级数据隔离；
 5. 是否扩大了首轮数据量或计算预算；
-6. 是否把缓存、权重、数据或密钥加入 Git；
+6. 是否把缓存、权重、数据或密钥放入正式源码目录；
 7. 文档链接、Markdown 格式和测试是否通过。
 
 ## 11. 三类 Agent 的职责边界
@@ -174,6 +175,19 @@ SparkPen 不复制 SparkArc 的运行协议。每个数据版本和评测版本�
 - 每轮只改变一个主要变量并按决策表行动；
 - 发现未覆盖分支时停止上报，不自行发明新算法、奖励或放宽标准；
 - 不自行进入 DPO/RL，不自行扩大数据或算力预算。
+
+### 11.4 外部文学执行器（Antigravity CLI）
+
+本项目把 Google Antigravity CLI 进程视为 Codex 的外部文学执行器：Codex 负责研究、任务拆分、提示词、权限、验收和停止；`agy` 负责在 `sft-data-gen` 工作目录中执行文学数据合成。这里的“把它当作子代理”不等于让 Codex 协作槽位或 SparkArc Director 去启动一个子 Agent。
+
+- 默认通过 `agy -p ... --model <已核验的 Gemini 3.7 Flash 高思考 slug> --effort high` 驱动，不在未核验模型列表时猜测 slug，也不静默降级到 Pro、Medium 或其他模型。
+- 工作目录固定为 SparkPen 的 `sft-data-gen`；文学执行器只能写 `sft-data-gen/workspace/`，不能修改 SparkPen/SparkArc 代码、研究决策、Git 元数据或训练配置。
+- 首次运行必须先做只读侦察，随后才做小批量种子/候选生产；每次正式运行使用 `stream-json` 监控工具调用、写文件、权限拒绝和 token 用量，日志写根目录 `.tmp/`，不写数据工作区。
+- 不使用 `--dangerously-skip-permissions`。允许为数据工作流预先批准指定 Python 解释器、原稿审计脚本及工作区内必要的文件读写；网络访问、工作区外写入和未列明的高风险命令仍保持询问或拒绝。Python 权限不能改变 Git 绝对禁令，也不能用于启动 Git 子进程。
+- `agy` 产生的正文和文件必须继续通过 `sft-data-gen/agents.md`、`production-guide.md` 与 `data_audit.py`；模型不得填写 `actual`、`validators`、`judge_votes`、保存回执或 provenance。
+- Antigravity 的 `--agent` 只是选择一个已发现的主 Agent；`invoke_subagent` 是 Antigravity 内部委派机制，默认不启用。若确有并行收益，必须保证同一工作区只有一个写入者，其余子代理只读或使用隔离工作区。
+
+具体命令模板、模型 slug 核验、会话续接、失败恢复和交接清单见 [sft-data-gen/antigravity-cli.md](sft-data-gen/antigravity-cli.md)。
 
 ## 12. 阶段门禁
 
