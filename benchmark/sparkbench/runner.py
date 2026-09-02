@@ -26,6 +26,7 @@ from pathlib import Path
 from .client import ChatClient
 from .contract import write_contract_snapshot
 from .report import write_human_review, write_summary
+from .runtime import build_v1_demo_tasks, validate_rendered_payload
 from .tasks import build_tasks, write_tasks_jsonl
 
 BENCH_ROOT = Path(__file__).resolve().parent.parent
@@ -76,7 +77,23 @@ def cmd_selfcheck(_args) -> None:
         print(f"  [{status}] {case['file']}: expect={sorted(expect)} got={sorted(got)}")
     if not all_ok:
         sys.exit(1)
-    print(f"selfcheck 通过：24 题渲染 + {len(cases)} 个 fixture 验证")
+    v1_tasks = build_v1_demo_tasks()
+    v1_errors = []
+    for task in v1_tasks:
+        errors = validate_rendered_payload(
+            task,
+            modality=task["modality"],
+            workspace_mode=task["workspace_mode"],
+        )
+        if errors:
+            v1_errors.append((task["id"], errors))
+        print(f"  [{'PASS' if not errors else 'FAIL'}] {task['id']}: "
+              f"tools={len(task['tools'])} system_chars={len(task['messages'][0]['content'])}")
+    if v1_errors:
+        for task_id, errors in v1_errors:
+            print(f"    {task_id}: {errors}")
+        sys.exit(1)
+    print(f"selfcheck 通过：24 题 v0 渲染 + {len(cases)} 个 v0 fixture + {len(v1_tasks)} 个 v1 运行态 demo")
 
 
 def cmd_run(args) -> None:

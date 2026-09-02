@@ -9,7 +9,7 @@
 3. 直接检查任务所需文件与目录是否存在、内容是否完整；不得执行 Git 命令，也不以仓库状态、分支或提交号作为启动条件。
 4. 定位 `SPARKARC_ROOT`。当前嵌套布局通常是 SparkPen 仓库的父目录，但必须通过实际文件存在性验证，不能硬编码猜测。
 5. 需要使用 SparkArc 协议时，直接读取 §3 的真相源文件并核对实际内容；若文件内容或运行时行为发生变化，先形成协议漂移清单，再改 schema、数据或评测代码。不要通过主项目 Git 状态、分支或提交号推断协议是否变化。
-6. 按以下顺序读取任务材料：`research/README.md` → `research/literary-multitask-and-semantic-reward.md` → `research/length-benchmark.md` → `workflows.md` → `sft-data-gen/agents.md` → 与当前工作包直接相关的 SparkArc 代码。
+6. 按以下顺序读取任务材料：`research/README.md` → `research/human-grounded-vs-synthetic-literary-data.md` → `research/literary-multitask-and-semantic-reward.md` → `research/length-benchmark.md` → `workflows.md` → `sft-data-gen/agents.md` → 与当前工作包直接相关的 SparkArc 代码。
 7. 复述本轮的目标、禁止事项、输入真相源、预期产物和验收命令后再动手。若用户已直接给出明确任务，可在内部完成这一步，不必用长篇确认打断用户。
 
 新对话不得从"下载模型"或"开始训练"起步；当前模型与评测基建均已就位，默认入口见 `HANDOFF.md` §1 工作队列与 §9 摘要模板。
@@ -78,6 +78,7 @@ SparkPen 不复制 SparkArc 的运行协议。每个数据版本和评测版本�
 - `research/README.md`：总体研究方案与论文设计。
 - `research/sources.md`：可追溯证据台账。
 - `research/literary-multitask-and-semantic-reward.md`：协议/文学联合训练、真人锚点、轻量语义模型与条件化奖励的专项决策。
+- `research/human-grounded-vs-synthetic-literary-data.md`：纯合成、真人原文、真人结构蒸馏、小说转 ARC 与参考注入式 RL 的路线决策；`S200/HV200/HG200` 三臂预注册以此为准。
 - `research/length-benchmark.md`：篇幅评测、统计和奖励边界。
 - `sft-data-gen/agents.md`：数据合成 Agent 的工作契约（v4：四段式生产、真相源读取、质量红线与题材通用性）；其工作区在 `sft-data-gen/workspace/`。
 - `sft-data-gen/production-guide.md`：逐步生产手册，给文学 Agent 和执行 Agent 展示每步输入、输出、工具轨迹和具体样例。
@@ -97,7 +98,7 @@ SparkPen 不复制 SparkArc 的运行协议。每个数据版本和评测版本�
 - 只有 1,200 条仍持续增益且置信区间/错误分析显示数据不足，才提交扩容申请；
 - 改变总配额、切分、任务桶或进入 DPO/RL 必须由研究负责人批准。
 
-这 1,200 条不是新对话启动时立即生成的任务量。必须先完成评测器和 `length_smoke`，再只生成一个 20-40 条的合成试批，验证 schema、审核成本、拒绝原因和项目级隔离；试批通过后才允许生成 `SFT-200`。
+这 1,200 条不是新对话启动时立即生成的任务量。当前先完成 benchmark-v1，再做 20–40 条纯合成专有模式试批和 8–12 条真人流程试批。试批通过后，以约 260 条独特样本构造等 assistant target token 的 `S200/HV200/HG200` 三臂；只有胜出来源才进入 600 条学习曲线，不能先生产 1,200 条。
 
 ## 7. 数据与评测纪律
 
@@ -197,7 +198,9 @@ SparkPen 不复制 SparkArc 的运行协议。每个数据版本和评测版本�
 2. **评测工程：**benchmark schema、严格 validator、fixture、单元测试和统计报告格式。
 3. **无模型验收：**人工构造正反例全部通过，`length_smoke` 任务冻结。
 4. **原版基线：**经用户授权后才下载模型，运行原版高精度/INT8/GGUF 基线。
-5. **数据试批：**20-40 条候选验证合成和审核流水线。
-6. **SFT 学习曲线：**`SFT-200 → SFT-600 → SFT-1200`，每个阶段由 dev 决定是否继续。
-7. **部署回归：**合并、GGUF `Q8_0/Q4_K_M`、端到端 SparkArc 回归。
-8. **偏好或 RL：**只有 `workflows.md` 的资格条件全部满足并获得用户授权后进入。
+5. **benchmark-v1：**真实 pipeline/chat 渲染、工具 reference/rules/schema、工具顺序、保存回执、伪成功与契约漂移门禁；完成前冻结工具绑定类正式生产。
+6. **数据试批：**20–40 条纯合成专有模式候选；许可清单就绪后另做 8–12 条真人反向上下文流程试批。
+7. **200 阶段来源消融：**以约 260 条独特数据构造等 token 的 `S200/HV200/HG200`，只扩大净收益胜出来源。
+8. **胜出配方学习曲线：**600 条后根据 dev 决定是否需要 1,200；200 与 600 无方向一致收益时停止扩量。
+9. **部署回归：**合并、GGUF `Q8_0/Q4_K_M`、端到端 SparkArc 回归与 harness/model 2×2。
+10. **偏好或 RL：**只有 `workflows.md` 的资格条件全部满足并获得用户授权后进入；9B 验证完成后才迁移 27B。
