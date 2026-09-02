@@ -1,4 +1,6 @@
-# SparkPen benchmark（v0 · length_smoke）
+# SparkPen benchmark（v0 已完成；v1 核心实现完成）
+
+> 全局优先级、依赖和阶段状态以根目录 `HANDOFF.md` 为准。v1 的渲染器、工具 schema 镜像和轨迹审计核心已经实现；当前剩余工作是用真实运行态做抽样对照并完成生产门验收。
 
 无模型确定性评测基础设施：prompt 组装镜像 SparkArc 真相源（hash 快照防漂移），正文解析与计数只读复用 SparkArc 实现，验证器只判格式/长度/终止/重复/边界等客观事实，不判文学质量——文学质量由人类盲评承担（`run --sample N` 导出随机抽样）。
 
@@ -17,15 +19,15 @@ benchmark/
 
 ```bash
 # 环境用 unsloth conda 解释器（只为复用其依赖，不触碰训练栈）
-cd !spark-pen
+cd !spark-pen/benchmark
 
-python -m sparkbench.runner build-tasks   # 生成 24 题清单（benchmark 目录下执行需 PYTHONPATH=benchmark）
-python -m sparkbench.runner selfcheck     # 无模型验收：任务渲染 + fixture 门禁
+python -m sparkbench.runner build-tasks   # 生成 24 题清单
+python -m sparkbench.runner selfcheck     # 无模型验收：v0 任务、fixture 与 v1 运行态 demo
 python -m sparkbench.runner run --endpoint http://127.0.0.1:8080/v1 --model qwopus-v3-q8_0 --sample 6
-python -m pytest benchmark/tests -q       # 正式回归
+python -m pytest tests -q                  # 正式回归
 ```
 
-注：模块从 `benchmark/` 目录运行（`cd benchmark && python -m sparkbench.runner ...`），或设置 `PYTHONPATH=benchmark`。
+注：上面命令应在 `!spark-pen/benchmark/` 目录运行；若从 `!spark-pen/` 运行，请先设置 `PYTHONPATH=benchmark`。
 
 ## length_smoke 矩阵（冻结）
 
@@ -40,8 +42,10 @@ thinking 存在；conception 唯一（剥离 think 后）；剧本：单一场�
 
 截断（finish_reason=length）标记 `infrastructure_censored`，不计入长度均值。注水/复读只进诊断（dup_para_ratio / ngram_repeat），不作硬失败。
 
-## 已知边界（benchmark-v1 待办）
+## benchmark-v1 验收范围与当前状态
 
-- 工具轨迹门禁（PreWrite → create_chapter → create_or_rewrite_script 顺序、参数一致、真实 status=saved、伪保存检测）未实现，需接入 chat/pipeline 模态 + 工具 schema 真相源；
-- 小说跨单元泄漏仅有软诊断（章节标题模式）；
-- `contract_snapshot.json` 随每次 run 落盘，漂移对比脚本待加。
+- ✅ 真实渲染器覆盖 pipeline/chat 两种模态、小说/剧本两种格式，包含 tool reference、tool_rules 和 registry 工具 schema；20 个回归测试与 selfcheck 已通过。
+- ✅ 工具轨迹门禁已实现：PreWrite → create_chapter → create_or_rewrite_script 顺序、参数和名称一致性、真实 `status=saved`、回执逐字段核验以及伪成功拦截均有 fixture 覆盖。
+- ⚠️ 仍需用运行中的 SparkArc 对同一任务做动态上下文顺序抽样对照；demo 的 fallback 上下文不能作为生产轨迹。
+- ⚠️ `contract_snapshot.json` 会随每次 run 落盘；历史快照自动比较命令尚未提供，当前用人工审阅快照完成漂移门。
+- 在上述真实运行态抽样完成前，工具绑定类训练数据保持冻结；不绑定工具的专有模式试批可并行。

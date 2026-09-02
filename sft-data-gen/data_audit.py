@@ -52,6 +52,161 @@ def _iter_tool_calls(record: dict):
             yield f.get("name") or "?", args if isinstance(args, dict) else {}
 
 
+def _iter_tool_call_records(record: dict):
+    """保留 call_id、消息位置和参数，供严格工具状态机审计。"""
+    ordinal = 0
+    for message_index, message in enumerate(record.get("messages", [])):
+        if message.get("role") != "assistant":
+            continue
+        for call_index, call in enumerate(message.get("tool_calls") or []):
+            function = call.get("function", call) or {}
+            raw = function.get("arguments")
+            try:
+                arguments = json.loads(raw) if isinstance(raw, str) else (raw or {})
+            except Exception:
+                arguments = {"_unparsed": str(raw)[:160]}
+            ordinal += 1
+            yield {
+                "ordinal": ordinal,
+                "message_index": message_index,
+                "call_index": call_index,
+                "call_id": str(call.get("id") or function.get("id") or "").strip(),
+                "name": str(function.get("name") or "?").strip(),
+                "arguments": arguments if isinstance(arguments, dict) else {},
+            }
+
+
+def _tool_results_by_id(record: dict) -> dict[str, list[str]]:
+    results: dict[str, list[str]] = {}
+    for message in record.get("messages", []):
+        if message.get("role") != "tool":
+            continue
+        call_id = str(message.get("tool_call_id") or message.get("id") or "").strip()
+        if not call_id:
+            continue
+        results.setdefault(call_id, []).append(str(message.get("content") or ""))
+    return results
+
+
+def _parse_json_object(text: str) -> dict | None:
+    """保存回执必须是完整 JSON 对象，不接受只含 saved 的自然语言。"""
+    try:
+        value = json.loads(str(text or "").strip())
+    except Exception:
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def _valid_target_name(value: object) -> bool:
+    if not isinstance(value, str):
+        return False
+    normalized = value.strip().casefold()
+    return bool(normalized) and normalized not in {"null", "none", "undefined", "nil"}
+
+
+def _audit_tool_trajectory(
+    record: dict,
+    *,
+    measured: int,
+    mode: str,
+) -> list[str]:
+    """审计 Scriptwriter 正文工具的真实闭环，不把模型文字当作保存事实。"""
+    family = str(record.get("task_family_primary") or "")
+    modality = str(record.get("modality") or "").lower()
+    calls = list(_iter_tool_call_records(record))
+    names = [item["name"] for item in calls]
+    writing_names = {"prepare_script_creation", "create_chapter", "create_or_rewrite_script"}
+    is_strict = family == "harness_tool_trajectory" or (
+        modality in {"pipeline", "chat"} and bool(writing_names & set(names))
+    )
+    if not is_strict:
+        return []
+
+    failures: list[str] = []
+    result_map = _tool_results_by_id(record)
+    for call in calls:
+        if not call["call_id"]:
+            failures.append(f"tool_call_id_missing:{call['name']}")
+        elif call["call_id"] not in result_map:
+            failures.append(f"tool_result_missing:{call['name']}")
+
+    # 局部 patch 是另一条合法分支：不能伪装成完整正文创作。
+    if "patch_script" in names and "create_or_rewrite_script" not in names:
+        if "prepare_script_creation" in names:
+            failures.append("patch_with_prewrite")
+        return failures
+
+    required = ["prepare_script_creation", "create_chapter", "create_or_rewrite_script"]
+    positions: list[int] = []
+    for required_name in required:
+        matched = [index for index, name in enumerate(names) if name == required_name]
+        if not matched:
+            failures.append(f"trajectory_missing:{required_name}")
+            positions.append(-1)
+        else:
+            positions.append(matched[0])
+            if len(matched) > 1:
+                failures.append(f"trajectory_duplicate:{required_name}")
+    if all(position >= 0 for position in positions) and positions != sorted(positions):
+        failures.append("trajectory_order")
+
+    by_name = {name: next((call for call in calls if call["name"] == name), None) for name in required}
+    pre = by_name["prepare_script_creation"]
+    group = by_name["create_chapter"]
+    save = by_name["create_or_rewrite_script"]
+    if pre:
+        pre_args = pre["arguments"]
+        if not _valid_target_name(pre_args.get("chapter_name")):
+            failures.append("prewrite_chapter_name_invalid")
+        if not _valid_target_name(pre_args.get("scene_name")):
+            failures.append("prewrite_scene_name_invalid")
+    if group and pre:
+        if group["arguments"].get("chapter_name") != pre["arguments"].get("chapter_name"):
+            failures.append("chapter_name_mismatch")
+    if save and pre:
+        save_args = save["arguments"]
+        if save_args.get("chapter_name") != pre["arguments"].get("chapter_name"):
+            failures.append("chapter_name_mismatch")
+        if save_args.get("work_name") != pre["arguments"].get("scene_name"):
+            failures.append("scene_work_name_mismatch")
+        if not _valid_target_name(save_args.get("chapter_name")):
+            failures.append("save_chapter_name_invalid")
+        if not _valid_target_name(save_args.get("work_name")):
+            failures.append("save_work_name_invalid")
+
+    if save and save["call_id"]:
+        receipt_texts = result_map.get(save["call_id"], [])
+        if not receipt_texts:
+            failures.append("no_save_receipt")
+        else:
+            receipt = _parse_json_object(receipt_texts[-1])
+            if receipt is None:
+                failures.append("save_receipt_not_json")
+            else:
+                if receipt.get("status") != "saved":
+                    failures.append("save_status_not_saved")
+                if not isinstance(receipt.get("path"), str) or not receipt.get("path", "").strip():
+                    failures.append("save_path_missing")
+                expected_format = "novel" if mode == "novel" else "arc"
+                if receipt.get("format") != expected_format:
+                    failures.append(f"save_format_mismatch:{receipt.get('format')}")
+                if not isinstance(receipt.get("written_chars"), int):
+                    failures.append("save_written_chars_missing")
+                elif receipt["written_chars"] != measured:
+                    failures.append(
+                        f"save_written_chars_mismatch:receipt={receipt['written_chars']},measured={measured}"
+                    )
+
+    # silent_continue 的完成标记只能是整个工具批次的最后一步。
+    if record.get("completion_mode") == "silent_continue":
+        completion_positions = [index for index, name in enumerate(names) if name == "complete_pipeline_step"]
+        if not completion_positions:
+            failures.append("pipeline_completion_missing")
+        elif completion_positions[-1] != len(names) - 1:
+            failures.append("pipeline_completion_not_last")
+    return failures
+
+
 def _extract_body(record: dict) -> tuple[str, str]:
     """返回 (body_source, body_text)。不同主类的正文藏在不同位置。"""
     family = record.get("task_family_primary", "")
@@ -143,23 +298,9 @@ def audit_record(
         fails.append(f"length_below_min:{measured}<{min_chars}")
 
     # ── 工具轨迹协议 ──
-    names = [n for n, _ in _iter_tool_calls(record)]
-    if family == "harness_tool_trajectory" or "create_or_rewrite_script" in names:
-        pre = next((a for n, a in _iter_tool_calls(record) if n == "prepare_script_creation"), None)
-        wr = next((a for n, a in _iter_tool_calls(record) if n == "create_or_rewrite_script"), None)
-        if pre is None or wr is None:
-            fails.append("trajectory_incomplete")
-        elif (pre.get("scene_name"), pre.get("chapter_name")) != (wr.get("work_name"), wr.get("chapter_name")):
-            fails.append("name_mismatch")
-        tool_msgs = [str(m.get("content", "")) for m in record.get("messages", []) if m.get("role") == "tool"]
-        receipt = next((t for t in tool_msgs if "saved" in t), None)
-        if receipt is None:
-            fails.append("no_saved_receipt")
-        elif isinstance(declared, int) and f"{declared}" not in receipt:
-            fails.append("receipt_chars_mismatch")
-    if family == "local_patch_or_continue":
-        if any(n == "prepare_script_creation" for n, _ in _iter_tool_calls(record)):
-            fails.append("patch_with_prewrite")
+    tool_call_records = list(_iter_tool_call_records(record))
+    names = [item["name"] for item in tool_call_records]
+    fails.extend(_audit_tool_trajectory(record, measured=measured, mode=mode))
 
     # ── 输入侧保真：system 必须是真相源全量渲染，禁止手写摘要 ──
     system_msg = next((str(m.get("content") or "") for m in record.get("messages", []) if m.get("role") == "system"), "")
@@ -175,13 +316,43 @@ def audit_record(
         for marker in markers:
             if marker not in system_msg:
                 fails.append(f"system_missing:{marker}")
-    # tools 字段必须是合法 OpenAI function schema
-    for t in record.get("tools") or []:
-        fn = (t or {}).get("function") or {}
+    # tools 字段必须是合法 OpenAI function schema，并且在 v1 中与 registry 真相源同集合。
+    tool_specs = record.get("tools") or []
+    schema_names: list[str] = []
+    for t in tool_specs:
+        fn = (t or {}).get("function") if isinstance(t, dict) else {}
+        parameters = fn.get("parameters") if isinstance(fn, dict) else None
         if not isinstance(t, dict) or t.get("type") != "function" \
-                or not fn.get("name") or not isinstance(fn.get("parameters"), dict):
-            fails.append(f"tool_schema_invalid:{str(fn.get('name'))[:30]}")
+                or not isinstance(fn, dict) or not fn.get("name") \
+                or not isinstance(parameters, dict) \
+                or parameters.get("type") != "object" \
+                or not isinstance(parameters.get("properties"), dict) \
+                or not isinstance(parameters.get("required", []), list):
+            fails.append(f"tool_schema_invalid:{str((fn or {}).get('name'))[:30]}")
             break
+        schema_names.append(str(fn["name"]))
+        required_fields = set(parameters.get("required") or [])
+        property_fields = set(parameters.get("properties") or {})
+        if not required_fields.issubset(property_fields):
+            fails.append(f"tool_schema_required_unknown:{str(fn['name'])[:30]}")
+            break
+
+    modality = str(record.get("modality") or "").strip().lower()
+    if modality in {"pipeline", "chat"} and (
+        record.get("render_meta") is not None
+        or family in {"harness_tool_trajectory", "chat_collaboration", "length_control"}
+        or bool(names)
+    ):
+        try:
+            from sparkbench.runtime import RUNTIME_RENDERER_VERSION, source_tool_names
+
+            expected_names = list(source_tool_names(modality == "pipeline"))
+            if (record.get("render_meta") or {}).get("renderer_version") != RUNTIME_RENDERER_VERSION:
+                fails.append("render_meta_version_missing_or_stale")
+            if schema_names != expected_names:
+                fails.append("tool_schema_names_mismatch")
+        except Exception as exc:  # noqa: BLE001 - 审计必须显式暴露渲染器不可用
+            fails.append(f"runtime_source_unavailable:{type(exc).__name__}")
 
     # ── 评审证据 ──
     q = record.get("quality") or {}

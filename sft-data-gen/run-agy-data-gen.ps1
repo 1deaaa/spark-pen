@@ -73,6 +73,7 @@ function Invoke-SparkPenAgyTurn {
         "--model", $Model,
         "--effort", "high",
         "--mode", "accept-edits",
+        "--add-dir", $SparkPenSftRoot,
         "--output-format", "stream-json",
         "--print-timeout", "${TimeoutMinutes}m"
     )

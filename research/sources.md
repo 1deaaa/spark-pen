@@ -1,6 +1,6 @@
 # SparkPen 后训练来源台账
 
-> 最后核验：2026-08-24
+> 最后核验：2026-08-31
 > 证据等级：A = 论文/官方模型卡/官方文档；B = 官方仓库 issue 或可复现实验报告；C = 社区经验，仅用于形成假设。
 
 本文件只记录可追溯证据。推理量化结果不得冒充训练稳定性证据，框架宣称的显存与 loss 结果不得冒充 SparkPen 任务质量结果。
@@ -88,6 +88,7 @@
 | A | [ReAct](https://arxiv.org/abs/2210.03629) | 推理与动作交错轨迹的理论背景 | SparkPen 只保留可审计的外显行动结论 |
 | A | [Toolformer](https://arxiv.org/abs/2302.04761) | 工具选择与调用行为的训练背景 | 不提供 SparkArc 的具体工具协议 |
 | A | [LongWriter / LongBench-Write](https://arxiv.org/abs/2408.07055) | 6,000 条长输出 SFT 解锁 9B 长生成；中文以字符计；公开 120 题基准 | 长度分数对 SparkPen 单章控制过宽，质量仍依赖 LLM 评委 |
+| A | [LongWriter Table 4 反向指令消融](https://arxiv.org/pdf/2408.07055) | 从预训练语料筛选 2K—32K 中英文长文本并反向生成 6K 指令；反向指令组总分 60.4，低于 LongWriter-9B 的 80.5 和 plan-augmented 的 81.4，在 4K—20K 档长度分为 0 | 直接反对“高质量长答案 + 反向指令自然学会复杂要求”；不证明真人文本本身无用 |
 | A | [HelloBench](https://arxiv.org/abs/2409.16191) | 长文本常见约 2,000 词上限，专门长输出模型仍可能严重重复和质量下降 | 通用长文本结论不能直接等同于中文叙事或 SparkArc 工具协议 |
 | A | [Suri](https://aclanthology.org/2024.findings-emnlp.94/) | 提供 20K 长文多约束数据与 I-ORPO | 强 LLM 对长文约束判断与人类一致率仍有限，不能把单一 LLM 评委当作约束真相源 |
 | A | [LongWriter-Zero](https://arxiv.org/abs/2506.18841) | 使用长度、写作质量和结构复合奖励做超长 RL，并公开讨论重复注水与奖励关键词偏好 | 32B 超长设置不能直接外推到 9B Scriptwriter |
@@ -102,6 +103,11 @@
 | A | [OPERA](https://arxiv.org/abs/2606.25757) | 用反思关键状态的 perplexity 动态构造内在 reward，并用合成反思轨迹冷启动；Qwen3-8B 多项开放任务改善 | perplexity 下降不等于文学改善；依赖特定反思轨迹，且为 2026 预印本，不进入首轮 reward |
 | A | [From Coarse to Fine / WRL](https://arxiv.org/abs/2604.27453)、[官方仓库](https://github.com/Rainier-rq1/From_Coarse_to_Fine) | 7B 写作 RM 的 Correlation/IL/PL 为 `94.6/97.3/78.0`，论文人类为 `95.7/97.9/79.4`；Qwen3-8B WRL 边际增益约 1.3 | 7B RM 超过本地 1 GiB 预算；评测域不等于中文单 story unit，数值不能直接用作采用证明 |
 | A | [R2-Write](https://arxiv.org/abs/2604.03004) | 3K SFT 后用答案奖励与反思/修订过程奖励做 PPO；Qwen3-8B 的 pointwise PPO 与 pairwise PPO 约 73.42/78.42 | 奖励依赖 DeepSeek-V3.1，过程轨迹平均数千 token；适合未来 Critic 修订链，不适合首轮低成本 RL |
+| A | [POLARIS](https://arxiv.org/abs/2606.04095) | Qwen3.5-9B、1,388 个真人故事、100 本短篇选集、431 位作者；Gemini 3 Flash 反向提示/思考轨迹；同数据 SFT 严重退化，GRPO/POLARIS 明显提升；盲评相对基座为 57.5% 胜、20% 平、22.5% 负 | 4×A100 80GB、英文全故事、强 LLM judge、商业购买版权文本；HRI 是带偏的 demonstration-augmented GRPO，不能直接搬到 32GB vGPU |
+| A | [StoryAlign / StoryRMB](https://arxiv.org/abs/2605.04831) | 1,133 条人工核验故事偏好；现有 RM 最佳约 66.3%；直接用真人故事作 chosen、AI 故事作 rejected 时，训练 RM 平均准确率低于 30%，后改用真人续写指导的同分布 LLM 对 | 直接说明来源差异会成为奖励捷径；英文 WritingPrompts 不等于中文 SparkArc，但禁止“真人来源=最高 reward” |
+| A | [Can Good Writing Be Generative?](https://arxiv.org/abs/2601.18353) | CHI 2026；30 位作者分别微调 GPT-4o，每位约 0.9M—10.9M token；200—450 词模仿任务中，专家偏好从 in-context 下 82.7% 选真人，反转为微调后 62% 选 AI | 作者专属、闭源模型、短片段、在世作者版权作品；证明可学习文学信号，不证明几本小说能增强 9B 通用文学能力 |
+| A | [R²：小说转剧本](https://arxiv.org/abs/2503.15655) | ICLR 2025；Reader–Rewriter、因果情节图和 hallucination-aware refinement 优于直接转换 | 转换输出仍是模型文本；任务格式不是 SparkArc ARC，需按真实解析器另验 |
+| A | [Beyond Direct Generation](https://arxiv.org/abs/2510.23163) | 50K 结构化微调样本；将小说式叙事生成与剧本适配分解；其核心模型另有约 30B token 小说/专业剧本 CPT | 数据、72B 级模型和算力远超 SparkPen；只借鉴分解式转换，不照搬 CPT |
 | A/B | [UniCreative](https://arxiv.org/abs/2604.05517)、[官方仓库](https://github.com/weixiaolong94-hub/UniCreative) | 动态 criteria 的 AC-GenRM；论文报告 0.6B/8B 在 LitBench 为 0.728/0.807，Qwen3-8B 经 ACPO 后 WritingBench 提升约 5.31 | 截至核验日官方模型列表只见 8B AC-GenRM；英文 LitBench 与中文短祝福集不能证明中文剧本/小说能力 |
 | A/B | [中国作家网：短篇小说的体裁与评价之惑](https://www.chinawriter.com.cn/n1/2024/0327/c404033-40204435.html) | 引述鲁迅文学奖、茅盾文学奖相关条例中的短篇、中篇、长篇字数范围，同时说明文体划分并无统一定论 | 仅作为中文纸媒体裁锚点，不直接充当 SparkArc 产品契约 |
 
@@ -112,6 +118,9 @@
 | [WritingBench v4](https://arxiv.org/html/2503.05244v4) | 1,000 个中英写作查询、6 大域、100 子域；critic 与人类一致率 84%；24K SFT 按子域筛到 12K 后，Qwen2.5-7B 由 5.64→7.44，Llama3.1-8B 由 4.42→7.39 | 借鉴“任务依赖 rubric + 先筛后训”；必须另做中文剧本校准，防止训练/筛选/评测同源 |
 | [Suri](https://aclanthology.org/2024.findings-emnlp.94/) | 20K 真人长文本 + 反向生成约束指令 + 损坏指令；Mistral-7B 输出约 1K→5K token | 借鉴真人答案的 instruction backtranslation；不照搬其超长目标和 I-ORPO 假设 |
 | [LongWriter](https://arxiv.org/abs/2408.07055) | 6K 合成长输出 SFT；LongWriter-9B-DPO 在英文 LongBench-Write 总分 84.4；120 题中英 benchmark | 证明 8B/9B 长度能力可后训练；SparkPen 只学单个 story_unit，不训练单次整部作品 |
+| [POLARIS](https://arxiv.org/abs/2606.04095) | 同一 Qwen3.5-9B、1,388 真人故事；SFT 的 Story Quality 18.5→-60.6，普通 GRPO 49.7，HRI-POLARIS 52.1；人评明显优于基座 | 真人答案并非天然适合 token 级 SFT；Gemini 可负责反向条件，真人可在偏好/RL 中作参考锚点 |
+| [Can Good Writing Be Generative?](https://arxiv.org/abs/2601.18353) | 每位作者约 0.9M—10.9M token 的 GPT-4o 作者专属微调；专家在微调条件下 62% 偏好 AI | 证明高质量书籍包含可学习的局部文笔/声音信号；不外推到跨作者长单元通用文学 |
+| [StoryAlign / StoryRMB](https://arxiv.org/abs/2605.04831) | 1,133 条人类核验 benchmark；直接真人-vs-AI 训练 RM <30% 准确率；真人续写指导的同分布偏好对约 10K | 偏好对必须长度、任务、载体和来源分布匹配，禁止把来源检测当质量学习 |
 | [LitBench](https://arxiv.org/abs/2507.00769) | 43,827 训练偏好对、2,480 去偏测试对；训练的 8B RM 达 78% 人类一致，最佳零样本 judge 73%；新故事在线人评 57% 选择 RM preferred、41% 选择 rejected | 支持写作 RM 必须做人类成对校准和长度去偏；不直接使用其英文 Reddit reward |
 
 ## 6.2 小型语义模型、文学评判与 AI 文本检测
@@ -143,6 +152,18 @@
 3. 官方 FP8 checkpoint 的推理性能不得推导出训练稳定性；训练版必须通过完整生命周期。
 4. 任何社区模型卡、Reddit 帖和 issue 都不能单独支撑主结论，但可以定义故障注入与回归项目。
 5. 精确显存是配置函数而非模型常数。报告必须包含 GPU、序列长度、有效 batch、LoRA rank/target、checkpointing、attention backend、模型实际 dtype 和峰值测量方式。
+
+## 7.1 真人数据、合成数据、版权与记忆
+
+| 等级 | 来源 | 本项目采用的事实 | 边界 |
+|---|---|---|---|
+| A | [Synthetic Eggs in Many Baskets](https://aclanthology.org/2026.findings-acl.360/) | 多来源合成数据能缓解输出分布收窄、保持人类文本建模与词汇多样性；来源数量和教师尺寸会影响结果 | Findings of ACL 2026，任务并非文学；支持多来源设计，不给出 SparkPen 最优配比 |
+| A | [Machine-generated text detection prevents language model collapse](https://arxiv.org/abs/2502.15654) | 在人类/合成混合来源未知时，用检测置信度选择性重采样可缓解递归训练坍缩；GPT-2/SmolLM2 124M—1.7B 上验证 | 检测器用于来源重采样，不是文学质量、AI 味或 RL reward |
+| A（预印本） | [Alignment Whack-a-Mole](https://arxiv.org/abs/2603.20957) | 在公版 Virginia Woolf 文本上微调，也可能激活对其他版权书籍的逐字抽取；纯合成文本未出现同等级长逐字片段 | 2026 待同行评审，不能下确定因果；足以要求 canary、最长公共片段与提示续写抽取审计 |
+| A | [中华人民共和国著作权法](https://www.ncac.gov.cn/xxfb/flfg/flfg_532/202103/t20210309_50530.html) | 第二十二条：署名、修改和保护作品完整权不受期限限制；第二十三条：自然人作品相关财产权通常为作者终生加死后五十年 | 具体译本、整理本、合作作品和法域仍需逐项判断；本文不是法律意见 |
+| A | [生成式人工智能服务管理暂行办法](https://www.cac.gov.cn/2023-07/13/c_1690898327029107.htm) | 第七条要求训练数据合法来源、不侵害知识产权，并提高真实性、准确性、客观性和多样性 | 适用范围与实际部署方式有关；商业发布前仍需专业合规复核 |
+| A | [Project Gutenberg Terms](https://www.gutenberg.org/policy/terms_of_use.html)、[License](https://www.gutenberg.org/policy/license.html) | 只保证美国法语境；美国境外用户必须核验当地版权；去除其商标/许可证包装后才是纯作品文本层 | “Gutenberg 可下载”不等于在中国可任意训练、改编和发布 |
+| C | [lechmazur/writing](https://github.com/lechmazur/writing) | 2026-08 榜单中 Gemini 3.7 Flash High 约第 28 名、估计胜率 44%，说明它不是明显的顶级英文文学教师 | 社区仓库、英文短篇、LLM 评委；只作教师风险信号，不作为中文质量结论 |
 
 ## 8. AutoDL 与 RTX 4080 Super
 
