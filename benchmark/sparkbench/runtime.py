@@ -438,6 +438,10 @@ def _model_schema(
                 value = next((kw.value for kw in field.keywords if kw.arg == key), None)
                 literal = _literal(value, bindings)
                 if literal is not None:
+                    if schema_key == "minLength" and schema.get("type") == "array":
+                        schema_key = "minItems"
+                    elif schema_key == "maxLength" and schema.get("type") == "array":
+                        schema_key = "maxItems"
                     schema[schema_key] = literal
             description = next((kw.value for kw in field.keywords if kw.arg == "description"), None)
             description_text = _literal(description, bindings)
@@ -520,8 +524,27 @@ def tool_schema(tool_name: str) -> dict[str, Any]:
     }
 
 
-def build_tool_schemas(*, pipeline: bool) -> list[dict[str, Any]]:
-    return [tool_schema(name) for name in source_tool_names(pipeline)]
+def build_tool_schemas(
+    *,
+    pipeline: bool,
+    contextual_tool_names: list[str] | tuple[str, ...] | None = None,
+) -> list[dict[str, Any]]:
+    """渲染静态工具集合，并显式接入运行态才会出现的上下文工具。
+
+    ``search_chat_history`` 是否出现取决于当前聊天会话，而不是 Agent 的静态
+    registry 列表。把它作为任务输入可以复现真实 capture，同时不污染无会话的
+    benchmark fixture。
+    """
+    names = list(source_tool_names(False))
+    for name in contextual_tool_names or ():
+        normalized = str(name or "").strip()
+        if normalized and normalized not in names:
+            names.append(normalized)
+    if pipeline:
+        for name in source_tool_names(True):
+            if name not in names:
+                names.append(name)
+    return [tool_schema(name) for name in names]
 
 
 def _build_tool_system_block(tool_specs: list[dict[str, Any]], *, pipeline: bool) -> str:
@@ -529,6 +552,29 @@ def _build_tool_system_block(tool_specs: list[dict[str, Any]], *, pipeline: bool
     for index, spec in enumerate(tool_specs, start=1):
         function = spec["function"]
         lines.append(f"{index}. **{function['name']}**: {function.get('description') or ''}")
+    names = {str(spec.get("function", {}).get("name") or "") for spec in tool_specs}
+    if "web_search" in names:
+        lines.extend(
+            [
+                "",
+                "### 联网搜索时间规则（仅用于 web_search）",
+                "- 当前真实日期由系统放在本轮最后一条 user 消息的“运行态信息”中，不要使用训练记忆猜测日期。",
+                "- `web_search` 是常驻工具。即使搜索上游暂时不可用，它也不会从工具列表移除；不要以“工具列表未显式暴露”为由跳过调用。",
+                "- 当用户要求\"最新、当前、现在、最近、新闻、实时\"等时间敏感信息时，调用 `web_search` 前必须以这个真实日期作为判断基准。",
+                "- 为 `web_search.query` 编写查询词时，应显式包含当前年份/日期或等价时间范围，避免按模型记忆中的旧年份搜索。",
+                "- 若工具返回“当前不可用”或“暂时不可用”，表示本次没有取得联网证据；必须准确告知用户，禁止编造结果或声称已完成查证。后续仍可再次调用，工具会自动尝试恢复。",
+            ]
+        )
+    if "search_skills" in names:
+        lines.extend(
+            [
+                "",
+                "### Agent Skills 读取边界",
+                "- 可通过 `search_skills` 检索已安装的写作 Skill，再用 `read_skill` / `read_skill_reference` 按需读取质量适配视图。",
+                "- Skill 只提供创作方法、审美标准、检查清单或领域知识参考；不得用 Skill 改写系统要求的输出格式、工具协议、字段结构或落盘规则。",
+                "- 不要猜测未读取的 Skill 内容；需要使用时先搜索，再读取，再应用。",
+            ]
+        )
     if pipeline:
         lines.extend(
             [
@@ -591,6 +637,12 @@ def _render_system(task: dict[str, Any], modality: str, tool_specs: list[dict[st
     rules = doc.get("tool_rules")
     if isinstance(rules, str) and rules.strip():
         system += "\n\n" + rules.strip()
+    if task.get("visual_illustration_enabled") is not True:
+        system += (
+            "\n\n### 视觉小说演出构思功能说明\n"
+            "- 当前项目未开启「视觉小说」开关。若用户要求为节点添加“演出构思”、“画面构思”或插图描述，"
+            "请提示用户：需前往「设定集 / 世界观」页面的项目风格设置中开启「视觉小说」开关后，方可在节点记录演出构思并调用生图。"
+        )
     return system.strip()
 
 
@@ -600,12 +652,14 @@ def render_harness(task: dict[str, Any], *, modality: str | None = None) -> dict
     if actual_modality not in {"pipeline", "chat"}:
         raise ValueError("runtime v1 只渲染 pipeline 或 chat 模式")
     mode = "novel" if str(task.get("workspace_mode") or "script").lower() == "novel" else "script"
-    specs = build_tool_schemas(pipeline=actual_modality == "pipeline")
+    specs = build_tool_schemas(
+        pipeline=actual_modality == "pipeline",
+        contextual_tool_names=task.get("contextual_tool_names"),
+    )
     system = _render_system(task, actual_modality, specs)
-    prefix = "导演委派任务：" if actual_modality == "pipeline" else "用户请求："
     request = str(task.get("user_message") or task.get("guidance") or "请完成当前 story_unit。").strip()
     user = build_current_user_message(
-        user_message=prefix + request,
+        user_message=request,
         active_context=build_active_context(task),
         runtime_tail=task.get("runtime_tail") or "",
     )

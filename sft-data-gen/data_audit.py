@@ -27,6 +27,7 @@ from sparkbench.contract import import_sparkarc_story_modules  # noqa: E402
 from sparkbench.validators import (  # noqa: E402
     count_narrative_units,
     find_parenthetical_actions,
+    find_markup_violations,
     strip_think,
 )
 
@@ -222,6 +223,20 @@ def _extract_body(record: dict) -> tuple[str, str]:
     return "final_assistant", assistants[-1]["content"] if assistants else ""
 
 
+def _assistant_content_duplicates_tool_body(record: dict, body: str) -> bool:
+    """工具已承载正文时，assistant content 不得再复制完整正文。"""
+    compact_body = re.sub(r"\s+", "", str(body or ""))
+    if len(compact_body) < 80:
+        return False
+    for message in record.get("messages", []):
+        if message.get("role") != "assistant":
+            continue
+        content = re.sub(r"\s+", "", str(message.get("content") or ""))
+        if compact_body in content:
+            return True
+    return False
+
+
 def audit_record(
     record: dict,
     window: float,
@@ -244,6 +259,8 @@ def audit_record(
     body_think, submission, _ = strip_think(raw)
     if body_think and source != "final_assistant":
         fails.append("think_inside_tool_body")
+    if source in {"overwrite_content", "patch.replace_text"} and _assistant_content_duplicates_tool_body(record, raw):
+        fails.append("assistant_content_duplicates_tool_body")
 
     # ── 创作类正文门禁（chat/conflict 无正文要求则跳过）──
     body_required = family not in ("chat_collaboration", "conflict_or_blocked")
@@ -255,6 +272,9 @@ def audit_record(
         conc = submission.count("<conception>")
         if conc != 1:
             fails.append(f"conception_count_{conc}")
+        for violation in find_markup_violations(submission, mode):
+            if violation not in fails:
+                fails.append(violation)
         if measured <= 0:
             fails.append("body_empty")
         think_flat = len(re.sub(r"\s+", "", all_think))

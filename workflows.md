@@ -2,13 +2,15 @@
 
 ## 0. 执行者协议
 
+本轮阶段顺序与旗舰研究 Agent 介入门以 [execution-plan.md](execution-plan.md) §9 为入口；本文提供各阶段详细技术规则。研究审查通过不等于用户批准付费资源，低成本执行者不得自行跨越必审门。
+
 你是 SparkPen 后训练项目的稳定执行者。你的优势是严格、低成本、能长时间重复实验；你不负责临场发明研究路线。必须按本文件推进，每一步保留证据，不得跳过门槛，不得同时改变多个不能归因的变量。
 
 ### 0.1 五条铁律
 
 1. **没有冻结基线，不开始训练。**
 2. **没有数据 manifest 和泄漏报告，不加载训练集。**
-3. **9B 训练精度主线为 BitsAndBytes INT8 LoRA（2026-08-22 负责人决策，本地 16GB 硬件约束；备选 Unsloth FP8 LoRA）；BF16 锚点以“本地 4B BF16 方法验证 + 云端 32GB 待授权补 9B P0/P1 资格试验”补救；9B 的 Q4 QLoRA 只允许作为明确标记的显存极限消融。27B 在单 vGPU 32GB 上另按 §13 使用 Q4 QLoRA 主线。**
+3. **9B 本地资格主线为 BitsAndBytes INT8 LoRA（本地 16GB 硬件约束；备选 Unsloth FP8 LoRA）；BF16 只作能放下时的质量锚点，不把 INT8 结果冒充 BF16 等价。9B 的 Q4 QLoRA 只允许作为明确标记的显存极限消融。27B 在单 vGPU 32GB 上另按 §13 使用 Q4 QLoRA 主线。**
 4. **一次迭代只验证一个主要假设。**补数据、改 LoRA、改训练长度、换偏好算法不能同时做。
 5. **评测分下降或奖励异常时立即停止，不用更多 step 赌反弹。**
 
@@ -69,7 +71,7 @@ Qwen3.5 要求 Transformers v5。安装后做 import 和版本检查，再加载
 
 ### 2.2 精度硬检查
 
-加载配置必须满足：
+BF16 锚点运行时加载配置必须满足：
 
 ```text
 load_in_4bit = false
@@ -78,7 +80,7 @@ full_finetuning = false
 bf16 = true（硬件支持时）
 ```
 
-若日志出现 4-bit base weights、bnb 4-bit model load 或 QLoRA，立即终止并标记 `invalid_training_precision`。
+若 BF16 锚点日志出现 4-bit base weights、bnb 4-bit model load 或 QLoRA，立即终止并标记 `invalid_training_precision`。INT8 主线必须明确记录 `load_in_8bit=True`；它不是 BF16，也不是 GGUF Q8_0。
 
 `adamw_8bit` 允许使用，它只压缩优化器状态，不等于 4-bit 模型训练。
 
@@ -96,12 +98,12 @@ bf16 = true（硬件支持时）
 
 ### 2.4 显存探测
 
-固定 rank 16、batch 1、gradient checkpointing。本地 15GB 的 9B INT8 与云端单 vGPU 32GB 的 27B INT8/FP8 资格试验均从 2K 开始，再依次试 4K、8K；只有仍有明确余量才试 16K/32K。每档跑 3 个 step 并记录前向、反向和峰值显存。若 OOM，按顺序：
+固定 rank 16、batch 1、gradient checkpointing。本地 15GB 的 9B INT8 资格试验从 2K 开始，再依次试 4K、8K；只有仍有明确余量才试 16K/32K。每档跑 3 个 step 并记录前向、反向和峰值显存。2K 只作训练生命周期烟雾测试，不代表可训练完整生产样本；正式训练长度必须覆盖完整输入和输出。若 OOM，按顺序：
 
-1. 先保持 BF16 base；
+1. 保持当前已登记的基座精度；
 2. batch 保持 1；
 3. 减少该阶段 max sequence；
-4. 使用梯度累积；
+4. 梯度累积仅用于恢复有效 batch，不声称它能降低 batch=1 单样本的峰值显存；
 5. 使用多卡/FSDP/更大显存机器；
 6. 若当前精度的目标长度仍放不下，进入 2.5 节的精度配对资格试验；
 7. 仍不够则上报硬件阻塞，Q4 不得被静默替换成主线。
@@ -129,7 +131,7 @@ FP8 还要额外记录 GPU 型号与计算能力，并检查 checkpoint 中 scal
 
 本地 Windows 环境的实际版本、缓存目录和底层算子验收见 `windows.md`。本地实验必须区分 GGUF `Q8_0` 推理、BitsAndBytes `load_in_8bit=True` 训练和 `adamw_8bit` 优化器；任何日志只写“Q8”均视为实验标识不合格。
 
-**云端单 vGPU 32GB（已核验）：**该容器只暴露 1 张 RTX 4080 SUPER、32,760MiB、计算能力 8.9 的 CUDA 设备。27B 按 `INT8 2K -> FP8 2K -> Q4 2K` 的顺序分别执行 8 条、3 step 资格试验；峰值显存超过 30GiB、发生 CPU offload、生命周期失败或吞吐低于预设经济门槛，立即判该精度不适合正式训练。只有 INT8/FP8 留出至少 2GiB 余量并通过 2.5 节，才允许扩大到 50 step；否则 27B 正式实验使用 Q4 QLoRA，并把 9B INT8/BF16 作为量化质量参照。
+**云端单 vGPU 32GB（历史核验）：**当前关机，不作为本轮依赖。9B 价值验证后才按 §13 申请 27B Q4 QLoRA 资格测试；INT8/FP8 长正文训练不是默认待办，不为比较精度而自动开启付费机器。
 
 CPU/RAM offload 仅允许定位兼容性问题，不允许作为论文主实验或正式数据生产配置。
 
@@ -216,7 +218,7 @@ CPU/RAM offload 仅允许定位兼容性问题，不允许作为论文主实验�
 | S3 | 32 | 32 | 5e-5 |
 | S4 | 32 | 32 | 1e-4 |
 
-共同配置：LoRA 目标为 q/k/v/o/gate/up/down，dropout 0，bias none，默认 BF16，`adamw_8bit`，warmup ratio 0.03，cosine，gradient checkpointing `unsloth`。只有 2.5 节已证明 INT8/FP8 非劣时，才可用对应精度重复同一四格。
+共同配置初值：dropout 0、bias none、`adamw_8bit`、warmup ratio 0.03、cosine、gradient checkpointing；以通过生命周期验收的 INT8 配置执行，BF16 锚点缺失必须披露，不构成 INT8 自身前后对比的禁令。LoRA 目标不能盲套 q/k/v/o/gate/up/down：先导出当前 Qwen3.5 混合架构实际模块清单，核对线性注意力与完整注意力层的覆盖，明确冻结视觉参数并记录所有可训练参数。训练器 API 与模块匹配必须用当前环境的官方文档核验。
 
 ### 4.2 screening 选择规则
 
@@ -244,7 +246,7 @@ CPU/RAM offload 仅允许定位兼容性问题，不允许作为论文主实验�
 
 文学偏好分固定为 `(胜 + 0.5 × 平) / 总题数`。`HV200/HG200` 进入 600/1,200 配方必须同时满足：长度匹配文学偏好分至少 55%，且项目级 bootstrap 95% CI 下界超过 50%；协议成功率下降不超过 1 个百分点；通用护栏下降不超过 3 个百分点；长度、重复和多样性不恶化；来源记忆测试无越界复现。若偏好分达到 55% 但人类核心集 CI 仍跨 50%，只扩大独立评测，不增加真人训练字数。
 
-通用保持数据不再作为首轮第四臂。只有胜出配方出现超过 3 个百分点的通用护栏下降时，才另立最多 5% general replay 消融；每次比较只改变一个主要变量。小说转 ARC 标记为 `human_grounded_transformed`，另做 8–12 条流程试批，不得混入 `HG200`。
+通用保持评测在每个里程碑都必须报告，但通用 replay 不强制占用首轮三臂配额。只有胜出配方出现超过 3 个百分点的通用护栏下降，或预先提出遗忘假设时，才另立 0% 对一个预注册比例的 general replay 消融；保持总 assistant token、优化器步数和数据切分一致，每次比较只改变一个主要变量。小说转 ARC 标记为 `human_grounded_transformed`，另做 8–12 条流程试批，不得混入 `HG200`。
 
 ## 5. 阶段 3：SFT v1 主训练
 
@@ -256,7 +258,7 @@ CPU/RAM offload 仅允许定位兼容性问题，不允许作为论文主实验�
 
 ### 5.2 单个训练规模内的长度课程
 
-按 sequence length 分三段，但保持同一 adapter 连续训练：
+下述为未来获批算力足够时的课程候选，不是当前机器的强制执行配额；来源三臂先使用相同、能完整容纳样本的长度与采样规则。另立课程消融后才可按三段连续训练：
 
 1. 8K 主体：约 70% 数据；
 2. 16K 难例：约 25% 数据，学习率降为上一段的 0.5-0.7；
@@ -348,15 +350,15 @@ CPU/RAM offload 仅允许定位兼容性问题，不允许作为论文主实验�
 
 评审流程：硬验证 -> 长度匹配 -> 两个异源强评委 A/B 交换 -> 分歧过滤 -> 先形成 200–400 个训练对和 60–120 个校准/评测题。
 
-配额：文学 280、连续性 80、长度 60、工具/格式恢复 60。chosen/rejected 长度比优先位于 `[0.85, 1.18]`；超出必须说明长度本身是偏好依据。
+旧版 480 对分桶不再是强制配额；依据已冻结的剩余错误桶在 200–400 个训练对内分配，校准/评测题独立隔离。chosen/rejected 长度比优先位于 `[0.85, 1.18]`；超出必须说明长度本身是偏好依据。
 
 ### 8.3 DPO 主实验
 
 - 从最佳 SFT checkpoint 初始化；
-- LoRA 继续训练，BF16 base；
+- LoRA 继续训练，使用已验证的精度；DPO 双响应/参考计算的显存须单独验收，不能从 SFT 能跑推断 DPO 能跑；
 - `beta ∈ {0.05, 0.1, 0.2}` 小网格，先 20% 数据 screening；
 - 1 epoch 起步；
-- reference 使用 PEFT/Unsloth 支持的隐式参考方式，记录实现；
+- reference 必须表示冻结的初始 SFT 策略。直接禁用 SFT adapter 通常会回到预训练基座，不等价于该 reference；选择当前框架明确支持的冻结参考 adapter、预计算参考 log-prob 或独立模型方案，逐样本验证参考分数不随训练改变；
 - 每 20% epoch 跑 `dev_fast`；
 - 监控 chosen/rejected reward margin、平均长度、KL 代理和通用护栏。
 
@@ -436,8 +438,8 @@ CPU/RAM offload 仅允许定位兼容性问题，不允许作为论文主实验�
 
 ### 11.1 四个单元
 
-- M0H0：通用 Qwen3.5-9B + 最小安全 harness；
-- M0H1：通用 Qwen3.5-9B + 完整 SparkArc harness；
+- M0H0：未训练 Qwopus3.5-9B-v3 + 最小安全 harness；
+- M0H1：未训练 Qwopus3.5-9B-v3 + 完整 SparkArc harness；
 - M1H0：SparkPen-9B + 同一最小 harness；
 - M1H1：SparkPen-9B + 完整 SparkArc harness。
 
@@ -520,4 +522,4 @@ SparkPen-9B 候选发布前必须包含：
 - 回滚模型与最低运行资源；
 - 论文复现实验索引。
 
-只有 Q4 在完整 SparkArc harness 中通过最终门槛，才能命名为 `SparkPen-9B-v1`。BF16 表现好但 Q4 未通过的模型只能标记为研究 checkpoint。
+Q8_0 是当前主部署验收格式；通过整体发布门槛后可发布标明 Q8_0 的版本。Q4_K_M 是独立部署消融，未通过时仅不发布 Q4 版本，不能因此否定已通过的 Q8_0 结果。未经实际测试的 BF16、Q4 或 27B 能力不得出现在模型卡结论中。

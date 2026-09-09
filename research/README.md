@@ -8,7 +8,7 @@
 > 基座变更（2026-08-22，研究负责人决策）：由官方 Qwen3.5-9B 切换为 Qwopus3.5-9B-v3；官方对照基线取消；训练精度主线由 BF16 LoRA 调整为本地 BitsAndBytes INT8 LoRA（备选 Unsloth FP8）；thinking 由默认关闭改为默认开启。原 27B 迁移计划待 9B 验证后重议。本文正文其余部分为 2026-08-21 调研记录，与上述决策冲突处以上述决策为准。
 > 训练框架：最新版 Unsloth；部署目标：GGUF Q4 级别量化
 
-> 数据合成的逐步执行、输入/输出来源和真实工具轨迹样例见 [sft-data-gen/production-guide.md](../sft-data-gen/production-guide.md)。
+> 数据合成的逐步执行、输入/输出来源和真实工具轨迹样例见 [sft-data-gen/production-guide.md](../sft-data-gen/production-guide.md)。旗舰复核与方案修订见 [flagship-reassessment-20260908.md](flagship-reassessment-20260908.md)。论文选题、相似性审查和投稿路线见 [paper-roadmap-and-novelty-audit.md](paper-roadmap-and-novelty-audit.md)，论文工作暂停时以该文为准。
 
 ## 0. 执行摘要
 
@@ -21,7 +21,7 @@
 5. **论文的核心实验应是 2×2 因子设计。**比较通用 Qwen 与 SparkPen，在最小 harness 与完整 SparkArc harness 中的表现，并计算交互效应。这样才能实证“harness + model 的 1+1>2”，而不是只报告微调模型比基座高几分。
 6. **9B 首轮采用最小可验证规模，而不是直接生产万条数据。**最多生成 1,500 个候选，严格验收 1,200 条 SFT 样本，并冻结 `200 → 600 → 1200` 三个项目级嵌套子集观察学习曲线。评测任务缩减为 `dev_public=96`、`test_blind=192`；偏好数据只在 SFT 已证明有价值且错误适合偏好学习时构造首批 480 对。
 7. **SparkPen v1 默认开启 thinking（2026-08-22 决策修订，取代早前"默认关闭"结论）。**think 链是模型的真实推理工作区；各模型思考链风格迥异甚至不可读（加密 CoT），因此 `<conception>` 作为模型无关的简短设计契约单独保留：只写最终设计结论（场景功能、视角边界、连续性约束、表现策略），面向用户展示并帮助模型收束思路，不复述推理过程，也不与 think 职责重叠。正文指标在剥离 think 后统计；think 的长度与 token 效率单列为诊断项；训练数据中的 think 链必须是高质量中文叙事规划。
-8. **协议能力与通用文学能力可以联合训练，但“真人原文”与“真人结构”必须分开消融。**首轮不做“几本小说原文的继续预训练”，也不让 Gemini 垄断文学正文真值。在 200 条阶段做等 assistant target token 的 `S200/HV200/HG200` 三臂实验：纯 harness-native 合成、40 条真人原文替换、20 条真人原文加 20 条真人结构蒸馏。40 条按当前单元规格约需 12—18 万中文可见字符。完整决策见 [真人锚点、纯合成与结构蒸馏路线](human-grounded-vs-synthetic-literary-data.md)，多目标和语义奖励细节见 [文学多目标与语义奖励审计](literary-multitask-and-semantic-reward.md)。
+8. **协议能力与通用文学能力可以联合训练，但必须按目标和来源做可归因消融。**首轮不做几本小说原文的继续预训练。在 200 条阶段做等 assistant target token 的 `S200/HV200/HG200` 三臂实验；通用保持评测必须报告，`general_replay` 数据另行消融，不强制占首轮配额。真人原文约 12—18 万中文可见字符仅为方向性规模，不是效果保证。60/25/15 是后续待验证配方，不能直接覆盖三臂。完整决策及证据限制见 [真人锚点路线](human-grounded-vs-synthetic-literary-data.md)、[语义奖励审计](literary-multitask-and-semantic-reward.md) 和 [旗舰复核](flagship-reassessment-20260908.md)。
 9. **小模型先按任务分工做 probe，不直接做文学 reward。**Qwen3-Embedding-0.6B 可承担近重复、证据检索、主题漂移和污染检查；显式矛盾另需 NLI 类模型并做本地校准。`Skywork-Reward-V2-Qwen3-0.6B` 可作通用偏好 baseline，但没有中文长篇文学效度，未过项目人类校准前不得排序 DPO 数据或进入 RL。“AI/真人”检测器与文学好坏目标错位，禁止进入硬门禁、偏好排序或 RL reward。
 
 ### 0.2 推荐路线

@@ -198,3 +198,32 @@ def test_fake_saved_text_and_wrong_written_chars_are_rejected() -> None:
     verdict = DATA_AUDIT.audit_record(record, window=0.30)
     assert verdict["verdict"] == "REJECT"
     assert any(reason.startswith("save_written_chars_mismatch:") for reason in verdict["reasons"])
+
+
+def test_unknown_markup_is_rejected_even_when_arc_parser_is_tolerant() -> None:
+    record = _valid_pipeline_record()
+    save_call = next(
+        message for message in record["messages"]
+        if message.get("tool_calls")
+        and message["tool_calls"][0]["function"]["name"] == "create_or_rewrite_script"
+    )
+    arguments = json.loads(save_call["tool_calls"][0]["function"]["arguments"])
+    arguments["overwrite_content"] += "\n</div>"
+    save_call["tool_calls"][0]["function"]["arguments"] = json.dumps(arguments, ensure_ascii=False)
+    verdict = DATA_AUDIT.audit_record(record, window=0.30)
+    assert verdict["verdict"] == "REJECT"
+    assert "markup_tag_forbidden:div" in verdict["reasons"]
+
+
+def test_tool_body_must_not_be_repeated_in_assistant_content() -> None:
+    record = _valid_pipeline_record()
+    save_call = next(
+        message for message in record["messages"]
+        if message.get("tool_calls")
+        and message["tool_calls"][0]["function"]["name"] == "create_or_rewrite_script"
+    )
+    body = json.loads(save_call["tool_calls"][0]["function"]["arguments"])["overwrite_content"]
+    save_call["content"] += "\n" + body
+    verdict = DATA_AUDIT.audit_record(record, window=0.30)
+    assert verdict["verdict"] == "REJECT"
+    assert "assistant_content_duplicates_tool_body" in verdict["reasons"]
