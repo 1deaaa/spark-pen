@@ -167,6 +167,17 @@
 
 ## 8. AutoDL 与 RTX 4080 Super
 
+## 8.1 篇幅与网文章节产品参考（2026-09-10）
+
+| 等级 | 来源 | 用途与边界 |
+|---|---|---|
+| C | [起点问答：写网络小说一般一章多少字](https://m.qidian.com/ask/tiqenjdhv) | 给出约 2000–4000 字、2000–3000 常见；作者问答，不是代表性统计 |
+| C | [QQ 作家专区：小说每一章节多少字合适](https://write.qq.com/ask/qtcxafow) | 给出 2000–5000 字建议；平台问答，不能视为强制规则 |
+| C | [知乎：写网文每个章节一般要多少字](https://www.zhihu.com/question/482606465) | 提到“2000流/3000流”；社区经验，可能存在转载和选择偏差 |
+| A | [LongWeave，EMNLP Findings 2025](https://aclanthology.org/2025.findings-emnlp.549/) | 多长度长文评测；需同时看长度与一致性，不能直接换算中文字符目标 |
+| A/预印本 | [UniCreative 2026](https://arxiv.org/html/2604.05517v1) / [代码](https://github.com/weixiaolong94-hub/UniCreative) | 研究长规划与短创作的模式选择；不能外推为删除短样本或复制其 RL |
+| A/预印本 | [LongWriter-Zero](https://arxiv.org/html/2506.18841v3) | 长度、写作、格式、重复联合奖励；Qwen2.5-32B/14B 实验不能直接外推本地 9B |
+
 | 等级 | 来源 | 本项目采用的事实 |
 |---|---|---|
 | A | [NVIDIA RTX 4080 SUPER 规格](https://www.nvidia.com/en-us/geforce/graphics-cards/40-series/rtx-4080-family/) | 零售卡标称 16GB、计算能力 8.9；AutoDL 实例实际通过 vGPU 向容器暴露 32,760MiB，研究报告必须记录容器实测值而非套用零售规格 |

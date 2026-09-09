@@ -10,6 +10,8 @@
 
 > 数据合成的逐步执行、输入/输出来源和真实工具轨迹样例见 [sft-data-gen/production-guide.md](../sft-data-gen/production-guide.md)。旗舰复核与方案修订见 [flagship-reassessment-20260908.md](flagship-reassessment-20260908.md)。论文选题、相似性审查和投稿路线见 [paper-roadmap-and-novelty-audit.md](paper-roadmap-and-novelty-audit.md)，论文工作暂停时以该文为准。
 
+> 后训练术语、实验路线和论文阅读方法的新手教程见 [post-training-beginner-guide.md](post-training-beginner-guide.md)。
+
 ## 0. 执行摘要
 
 ### 0.1 最重要的结论
