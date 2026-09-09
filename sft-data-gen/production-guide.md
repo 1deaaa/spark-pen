@@ -8,6 +8,12 @@
 
 ## 0. 先记住四条边界
 
+### 0.1 文学创作层与执行审计层隔离
+
+AGY 负责文学创作、项目文件内容、正文和必要工具决策；Luna 负责装配、机器闸机、物理计数、字段校验和证据记录。Luna 不得以自身文学审美改写 AGY 的创作意图。
+
+创作提示固定使用 `sparkpen-literary-author-v1`；协议修订使用 `sparkpen-literary-revision-protocol-v1`；经 Astra 或人工授权的文学质量修订才可使用 `sparkpen-literary-revision-quality-review-v1`。文学诊断标签（如 `generic_prose`、`purple_prose`、`ai_flavored_prose`）仅用于后置评审，不能单独触发无人值守重写。Luna 只能反馈可复现证据，不得反馈“少用比喻”“不要太文艺”“改得更克制/高级”等抽象审美指令。纯文学问题默认挂起，原始候选只增不改，修订必须产生新 revision。
+
 1. **一次 completion 只处理一个 `story_unit`。**完整小说或完整剧本是项目级作品；剧本的 `story_unit` 是场景，小说的 `story_unit` 是章节。不要把一整幕、一整卷或整本作品塞进一条样本。
 2. **文学 Agent 只负责创作和修订。**它不填写 `actual`、`validators`、`written_chars`、`judge_votes`、`provenance`，也不能在生成后把委任的 `target_chars` 改成实测值。
 3. **格式与工具协议必须来自真实代码。**项目种子和运行时消息必须按 `agents.md` §2 的真实上下文契约装配。

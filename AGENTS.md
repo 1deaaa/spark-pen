@@ -204,6 +204,7 @@ Luna 的执行记录必须遵守 §0：只提交事实、疑问和不排序的�
 - 首次运行必须先做只读侦察，随后才做小批量种子/候选生产；每次正式运行使用 `stream-json` 监控工具调用、写文件、权限拒绝和 token 用量，日志写根目录 `.tmp/`，不写数据工作区。
 - 不使用 `--dangerously-skip-permissions`。允许为数据工作流预先批准指定 Python 解释器、原稿审计脚本及工作区内必要的文件读写；网络访问、工作区外写入和未列明的高风险命令仍保持询问或拒绝。Python 权限不能改变 Git 绝对禁令，也不能用于启动 Git 子进程。
 - `agy` 产生的正文和文件必须继续通过 `sft-data-gen/agents.md`、`production-guide.md` 与 `data_audit.py`；模型不得填写 `actual`、`validators`、`judge_votes`、保存回执或 provenance。
+- Luna 只做确定性装配与审计，不能以文学审美限制或改写 AGY；文学诊断仅作后置证据，纯文学分歧在无人值守批次中必须挂起，文学修订只能由 AGY、人工或经 Astra 授权的异源评委触发。创作、机器审计、文学评审提示必须分开版本化。
 - Antigravity 的 `--agent` 只是选择一个已发现的主 Agent；`invoke_subagent` 是 Antigravity 内部委派机制，默认不启用。若确有并行收益，必须保证同一工作区只有一个写入者，其余子代理只读或使用隔离工作区。
 
 具体命令模板、模型 slug 核验、会话续接、失败恢复和交接清单见 [sft-data-gen/antigravity-cli.md](sft-data-gen/antigravity-cli.md)。
