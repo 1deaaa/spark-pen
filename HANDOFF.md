@@ -1,11 +1,17 @@
 # SparkPen 全局进度与执行队列
 
-> 更新日期：2026-08-31  
+> 更新日期：2026-09-09（P1 真实运行态审计已通过；本文件记录本轮最终验收结果）  
 > 本文件是**动态状态、阶段门禁与任务顺序的唯一真相源**；长期约束以 `AGENTS.md` 为准，具体执行细节以 `workflows.md` 和 `sft-data-gen/agents.md` 为准。
 
 ## 1. 一句话状态
 
-SparkPen 仍处于**训练前资格阶段**：9B Q8_0 基线、benchmark-v0、benchmark-v1 核心实现、数据四段式管线和研究方案已经完成；当前应完成 v1 真实运行态抽样，并由负责人完成 6 份 B0 文学抽样。**尚无可用于正式训练的数据，尚未开始 SFT、DPO 或 RL。**
+**执行入口：**[后训练执行总计划](execution-plan.md)。§9 已明确 A–I 阶段及 R1–R9 旗舰研究审查门、提前升级条件和交接包。P0→P1 已完成，当前应进入强制的 R1 旗舰研究复核；R1 批准前不扩产、不训练，论文工作保持暂停。
+
+旗舰研究复核已落盘：[多目标、真人锚点与奖励复核](research/flagship-reassessment-20260908.md)，含 2026-09-09 的证据强度与统计边界更正。论文路线与多 Agent/信标/恢复机制的相似性审查见：[论文路线与新颖性审查](research/paper-roadmap-and-novelty-audit.md)。保留 200 阶段来源三臂；60/25/15 仅为后续待验证假设，不是执行配额。通用保持评测必做，replay 另行消融。下一研究工程重点是连续 3–5 个 story_unit、原子事实与知情边界、语义污染检查，以及本地评委校准；不得将这些设计项标成已经实现或测过。
+
+SparkPen 仍处于**训练前资格阶段**：9B Q8_0 基线、benchmark-v0、benchmark-v1、数据四段式管线和研究方案已经完成。P1 真实运行态审计已最终判定 **PASS**；**尚无可用于正式训练的数据，尚未开始 SFT、DPO 或 RL。**
+
+P1 报告：[首次真实运行态报告](benchmark/reports/P1-20260909-real/contract_drift_report.md)；[加入干净 Director capture 后的复测报告](benchmark/reports/P1-20260909-recheck/contract_drift_report.md)；[最终通过报告](benchmark/reports/P1-20260909-final/contract_drift_report.md)。最终证据使用隔离 `sft` 用户与项目 `p1_scriptwriter_recheck_20260909`：Director capture 的 `prepare_script_creation → create_chapter → create_or_rewrite_script` 在一次失败正文后成功重试，Auto-Write capture 的 `create_chapter → create_or_rewrite_script` 成功；两者均有真实保存回执、物理文件和 StoryMemory。审计器现在允许失败回执后的同工具重试，但仍拒绝多个成功保存。工具绑定数据在 R1 前继续冻结。
 
 当前基座为 `Jackrong/Qwopus3.5-9B-v3`。一次正文任务只输出一个 `story_unit`；9B 完成可归因验证后才迁移 27B。
 
@@ -17,7 +23,7 @@ SparkPen 仍处于**训练前资格阶段**：9B Q8_0 基线、benchmark-v0、be
 | 本地环境 | 已完成 | Windows `unsloth` 环境；Qwopus 9B BF16 源、Q8_0 GGUF、llama.cpp CUDA 链路 | 正式训练前做 8 条全生命周期烟雾测试 | 阻塞正式训练 |
 | benchmark-v0 | 已完成 | `length_smoke` 24 题、确定性 validator、fixture、B0 两轮重判 | 无 | 不阻塞 |
 | B0 文学基线 | 机器部分完成 | 6 份盲评抽样已导出 | 负责人填写最终文学判断 | **只阻塞基座训练决策** |
-| benchmark-v1 | 核心实现完成，真实抽样待验收 | 三模态渲染、工具 reference/rules/schema、PreWrite→建章→保存、回执和伪成功门禁、20 个回归测试 | 与真实 SparkArc 动态上下文逐字对照；历史快照比较命令 | **阻塞工具绑定数据** |
+| benchmark-v1 | 核心实现完成，P1 真实验收通过 | 三模态渲染、工具 reference/rules/schema、PreWrite→建章→保存、回执和伪成功门禁；未知 Markup、正文重复、失败重试和真实生命周期审计已补齐 | R1 复核后按批准范围开展 P2 试批 | **R1 前冻结工具绑定数据** |
 | 数据生产管线 | 工程骨架完成 | 委任/oracle→创作隔离→机器装配→零信任审计；`data_audit.py` | 与 benchmark-v1 共用的真实渲染和工具闭环 | 部分阻塞 |
 | 文学试产 | 已完成探索性试验 | 旧批两次发现元数据造假；2026-08-26 的 `fresh_v4/v5` 等验证了长度和硬协议可达 | 文学质量仍有阴谋化、程序化、总结腔；需按新混合路线小批复验 | 不得计入训练集 |
 | 真人数据路线 | 方案已预注册 | `S200/HV200/HG200` 等 token 三臂；许可、泄漏、来源标签和记忆审计规范 | 许可清单及 8–12 条流程试批 | 阻塞真人臂 |
@@ -31,15 +37,17 @@ SparkPen 仍处于**训练前资格阶段**：9B Q8_0 基线、benchmark-v0、be
 
 - 可训练 accepted：**0 条**。`sft-data-gen/workspace/` 内旧 accepted、候选、修订稿和审计报告只作失败回归或提示词研究证据。
 - B0 待人工抽样：**6 份**，位于 `benchmark/reports/B0-20260822-q8_0-gpu/human_review/`：`ns07/sc01/sc04/sc07/sc10/sc12`。
-- benchmark-v1：**核心实现已完成；真实运行态对照待验收**。
+- benchmark-v1：**核心实现完成；P1 真实运行态验收 PASS**。Director 与 Auto-Write capture、真实保存回执、ARC/小说正文、StoryMemory 和生命周期均通过；工具绑定数据在 R1 前冻结。
+- benchmark 回归：**27 项通过**；本轮 Scriptwriter/场景身份定向回归：**33 项通过**；此前正确 `llm` 环境下后端定向回归：`15 + 11 + 15 + 39` 项通过。
 - SFT/DPO/RL run：**0 个**。
-- 8080 推理服务：**2026-08-31 检查时未监听**；需要时再按 `windows.md` 启动，不得继续写成“常驻”。
+- 8080 推理服务：本轮检查仍在监听；它是当前本地模型服务，不把“正在监听”写成跨会话常驻保证，重启后按 `windows.md` 重新确认。
+- 本轮临时取证服务 `6689`、`6690`、`6691` 已停止；`6688` 原服务与 `8080` 本地推理服务未改动。
 
 ## 3. 依赖关系与并行边界
 
 ```text
 文档/协议收口（本轮）
-  ├─> benchmark-v1 真实抽样验收 ─> 工具绑定类试产 ─┐
+  ├─> benchmark-v1 真实抽样验收 ─> R1 旗舰复核 ─> 工具绑定类试产 ─┐
   ├─> 纯专有模式小试批 ──────────────┤
   └─> 许可清单 schema ─> 真人流程试批 ┤
                                       ├─> 小试批通过 ─┐
@@ -108,11 +116,12 @@ B0 六份人工盲评 ─> 基座继续/回滚决策 ─────────
 - 通过：继续 Qwopus 9B。
 - 不通过：暂停正式数据扩产和训练；是否重开官方 Qwen 对照需用户明确决策。
 
-### G1：协议评测资格
+### G1：协议评测资格（已通过，等待 R1 复核）
 
-- benchmark-v1 的 system/user/tools 已由真相源渲染并通过 demo/fixture；还需完成与 SparkArc 运行态动态上下文的逐字节抽样一致。
+- benchmark-v1 的 system/user/tools 已由真相源渲染并通过 demo/fixture；真实 P1 已在隔离 `sft` 项目中通过。
 - PreWrite、`create_chapter`、`create_or_rewrite_script` 的顺序、参数和回执逐字段可判。
 - fake success、缺失落盘、契约漂移均能以 fixture 复现并失败。
+- 放行证据已同时包含真实 Director 与 Auto-Write 的完整 `system/user/tools/assistant tool_calls/tool results/final file/StoryMemory receipt`；仅有展示层事件仍不够。R1 需复核该证据是否足以支撑 P2 试批。
 
 ### G2：数据生产资格
 
@@ -132,12 +141,18 @@ B0 六份人工盲评 ─> 基座继续/回滚决策 ─────────
 ## 6. 已完成的关键事实
 
 - B0 Q8_0 基线 24 题运行成功并完成 v0.2 重判；基座存在 conception 缺失、ARC 格式失败、长度失控和 think 过重等明确病灶。
+- 2026-09-09 首次 P1 真实运行态复测判定 REJECT：剧本保存文件 333/220 字符并含 `</div>`；小说文件含额外 `</conception>`；Auto-Write 进度显示 `write_started=true` 但最终状态为 `writeStarted=false`。该条是历史失败证据，已由后续修复与最终 PASS 报告覆盖。
+- benchmark 新增未知 Markup/标签平衡、工具正文重复进入 assistant content、SSE 生命周期与状态快照一致性门禁；纯 benchmark 回归 24 项通过。
+- 主项目 `server/agents/routes/auto_write.py` 已修复 `writeStarted` 只在每个 story_unit 落盘工具调用后置位并写入状态的遗漏；正确 `llm` 环境下相关后端回归通过。
 - benchmark-v0 已有严格解析、长度、括号动作解释等确定性门禁；文学质量仍由盲评负责。
 - 两轮旧数据试产暴露了 `actual` 虚报和 target 倒填；四段式管线和委任清单因此建立，不能退回一体化“模型自写自报自评”。
 - 2026-08-26 的长篇试产证明 Gemini 能写满并遵守硬协议，但 `fresh_v4/v5/compact` 仍有文学质量问题，因此 Gemini 保留为协议/规划/数据工程执行器，不再垄断文学真值。
 - 真人数据不是“整本小说裸 SFT”。当前预注册为 `S200/HV200/HG200`；小说转 ARC 单列 `human_grounded_transformed`，不混进 `HG200` 的真人结构变量。
 - 轻量 embedding/NLI/RM 只在人工校准后作报警或辅助排序；AI 文本检测器不判文学质量。
 - 主线是 SFT → 必要时 DPO/SimPO → 条件满足才考虑 RL。POLARIS 提升了参考注入式 RL 的研究价值，但其 4×A100 80GB 级资源不适合当前主线。
+- P1 最终通过的确定性证据：Auto-Write `232/220` 字符、ARC 解析 1 场景；小说探针 `312/360` 字符；两种入口均保存至物理文件并回写 StoryMemory；`writeStarted` 与落盘事件一致。
+- Auto-Write 曾出现两类真实失败：非法 `work_name` 扩展名和未匹配 PreWrite；新增提示与错误回执后，下一轮在一次模型请求内完成合法落盘。该失败样本保留为回归证据，不进入 accepted 数据。
+- 审计器将“失败工具回执后的同工具重试”与“多个成功保存”区分开；这是运行时容错语义，不是放宽正文或文件协议。
 
 ## 7. 冻结决策与可挑战项
 
@@ -180,11 +195,11 @@ GGUF：D:\unsloth-workspace\models\gguf\
 新 Agent 应先读 `AGENTS.md`，再读本文件，并以以下状态开始：
 
 ```text
-当前阶段：训练前资格阶段；B0 机器基线完成，6 份文学盲评待负责人；benchmark-v1 核心实现完成，真实运行态抽样待验收。
+当前阶段：训练前资格阶段；B0 机器基线完成，6 份文学盲评待负责人；benchmark-v1 核心实现完成，P1 真实运行态验收为 PASS，等待强制 R1 旗舰研究复核。
 正式数据：0 条；旧批和 8 月 26 日试产只作失败回归/提示词研究。
-当前最高优先级：完成 benchmark-v1 真实运行态抽样；人工侧并行完成 6 份 B0 抽样。
+当前最高优先级：使用 [review_request.md](review_request.md) 切换旗舰研究 Agent 执行 R1 复核，审查 P1 证据、失败重试语义、长度门禁和 P2 试批放行条件；人工侧并行完成 6 份 B0 抽样。交接包已就绪，R1 决策前不得扩产或训练。
 数据路线：先小试批，再以约 260 条独特样本构造等 token 的 S200/HV200/HG200。
 训练路线：8 条生命周期烟雾测试 → 9B 三臂 SFT → 胜出配方 600/可选 1200 → 条件满足才 DPO。
 27B：仅在 9B 通过部署和 2×2 后迁移；32GB 用 Q4 QLoRA 训练、Q8 部署。
-禁止：Git、未授权下载/训练/AutoDL、放行未过闸数据、把整部作品当单次输出。
+禁止：Git、未授权下载/训练/AutoDL、放行未过闸数据、把整部作品当单次输出；R1 批准前禁止工具绑定数据生产、正式训练和 DPO/RL。
 ```

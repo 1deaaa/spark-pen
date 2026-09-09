@@ -23,6 +23,11 @@ _META_TALK_RE = re.compile(
     r"^(好的|以下是|这是|我将|我来|已完成|根据您|如您所要求|当然)[，,。:：\s]"
 )
 _TRAILING_META_RE = re.compile(r"(以上就是|以上为|希望这|如果需要|是否需要我)[^。]*。?\s*$")
+_MARKUP_TAG_RE = re.compile(r"<\s*(/?)\s*([A-Za-z][A-Za-z0-9:_-]*)\b[^>]*>")
+_ALLOWED_MARKUP = {
+    "script": {"conception", "choice", "opt"},
+    "novel": {"conception"},
+}
 
 _NGRAM = 8
 
@@ -107,6 +112,34 @@ def duplicate_paragraph_ratio(text: str) -> float:
     return dup / len(paras)
 
 
+def find_markup_violations(submission: str, mode: str) -> list[str]:
+    """检查正文中的未知或失衡 Markup。
+
+    ARC/小说协议只允许少数结构标签。解析器对未知 HTML 片段具有容错性，
+    这会把 ``</div>`` 等污染静默留在文件中，因此这里必须在解析前单独门禁。
+    """
+    normalized_mode = "novel" if str(mode or "").lower() == "novel" else "script"
+    allowed = _ALLOWED_MARKUP[normalized_mode]
+    counts: dict[str, dict[str, int]] = {}
+    violations: list[str] = []
+    for match in _MARKUP_TAG_RE.finditer(str(submission or "")):
+        closing = bool(match.group(1))
+        tag = match.group(2).lower()
+        if tag not in allowed:
+            marker = f"markup_tag_forbidden:{tag}"
+            if marker not in violations:
+                violations.append(marker)
+            continue
+        bucket = counts.setdefault(tag, {"open": 0, "close": 0})
+        bucket["close" if closing else "open"] += 1
+
+    # 结构标签必须有相同数量的开闭标记；conception 还由调用方检查唯一性。
+    for tag, bucket in counts.items():
+        if bucket["open"] != bucket["close"]:
+            violations.append(f"markup_tag_unbalanced:{tag}")
+    return violations
+
+
 def validate_output(task: dict, content: str, usage: dict, finish_reason: str | None) -> dict:
     arc_parser, novel_parser, text_metrics = import_sparkarc_story_modules()
     mode = task["workspace_mode"]
@@ -122,6 +155,9 @@ def validate_output(task: dict, content: str, usage: dict, finish_reason: str | 
     conception_count = len(_CONCEPTION_RE.findall(submission))
     if conception_count != 1:
         failures.append(f"conception_count_{conception_count}")
+    for violation in find_markup_violations(submission, mode):
+        if violation not in failures:
+            failures.append(violation)
     if "```" in submission:
         failures.append("code_fence_in_body")
     first_prose = _CONCEPTION_RE.sub("", submission).strip()

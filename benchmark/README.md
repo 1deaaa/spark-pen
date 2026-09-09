@@ -1,6 +1,6 @@
 # SparkPen benchmark（v0 已完成；v1 核心实现完成）
 
-> 全局优先级、依赖和阶段状态以根目录 `HANDOFF.md` 为准。v1 的渲染器、工具 schema 镜像和轨迹审计核心已经实现；当前剩余工作是用真实运行态做抽样对照并完成生产门验收。
+> 全局优先级、依赖和阶段状态以根目录 `HANDOFF.md` 为准。v1 的渲染器、工具 schema 镜像和轨迹审计核心已经实现；P1 真实运行态抽样已通过，下一步等待 R1 旗舰复核。
 
 无模型确定性评测基础设施：prompt 组装镜像 SparkArc 真相源（hash 快照防漂移），正文解析与计数只读复用 SparkArc 实现，验证器只判格式/长度/终止/重复/边界等客观事实，不判文学质量——文学质量由人类盲评承担（`run --sample N` 导出随机抽样）。
 
@@ -8,7 +8,7 @@
 
 ```text
 benchmark/
-  sparkbench/            # 包：contract / prompts / seeds / tasks / client / validators / runner / report
+  sparkbench/            # 包：contract / prompts / seeds / tasks / client / validators / runner / report / real_audit
   fixtures/outputs/      # 人工构造正反例（validator 单元测试与 selfcheck 共用）
   tasks/                 # length_smoke 清单为生成物（git 忽略 *.jsonl）；冻结由 length_smoke.manifest.json 的 sha256 保证
   tests/                 # 正式回归测试（pytest，不联网不调模型）
@@ -25,6 +25,10 @@ python -m sparkbench.runner build-tasks   # 生成 24 题清单
 python -m sparkbench.runner selfcheck     # 无模型验收：v0 任务、fixture 与 v1 运行态 demo
 python -m sparkbench.runner run --endpoint http://127.0.0.1:8080/v1 --model qwopus-v3-q8_0 --sample 6
 python -m pytest tests -q                  # 正式回归
+
+# P1 真实运行态审计（路径按本机证据替换；判定 REJECT 时命令返回 1）
+python -m sparkbench.real_audit --progress <auto-write-progress.sse> --state <auto_write_state.json> \
+  --arc <saved.arc> --novel <saved.md> -o reports/P1-<date>/contract_drift_report.md
 ```
 
 注：上面命令应在 `!spark-pen/benchmark/` 目录运行；若从 `!spark-pen/` 运行，请先设置 `PYTHONPATH=benchmark`。
@@ -38,7 +42,7 @@ python -m pytest tests -q                  # 正式回归
 
 ## 验证器硬门禁
 
-thinking 存在；conception 唯一（剥离 think 后）；剧本：单一场景标题、ARC 严格解析非空、说话人白名单、choice/opt 闭合；小说：正文非空；通用：无代码围栏、无开场确认话术、正文非空。
+thinking 存在；conception 唯一（剥离 think 后）；剧本：单一场景标题、ARC 严格解析非空、说话人白名单、choice/opt 闭合；小说：正文非空；通用：无代码围栏、无开场确认话术、正文非空。未知 Markup（如 `</div>`）和失衡标签直接拒收；工具已承载正文时不得在 assistant `content` 重复完整正文。
 
 截断（finish_reason=length）标记 `infrastructure_censored`，不计入长度均值。注水/复读只进诊断（dup_para_ratio / ngram_repeat），不作硬失败。
 
@@ -46,6 +50,7 @@ thinking 存在；conception 唯一（剥离 think 后）；剧本：单一场�
 
 - ✅ 真实渲染器覆盖 pipeline/chat 两种模态、小说/剧本两种格式，包含 tool reference、tool_rules 和 registry 工具 schema；20 个回归测试与 selfcheck 已通过。
 - ✅ 工具轨迹门禁已实现：PreWrite → create_chapter → create_or_rewrite_script 顺序、参数和名称一致性、真实 `status=saved`、回执逐字段核验以及伪成功拦截均有 fixture 覆盖。
-- ⚠️ 仍需用运行中的 SparkArc 对同一任务做动态上下文顺序抽样对照；demo 的 fallback 上下文不能作为生产轨迹。
+- ✅ P1 真实证据审计已实现：物理文件正文计数、未知/失衡 Markup、Auto-Write SSE 与 `writeStarted` 状态对照、工具正文重复检测。
+- ✅ P1 真实验收已通过：Director 与 Auto-Write 均有完整 capture、失败回执后的重试、真实保存回执、物理文件和 StoryMemory；审计器拒绝多个成功保存。
 - ⚠️ `contract_snapshot.json` 会随每次 run 落盘；历史快照自动比较命令尚未提供，当前用人工审阅快照完成漂移门。
-- 在上述真实运行态抽样完成前，工具绑定类训练数据保持冻结；不绑定工具的专有模式试批可并行。
+- R1 旗舰复核完成前，工具绑定类训练数据保持冻结；不绑定工具的专有模式试批仍需按 HANDOFF 的授权范围执行。
