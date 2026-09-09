@@ -101,7 +101,7 @@ New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
 Push-Location $SftRoot
 try {
   & $Agy `
-    -p '按当前 agents.md 与 production-guide.md 执行本轮已批准的项目种子试批。先检查输入和委任清单，再生成与 SparkArc 真实协议一致的项目文件；只写 sft-data-gen/workspace/，一次只处理一个 story_unit。不要生成 JSONL 信封，不要填写 actual、validators、judge_votes、保存回执或 provenance，不要修改任何代码、研究文档、Git 文件或父项目。完成后只汇报产物路径、未通过项和下一步建议。' `
+    -p '使用 sparkpen-literary-author-v1 执行本轮已批准的项目种子试批。你负责文学内容、单个 story_unit 正文及必要工具决策；只写 sft-data-gen/workspace/。输入仅包括项目上下文、commission、oracle、格式/工具协议、事实边界、视角、长度软目标和作品风格档案。允许保留独特修辞、实验叙事和题材表达。agents.md 与 production-guide.md 仅作为协议查阅来源，不要把文学诊断标签变成逐句禁令。不要生成 JSONL 信封，不要填写 actual、validators、judge_votes、保存回执或 provenance，不要修改任何代码、研究文档、Git 文件或父项目。完成后只汇报产物路径。' `
     --model gemini-3.7-flash-high `
     --effort high `
     --output-format stream-json `
