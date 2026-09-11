@@ -16,6 +16,14 @@ assert SPEC and SPEC.loader
 ASSEMBLER = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(ASSEMBLER)
 
+PROJECTION_PATH = ROOT / "sft-data-gen" / "specialized_input_projection.py"
+PROJECTION_SPEC = importlib.util.spec_from_file_location(
+    "sparkpen_specialized_input_projection", PROJECTION_PATH
+)
+assert PROJECTION_SPEC and PROJECTION_SPEC.loader
+PROJECTION = importlib.util.module_from_spec(PROJECTION_SPEC)
+PROJECTION_SPEC.loader.exec_module(PROJECTION)
+
 
 PROJECT = {
     "project_seed_id": "w200_v2_daily_rel_001",
@@ -61,3 +69,43 @@ def test_oracle_is_not_in_prompt_messages() -> None:
     assert "不得进入模型输入" not in joined
     assert "seed_context" not in joined
     assert str(COMMISSION["id"]) in joined
+
+
+def test_specialized_projection_is_renderer_equivalent_and_keeps_real_defaults(tmp_path: Path) -> None:
+    frozen_path = (
+        ROOT
+        / "sft-data-gen"
+        / "workspace"
+        / "manifests"
+        / "w200_v2_20260911_protocol_alignment_p3_scriptwriter_inputs_w200_v2_daily_rel_001.jsonl"
+    )
+    frozen = ASSEMBLER.load_frozen_inputs(frozen_path)[COMMISSION["id"]]
+    manifest = PROJECTION.build_specialized_projection(
+        commission=COMMISSION,
+        frozen_row=frozen,
+        output_dir=tmp_path,
+        candidate_relative_path="workspace/candidates/check/w200_test.md",
+        candidate_absolute_path=str(tmp_path / "w200_test.md"),
+    )
+
+    task = ASSEMBLER.load_project_task(
+        {"project_seed_id": PROJECT["project_seed_id"], "candidate_dir": "workspace/candidates"},
+        COMMISSION,
+        {COMMISSION["id"]: frozen},
+    )
+    package = json.loads((tmp_path / "messages.json").read_text(encoding="utf-8"))
+    assert package["author_input"] == frozen["author_input"]
+    assert package["messages"] == ASSEMBLER.build_messages(task)
+    assert (tmp_path / "system.md").read_text(encoding="utf-8") == package["messages"][0]["content"]
+    assert (tmp_path / "user.md").read_text(encoding="utf-8") == package["messages"][1]["content"]
+    assert "<conception>" in package["messages"][0]["content"]
+    assert "<think>" not in package["messages"][0]["content"]
+
+    assert frozen["author_input"]["feedback"] is None
+    assert frozen["author_input"]["active_inspiration_id"] is None
+    assert frozen["author_input"]["style_profile"]
+    assert package["commission"]["target_chars"] == COMMISSION["target_chars"]
+    assert "oracle_id" not in package["commission"]
+    assert "oracle" not in json.dumps(package, ensure_ascii=False).lower()
+    assert manifest["oracle_exposed"] is False
+    assert manifest["review_material_exposed"] is False

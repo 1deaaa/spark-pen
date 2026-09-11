@@ -1,11 +1,11 @@
 # SparkPen 全局进度与执行队列
 
-> 更新日期：2026-09-11（R2 文学修订验证与 P3 本机工程资格结果已记录；本文件记录本轮最终交接状态）  
+> 更新日期：2026-09-11（R2 文学修订、P3 本机工程资格与 W200 v3 试批终验结果已记录；本文件记录本轮最终交接状态）  
 > 本文件是**动态状态、阶段门禁与任务顺序的唯一真相源**；长期约束以 `AGENTS.md` 为准，具体执行细节以 `workflows.md` 和 `sft-data-gen/agents.md` 为准。
 
 ## 1. 一句话状态
 
-**执行入口：**[后训练执行总计划](execution-plan.md)。§9 已明确 A–I 阶段及 R1–R9 旗舰研究审查门、提前升级条件和交接包。P0→P1 已完成，R1 已作出“限范围通过”决策；P2 纯合成专有模式硬门已完成，R2 文学门首轮未通过，四条获准原样本的 revision 已完成并等待 Astra 终态验收。P3 本机最小生命周期探针为 10/10 通过；生产长度资格已完成有限复测：`p2_script_001` 完整生命周期通过，`p2_script_008`/`p2_script_014` 标准 GC 单步通过，`p2_novel_008` 保留 OOM，其他四条未做完整长度训练。工具绑定数据、正式 SFT、DPO 和 RL 仍未放行。
+**执行入口：**[后训练执行总计划](execution-plan.md)。§9 已明确 A–I 阶段及 R1–R9 旗舰研究审查门、提前升级条件和交接包。P0→P1 已完成，R1 已作出“限范围通过”决策；P2 纯合成专有模式硬门已完成，R2 文学门首轮未通过，四条获准原样本的 revision 已完成并等待 Astra 终态验收。P3 本机最小生命周期探针为 10/10 通过；生产长度资格已完成有限复测：`p2_script_001` 完整生命周期通过，`p2_script_008`/`p2_script_014` 标准 GC 单步通过，`p2_novel_008` 保留 OOM，其他四条未做完整长度训练。W200 v3 已完成 16 条候选的工程终验，严格正文审计 13/16，tokenizer 预检因同 3 条失败而为 FAIL；正式 accepted 仍为 0。工具绑定数据、正式 SFT、DPO 和 RL 仍未放行。
 
 旗舰研究复核已落盘：[多目标、真人锚点与奖励复核](research/flagship-reassessment-20260908.md)，含 2026-09-09 的证据强度与统计边界更正。论文路线与多 Agent/信标/恢复机制的相似性审查见：[论文路线与新颖性审查](research/paper-roadmap-and-novelty-audit.md)。保留 200 阶段来源三臂；60/25/15 仅为后续待验证假设，不是执行配额。通用保持评测必做，replay 另行消融。下一研究工程重点是连续 3–5 个 story_unit、原子事实与知情边界、语义污染检查，以及本地评委校准；不得将这些设计项标成已经实现或测过。
 
@@ -26,6 +26,7 @@ P1 报告：[首次真实运行态报告](benchmark/reports/P1-20260909-real/con
 | benchmark-v1 | 核心实现完成，P1 真实验收通过，R1 限范围通过 | 三模态渲染、工具 reference/rules/schema、PreWrite→建章→保存、回执和伪成功门禁；未知 Markup、正文重复、失败重试和真实生命周期审计已补齐 | P2 纯合成专有模式试批；补齐 Auto-Write PreWrite 闭环证据 | **工具绑定数据和训练仍冻结** |
 | 数据生产管线 | 工程骨架完成 | 委任/oracle→创作隔离→机器装配→零信任审计；`data_audit.py` | 与 benchmark-v1 共用的真实渲染和工具闭环 | 部分阻塞 |
 | 文学试产 | R2 首轮文学门未通过；四条 revision 已完成 | 旧批失败证据；P2 32 条原稿硬门；`r2_quality_revision_*` 四条修订与独立确定性审计 | Astra/人工文学终态、Oracle 语义和是否入库仍未决；修订稿不得直接 accepted | **阻塞训练数据** |
+| W200 v3 独立试批 | 工程终验完成；严格正文审计 13/16；等待文学/Oracle 验收 | 4 个全新项目、16 条候选、AGY 运行与失败重试证据、装配/严格审计/tokenizer 报告 | 3 条 `parenthetical_action` 失败的负责人判断；隐藏来源文学盲评；Oracle 语义核验 | **阻塞训练数据** |
 | 真人数据路线 | 方案已预注册 | `S200/HV200/HG200` 等 token 三臂；许可、泄漏、来源标签和记忆审计规范 | 许可清单及 8–12 条流程试批 | 阻塞真人臂 |
 | 正式 SFT 数据 | 未开始 | 无 | 先过试批，再构造约 260 条独特样本支持三臂 | **阻塞 SFT** |
 | 9B SFT | 未开始；P3 工程资格 PASS | 8 条隔离非正式样本的 INT8 LoRA 生命周期 run | R2 文学/Oracle 终态、正式三臂数据和基线决策 | **阻塞 SFT** |
@@ -36,12 +37,14 @@ P1 报告：[首次真实运行态报告](benchmark/reports/P1-20260909-real/con
 ### 2.1 当前正式计数
 
 - 可训练 accepted：**0 条**。`sft-data-gen/workspace/` 内旧 accepted、候选、修订稿和审计报告只作失败回归或提示词研究证据。
+- W200 v3：**16 条候选；严格正文审计 13/16；tokenizer 结构 16/16；0 条 accepted**。3 条 `parenthetical_action` 失败保留在候选和报告中，未静默放行。
 - R2 修订：**4 条已完成、0 条 accepted**。四条原稿仍在原候选目录，修订稿位于独立 `workspace/revisions/p2_medium_long_v1_20260910_r2_quality_revision_20260910/`，仅待 Astra/人工文学验收。
 - B0 待人工抽样：**6 份**，位于 `benchmark/reports/B0-20260822-q8_0-gpu/human_review/`：`ns07/sc01/sc04/sc07/sc10/sc12`。
 - benchmark-v1：**核心实现完成；P1 真实运行态验收 PASS**。Director 与 Auto-Write capture、真实保存回执、ARC/小说正文、StoryMemory 和生命周期均通过；工具绑定数据在 R1 前冻结。
 - benchmark 回归：**27 项通过**；本轮 Scriptwriter/场景身份定向回归：**33 项通过**；此前正确 `llm` 环境下后端定向回归：`15 + 11 + 15 + 39` 项通过。
 - SFT/DPO/RL run：**0 个**。
 - P3 本机工程烟雾测试：**1 个 run，10/10 PASS**；仅为训练生命周期资格证据，不是正式 SFT，也不产生文学收益结论。
+- 本轮回归：benchmark **38 passed**；`run-agy-data-gen.Tests.ps1` **5 passed, 0 failed**。使用 `llm` 环境完成 benchmark；`unsloth` 环境缺 `fastapi` 的两项初始失败不是代码回归。
 - 8080 推理服务：本轮检查仍在监听；它是当前本地模型服务，不把“正在监听”写成跨会话常驻保证，重启后按 `windows.md` 重新确认。
 - 本轮临时取证服务 `6689`、`6690`、`6691` 已停止；`6688` 原服务与 `8080` 本地推理服务未改动。
 
@@ -524,3 +527,56 @@ AutoDL 首启包已明确：镜像只保存干净环境，模型、数据、缓�
 - W200 v2 当前状态是 `candidate_assembled_hard_audit_pending_literary_review`，正式 accepted 仍为 **0**。硬门禁通过不等于文学质量、Oracle 语义、跨单元连续性或可训练收益通过。
 - 下一道门是 Astra/人工隐藏来源的文学盲评与 Oracle 语义核验；在该门完成前，不把 16 条复制到 `accepted/`，不启动正式 SFT、DPO/SimPO 或 RL，不扩充 W200。
 - teacher 原始请求/响应不可追溯是本批 provenance 限制；如果后续正式训练要求真实 teacher trace，必须让 AGY 适配器保存原始输入/输出捕获，再单独装配新 revision，不能事后从本 JSONL 推断。
+
+## 2026-09-11：W200 v3 独立试批执行包
+
+R1 复核未达到 v2 的 12/16 扩批门（暂列 9 条可用、7 条需返修），因此只执行独立 v3 16 条，不救旧稿、不扩到 32/200。四个项目由 AGY 全新原创，小说/ARC 各两个；每项目四个独立 `story_unit`，前三个目标为 1800/2600/3600，第四个为 600/800/1200/1600 控制目标。具体世界观、角色、梗概、大纲和节拍由 AGY 先行生成并在正文前冻结；Luna 只负责格式、配额、目录隔离、同源上下文、确定性硬审计和装配。
+
+本轮启动器支持 `-AuthorEntry v3`，默认 `v2` 保持兼容。v3 运行必须使用 `sft-data-gen/literary-author-v3.md`，只向 AGY 投影冻结的真实 Scriptwriter 输入和协议文件；不投影 `seed_context.json`、Oracle、旧稿、旧评语、装配结果、报告、style/Muse/Critic 内容。`run-manifest.json` 记录 author entry、模型、effort、实际工作目录、脚本目录、引用快照、输入投影、候选快照、CLI 状态和硬审计报告。
+
+执行顺序固定为：先运行一个全新项目验证 AGY 入口和隔离边界，成功后用相同配置运行余下三个项目；最多一次确定性硬返修，`review_flags` 不触发返修。保存原稿和所有 CLI/审计日志；原 teacher envelope 不可见，标记 `unknown`。AGY 沙箱/权限类错误若两次同因失败立即停止并上报，不得关闭安全边界或无限重试。批末产出 16 条装配、硬审计、token 审计、题材/字符/token 汇总，正式 accepted 仍为 0，等待 Astra 全量审阅。
+
+## 2026-09-11：W200 v2 协议对齐 p3
+
+本轮只修正 `!spark-pen` 内的上下文、审计和启动器链路，没有生成新的文学候选，没有运行真实 AGY 生产回合，也没有写入 `workspace/accepted/`。
+
+- 新增 `sft-data-gen/sparkarc_scriptwriter_context.py` 作为真实上下文适配器：临时投影项目、恢复 `USERDATA_ROOT`、canonical 化角色和关系，并调用 `build_scriptwriter_context()`、`build_scriptwriter_context_pack()` 与真实 style fallback。`author_input` 不含 Oracle 或 `seed_context` 重复字段。
+- `assemble_w200_v2.py` 现在必须读取冻结 `--scriptwriter-inputs`；新默认输出使用 `w200_v2_20260911_protocol_alignment_p3_*` 独立命名。已有 16 条旧候选重新装配为新的 candidate-only JSONL，`accepted_written=false`。
+- `raw_candidate_audit.py` 将生产元词记录为包含 `term` 和短 `context` 的 `review_flags`，不再因合法对白或叙事中的“上一章/本文/返修”等词硬失败；think、conception、代码围栏、小说 ARC marker、长度和 think 上限仍是硬门禁。
+- `run-agy-data-gen.ps1` 默认最多 1 次确定性返修，启动前生成只读 `scriptwriter_inputs.jsonl`，不投影 `seed_context.json`，并记录 `init.cwd` 为 `actual_cwd`。输入视图和快照校验明确标注不等于 OS 级读取隔离。
+
+验证结果：benchmark pytest `38 passed`；Pester `5 passed`；四个项目原稿硬审计 `16/16`；新装配 `data_audit.py` `16/16`；tokenizer-only 预检 `16/16`，完整序列 `3912–7641` tokens，无解析截断。tokenizer 预检使用已有 `unsloth` 环境，因为 `llm` 环境缺少 PyTorch/Torchvision；保留 Mistral regex 警告，未修改 tokenizer。
+
+独立证据位于 `sft-data-gen/workspace/assembled/w200_v2_20260911_protocol_alignment_p3_*`、`sft-data-gen/workspace/reports/w200_v2_20260911_protocol_alignment_p3_raw_audit_*` 和 `workspace/reports/w200_v2_20260911_protocol_alignment_p3.md`。文学盲评、Oracle 语义核验和 teacher 原始 envelope 仍未完成，正式 accepted 继续为 0。
+
+## 2026-09-11：W200 v3 试批终验完成，等待文学与 Oracle 终态
+
+角色：Luna（确定性执行与证据整理）；AGY（唯一文学作者）；Astra/人工（待文学与 Oracle 终态验收）
+
+### 批次事实
+
+- 批次：`w200_v3_20260911`；入口：`sparkpen-literary-author-v3`；固定模型：`gemini-3.7-flash-high`，`effort=high`。
+- 四个全新项目、两个 novel 与两个 script，每项目 4 条独立 `story_unit`，共 16 条候选。项目为 `w200_v3_daily_rel_001`、`w200_v3_fantasy_002`、`w200_v3_comedy_003`、`w200_v3_profession_004`。
+- 四个项目最终种子运行均 `SUCCESS`、8 个种子协议文件完整。幻想项目保留一次“缺少 `seed_index.json`”失败重跑；职业项目保留一次 `result_status=ERROR` 失败重跑。
+- 正文阶段四个最终 AGY 运行均 `SUCCESS`。喜剧和职业项目各使用一次既定确定性硬返修；职业项目的日志含被拒绝的 `unsandboxed RunCommand`，没有关闭沙箱或执行权限绕过。
+- 16 条 ID 唯一，provenance 全部为 `AGY:sparkpen-literary-author-v3`。四份冻结作者输入无 `oracle`/`seed_context` 字段或 Oracle 实例；其中 `builder_trace.limitations` 的字面审计说明已在终验报告中单独说明。
+
+### 审计与 tokenizer
+
+- 装配 manifest：`sft-data-gen/workspace/assembled/w200_v3_20260911_assembly_manifest.json`；装配 JSONL 16 条，`accepted_written=false`。
+- 外层 AGY 原稿硬门最终 16/16；严格 `data_audit.py` 报告 `13/16 PASS`。拒绝 ID 为 `w200_v3_comedy_003_u03`、`w200_v3_profession_004_u03`、`w200_v3_profession_004_u04`，原因均为 `parenthetical_action`。命中的是技术/规格括号，不能由执行者自行放宽 validator；本轮唯一 AGY 修订轮已耗尽。
+- tokenizer：`D:\unsloth-workspace\models\qwopus-v3`；完整序列 `8264–11722`，16/16 超过 8K，0/16 超过 16K；prompt mask、assistant target、EOS 和解析截断均 16/16 通过。tokenizer 总状态因 3 条严格正文失败而为 `FAIL`，不是模板解析失败。
+- 正式 `accepted` 仍为 **0**。`workspace/accepted/sft_10_samples_v2.jsonl` 是历史隔离文件，不属于本批。
+
+### 回归与边界
+
+- `D:\APP\conda\envs\llm\python.exe -m pytest benchmark/tests -q`：**38 passed**。
+- `Invoke-Pester -Path .\sft-data-gen\tests\run-agy-data-gen.Tests.ps1`：**5 passed, 0 failed**。
+- 详细终验报告：[W200 v3 最终工程报告](sft-data-gen/workspace/reports/w200_v3_20260911_final.md)。
+- 本批只证明真实上下文投影、AGY 隔离创作、装配、确定性审计和 tokenizer 结构链路；不证明文学质量、Oracle 语义、连续性或训练收益。Astra/人工完成隐藏来源文学盲评和 Oracle 语义核验前，不得把候选复制到 `accepted/`，不得启动正式 SFT、DPO/SimPO、RL 或付费云资源。
+
+### 下一交接动作
+
+1. 读取终验报告、16 条候选、4 份 Oracle 和全部严格失败上下文，完成隐藏来源文学盲评与 Oracle 语义核验。
+2. 由负责人判断技术/规格括号的审计分类和 3 条失败样本的处理方式；执行者不在本批自行修正文稿或修改门禁。
+3. 只有在可接受子集冻结后，才重新计算 token 配平、项目级 split 和训练前长度资格；正式训练路线仍冻结。

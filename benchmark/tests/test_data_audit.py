@@ -37,6 +37,29 @@ def _novel_record(body_chars: int, target: int = 100) -> dict:
     }
 
 
+def _final_only_record(body_chars: int = 100, target: int = 100) -> dict:
+    body = "字" * body_chars
+    return {
+        "id": "final_only_case",
+        "workspace_mode": "novel",
+        "task_family_primary": "specialized_story_unit_write",
+        "length_spec": {
+            "explicit_target_chars": target,
+            "actual": body_chars,
+        },
+        "tools": [],
+        "messages": [
+            {"role": "system", "content": "专有模式系统协议。"},
+            {"role": "user", "content": "请完成当前单元。"},
+            {
+                "role": "assistant",
+                "content": "<conception>测试用设计说明。</conception>\n" + body,
+            },
+        ],
+        "quality": {"human_reviewed": False, "judge_votes": []},
+    }
+
+
 def test_default_window_still_rejects_over_target() -> None:
     verdict = DATA_AUDIT.audit_record(_novel_record(150), window=0.30)
     assert verdict["verdict"] == "REJECT"
@@ -76,3 +99,45 @@ def test_under_target_still_uses_window() -> None:
     )
     assert verdict["verdict"] == "REJECT"
     assert "length_out_of_window:40%" in verdict["reasons"]
+
+
+def test_final_only_explicit_recipe_accepts_three_messages_without_think() -> None:
+    verdict = DATA_AUDIT.audit_record(
+        _final_only_record(),
+        window=0.30,
+        label_recipe="final_only_v1",
+    )
+    assert verdict["verdict"] == "PASS", verdict["reasons"]
+    assert verdict["label_recipe"] == "final_only_v1"
+    assert verdict["think_chars"] == 0
+
+
+def test_final_only_cannot_be_selected_by_record_self_report() -> None:
+    record = _final_only_record()
+    record["label_recipe"] = "final_only_v1"
+    verdict = DATA_AUDIT.audit_record(record, window=0.30)
+    assert verdict["verdict"] == "REJECT"
+    assert any(reason.startswith("label_recipe_mismatch:") for reason in verdict["reasons"])
+    assert "no_think" in verdict["reasons"]
+
+
+def test_final_only_rejects_tools_think_and_control_tokens() -> None:
+    record = _final_only_record()
+    record["messages"][2]["content"] += "\n<|im_end|>"
+    verdict = DATA_AUDIT.audit_record(record, window=0.30, label_recipe="final_only_v1")
+    assert verdict["verdict"] == "REJECT"
+    assert "control_token_in_assistant" in verdict["reasons"]
+
+    record = _final_only_record()
+    record["messages"][2]["content"] = (
+        "<think>不应出现。</think>\n" + record["messages"][2]["content"]
+    )
+    verdict = DATA_AUDIT.audit_record(record, window=0.30, label_recipe="final_only_v1")
+    assert verdict["verdict"] == "REJECT"
+    assert "think_forbidden" in verdict["reasons"]
+
+    record = _final_only_record()
+    record["tools"] = [{"type": "function"}]
+    verdict = DATA_AUDIT.audit_record(record, window=0.30, label_recipe="final_only_v1")
+    assert verdict["verdict"] == "REJECT"
+    assert "final_only_tools" in verdict["reasons"]

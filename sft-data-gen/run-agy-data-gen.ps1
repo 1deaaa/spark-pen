@@ -2,11 +2,17 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$PromptFile,
 
+    [ValidateSet("v2", "v3")]
+    [string]$AuthorEntry = "v2",
+
     [Parameter(Mandatory = $true)]
     [string]$CandidateDir,
 
     [Parameter(Mandatory = $true)]
     [string]$Commissions,
+
+    # 可选：只运行指定的一条委任；源清单保持不变。
+    [string]$CommissionId = "",
 
     [string[]]$ReferenceFiles = @(),
 
@@ -27,7 +33,21 @@ param(
 
     [string]$PythonExe = "D:\APP\conda\envs\llm\python.exe",
 
-    [string]$AuditScript = ""
+    [string]$ContextPythonExe = "D:\APP\conda\envs\llm\python.exe",
+
+    [string]$ContextAdapter = "",
+
+    [string]$AuditScript = "",
+
+    # 仅在显式开启时使用：把完整专有模式 system/user 渲染结果放入作者输入视图。
+    [switch]$SpecializedInputProjection,
+
+    # 只准备并快照输入包，不启动 AGY、不执行审计、不生成正文。
+    [switch]$PrepareOnly,
+
+    # 训练标注配方只作为显式离线实验元数据记录；默认保持历史行为。
+    [ValidateSet("legacy", "final_only_v1")]
+    [string]$LabelRecipe = "legacy"
 )
 
 $ErrorActionPreference = "Stop"
@@ -37,10 +57,15 @@ $SparkPenRoot = (Resolve-Path -LiteralPath (Join-Path $SparkPenSftRoot "..")).Pa
 $SparkArcRoot = (Resolve-Path -LiteralPath (Join-Path $SparkPenRoot "..")).Path
 $SparkPenAgyExe = $AgyExe
 $SparkPenPython = $PythonExe
+$SparkPenContextPython = $ContextPythonExe
 $SparkPenAudit = if ($AuditScript) { (Resolve-Path -LiteralPath $AuditScript).Path } else { Join-Path $SparkPenSftRoot "raw_candidate_audit.py" }
+$SparkPenContextAdapter = if ($ContextAdapter) { (Resolve-Path -LiteralPath $ContextAdapter).Path } else { Join-Path $SparkPenSftRoot "sparkarc_scriptwriter_context.py" }
 $SparkPenPromptPath = (Resolve-Path -LiteralPath $PromptFile).Path
+$SparkPenAuthorPromptName = "literary-author-$AuthorEntry.md"
+$SparkPenAuthorPromptPath = Join-Path $SparkPenSftRoot $SparkPenAuthorPromptName
 $SparkPenCandidatePath = [IO.Path]::GetFullPath((Join-Path $SparkPenSftRoot $CandidateDir))
 $SparkPenCommissionsPath = (Resolve-Path -LiteralPath $Commissions).Path
+$SparkPenCommissionFilterId = [string]$CommissionId
 $SparkPenWorkspaceRoot = [IO.Path]::GetFullPath((Join-Path $SparkPenSftRoot "workspace"))
 $SparkPenLogRoot = Join-Path $SparkPenRoot ".tmp\antigravity"
 $SparkPenRunId = Get-Date -Format "yyyyMMdd-HHmmssfff"
@@ -49,16 +74,49 @@ $SparkPenSnapshotRoot = Join-Path $SparkPenArtifactRoot "references"
 $SparkPenInputViewRoot = Join-Path $SparkPenArtifactRoot "input-view"
 $SparkPenRuntimePromptPath = Join-Path $SparkPenSnapshotRoot "runtime-prompt.md"
 $SparkPenRunManifest = Join-Path $SparkPenArtifactRoot "run-manifest.json"
+$SparkPenScriptwriterInputSource = Join-Path $SparkPenArtifactRoot "scriptwriter_inputs.jsonl"
+$SparkPenCanonicalCharactersSource = Join-Path $SparkPenArtifactRoot "characters.canonical.json"
+$SparkPenCanonicalRelationsSource = Join-Path $SparkPenArtifactRoot "character_relations.canonical.json"
+$SparkPenScriptwriterInputViewPath = Join-Path $SparkPenInputViewRoot "workspace\manifests\scriptwriter_inputs.jsonl"
+$SparkPenSpecializedProjectionRoot = Join-Path $SparkPenArtifactRoot "specialized-input"
+$SparkPenSpecializedProjectionManifest = Join-Path $SparkPenSpecializedProjectionRoot "projection-manifest.json"
 $SparkPenOutcome = "not_started"
 $SparkPenError = $null
+$SparkPenActualCwd = $null
 $SparkPenTurnSummaries = [Collections.Generic.List[object]]::new()
 $SparkPenAuditReports = [Collections.Generic.List[string]]::new()
+$SparkPenRepairSummaries = [Collections.Generic.List[object]]::new()
+$SparkPenSpecializedProjection = $null
+$SparkPenEffectiveCommissionsPath = $SparkPenCommissionsPath
 
-if (-not (Test-Path -LiteralPath $SparkPenAgyExe -PathType Leaf)) {
+if ($PrepareOnly -and -not $SpecializedInputProjection) {
+    throw "-PrepareOnly 必须与 -SpecializedInputProjection 一起使用"
+}
+if ($LabelRecipe -eq "final_only_v1" -and -not $SpecializedInputProjection) {
+    throw "-LabelRecipe final_only_v1 只允许用于无工具专有输入投影"
+}
+
+if ($SparkPenCommissionFilterId.Length -gt 0) {
+    $SparkPenCommissionFilterId = $SparkPenCommissionFilterId.Trim()
+    if (-not $SparkPenCommissionFilterId -or $SparkPenCommissionFilterId -match "[\x00-\x1F\\/]") {
+        throw "CommissionId 非法：$CommissionId"
+    }
+}
+
+if (-not $PrepareOnly -and -not (Test-Path -LiteralPath $SparkPenAgyExe -PathType Leaf)) {
     throw "找不到 Antigravity CLI：$SparkPenAgyExe"
 }
-if (-not (Test-Path -LiteralPath $SparkPenPython -PathType Leaf)) {
+if (-not $PrepareOnly -and -not (Test-Path -LiteralPath $SparkPenPython -PathType Leaf)) {
     throw "找不到指定 Python：$SparkPenPython"
+}
+if (-not (Test-Path -LiteralPath $SparkPenContextPython -PathType Leaf)) {
+    throw "找不到上下文适配器 Python：$SparkPenContextPython"
+}
+if (-not (Test-Path -LiteralPath $SparkPenContextAdapter -PathType Leaf)) {
+    throw "找不到 SparkArc 上下文适配器：$SparkPenContextAdapter"
+}
+if (-not (Test-Path -LiteralPath $SparkPenAuthorPromptPath -PathType Leaf)) {
+    throw "找不到作者入口提示：$SparkPenAuthorPromptPath"
 }
 if (-not $SparkPenCandidatePath.StartsWith($SparkPenWorkspaceRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
     throw "候选目录必须位于 sft-data-gen/workspace：$SparkPenCandidatePath"
@@ -74,11 +132,39 @@ New-Item -ItemType Directory -Force -Path $SparkPenArtifactRoot | Out-Null
 New-Item -ItemType Directory -Force -Path $SparkPenSnapshotRoot | Out-Null
 New-Item -ItemType Directory -Force -Path $SparkPenCandidatePath | Out-Null
 $SparkPenInputViewRoot = [IO.Path]::GetFullPath($SparkPenInputViewRoot)
-$SparkPenCommissionRows = Get-Content -Encoding UTF8 -LiteralPath $SparkPenCommissionsPath |
-    Where-Object { $_.Trim() } |
-    ForEach-Object { $_ | ConvertFrom-Json }
-if (-not $SparkPenCommissionRows -or $SparkPenCommissionRows.Count -eq 0) {
+$SparkPenAllCommissionRows = @(
+    Get-Content -Encoding UTF8 -LiteralPath $SparkPenCommissionsPath |
+        Where-Object { $_.Trim() } |
+        ForEach-Object { $_ | ConvertFrom-Json }
+)
+if (-not $SparkPenAllCommissionRows -or $SparkPenAllCommissionRows.Count -eq 0) {
     throw "委任清单为空"
+}
+$SparkPenCommissionRows = $SparkPenAllCommissionRows
+if ($SparkPenCommissionFilterId) {
+    $SparkPenMatches = @(
+        $SparkPenAllCommissionRows |
+            Where-Object { ([string]$_.id) -ieq $SparkPenCommissionFilterId }
+    )
+    if ($SparkPenMatches.Count -eq 0) {
+        throw "找不到指定 commission_id：$SparkPenCommissionFilterId"
+    }
+    if ($SparkPenMatches.Count -ne 1) {
+        throw "指定 commission_id 不唯一：$SparkPenCommissionFilterId"
+    }
+    $SparkPenCommissionRows = @($SparkPenMatches[0])
+    $SparkPenEffectiveCommissionsPath = Join-Path $SparkPenArtifactRoot "commission.filtered.jsonl"
+    $SparkPenEffectiveLines = @(
+        $SparkPenCommissionRows | ForEach-Object {
+            $_ | ConvertTo-Json -Compress -Depth 30
+        }
+    )
+    [IO.File]::WriteAllText(
+        $SparkPenEffectiveCommissionsPath,
+        (($SparkPenEffectiveLines -join [Environment]::NewLine) + [Environment]::NewLine),
+        [Text.UTF8Encoding]::new($false)
+    )
+    (Get-Item -LiteralPath $SparkPenEffectiveCommissionsPath).IsReadOnly = $true
 }
 $SparkPenProjectIds = @(
     $SparkPenCommissionRows |
@@ -89,11 +175,14 @@ $SparkPenProjectIds = @(
 if ($SparkPenProjectIds.Count -ne 1) {
     throw "委任清单必须属于同一个 project_seed_id，无法建立隔离输入视图"
 }
+if ($SpecializedInputProjection -and $SparkPenCommissionRows.Count -ne 1) {
+    throw "专有模式输入投影必须严格对应一条 commission；请使用 -CommissionId"
+}
 $SparkPenProjectSeedId = $SparkPenProjectIds[0]
 if ($SparkPenProjectSeedId -match "[\\/\x00-\x1F]") {
     throw "委任存在非法 project_seed_id：$SparkPenProjectSeedId"
 }
-$SparkPenSeedSourceRoot = Join-Path $SparkPenSftRoot ("workspace\seeds\" + $SparkPenProjectSeedId)
+$SparkPenSeedSourceRoot = Join-Path (Join-Path $SparkPenSftRoot "workspace\seeds") $SparkPenProjectSeedId
 if (-not (Test-Path -LiteralPath $SparkPenSeedSourceRoot -PathType Container)) {
     throw "找不到项目种子目录：$SparkPenSeedSourceRoot"
 }
@@ -123,9 +212,23 @@ $SparkPenPathParts = $SparkPenOriginalPath -split ";" | Where-Object {
     $_ -and $_ -notmatch "(?i)(^|[\\/])git([\\/]|$)"
 }
 
+function Get-SparkPenRelativePath {
+    param(
+        [Parameter(Mandatory = $true)][string]$Root,
+        [Parameter(Mandatory = $true)][string]$Path
+    )
+    $resolvedRoot = [IO.Path]::GetFullPath($Root).TrimEnd([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar)
+    $resolvedPath = [IO.Path]::GetFullPath($Path)
+    $prefix = $resolvedRoot + [IO.Path]::DirectorySeparatorChar
+    if (-not $resolvedPath.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
+        throw "路径不在根目录内：root=$resolvedRoot path=$resolvedPath"
+    }
+    return $resolvedPath.Substring($prefix.Length).Replace([IO.Path]::DirectorySeparatorChar, "/")
+}
+
 function Get-SparkPenRelativeFileName {
     param([Parameter(Mandatory = $true)][string]$Path)
-    return [IO.Path]::GetRelativePath($SparkPenCandidatePath, $Path).Replace([IO.Path]::DirectorySeparatorChar, "/")
+    return Get-SparkPenRelativePath -Root $SparkPenCandidatePath -Path $Path
 }
 
 function Copy-SparkPenReadOnlyFile {
@@ -165,41 +268,6 @@ function Write-SparkPenReadOnlyJsonProjection {
     (Get-Item -LiteralPath $Destination).IsReadOnly = $true
 }
 
-function Write-SparkPenCharactersProjection {
-    param(
-        [Parameter(Mandatory = $true)][string]$Source,
-        [Parameter(Mandatory = $true)][string]$Destination
-    )
-    if (-not (Test-Path -LiteralPath $Source -PathType Leaf)) {
-        throw "隔离输入缺少角色 JSON：$Source"
-    }
-    $sourceObject = Get-Content -Raw -Encoding UTF8 -LiteralPath $Source | ConvertFrom-Json
-    $projection = [ordered]@{}
-    $nextId = 0
-    foreach ($property in $sourceObject.PSObject.Properties) {
-        $rawId = [string]$property.Name
-        if ($rawId -match "^-?\d+$") {
-            $characterId = [string]([int]$rawId)
-        }
-        else {
-            while ($projection.Contains($nextId.ToString())) {
-                $nextId++
-            }
-            $characterId = $nextId.ToString()
-            $nextId++
-        }
-        $record = $property.Value
-        $projection[$characterId] = [ordered]@{
-            name = [string]($record.name ?? $rawId)
-            content = [string]($record.content ?? "")
-        }
-    }
-    $destinationParent = Split-Path -Parent $Destination
-    New-Item -ItemType Directory -Force -Path $destinationParent | Out-Null
-    $projection | ConvertTo-Json -Depth 30 | Set-Content -LiteralPath $Destination -Encoding UTF8
-    (Get-Item -LiteralPath $Destination).IsReadOnly = $true
-}
-
 function Get-SparkPenFileSnapshot {
     param(
         [Parameter(Mandatory = $true)][string]$Root,
@@ -220,7 +288,7 @@ function Get-SparkPenFileSnapshot {
         if ($excludePrefix -and $fullPath.StartsWith($excludePrefix, [StringComparison]::OrdinalIgnoreCase)) {
             return
         }
-        $relative = [IO.Path]::GetRelativePath($resolvedRoot, $fullPath).Replace([IO.Path]::DirectorySeparatorChar, "/")
+        $relative = Get-SparkPenRelativePath -Root $resolvedRoot -Path $fullPath
         $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $fullPath).Hash.ToLowerInvariant()
         $snapshot[$relative] = "{0}:{1}" -f $_.Length, $hash
     }
@@ -253,36 +321,161 @@ function Assert-SparkPenSnapshotUnchanged {
     }
 }
 
+function Get-SparkPenFileFacts {
+    param(
+        [Parameter(Mandatory = $true)][string]$Root,
+        [string]$ExcludeRoot = ""
+    )
+    $facts = @{}
+    if (-not (Test-Path -LiteralPath $Root -PathType Container)) {
+        return $facts
+    }
+    $resolvedRoot = (Resolve-Path -LiteralPath $Root).Path.TrimEnd([IO.Path]::DirectorySeparatorChar)
+    $excludePrefix = ""
+    if ($ExcludeRoot) {
+        $resolvedExclude = [IO.Path]::GetFullPath($ExcludeRoot).TrimEnd([IO.Path]::DirectorySeparatorChar)
+        $excludePrefix = $resolvedExclude + [IO.Path]::DirectorySeparatorChar
+    }
+    Get-ChildItem -LiteralPath $resolvedRoot -File -Recurse | ForEach-Object {
+        $fullPath = [IO.Path]::GetFullPath($_.FullName)
+        if ($excludePrefix -and $fullPath.StartsWith($excludePrefix, [StringComparison]::OrdinalIgnoreCase)) {
+            return
+        }
+        $relative = Get-SparkPenRelativePath -Root $resolvedRoot -Path $fullPath
+        $facts[$relative] = [ordered]@{
+            bytes = [int64]$_.Length
+            sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $fullPath).Hash.ToLowerInvariant()
+        }
+    }
+    return $facts
+}
+
+function Compare-SparkPenFileFacts {
+    param(
+        [Parameter(Mandatory = $true)][hashtable]$Before,
+        [Parameter(Mandatory = $true)][hashtable]$After
+    )
+    $paths = @($Before.Keys + $After.Keys | Sort-Object -Unique)
+    $files = [Collections.Generic.List[object]]::new()
+    $changed = $false
+    foreach ($relative in $paths) {
+        $beforeFact = if ($Before.ContainsKey($relative)) { $Before[$relative] } else { $null }
+        $afterFact = if ($After.ContainsKey($relative)) { $After[$relative] } else { $null }
+        $same = $null -ne $beforeFact -and $null -ne $afterFact -and
+            [int64]$beforeFact.bytes -eq [int64]$afterFact.bytes -and
+            [string]$beforeFact.sha256 -eq [string]$afterFact.sha256
+        $status = if ($same) { "unchanged" } elseif ($null -eq $beforeFact) { "added" } elseif ($null -eq $afterFact) { "deleted" } else { "modified" }
+        if ($status -ne "unchanged") {
+            $changed = $true
+        }
+        $files.Add([ordered]@{
+            relative_path = [string]$relative
+            status = $status
+            before = $beforeFact
+            after = $afterFact
+        })
+    }
+    return [ordered]@{
+        status = if ($changed) { "changed" } else { "unchanged" }
+        files = @($files)
+    }
+}
+
+function New-SparkPenScriptwriterInputProjection {
+    $adapterArgs = @(
+        $SparkPenContextAdapter,
+        "--seed-dir", $SparkPenSeedSourceRoot,
+        "--commissions", $SparkPenEffectiveCommissionsPath,
+        "--output", $SparkPenScriptwriterInputSource,
+        "--sparkarc-root", $SparkArcRoot,
+        "--temp-root", (Join-Path $SparkPenArtifactRoot "context-temp"),
+        "--canonical-characters-output", $SparkPenCanonicalCharactersSource,
+        "--canonical-relations-output", $SparkPenCanonicalRelationsSource
+    )
+    $previousErrorAction = $ErrorActionPreference
+    try {
+        # 适配器依赖可能输出非错误的库告警；保留原文但不能把 stderr 告警当成失败。
+        $ErrorActionPreference = "Continue"
+        $adapterLines = @(& $SparkPenContextPython @adapterArgs 2>&1)
+        $adapterExitCode = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $previousErrorAction
+    }
+    if ($adapterExitCode -ne 0 -or -not (Test-Path -LiteralPath $SparkPenScriptwriterInputSource -PathType Leaf)) {
+        throw "真实 Scriptwriter 上下文适配器失败：exit_code=$adapterExitCode`n$($adapterLines -join "`n")"
+    }
+    foreach ($requiredPath in @($SparkPenCanonicalCharactersSource, $SparkPenCanonicalRelationsSource)) {
+        if (-not (Test-Path -LiteralPath $requiredPath -PathType Leaf)) {
+            throw "上下文适配器未生成输入投影：$requiredPath"
+        }
+    }
+
+    $rows = @(
+        Get-Content -Encoding UTF8 -LiteralPath $SparkPenScriptwriterInputSource |
+            Where-Object { $_.Trim() } |
+            ForEach-Object { $_ | ConvertFrom-Json }
+    )
+    if ($rows.Count -ne $SparkPenCommissionRows.Count) {
+        throw "冻结 Scriptwriter 输入数量不符：$($rows.Count) != $($SparkPenCommissionRows.Count)"
+    }
+    $expectedIds = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($commission in $SparkPenCommissionRows) {
+        [void]$expectedIds.Add([string]$commission.id)
+    }
+    $actualIds = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($row in $rows) {
+        $commissionId = [string]$row.commission_id
+        if (-not $commissionId -or -not $actualIds.Add($commissionId)) {
+            throw "冻结 Scriptwriter 输入存在空或重复 commission_id：$commissionId"
+        }
+        if ($row.schema_version -ne "sparkarc-scriptwriter-input-v1") {
+            throw "冻结 Scriptwriter 输入 schema 不符：$commissionId"
+        }
+        if (-not $expectedIds.Contains($commissionId)) {
+            throw "冻结 Scriptwriter 输入出现委任之外的 ID：$commissionId"
+        }
+    }
+    if ($actualIds.Count -ne $expectedIds.Count) {
+        throw "冻结 Scriptwriter 输入未覆盖全部委任"
+    }
+}
+
 function Initialize-SparkPenInputView {
     New-Item -ItemType Directory -Force -Path $SparkPenInputViewRoot | Out-Null
 
     # 作者提示通过 -p 直接传入；这里保留同一份只读副本，供需要核对协议的回合读取。
     Copy-SparkPenReadOnlyFile -Source $SparkPenPromptPath -Destination (Join-Path $SparkPenInputViewRoot "prompt.md")
-    foreach ($fileName in @("literary-author-v2.md", "agents.md", "production-guide.md")) {
+    $authorReferenceFiles = if ($SpecializedInputProjection) {
+        @($SparkPenAuthorPromptName)
+    } else {
+        @($SparkPenAuthorPromptName, "agents.md", "production-guide.md")
+    }
+    foreach ($fileName in $authorReferenceFiles) {
         Copy-SparkPenReadOnlyFile `
             -Source (Join-Path $SparkPenSftRoot $fileName) `
             -Destination (Join-Path $SparkPenInputViewRoot $fileName)
     }
     $arcFormatSource = Join-Path $SparkArcRoot "server\ARC_AI_Format.arc"
-    if (Test-Path -LiteralPath $arcFormatSource -PathType Leaf) {
+    if (-not $SpecializedInputProjection -and (Test-Path -LiteralPath $arcFormatSource -PathType Leaf)) {
         Copy-SparkPenReadOnlyFile `
             -Source $arcFormatSource `
             -Destination (Join-Path $SparkPenInputViewRoot "ARC_AI_Format.arc")
     }
 
-    $stagedSeedRoot = Join-Path $SparkPenInputViewRoot ("workspace\seeds\" + $SparkPenProjectSeedId)
+    $stagedSeedRoot = Join-Path (Join-Path $SparkPenInputViewRoot "workspace\seeds") $SparkPenProjectSeedId
     foreach ($fileName in @("世界观.txt", "大纲.txt", "梗概.txt", "节拍表.txt")) {
         Copy-SparkPenReadOnlyFile `
             -Source (Join-Path $SparkPenSeedSourceRoot $fileName) `
             -Destination (Join-Path $stagedSeedRoot $fileName)
     }
-    Write-SparkPenCharactersProjection `
-        -Source (Join-Path $SparkPenSeedSourceRoot "chr\characters.json") `
+    Copy-SparkPenReadOnlyFile `
+        -Source $SparkPenCanonicalCharactersSource `
         -Destination (Join-Path $stagedSeedRoot "chr\characters.json")
     $relationsSource = Join-Path $SparkPenSeedSourceRoot "character_relations.json"
     if (Test-Path -LiteralPath $relationsSource -PathType Leaf) {
         Copy-SparkPenReadOnlyFile `
-            -Source $relationsSource `
+            -Source $SparkPenCanonicalRelationsSource `
             -Destination (Join-Path $stagedSeedRoot "character_relations.json")
     }
     Write-SparkPenReadOnlyJsonProjection `
@@ -291,8 +484,62 @@ function Initialize-SparkPenInputView {
         -Properties @("story_tags")
     # 不投影 seed_context：它是历史装配缓存，包含重复大纲/前情，不能成为作者输入。
 
-    $stagedCommissionPath = Join-Path $SparkPenInputViewRoot ("workspace\manifests\" + [IO.Path]::GetFileName($SparkPenCommissionsPath))
-    Copy-SparkPenReadOnlyFile -Source $SparkPenCommissionsPath -Destination $stagedCommissionPath
+    $stagedCommissionRoot = Join-Path $SparkPenInputViewRoot "workspace\manifests"
+    $stagedCommissionPath = Join-Path $stagedCommissionRoot ([IO.Path]::GetFileName($SparkPenEffectiveCommissionsPath))
+    if (-not $SpecializedInputProjection) {
+        Copy-SparkPenReadOnlyFile -Source $SparkPenEffectiveCommissionsPath -Destination $stagedCommissionPath
+    }
+    Copy-SparkPenReadOnlyFile -Source $SparkPenScriptwriterInputSource -Destination $SparkPenScriptwriterInputViewPath
+}
+
+function New-SparkPenSpecializedInputProjection {
+    if (-not $SpecializedInputProjection) {
+        return
+    }
+    $commission = $SparkPenCommissionRows[0]
+    $suffix = if ($commission.mode -eq "novel") { ".md" } else { ".arc" }
+    $expectedFileName = "$([string]$commission.id)$suffix"
+    $candidateRelativePath = (Join-Path $CandidateDir $expectedFileName).Replace("\\", "/")
+    $projectionArgs = @(
+        (Join-Path $SparkPenSftRoot "specialized_input_projection.py"),
+        "--scriptwriter-inputs", $SparkPenScriptwriterInputSource,
+        "--commissions", $SparkPenEffectiveCommissionsPath,
+        "--commission-id", [string]$commission.id,
+        "--output-dir", $SparkPenSpecializedProjectionRoot,
+        "--candidate-relative-path", $candidateRelativePath,
+        "--candidate-absolute-path", (Join-Path $SparkPenCandidatePath $expectedFileName)
+    )
+    $projectionLines = @(& $SparkPenContextPython @projectionArgs 2>&1)
+    $projectionExitCode = $LASTEXITCODE
+    if ($projectionExitCode -ne 0 -or -not (Test-Path -LiteralPath $SparkPenSpecializedProjectionManifest -PathType Leaf)) {
+        throw "专有模式输入投影失败：exit_code=$projectionExitCode`n$($projectionLines -join "`n")"
+    }
+    $script:SparkPenSpecializedProjection = Get-Content -Raw -Encoding UTF8 -LiteralPath $SparkPenSpecializedProjectionManifest | ConvertFrom-Json
+    if ([string]$SparkPenSpecializedProjection.commission_id -ne [string]$commission.id) {
+        throw "专有模式输入投影委任 ID 不一致：$($SparkPenSpecializedProjection.commission_id) != $($commission.id)"
+    }
+    if ([int]$SparkPenSpecializedProjection.target_chars -ne [int]$commission.target_chars) {
+        throw "专有模式输入投影目标不一致：$($SparkPenSpecializedProjection.target_chars) != $($commission.target_chars)"
+    }
+    if ($SparkPenSpecializedProjection.oracle_exposed -ne $false -or $SparkPenSpecializedProjection.review_material_exposed -ne $false) {
+        throw "专有模式输入投影暴露了禁止材料"
+    }
+
+    $stagedProjectionRoot = Join-Path $SparkPenInputViewRoot "specialized"
+    foreach ($fileName in @("author_input.json", "commission.json", "messages.json", "system.md", "user.md", "projection-manifest.json")) {
+        Copy-SparkPenReadOnlyFile `
+            -Source (Join-Path $SparkPenSpecializedProjectionRoot $fileName) `
+            -Destination (Join-Path $stagedProjectionRoot $fileName)
+    }
+    if ($SparkPenSpecializedProjection.arc_reference_required -eq $true) {
+        $arcFormatSource = Join-Path $SparkArcRoot "server\ARC_AI_Format.arc"
+        if (-not (Test-Path -LiteralPath $arcFormatSource -PathType Leaf)) {
+            throw "renderer 未包含 ARC reference 且真实 ARC 格式文件不存在：$arcFormatSource"
+        }
+        Copy-SparkPenReadOnlyFile `
+            -Source $arcFormatSource `
+            -Destination (Join-Path $SparkPenInputViewRoot "ARC_AI_Format.arc")
+    }
 }
 
 function Assert-SparkPenNoUnexpectedFiles {
@@ -346,12 +593,21 @@ function Save-SparkPenRunManifest {
     }
     $manifest = [ordered]@{
         schema_version = "sparkpen-agy-run-v2"
+        author_entry = $AuthorEntry
+        author_prompt = $SparkPenAuthorPromptPath
         run_id = $SparkPenRunId
         # AGY 实际在输入投影根运行；脚本所在目录另行记录，避免把两者混淆。
         working_directory = $SparkPenInputViewRoot
         script_directory = $SparkPenSftRoot
+        actual_cwd = $SparkPenActualCwd
         candidate_directory = $SparkPenCandidatePath
         commissions = $SparkPenCommissionsPath
+        effective_commissions = $SparkPenEffectiveCommissionsPath
+        commission_filter_id = if ($SparkPenCommissionFilterId) { $SparkPenCommissionFilterId } else { $null }
+        scriptwriter_inputs_source = $SparkPenScriptwriterInputSource
+        scriptwriter_inputs_view = $SparkPenScriptwriterInputViewPath
+        canonical_characters_source = $SparkPenCanonicalCharactersSource
+        canonical_relations_source = $SparkPenCanonicalRelationsSource
         prompt_snapshot = (Join-Path $SparkPenSnapshotRoot "prompt.md")
         runtime_prompt_snapshot = $SparkPenRuntimePromptPath
         reference_manifest = (Join-Path $SparkPenSnapshotRoot "manifest.json")
@@ -368,18 +624,37 @@ function Save-SparkPenRunManifest {
         audit_min_chars_from_commissions = $SparkPenAuditMinChars
         cli_executable = $SparkPenAgyExe
         python_executable = $SparkPenPython
+        context_python_executable = $SparkPenContextPython
+        context_adapter = $SparkPenContextAdapter
         audit_script = $SparkPenAudit
+        label_recipe = $LabelRecipe
+        label_recipe_external = $true
         decision = $Decision
         error = $ErrorMessage
         turns = @($SparkPenTurnSummaries)
         audit_reports = @($SparkPenAuditReports)
         candidate_files = $candidateFiles
+        repairs = @($SparkPenRepairSummaries)
+    }
+    if ($SpecializedInputProjection) {
+        $manifest["input_projection_mode"] = "specialized"
+        $manifest["specialized_input_projection"] = $true
+        $manifest["prepare_only"] = [bool]$PrepareOnly
+        $manifest["specialized_projection_manifest"] = $SparkPenSpecializedProjectionManifest
+        $manifest["specialized_input_view"] = Join-Path $SparkPenInputViewRoot "specialized"
+        $manifest["specialized_renderer"] = if ($SparkPenSpecializedProjection) {
+            $SparkPenSpecializedProjection.renderer
+        } else {
+            $null
+        }
+        $manifest["label_recipe_scope"] = "offline_training_labels_only"
+        $manifest["label_recipe_requires_no_tools"] = $true
     }
     $manifest | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $SparkPenRunManifest -Encoding UTF8
 }
 
 # 保留真实传入提示、委任和显式引用的不可变快照；装配后的 messages 不替代这些快照。
-$SparkPenReferenceSources = @($SparkPenPromptPath, $SparkPenCommissionsPath) + @($ReferenceFiles)
+$SparkPenReferenceSources = @($SparkPenPromptPath, $SparkPenAuthorPromptPath, $SparkPenCommissionsPath) + @($ReferenceFiles)
 $SparkPenReferenceRows = [Collections.Generic.List[object]]::new()
 $SparkPenSeenReferences = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 Copy-Item -LiteralPath $SparkPenPromptPath -Destination (Join-Path $SparkPenSnapshotRoot "prompt.md") -Force
@@ -406,7 +681,9 @@ foreach ($source in $SparkPenReferenceSources) {
     $SparkPenReferenceIndex++
 }
 $SparkPenReferenceRows | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $SparkPenSnapshotRoot "manifest.json") -Encoding UTF8
+New-SparkPenScriptwriterInputProjection
 Initialize-SparkPenInputView
+New-SparkPenSpecializedInputProjection
 $SparkPenInputViewBaseline = Get-SparkPenFileSnapshot -Root $SparkPenInputViewRoot
 $SparkPenWorkspaceBaseline = Get-SparkPenFileSnapshot -Root $SparkPenWorkspaceRoot -ExcludeRoot $SparkPenCandidatePath
 Save-SparkPenRunManifest
@@ -446,11 +723,21 @@ function Invoke-SparkPenAgyTurn {
 
     $SparkPenDetectedConversation = $ConversationId
     $SparkPenResultStatus = $null
+    $SparkPenInitModel = $null
+    $SparkPenInitAgent = $null
+    $SparkPenInitPermissionMode = $null
+    $SparkPenInitCwd = $null
     foreach ($SparkPenLine in $SparkPenLines) {
         try {
             $SparkPenEvent = $SparkPenLine | ConvertFrom-Json
             if ($SparkPenEvent.event -eq "init") {
                 $SparkPenDetectedConversation = $SparkPenEvent.conversation_id
+                $SparkPenInitModel = [string]$SparkPenEvent.init.model
+                $SparkPenInitAgent = [string]$SparkPenEvent.init.agent
+                $SparkPenInitPermissionMode = [string]$SparkPenEvent.init.permission_mode
+                if ($null -ne $SparkPenEvent.init.cwd) {
+                    $SparkPenInitCwd = [string]$SparkPenEvent.init.cwd
+                }
             }
             if ($SparkPenEvent.event -eq "result") {
                 $SparkPenResultStatus = $SparkPenEvent.result.status
@@ -463,17 +750,6 @@ function Invoke-SparkPenAgyTurn {
     if (-not $SparkPenDetectedConversation) {
         throw "Antigravity CLI 未返回 conversation_id"
     }
-    $SparkPenInitModel = $null
-    foreach ($SparkPenLine in $SparkPenLines) {
-        try {
-            $SparkPenEvent = $SparkPenLine | ConvertFrom-Json
-            if ($SparkPenEvent.event -eq "init") {
-                $SparkPenInitModel = [string]$SparkPenEvent.init.model
-            }
-        }
-        catch {
-        }
-    }
     if ($SparkPenInitModel -ne $Model) {
         throw "AGY 实际模型与锁定模型不一致：$SparkPenInitModel != $Model"
     }
@@ -485,6 +761,9 @@ function Invoke-SparkPenAgyTurn {
         exit_code = $SparkPenExitCode
         result_status = $SparkPenResultStatus
         model = $SparkPenInitModel
+        agent = $SparkPenInitAgent
+        permission_mode = $SparkPenInitPermissionMode
+        actual_cwd = $SparkPenInitCwd
         log_path = $LogPath
     }
 }
@@ -493,24 +772,56 @@ try {
     # 额外移除 Git 的 PATH 入口；Antigravity 权限配置也显式拒绝 Git。
     $env:PATH = $SparkPenPathParts -join ";"
     $SparkPenInitialPrompt = Get-Content -Raw -Encoding UTF8 -LiteralPath $SparkPenPromptPath
-    $SparkPenRuntimeBoundary = @"
+    if ($SpecializedInputProjection) {
+        $SparkPenRuntimeBoundary = @"
 
 本轮运行时隔离边界（优先级高于文件中的路径示例）：
 - 可读取的输入根只有：$SparkPenInputViewRoot
 - 唯一可写的候选绝对目录只有：$SparkPenCandidatePath
-- 请从可读输入根中的 workspace/seeds/$SparkPenProjectSeedId/、workspace/manifests/$([IO.Path]::GetFileName($SparkPenCommissionsPath))、literary-author-v2.md、agents.md、production-guide.md 和（剧本需要时）ARC_AI_Format.arc 读取材料。
+- 本轮委任只有 $($SparkPenCommissionRows.Count) 条；允许创建的候选文件只有：$($SparkPenExpectedNames -join ', ')
+- 必须使用委任 ID 对应的精确文件名；禁止创建 raw_completion.txt、story_unit.md、README 或任何报告/副本文件
+- 完整的真实专有模式 system/user 位于 specialized/system.md 与 specialized/user.md；它们由 benchmark.sparkbench.prompts.build_messages 直接渲染，是本轮作者消息的完整权威来源，必须优先遵守其中的输出协议。
+- 读取 specialized/commission.json 仅确认单条委任身份和目标；候选输出路径以本运行时边界给出的唯一可写根与精确文件名为准。不要把 author_input.json 当作需要重复读取的作者消息：它只用于输入审计；不要自行裁剪或重建世界观、角色、大纲、叙事记忆或当前 context。
+- specialized/system.md 已包含真实的 conception 交付协议；其中没有 SparkPen 历史训练数据附加的非空 think 要求。非空 <think> 仅属于历史训练监督门禁，不属于 SparkArc 正文格式；内部推理保持在模型内部。不要另造文学规则、剧情、评审标准或 teacher model 逻辑，也不要把自检、批次、版本或返修过程写入候选正文。
+- 当前 label_recipe=$LabelRecipe；当它为 final_only_v1 时，候选文件只能写一个 <conception>...</conception> 与其后的真实正文，严禁写入 <think>、<|im_start|>、<|im_end|> 或其他消息控制标记；本轮没有工具轨迹。
+- 专有输入投影不主动提供 agents.md、production-guide.md、Oracle、评审、旧稿、装配结果或报告；只有在 projection-manifest.json 标记 renderer 未包含 ARC reference 时才读取 ARC_AI_Format.arc。
+- 角色 JSON 已投影为 SparkArc 数字角色 ID；不要读取或修改任何其他路径。
+- 当前边界是工作区内的输入投影与快照校验，用于防止误读，不是 OS 级安全隔离证明。
+"@
+    } else {
+        $SparkPenRuntimeBoundary = @"
+
+本轮运行时隔离边界（优先级高于文件中的路径示例）：
+- 可读取的输入根只有：$SparkPenInputViewRoot
+- 唯一可写的候选绝对目录只有：$SparkPenCandidatePath
+- 本轮委任只有 $($SparkPenCommissionRows.Count) 条；允许创建的候选文件只有：$($SparkPenExpectedNames -join ', ')
+- 必须使用委任 ID 对应的精确文件名；禁止创建 raw_completion.txt、story_unit.md、README 或任何报告/副本文件
+- 最终候选文件必须按真实格式包含一个中文叙事规划 <think>...</think> 和一个唯一的 <conception>...</conception>；不要把自检报告写入候选正文
+- 请先读取可读输入根中的 workspace/manifests/scriptwriter_inputs.jsonl；它是本轮真实 Scriptwriter 上下文的冻结权威输入，不要从种子文件自行拼接重复的 full_outline、narrative_memory、context 或 chr_map。
+- 项目事实可从 workspace/seeds/$SparkPenProjectSeedId/、workspace/manifests/$([IO.Path]::GetFileName($SparkPenEffectiveCommissionsPath))、$SparkPenAuthorPromptName、agents.md、production-guide.md 和（剧本需要时）ARC_AI_Format.arc 核对。
 - 角色 JSON 已投影为 SparkArc 数字角色 ID；不要读取或修改任何其他路径；不要读取 Oracle、评审、旧稿、装配结果或报告。
 - 当前边界是工作区内的输入投影与快照校验，用于防止误读，不是 OS 级安全隔离证明。
 "@
+    }
     $SparkPenRuntimePrompt = $SparkPenInitialPrompt + $SparkPenRuntimeBoundary
     $SparkPenRuntimePrompt | Set-Content -LiteralPath $SparkPenRuntimePromptPath -Encoding UTF8
+
+    if ($PrepareOnly) {
+        $SparkPenActualCwd = $SparkPenInputViewRoot
+        $SparkPenOutcome = "prepared_only"
+        Save-SparkPenRunManifest
+        return
+    }
 
     Push-Location -LiteralPath $SparkPenInputViewRoot
     try {
         $SparkPenTurn = Invoke-SparkPenAgyTurn `
             -Prompt $SparkPenRuntimePrompt `
-            -LogPath (Join-Path $SparkPenLogRoot "$SparkPenRunId-generation.ndjson")
+            -LogPath (Join-Path $SparkPenLogRoot ("{0}-generation.ndjson" -f $SparkPenRunId))
         $SparkPenConversationId = $SparkPenTurn.conversation_id
+        if ($SparkPenTurn.actual_cwd) {
+            $SparkPenActualCwd = [string]$SparkPenTurn.actual_cwd
+        }
         $SparkPenTurnSummaries.Add($SparkPenTurn)
         Assert-SparkPenNoUnexpectedFiles
         Assert-SparkPenSnapshotUnchanged -Baseline $SparkPenInputViewBaseline -Root $SparkPenInputViewRoot -Label "隔离输入视图"
@@ -519,12 +830,13 @@ try {
         Save-SparkPenRunManifest
 
         for ($SparkPenRound = 0; $SparkPenRound -le $MaxRepairRounds; $SparkPenRound++) {
-            $SparkPenReport = Join-Path $SparkPenLogRoot "$SparkPenRunId-audit-$SparkPenRound.jsonl"
+            $SparkPenReport = Join-Path $SparkPenLogRoot ("{0}-audit-{1}.jsonl" -f $SparkPenRunId, $SparkPenRound)
             $SparkPenAuditLines = [Collections.Generic.List[string]]::new()
             & $SparkPenPython $SparkPenAudit $SparkPenCandidatePath `
-                --commissions $SparkPenCommissionsPath `
+                --commissions $SparkPenEffectiveCommissionsPath `
                 --min-chars $SparkPenAuditMinChars `
                 --window $AuditWindow `
+                --label-recipe $LabelRecipe `
                 -o $SparkPenReport 2>&1 | ForEach-Object {
                     $SparkPenAuditLine = [string]$_
                     $SparkPenAuditLines.Add($SparkPenAuditLine)
@@ -554,16 +866,44 @@ $SparkPenRuntimeBoundary
 本轮硬门禁输出：
 $($SparkPenAuditLines -join "`n")
 "@
-            $SparkPenTurn = Invoke-SparkPenAgyTurn `
-                -Prompt $SparkPenRepairPrompt `
-                -ConversationId $SparkPenConversationId `
-                -LogPath (Join-Path $SparkPenLogRoot "$SparkPenRunId-repair-$($SparkPenRound + 1).ndjson")
-            $SparkPenConversationId = $SparkPenTurn.conversation_id
-            $SparkPenTurnSummaries.Add($SparkPenTurn)
-            Assert-SparkPenNoUnexpectedFiles
-            Assert-SparkPenSnapshotUnchanged -Baseline $SparkPenInputViewBaseline -Root $SparkPenInputViewRoot -Label "隔离输入视图"
-            Assert-SparkPenSnapshotUnchanged -Baseline $SparkPenWorkspaceBaseline -Root $SparkPenWorkspaceRoot -ExcludeRoot $SparkPenCandidatePath -Label "原工作区"
-            Save-SparkPenCandidateSnapshot -Label "repair-$($SparkPenRound + 1)" | Out-Null
+            $SparkPenRepairRound = $SparkPenRound + 1
+            $SparkPenRepairBefore = Get-SparkPenFileFacts -Root $SparkPenCandidatePath
+            $SparkPenRepairInvocation = "completed"
+            $SparkPenRepairError = $null
+            try {
+                $SparkPenTurn = Invoke-SparkPenAgyTurn `
+                    -Prompt $SparkPenRepairPrompt `
+                    -ConversationId $SparkPenConversationId `
+                    -LogPath (Join-Path $SparkPenLogRoot ("{0}-repair-{1}.ndjson" -f $SparkPenRunId, $SparkPenRepairRound))
+                $SparkPenConversationId = $SparkPenTurn.conversation_id
+                if ($SparkPenTurn.actual_cwd) {
+                    $SparkPenActualCwd = [string]$SparkPenTurn.actual_cwd
+                }
+                $SparkPenTurnSummaries.Add($SparkPenTurn)
+                Assert-SparkPenNoUnexpectedFiles
+                Assert-SparkPenSnapshotUnchanged -Baseline $SparkPenInputViewBaseline -Root $SparkPenInputViewRoot -Label "隔离输入视图"
+                Assert-SparkPenSnapshotUnchanged -Baseline $SparkPenWorkspaceBaseline -Root $SparkPenWorkspaceRoot -ExcludeRoot $SparkPenCandidatePath -Label "原工作区"
+            }
+            catch {
+                $SparkPenRepairInvocation = "failed"
+                $SparkPenRepairError = $_.Exception.Message
+                throw
+            }
+            finally {
+                $SparkPenRepairAfter = Get-SparkPenFileFacts -Root $SparkPenCandidatePath
+                $SparkPenRepairComparison = Compare-SparkPenFileFacts `
+                    -Before $SparkPenRepairBefore `
+                    -After $SparkPenRepairAfter
+                $SparkPenRepairSummaries.Add([ordered]@{
+                    round = $SparkPenRepairRound
+                    invocation_status = $SparkPenRepairInvocation
+                    error = $SparkPenRepairError
+                    status = $SparkPenRepairComparison.status
+                    files = $SparkPenRepairComparison.files
+                })
+                Save-SparkPenRunManifest
+            }
+            Save-SparkPenCandidateSnapshot -Label "repair-$SparkPenRepairRound" | Out-Null
             Save-SparkPenRunManifest
         }
         if ($SparkPenOutcome -ne "hard_gate_pass") {

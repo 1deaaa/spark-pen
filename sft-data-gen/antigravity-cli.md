@@ -118,6 +118,14 @@ finally {
 
 生产提示必须明确“只写 `workspace/`”，但不能把完整 JSONL schema塞进同一个文学创作请求。模型生成与机器装配继续分离：`agy` 负责文学内容和真实工具决策，外部脚本负责记录化、实测计数、回执和审计。
 
+### 4.2.1 真实 Scriptwriter 输入冻结
+
+`run-agy-data-gen.ps1` 在启动 AGY 前调用 `sparkarc_scriptwriter_context.py`，把当前项目复制到临时 `USERDATA_ROOT`，通过真实的 `build_scriptwriter_context()`、`build_scriptwriter_context_pack()` 和 style fallback 生成只读 `scriptwriter_inputs.jsonl`。角色姓名键只在临时投影和输入视图中转换为 SparkArc 的数字 ID；源种子不被改写。
+
+AGY 在输入视图中读取 `workspace/manifests/scriptwriter_inputs.jsonl` 作为本轮作者上下文的权威来源。输入视图不再投影 `seed_context.json`，也不把 Oracle、评审、旧稿、装配结果或报告暴露给 AGY。世界观、角色、大纲、梗概、节拍表仍作为项目事实供核对，但不得据此自行拼接重复的 `full_outline`、`narrative_memory`、`context` 或 `chr_map`。
+
+运行 manifest 同时记录 `working_directory`、`script_directory`、每个回合的 `actual_cwd`、上下文适配器和冻结输入路径。默认最多执行 1 次确定性硬返修；`review_flags` 只供后置复核，不触发返修。该输入视图与快照校验是工作区边界，不等于操作系统级读取隔离证明。
+
 ### 4.3 续接与长任务
 
 Headless 默认是无状态单回合。同一项目的种子细化、同一 `story_unit` 的诊断修订或同一工具轨迹的下一步，使用首次侦察返回的 `conversation_id`，通过 `--conversation <id>` 续接，从而避免反复读取长契约并保持项目事实连续。不要依赖 `--continue`：并发或穿插运行时它可能接到错误的“最近会话”。

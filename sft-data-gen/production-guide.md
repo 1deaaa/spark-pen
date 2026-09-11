@@ -94,6 +94,12 @@ sft-data-gen/workspace/
 
 输出是已经冻结的项目文件包、委任书和可渲染的上下文输入。项目索引可记录项目 ID、split 和入口定位，但不承担 Scriptwriter 上下文语义；运行记录保存实际 `messages`、`tools`、工具回执和审计结果。
 
+### 2.4 冻结输入的实现边界
+
+正式写作前应通过 `sft-data-gen/sparkarc_scriptwriter_context.py` 调用真实 SparkArc 公共构建器，生成独立命名的 `scriptwriter_inputs.jsonl`。装配器只读取这份冻结输入，不从 `seed_context.json` 回填 `full_outline`、`narrative_memory`、`context` 或 `chr_map`；`seed_context.json` 属于历史装配缓存，不是作者上下文真相源。
+
+冻结输入的 `author_input` 可以包含世界观、canonical 角色 bundle、完整大纲、真实叙事记忆、当前动态 context、任务 guidance、`story_tags` 和空态的 style/inspiration 字段，但不得包含 Oracle、评审意见或后置审计字段。输入视图中的角色文件也必须使用数字 ID 键，以便与 `load_character_bundle()` 和 `chr_map` 的真实协议对齐。适配器的临时数据根在完成后清理；这只表达工程上的读取投影与状态恢复，不宣称 OS 级隔离。
+
 ## 3. 步骤 1：生成真实项目文件包
 
 ### 3.1 任务

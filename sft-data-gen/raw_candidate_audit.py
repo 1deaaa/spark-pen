@@ -33,6 +33,19 @@ _PRODUCTION_META_RE = re.compile(
     r"上一章|下一章|本文|该场景|按设定|根据指令)"
 )
 _ARC_MARKER_RE = re.compile(r"^(?:@intro|\[[^\]\r\n]+\])\s*$", re.MULTILINE)
+_CONTROL_TOKEN_RE = re.compile(
+    r"<\|(?:im_start|im_end|endoftext|assistant|user|system|tool|"
+    r"start_header_id|end_header_id|eot_id)\|>"
+)
+LABEL_RECIPES = ("legacy", "final_only_v1")
+
+
+def validate_label_recipe(label_recipe: str) -> str:
+    """只接受显式外部选择的标注配方；记录内容不能改变此值。"""
+    normalized = str(label_recipe or "").strip()
+    if normalized not in LABEL_RECIPES:
+        raise ValueError(f"未知 label_recipe：{label_recipe!r}；可选值：{LABEL_RECIPES}")
+    return normalized
 
 
 def _production_meta_review_flags(raw: str) -> list[dict[str, str]]:
@@ -75,8 +88,10 @@ def audit_candidate(
     window: float,
     allow_over_target: bool,
     max_think_chars: int,
+    label_recipe: str = "legacy",
 ) -> dict:
     """审计单个原稿，返回可写入 JSONL 的判定记录。"""
+    label_recipe = validate_label_recipe(label_recipe)
     _arc, novel, metrics = import_sparkarc_story_modules()
     raw = path.read_text(encoding="utf-8") if path.is_file() else ""
     reasons: list[str] = []
@@ -93,12 +108,18 @@ def audit_candidate(
             "reasons": reasons,
             "review_flags": [],
             "diagnostics": {},
+            "label_recipe": label_recipe,
         }
 
     think_count = len(_THINK_RE.findall(raw))
     conception_count = len(_CONCEPTION_RE.findall(raw))
-    if think_count != 1:
-        reasons.append(f"think_count_{think_count}")
+    if label_recipe == "legacy":
+        if think_count != 1:
+            reasons.append(f"think_count_{think_count}")
+    elif "<think>" in raw or "</think>" in raw:
+        reasons.append("think_forbidden")
+    if label_recipe == "final_only_v1" and _CONTROL_TOKEN_RE.search(raw):
+        reasons.append("control_token_in_assistant")
     if conception_count != 1:
         reasons.append(f"conception_count_{conception_count}")
     if "```" in raw:
@@ -129,7 +150,7 @@ def audit_candidate(
         visible = _CONCEPTION_RE.sub("", submission)
 
     think_chars = len(re.sub(r"\s+", "", think))
-    if think_chars > max_think_chars:
+    if label_recipe == "legacy" and think_chars > max_think_chars:
         reasons.append(f"think_too_long:{think_chars}>{max_think_chars}")
 
     diagnostics = {
@@ -153,6 +174,7 @@ def audit_candidate(
         "reasons": reasons,
         "review_flags": review_flags,
         "diagnostics": diagnostics,
+        "label_recipe": label_recipe,
     }
 
 
@@ -164,8 +186,10 @@ def audit_directory(
     window: float = 0.30,
     allow_over_target: bool = True,
     max_think_chars: int = 800,
+    label_recipe: str = "legacy",
 ) -> list[dict]:
     """按委任 ID 审计目录；小说用 .md，剧本用 .arc。"""
+    label_recipe = validate_label_recipe(label_recipe)
     verdicts = []
     for commission in load_commissions(commissions_path):
         suffix = ".md" if commission.get("mode") == "novel" else ".arc"
@@ -178,6 +202,7 @@ def audit_directory(
                 window=window,
                 allow_over_target=allow_over_target,
                 max_think_chars=max_think_chars,
+                label_recipe=label_recipe,
             )
         )
     return verdicts
@@ -191,6 +216,7 @@ def main() -> None:
     parser.add_argument("--window", type=float, default=0.30)
     parser.add_argument("--reject-over-target", action="store_true")
     parser.add_argument("--max-think-chars", type=int, default=800)
+    parser.add_argument("--label-recipe", choices=LABEL_RECIPES, default="legacy")
     parser.add_argument("-o", "--out", type=Path)
     args = parser.parse_args()
 
@@ -206,6 +232,7 @@ def main() -> None:
         window=args.window,
         allow_over_target=not args.reject_over_target,
         max_think_chars=args.max_think_chars,
+        label_recipe=args.label_recipe,
     )
     for verdict in verdicts:
         reasons = "; ".join(verdict["reasons"])

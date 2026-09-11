@@ -37,6 +37,53 @@ _CONCEPTION_RE = re.compile(r"<conception>([\s\S]*?)</conception>")
 _SCENE_TITLE_RE = re.compile(r"^#\s+.+$", re.MULTILINE)
 _SPEAKER_RE = re.compile(r"^\[([^\]\r\n]+)\]\s*$", re.MULTILINE)
 _ENGLISH_RATIO = re.compile(r"[A-Za-z]")
+_CONTROL_TOKEN_RE = re.compile(
+    r"<\|(?:im_start|im_end|endoftext|assistant|user|system|tool|"
+    r"start_header_id|end_header_id|eot_id)\|>"
+)
+LABEL_RECIPES = ("legacy", "final_only_v1")
+
+
+def validate_label_recipe(label_recipe: str) -> str:
+    """只接受调用方显式选择的配方，不使用记录内的自报字段分流。"""
+    normalized = str(label_recipe or "").strip()
+    if normalized not in LABEL_RECIPES:
+        raise ValueError(f"未知 label_recipe：{label_recipe!r}；可选值：{LABEL_RECIPES}")
+    return normalized
+
+
+def _validate_final_only_messages(record: dict, failures: list[str]) -> str:
+    """校验 final_only_v1 的无工具三消息协议并返回最终 assistant 内容。"""
+    messages = record.get("messages")
+    if not isinstance(messages, list) or len(messages) != 3:
+        failures.append("final_only_message_layout")
+        return ""
+    if record.get("tools"):
+        failures.append("final_only_tools")
+    roles = [message.get("role") if isinstance(message, dict) else None for message in messages]
+    if roles != ["system", "user", "assistant"]:
+        failures.append("final_only_message_roles")
+    contents: list[str] = []
+    for index, message in enumerate(messages):
+        if not isinstance(message, dict):
+            failures.append(f"final_only_message_{index}_invalid")
+            continue
+        extra = set(message) - {"role", "content"}
+        if extra:
+            failures.append(f"final_only_message_{index}_extra_fields")
+        content = message.get("content")
+        if not isinstance(content, str):
+            failures.append(f"final_only_message_{index}_content_invalid")
+            continue
+        contents.append(content)
+    if len(contents) != 3 or roles != ["system", "user", "assistant"]:
+        return ""
+    assistant = contents[2]
+    if "<think>" in assistant or "</think>" in assistant:
+        failures.append("think_forbidden")
+    if _CONTROL_TOKEN_RE.search(assistant):
+        failures.append("control_token_in_assistant")
+    return assistant
 
 
 def _iter_tool_calls(record: dict):
@@ -242,23 +289,39 @@ def audit_record(
     window: float,
     min_chars: int | None = None,
     allow_over_target: bool = False,
+    label_recipe: str = "legacy",
 ) -> dict:
+    label_recipe = validate_label_recipe(label_recipe)
     arc, novel, metrics = import_sparkarc_story_modules()
     rid = record.get("id", "?")
     mode = record.get("workspace_mode", "script")
     family = record.get("task_family_primary", "")
     fails: list[str] = []
 
-    source, raw = _extract_body(record)
+    declared_recipe = record.get("label_recipe")
+    if declared_recipe is not None and str(declared_recipe) != label_recipe:
+        fails.append(
+            f"label_recipe_mismatch:external={label_recipe},record={declared_recipe}"
+        )
+
+    if label_recipe == "final_only_v1":
+        source, raw = "final_assistant", _validate_final_only_messages(record, fails)
+    else:
+        source, raw = _extract_body(record)
     fmt = "novel" if mode == "novel" else "arc"
     # think 属于承载它的 assistant 消息；工具参数里的正文（overwrite_content/
     # replace_text）在真实运行时不含 think，think 门禁查 assistant 消息而非正文。
     assistant_texts = [str(m.get("content") or "") for m in record.get("messages", []) if m.get("role") == "assistant"]
-    all_think = "\n".join(t for t, _s, _h in (strip_think(t) for t in assistant_texts) if t)
-    had_think = bool(all_think)
-    body_think, submission, _ = strip_think(raw)
-    if body_think and source != "final_assistant":
-        fails.append("think_inside_tool_body")
+    if label_recipe == "final_only_v1":
+        all_think = ""
+        had_think = False
+        body_think, submission = "", raw
+    else:
+        all_think = "\n".join(t for t, _s, _h in (strip_think(t) for t in assistant_texts) if t)
+        had_think = bool(all_think)
+        body_think, submission, _ = strip_think(raw)
+        if body_think and source != "final_assistant":
+            fails.append("think_inside_tool_body")
     if source in {"overwrite_content", "patch.replace_text"} and _assistant_content_duplicates_tool_body(record, raw):
         fails.append("assistant_content_duplicates_tool_body")
 
@@ -267,7 +330,7 @@ def audit_record(
     measured = metrics.count_story_body_chars(submission, fmt) if submission else 0
 
     if body_required:
-        if not had_think:
+        if label_recipe == "legacy" and not had_think:
             fails.append("no_think")
         conc = submission.count("<conception>")
         if conc != 1:
@@ -396,6 +459,7 @@ def audit_record(
         "minimum_chars": min_chars,
         "over_target_allowed": bool(allow_over_target and target and measured > target),
         "think_chars": len(re.sub(r"\s+", "", all_think)),
+        "label_recipe": label_recipe,
         "verdict": "PASS" if not fails else "REJECT",
         "reasons": fails,
     }
@@ -416,6 +480,7 @@ def main() -> None:
         action="store_true",
         help="超过委任目标时只记录偏差，不因超过长度窗口拒收；低于目标仍按 --window 检查。",
     )
+    ap.add_argument("--label-recipe", choices=LABEL_RECIPES, default="legacy")
     ap.add_argument("-o", "--out", default=None)
     ap.add_argument(
         "--commissions", default=None,
@@ -446,6 +511,7 @@ def main() -> None:
                 args.window,
                 min_chars=args.min_chars,
                 allow_over_target=args.allow_over_target,
+                label_recipe=args.label_recipe,
             )
             if args.commissions:
                 c = commissions.get(v["id"])

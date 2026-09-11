@@ -44,6 +44,7 @@ def main() -> int:
     parser.add_argument("--token-audit", type=Path, required=True)
     parser.add_argument("--out-json", type=Path, required=True)
     parser.add_argument("--out-md", type=Path, required=True)
+    parser.add_argument("--label", default="W200 v2", help="报告显示标签，默认保持 v2 兼容。")
     args = parser.parse_args()
 
     data_rows = {row["id"]: row for row in read_jsonl(args.data)}
@@ -78,8 +79,14 @@ def main() -> int:
         groups[f"tier:{row['tier']}"].append(row)
 
     aggregate = {key: stats(rows) for key, rows in sorted(groups.items())}
+    threshold_counts = {
+        threshold: sum(row["full_tokens"] > threshold for row in flat)
+        for threshold in (2048, 4096, 8192, 16384)
+    }
+    report_slug = args.label.strip().lower().replace(" ", "-")
     payload = {
-        "report_version": "sparkpen-w200-v2-token-summary-v1",
+        "report_version": f"sparkpen-{report_slug}-token-summary-v1",
+        "label": args.label,
         "generated_at": datetime.now().isoformat(),
         "data": str(args.data),
         "token_audit": str(args.token_audit),
@@ -98,7 +105,7 @@ def main() -> int:
     args.out_json.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     lines = [
-        "# W200 v2 tokenizer 统计汇总",
+        f"# {args.label} tokenizer 统计汇总",
         "",
         f"- tokenizer：`{payload['tokenizer_report']['model']}`（`{payload['tokenizer_report']['model_type']}`）",
         f"- 状态：**{payload['status']}**；样本：`{len(flat)}`；accepted 写入：`False`",
@@ -142,7 +149,11 @@ def main() -> int:
             "",
             "- 该报告只说明数据可被 tokenizer/chat template 无歧义地装配，不代表文学质量、Oracle 语义或训练收益。",
             "- 当前加载时 Transformers 报告了 Mistral regex 通用警告；本轮未启用 `fix_mistral_regex`，因此统计保持原 tokenizer 行为，修复分支必须另开对照 run。",
-            "- 16 条均超过 2K，15 条超过 4K，0 条超过 8K；正式训练上下文长度仍须按目标设备做独立资格测试。",
+            (
+                f"- 超过 2K / 4K / 8K / 16K："
+                f"{threshold_counts[2048]} / {threshold_counts[4096]} / "
+                f"{threshold_counts[8192]} / {threshold_counts[16384]}；正式训练上下文长度仍须按目标设备做独立资格测试。"
+            ),
         ]
     )
     args.out_md.parent.mkdir(parents=True, exist_ok=True)
