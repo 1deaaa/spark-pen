@@ -2,6 +2,15 @@
 
 ## 2026-09-11 当前执行入口更正
 
+### 2026-09-12 本轮终态：AGY外部区域限制
+
+- 两个scope种子的真实AGY修订调用均失败，错误为`FAILED_PRECONDITION: User location is not supported for the API use.`；独立revision目录为空，旧种子保持不变，accepted仍为0。
+- 已按用户授权通过mihomo控制接口尝试日本、美国两个地区的低成本探针，均返回相同区域限制。原新加坡节点已恢复。证据在`.tmp/agy-probes/`及`.tmp/antigravity-v3-seeds/20260911-234945057/`、`20260911-235008883/`。这只能确认跨地区仍失败，不能确定是账号还是出口策略。
+- 工程已完成：种子runner真实解析门禁、独立副本有限修订与原文件保护；显式项目配置委任冻结；P3的final_only配方路由、显式sample-id选择、数据/模板预检失败时停止加载权重。
+- Astra独立复跑：真实tokenizer及P3路由30项通过，种子结构边界6项通过；较早定向审计/冻结/P3测试27项通过。Luna另报告benchmark全量73 passed、15 skipped，跳过的tokenizer项已在unsloth环境专项实跑。未加载权重、未训练，不能称GPU新配方生命周期已通过。
+- 恢复入口：用户恢复AGY账号/网络可用性后，先低成本探针，再用已有runner继续两个scope独立副本修订；Astra核对后冻结8条并做正文试产。不重新造管线、不改提示绕过地区限制、不自动开云。
+- 历史B0六份输出已完成Astra非盲诊断，见`research/b0-six-output-diagnostic-review-20260911.md`；不是新配方盲评成绩。
+
 以下历史状态板和三臂路径保留作探索记录；与本节冲突时，执行`review_decision.md`顶部最新决策。当前目标是约40条可训练候选的小SFT准备，不要求先完成旧S200/HV200/HG200。accepted仍为0，尚无正式训练收益证据。
 
 - 两个scope种子各由AGY做一次独立副本修订：缺字段、前后事实与起始知情一致性；不做逐句文学返修。Luna将真实解析检查接入种子runner，Astra验收种子后再授权最多8条正文。

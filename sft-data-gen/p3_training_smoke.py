@@ -214,14 +214,79 @@ def load_jsonl(path: Path) -> list[dict[str, Any]]:
     return rows
 
 
-def isolate_samples(data_path: Path, run_dir: Path) -> tuple[Path, list[dict[str, Any]], dict[str, Any]]:
+def _safe_sample_id(sample_id: str) -> str:
+    normalized = str(sample_id or "").strip()
+    if not normalized:
+        raise ValueError("sample_id 不能为空")
+    if any(char in normalized for char in ("\\", "/")) or any(ord(char) < 32 for char in normalized):
+        raise ValueError(f"sample_id 含非法路径字符：{sample_id!r}")
+    return normalized
+
+
+def _unique_row_by_id(rows: list[dict[str, Any]], sample_id: str, source_name: str) -> dict[str, Any]:
+    matches = [row for row in rows if str(row.get("id") or "").strip() == sample_id]
+    if len(matches) != 1:
+        raise ValueError(
+            f"显式 sample_id 在 {source_name} 中必须唯一匹配，实际匹配 {len(matches)} 条：{sample_id}"
+        )
+    return matches[0]
+
+
+def _select_explicit_sample(
+    data_path: Path,
+    commissions_path: Path,
+    sample_id: str,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    normalized = _safe_sample_id(sample_id)
+    data_row = _unique_row_by_id(load_jsonl(data_path), normalized, "data")
+    commission_row = _unique_row_by_id(load_jsonl(commissions_path), normalized, "commission")
+    return data_row, commission_row
+
+
+def isolate_samples(
+    data_path: Path,
+    run_dir: Path,
+    *,
+    commissions_path: Path | None = None,
+    sample_id: str | None = None,
+) -> tuple[Path, list[dict[str, Any]], dict[str, Any]]:
     source_rows = load_jsonl(data_path)
-    by_id = {str(row.get("id")): row for row in source_rows}
-    missing = [item for item in SMOKE_IDS if item not in by_id]
-    if missing:
-        raise ValueError(f"P3 固定样本缺失: {missing}")
-    selected = [by_id[item] for item in SMOKE_IDS]
-    target_path = run_dir / "data" / "p3_smoke_samples.jsonl"
+    if sample_id is not None:
+        if commissions_path is None:
+            raise ValueError("显式 sample_id 必须同时提供 commissions 文件")
+        selected_row, commission_row = _select_explicit_sample(data_path, commissions_path, sample_id)
+        selected = [selected_row]
+        selected_ids = [_safe_sample_id(sample_id)]
+        selection_policy = "explicit_single_sample_id_unique_in_data_and_commission"
+        target_stem = f"p3_sample_{selected_ids[0]}"
+        commission_source = str(commissions_path)
+        commission_source_sha256 = sha256_file(commissions_path)
+        commission_manifest = {
+            "id": commission_row.get("id"),
+            "target_chars": commission_row.get("target_chars"),
+            "mode": commission_row.get("mode"),
+            "length_tier": commission_row.get("length_tier"),
+        }
+    else:
+        by_id: dict[str, dict[str, Any]] = {}
+        for row in source_rows:
+            row_id = str(row.get("id") or "").strip()
+            if row_id in SMOKE_IDS:
+                if row_id in by_id:
+                    raise ValueError(f"P3 固定样本 ID 重复：{row_id}")
+                by_id[row_id] = row
+        missing = [item for item in SMOKE_IDS if item not in by_id]
+        if missing:
+            raise ValueError(f"P3 固定样本缺失: {missing}")
+        selected = [by_id[item] for item in SMOKE_IDS]
+        selected_ids = list(SMOKE_IDS)
+        selection_policy = "fixed_balanced_8; four novel and four script; expanded and standard tiers"
+        target_stem = "p3_smoke_samples"
+        commission_source = None
+        commission_source_sha256 = None
+        commission_manifest = None
+
+    target_path = run_dir / "data" / f"{target_stem}.jsonl"
     target_path.parent.mkdir(parents=True, exist_ok=True)
     source_hash = sha256_file(data_path)
     lines = [json.dumps(row, ensure_ascii=False, separators=(",", ":")) for row in selected]
@@ -248,9 +313,13 @@ def isolate_samples(data_path: Path, run_dir: Path) -> tuple[Path, list[dict[str
         "source_jsonl_sha256": source_hash,
         "isolated_jsonl": str(target_path),
         "isolated_jsonl_sha256": sha256_file(target_path),
-        "selection_policy": "fixed_balanced_8; four novel and four script; expanded and standard tiers",
-        "selected_ids": SMOKE_IDS,
+        "selection_policy": selection_policy,
+        "selected_ids": selected_ids,
         "rows": rows_manifest,
+        "sample_id": selected_ids[0] if sample_id is not None else None,
+        "commission_source": commission_source,
+        "commission_source_sha256": commission_source_sha256,
+        "commission": commission_manifest,
         "accepted_written": False,
     }
     return target_path, selected, manifest
@@ -258,19 +327,16 @@ def isolate_samples(data_path: Path, run_dir: Path) -> tuple[Path, list[dict[str
 
 def isolate_qualification_sample(
     data_path: Path,
+    commissions_path: Path,
     run_dir: Path,
-    qualification_id: str,
+    sample_id: str,
 ) -> tuple[Path, dict[str, Any], dict[str, Any]]:
-    """将一条固定候选复制到独立 run，禁止修改源候选和 accepted。"""
+    """按显式 ID 隔离单条候选，并要求 data/commission 各唯一命中。"""
 
-    if qualification_id not in QUALIFICATION_IDS:
-        raise ValueError(f"未知长度资格样本: {qualification_id}; 可选值: {sorted(QUALIFICATION_IDS)}")
-    source_rows = load_jsonl(data_path)
-    row = next((item for item in source_rows if str(item.get("id")) == qualification_id), None)
-    if row is None:
-        raise ValueError(f"长度资格样本不存在: {qualification_id}")
+    normalized = _safe_sample_id(sample_id)
+    row, commission = _select_explicit_sample(data_path, commissions_path, normalized)
     line = json.dumps(row, ensure_ascii=False, separators=(",", ":"))
-    target_path = run_dir / "data" / f"qualification_{qualification_id}.jsonl"
+    target_path = run_dir / "data" / f"qualification_{normalized}.jsonl"
     target_path.parent.mkdir(parents=True, exist_ok=True)
     target_path.write_text(line + "\n", encoding="utf-8")
     messages = row.get("messages") or []
@@ -281,9 +347,18 @@ def isolate_qualification_sample(
         "source_jsonl_sha256": sha256_file(data_path),
         "isolated_jsonl": str(target_path),
         "isolated_jsonl_sha256": sha256_file(target_path),
-        "selection_policy": "fixed_single_candidate_full_sequence_no_truncation",
-        "qualification_id": qualification_id,
-        "qualification_tier": QUALIFICATION_IDS[qualification_id],
+        "selection_policy": "explicit_single_sample_id_unique_in_data_and_commission_full_sequence_no_truncation",
+        "sample_id": normalized,
+        "qualification_id": normalized,
+        "qualification_tier": commission.get("length_tier") or QUALIFICATION_IDS.get(normalized) or "explicit_sample_id",
+        "commission_source": str(commissions_path),
+        "commission_source_sha256": sha256_file(commissions_path),
+        "commission": {
+            "id": commission.get("id"),
+            "target_chars": commission.get("target_chars"),
+            "mode": commission.get("mode"),
+            "length_tier": commission.get("length_tier"),
+        },
         "assistant_content_chars": len(body),
         "source_line_sha256": sha256_bytes(line.encode("utf-8")),
         "isolated_line_sha256": sha256_bytes(line.encode("utf-8")),
@@ -416,6 +491,7 @@ def template_audit(
         failures.append("minimal_probe_exceeds_max_seq_length")
     return {
         "status": "PASS" if not failures else "FAIL",
+        "label_recipe": label_recipe,
         "max_seq_length": max_seq_length,
         "samples": sample_results,
         "minimal_probe": probe_result,
@@ -853,7 +929,8 @@ def qualification_only(args: argparse.Namespace) -> int:
         "mode": "production_length_qualification",
         "run_id": run_dir.name,
         "started_at": datetime.now().isoformat(),
-        "qualification_id": args.qualification_id,
+        "qualification_id": args.sample_id,
+        "sample_id": args.sample_id,
         "label_recipe": args.label_recipe,
         "model": str(args.model),
         "data": str(args.data),
@@ -882,7 +959,7 @@ def qualification_only(args: argparse.Namespace) -> int:
     }
     write_text(
         run_dir / "RUN.md",
-        f"# P3 生产长度资格测试\n\n运行目录：`{run_dir}`\n\n样本：`{args.qualification_id}`\n\n标注配方：`{args.label_recipe}`\n\n本轮不写 accepted、不下载、不连接 AutoDL。\n",
+        f"# P3 生产长度资格测试\n\n运行目录：`{run_dir}`\n\n样本：`{args.sample_id}`\n\n标注配方：`{args.label_recipe}`\n\n本轮不写 accepted、不下载、不连接 AutoDL。\n",
     )
     model = None
     try:
@@ -895,7 +972,10 @@ def qualification_only(args: argparse.Namespace) -> int:
         if checkpoint["required_missing"] or checkpoint["model_type"] != "qwen3_5":
             raise RuntimeError(f"HF checkpoint 不符合要求: {checkpoint['required_missing']}")
         isolated_path, row, data_manifest = isolate_qualification_sample(
-            Path(args.data), run_dir, args.qualification_id
+            Path(args.data),
+            Path(args.commissions),
+            run_dir,
+            args.sample_id,
         )
         report["data_manifest"] = data_manifest
         data_manifest["label_recipe"] = args.label_recipe
@@ -921,7 +1001,7 @@ def qualification_only(args: argparse.Namespace) -> int:
         eos_id = getattr(processor.tokenizer, "eos_token_id", None)
         template = {
             "status": "PASS",
-            "sample_id": args.qualification_id,
+            "sample_id": args.sample_id,
             "label_recipe": args.label_recipe,
             "full_tokens": len(full_ids),
             "prompt_tokens": prompt_len,
@@ -1238,6 +1318,42 @@ def write_decision(run_dir: Path, results: dict[str, Any]) -> None:
     write_text(run_dir / "decision.md", "\n".join(lines) + "\n")
 
 
+def _finalize_main_report(
+    run_dir: Path,
+    results: dict[str, Any],
+    started: float,
+    *,
+    return_code: int | None = None,
+) -> int:
+    """统一写出主流程报告，包含数据/模板闸机的早退路径。"""
+
+    results["finished_at"] = datetime.now().isoformat()
+    results["elapsed_seconds"] = time.time() - started
+    results["accepted_written"] = False
+    results["service_8080"] = {
+        "action": "not_stopped",
+        "reason": "训练前确认是独立 llama.cpp GGUF 基线服务",
+    }
+    write_json(run_dir / "config.json", results["config"])
+    write_json(run_dir / "artifacts.json", results)
+    write_json(run_dir / "length_feasibility.json", results.get("template_audit", {}))
+    write_text(
+        run_dir / "lifecycle_report.md",
+        "# P3 生命周期报告\n\n"
+        + "\n".join(f"- {key}: **{value}**" for key, value in results["gates"].items())
+        + "\n",
+    )
+    write_decision(run_dir, results)
+    if return_code is not None:
+        return return_code
+    return (
+        0
+        if all(value in {"PASS", "NOT_RUN"} for value in results["gates"].values())
+        and results["gates"].get("7 forward、loss、backward 与 optimizer step") == "PASS"
+        else 1
+    )
+
+
 def main(args: argparse.Namespace) -> int:
     set_offline_environment()
     run_dir = Path(args.run_dir)
@@ -1251,6 +1367,8 @@ def main(args: argparse.Namespace) -> int:
         "label_recipe": args.label_recipe,
         "model": str(args.model),
         "data": str(args.data),
+        "commissions": str(args.commissions),
+        "sample_id": args.sample_id,
         "config": {
             "load_in_8bit": True,
             "load_in_4bit": False,
@@ -1264,6 +1382,7 @@ def main(args: argparse.Namespace) -> int:
             "cpu_offload": False,
             "seed": 3407,
             "label_recipe": args.label_recipe,
+            "sample_id": args.sample_id,
         },
         "gates": {},
     }
@@ -1279,31 +1398,47 @@ def main(args: argparse.Namespace) -> int:
     except Exception as exc:
         results["environment_error"] = exception_record(exc)
         results["gates"]["1 环境与 CUDA 导入"] = "FAIL"
-        write_json(run_dir / "artifacts.json", results)
-        write_decision(run_dir, results)
-        return 1
+        return _finalize_main_report(run_dir, results, started, return_code=1)
 
     checkpoint = checkpoint_manifest(Path(args.model))
     results["checkpoint"] = checkpoint
     results["gates"]["2 HF checkpoint"] = "PASS" if not checkpoint["required_missing"] and checkpoint["model_type"] == "qwen3_5" else "FAIL"
     write_json(run_dir / "checkpoint_manifest.json", checkpoint)
     if results["gates"]["2 HF checkpoint"] != "PASS":
-        write_json(run_dir / "artifacts.json", results)
-        write_decision(run_dir, results)
-        return 1
+        return _finalize_main_report(run_dir, results, started, return_code=1)
 
-    isolated_path, rows, data_manifest = isolate_samples(Path(args.data), run_dir)
+    try:
+        isolated_path, rows, data_manifest = isolate_samples(
+            Path(args.data),
+            run_dir,
+            commissions_path=Path(args.commissions),
+            sample_id=args.sample_id,
+        )
+    except Exception as exc:
+        results["data_selection_error"] = exception_record(exc)
+        results["gates"]["3 数据 schema 与确定性审计"] = "FAIL"
+        results["gates"]["4 chat template、mask 与 token budget"] = "NOT_RUN"
+        return _finalize_main_report(run_dir, results, started, return_code=1)
     data_manifest["label_recipe"] = args.label_recipe
     results["data_manifest"] = data_manifest
     write_json(run_dir / "data_manifest.json", data_manifest)
-    audit = run_data_audit(
-        isolated_path,
-        Path(args.commissions),
-        run_dir,
-        label_recipe=args.label_recipe,
-    )
+    try:
+        audit = run_data_audit(
+            isolated_path,
+            Path(args.commissions),
+            run_dir,
+            label_recipe=args.label_recipe,
+        )
+    except Exception as exc:
+        results["data_audit_error"] = exception_record(exc)
+        results["gates"]["3 数据 schema 与确定性审计"] = "FAIL"
+        results["gates"]["4 chat template、mask 与 token budget"] = "NOT_RUN"
+        return _finalize_main_report(run_dir, results, started, return_code=1)
     results["data_audit"] = audit
     results["gates"]["3 数据 schema 与确定性审计"] = audit["status"]
+    if audit["status"] != "PASS":
+        results["gates"]["4 chat template、mask 与 token budget"] = "NOT_RUN"
+        return _finalize_main_report(run_dir, results, started, return_code=1)
 
     try:
         from transformers import AutoProcessor
@@ -1320,9 +1455,15 @@ def main(args: argparse.Namespace) -> int:
     except Exception as exc:
         results["template_error"] = exception_record(exc)
         results["gates"]["4 chat template、mask 与 token budget"] = "FAIL"
-        write_json(run_dir / "artifacts.json", results)
-        write_decision(run_dir, results)
-        return 1
+        return _finalize_main_report(run_dir, results, started, return_code=1)
+    if template["status"] != "PASS":
+        results["gates"].setdefault("5 模型加载与设备映射", "NOT_RUN")
+        results["gates"].setdefault("6 LoRA 注入与视觉冻结", "NOT_RUN")
+        results["gates"].setdefault("7 forward、loss、backward 与 optimizer step", "NOT_RUN")
+        results["gates"].setdefault("8 adapter 保存", "NOT_RUN")
+        results["gates"].setdefault("9 独立进程重载与生成", "NOT_RUN")
+        results["gates"].setdefault("10 合并导出", "NOT_RUN")
+        return _finalize_main_report(run_dir, results, started, return_code=1)
 
     model = None
     try:
@@ -1389,16 +1530,7 @@ def main(args: argparse.Namespace) -> int:
         except Exception:
             pass
 
-    results["finished_at"] = datetime.now().isoformat()
-    results["elapsed_seconds"] = time.time() - started
-    results["accepted_written"] = False
-    results["service_8080"] = {"action": "not_stopped", "reason": "训练前确认是独立 llama.cpp GGUF 基线服务"}
-    write_json(run_dir / "config.json", results["config"])
-    write_json(run_dir / "artifacts.json", results)
-    write_json(run_dir / "length_feasibility.json", results.get("template_audit", {}))
-    write_text(run_dir / "lifecycle_report.md", "# P3 生命周期报告\n\n" + "\n".join(f"- {key}: **{value}**" for key, value in results["gates"].items()) + "\n")
-    write_decision(run_dir, results)
-    return 0 if all(value in {"PASS", "NOT_RUN"} for value in results["gates"].values()) and results["gates"].get("7 forward、loss、backward 与 optimizer step") == "PASS" else 1
+    return _finalize_main_report(run_dir, results, started)
 
 
 def parse_args() -> argparse.Namespace:
@@ -1419,16 +1551,27 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--merge-only", action="store_true")
     parser.add_argument("--finalize-existing", action="store_true")
     parser.add_argument("--qualification-only", action="store_true")
-    parser.add_argument("--qualification-id", choices=sorted(QUALIFICATION_IDS), default=None)
+    parser.add_argument("--sample-id", default=None, help="显式选择一条同时存在于 data 与 commission 的样本 ID。")
+    parser.add_argument("--qualification-id", default=None, help="兼容旧参数名，等同于 --sample-id。")
     args = parser.parse_args()
+    if args.sample_id is not None and args.qualification_id is not None:
+        if str(args.sample_id).strip() != str(args.qualification_id).strip():
+            parser.error("--sample-id 与 --qualification-id 必须一致")
+    args.sample_id = args.sample_id if args.sample_id is not None else args.qualification_id
+    if args.sample_id is not None:
+        args.sample_id = str(args.sample_id).strip()
+        if not args.sample_id:
+            parser.error("--sample-id 不能为空")
+    # 保留旧属性，便于外部调用方在迁移期间读取同一个显式 ID。
+    args.qualification_id = args.sample_id
     if args.reload_only or args.merge_only:
         if args.run_dir is None or args.adapter is None:
             parser.error("--reload-only/--merge-only 需要 --run-dir 和 --adapter")
     elif args.qualification_only:
         if args.run_dir is None:
             parser.error("--qualification-only 需要 --run-dir")
-        if args.qualification_id is None:
-            parser.error("--qualification-only 需要 --qualification-id")
+        if args.sample_id is None:
+            parser.error("--qualification-only 需要显式 --sample-id（或兼容的 --qualification-id）")
     elif args.finalize_existing:
         if args.run_dir is None:
             parser.error("--finalize-existing 需要 --run-dir")

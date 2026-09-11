@@ -240,6 +240,10 @@ def test_repeated_user_text_unicode_and_newlines_are_not_boundary_guesses(tokeni
             "<conception>一</conception>\n\n正文。<conception>二</conception>",
             "conception_count",
         ),
+        (
+            "前置文字\n<conception>设计</conception>\n\n正文。",
+            "conception_position",
+        ),
     ],
 )
 def test_invalid_final_content_fails_closed(tokenizer: Any, assistant: str, code: str) -> None:

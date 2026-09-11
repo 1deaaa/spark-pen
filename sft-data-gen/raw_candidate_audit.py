@@ -16,9 +16,16 @@ from pathlib import Path
 
 PEN_ROOT = Path(__file__).resolve().parent.parent
 BENCH_ROOT = PEN_ROOT / "benchmark"
+SFT_ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(BENCH_ROOT))
+if str(SFT_ROOT) not in sys.path:
+    sys.path.insert(0, str(SFT_ROOT))
 
 from sparkbench.contract import import_sparkarc_story_modules  # noqa: E402
+from final_only_labels import (  # noqa: E402
+    FinalOnlyLabelError,
+    validate_final_only_conception,
+)
 from sparkbench.validators import (  # noqa: E402
     duplicate_paragraph_ratio,
     ngram_repeat_ratio,
@@ -120,7 +127,12 @@ def audit_candidate(
         reasons.append("think_forbidden")
     if label_recipe == "final_only_v1" and _CONTROL_TOKEN_RE.search(raw):
         reasons.append("control_token_in_assistant")
-    if conception_count != 1:
+    if label_recipe == "final_only_v1":
+        try:
+            validate_final_only_conception(raw)
+        except FinalOnlyLabelError as exc:
+            reasons.append(exc.code)
+    elif conception_count != 1:
         reasons.append(f"conception_count_{conception_count}")
     if "```" in raw:
         reasons.append("code_fence")
@@ -141,7 +153,9 @@ def audit_candidate(
     if measured < min_chars:
         reasons.append(f"length_below_min:{measured}<{min_chars}")
     if target and rel_err is not None and rel_err > window:
-        if not (allow_over_target and measured > target):
+        if label_recipe != "final_only_v1" and allow_over_target and measured > target:
+            pass
+        else:
             reasons.append(f"length_out_of_window:{rel_err:.0%}")
 
     try:

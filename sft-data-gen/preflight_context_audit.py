@@ -20,7 +20,13 @@ from typing import Any
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from data_audit import audit_record, _iter_tool_call_records, _tool_results_by_id  # noqa: E402
+from data_audit import (  # noqa: E402
+    LABEL_RECIPES,
+    _iter_tool_call_records,
+    _tool_results_by_id,
+    audit_record,
+    validate_label_recipe,
+)
 from p3_training_smoke import assistant_labels  # noqa: E402
 
 
@@ -98,7 +104,13 @@ def provenance_audit(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def audit_rows(rows: list[dict[str, Any]], tokenizer: Any) -> tuple[list[dict[str, Any]], list[str]]:
+def audit_rows(
+    rows: list[dict[str, Any]],
+    tokenizer: Any,
+    *,
+    label_recipe: str = "legacy",
+) -> tuple[list[dict[str, Any]], list[str]]:
+    label_recipe = validate_label_recipe(label_recipe)
     sample_results: list[dict[str, Any]] = []
     failures: list[str] = []
     eos_id = getattr(tokenizer, "eos_token_id", None)
@@ -108,7 +120,11 @@ def audit_rows(rows: list[dict[str, Any]], tokenizer: Any) -> tuple[list[dict[st
         role_result = role_audit(row)
         provenance_result = provenance_audit(row)
         try:
-            full_ids, labels, prompt_len = assistant_labels(tokenizer, messages)
+            full_ids, labels, prompt_len = assistant_labels(
+                tokenizer,
+                messages,
+                label_recipe=label_recipe,
+            )
             target = labels[prompt_len:]
             template_result = {
                 "status": "PASS",
@@ -141,7 +157,11 @@ def audit_rows(rows: list[dict[str, Any]], tokenizer: Any) -> tuple[list[dict[st
                 "failure": f"{type(exc).__name__}: {exc}",
             }
         try:
-            deterministic = audit_record(row, window=0.30)
+            deterministic = audit_record(
+                row,
+                window=0.30,
+                label_recipe=label_recipe,
+            )
         except Exception as exc:  # noqa: BLE001 - 不隐藏真相源审计异常
             deterministic = {"verdict": "ERROR", "reasons": [f"{type(exc).__name__}: {exc}"]}
         final_assistant = next(
@@ -182,6 +202,7 @@ def write_outputs(payload: dict[str, Any], out_json: Path, out_md: Path) -> None
         "",
         f"- 生成时间：`{payload['generated_at']}`",
         f"- 模型 tokenizer：`{payload['model']}`",
+        f"- 标注配方：`{payload.get('label_recipe', 'legacy')}`",
         "- 运行方式：仅加载本地 tokenizer/processor；未加载模型权重，未执行 GPU 训练。",
         f"- 总样本：`{payload['summary']['total']}`；模板与结构总状态：**{payload['status']}**",
         "",
@@ -232,6 +253,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--model", type=Path, required=True)
     parser.add_argument("--out-json", type=Path, required=True)
     parser.add_argument("--out-md", type=Path, required=True)
+    parser.add_argument("--label-recipe", choices=LABEL_RECIPES, default="legacy")
     return parser.parse_args()
 
 
@@ -242,7 +264,11 @@ def main() -> int:
     rows = read_jsonl(args.data)
     processor = AutoProcessor.from_pretrained(str(args.model), local_files_only=True)
     config = AutoConfig.from_pretrained(str(args.model), local_files_only=True)
-    samples, failures = audit_rows(rows, processor.tokenizer)
+    samples, failures = audit_rows(
+        rows,
+        processor.tokenizer,
+        label_recipe=args.label_recipe,
+    )
     full_lengths = [item["template"]["full_tokens"] for item in samples if "full_tokens" in item["template"]]
     deterministic_pass = sum(item["deterministic_audit"].get("verdict") == "PASS" for item in samples)
     structure_pass = sum(
@@ -270,6 +296,7 @@ def main() -> int:
         "generated_at": datetime.now().isoformat(),
         "data": str(args.data),
         "model": str(args.model),
+        "label_recipe": args.label_recipe,
         "model_type": getattr(config, "model_type", None),
         "tokenizer_class": type(processor.tokenizer).__name__,
         "vocab_size": getattr(processor.tokenizer, "vocab_size", None),
