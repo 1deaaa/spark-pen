@@ -19,6 +19,7 @@ BENCH_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BENCH_ROOT))
 
 from sparkbench.contract import import_sparkarc_story_modules  # noqa: E402
+from sparkbench.prompts import build_messages  # noqa: E402
 from sparkbench.tasks import build_tasks  # noqa: E402
 from sparkbench.validators import strip_think, validate_output  # noqa: E402
 
@@ -50,6 +51,14 @@ def test_prompts_rendered_without_leftover_placeholders():
                          "{length_instruction}", "{base.", "{quality."):
             assert leftover not in sys_msg, (t["task_id"], leftover)
             assert leftover not in usr_msg, (t["task_id"], leftover)
+
+
+def test_empty_style_profile_uses_sparkarc_fallback():
+    task = build_tasks()[0]
+    task["seed"] = {**task["seed"], "style_profile": ""}
+    messages = build_messages(task)
+    rendered = "\n".join(message["content"] for message in messages)
+    assert "用户未提供参考风格档案。请根据故事主题、世界观氛围和角色特质，自行选择最合适的文笔风格进行创作。" in rendered
 
 
 def test_fixtures_match_expected_gates():

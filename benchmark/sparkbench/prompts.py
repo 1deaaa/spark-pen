@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+import ast
 import re
 from pathlib import Path
 
@@ -65,6 +66,24 @@ _PLACEHOLDER_RE = re.compile(r"\{([a-zA-Z_][a-zA-Z0-9_.]*)\}")
 _cache: dict = {}
 
 
+def _load_style_profile_fallback(root: Path) -> str:
+    """读取 SparkArc 真相源中 format_style_profile_for_prompt 的默认值。
+
+    benchmark 运行环境可能没有 SparkArc 服务端的完整依赖，不能直接导入
+    ``agents.agent_style.utils``。这里仅解析该函数的 Python AST，避免复制一份
+    会随服务端漂移的 fallback 文本。
+    """
+    source_path = root / "server/agents/agent_style/utils.py"
+    tree = ast.parse(source_path.read_text(encoding="utf-8"), filename=str(source_path))
+    for node in tree.body:
+        if not isinstance(node, ast.FunctionDef) or node.name != "format_style_profile_for_prompt":
+            continue
+        for keyword, default in zip(node.args.kwonlyargs, node.args.kw_defaults):
+            if keyword.arg == "fallback" and isinstance(default, ast.Constant) and isinstance(default.value, str):
+                return default.value
+    raise ValueError(f"无法从 SparkArc 真相源读取 style_profile fallback：{source_path}")
+
+
 def _load_yaml() -> dict:
     if "yaml" not in _cache:
         root = find_sparkarc_root()
@@ -74,6 +93,7 @@ def _load_yaml() -> dict:
         _cache["quality"] = yaml.safe_load(qpath.read_text(encoding="utf-8"))
         arc_path = root / "server/ARC_AI_Format.arc"
         _cache["arc_example"] = arc_path.read_text(encoding="utf-8")
+        _cache["style_profile_fallback"] = _load_style_profile_fallback(root)
     return _cache["yaml"]
 
 
@@ -208,9 +228,15 @@ def build_messages(task: dict) -> list[dict]:
         "narrative_memory": seed["narrative_memory"],
         "context": seed["context"],
         "guidance": task["guidance"],
-        "style_profile": seed.get("style_profile", "（未提供）"),
-        "feedback": "None",
-        "story_tags": build_story_tags_text(task["story_tags"]),
+        "style_profile": (
+            str(seed.get("style_profile")).strip()
+            if isinstance(seed.get("style_profile"), str) and seed.get("style_profile").strip()
+            else _cache["style_profile_fallback"]
+        ),
+        "feedback": str(seed.get("feedback") or "None"),
+        # 正式装配可传入 SparkArc 公共函数的原文；旧 benchmark fixture
+        # 未提供时继续走本地镜像，避免改变既有 fixture 的调用契约。
+        "story_tags": str(task.get("story_tags_text") or build_story_tags_text(task["story_tags"])),
         "length_instruction": _NO_SEGMENT_NOVEL if mode == "novel" else _NO_SEGMENT_SCRIPT,
     }
     if mode == "novel":

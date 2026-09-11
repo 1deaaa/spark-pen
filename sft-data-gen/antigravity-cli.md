@@ -101,7 +101,7 @@ New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
 Push-Location $SftRoot
 try {
   & $Agy `
-    -p '使用 sparkpen-literary-author-v1 执行本轮已批准的项目种子试批。你负责文学内容、单个 story_unit 正文及必要工具决策；只写 sft-data-gen/workspace/。输入仅包括项目上下文、commission、oracle、格式/工具协议、事实边界、视角、长度软目标和作品风格档案。允许保留独特修辞、实验叙事和题材表达。agents.md 与 production-guide.md 仅作为协议查阅来源，不要把文学诊断标签变成逐句禁令。不要生成 JSONL 信封，不要填写 actual、validators、judge_votes、保存回执或 provenance，不要修改任何代码、研究文档、Git 文件或父项目。完成后只汇报产物路径。' `
+    -p '使用 sparkpen-literary-author-v2 执行本轮已批准的项目种子试批。你负责文学内容、单个 story_unit 正文及必要工具决策；只写 sft-data-gen/workspace/。输入仅包括项目上下文、commission、oracle、格式/工具协议、事实边界、视角、长度软目标和作品风格档案。允许保留独特修辞、实验叙事和题材表达。agents.md 与 production-guide.md 仅作为协议查阅来源，不要把文学诊断标签变成逐句禁令。不要生成 JSONL 信封，不要填写 actual、validators、judge_votes、保存回执或 provenance，不要修改任何代码、研究文档、Git 文件或父项目。完成后只汇报产物路径。' `
     --model gemini-3.7-flash-high `
     --effort high `
     --output-format stream-json `
@@ -113,6 +113,8 @@ finally {
   Pop-Location
 }
 ```
+
+正式批次还必须通过 `run-agy-data-gen.ps1` 使用全新的候选目录；该入口会拒绝复用旧目录，按委任清单推导长度下限，并同时要求 CLI 退出码为 0 且 `result.status=SUCCESS`。实际提示、委任和显式引用会保存到本次运行的 `.tmp/antigravity/<run_id>/references/`，不能把后续装配的 `messages` 当作原始教师请求。
 
 生产提示必须明确“只写 `workspace/`”，但不能把完整 JSONL schema塞进同一个文学创作请求。模型生成与机器装配继续分离：`agy` 负责文学内容和真实工具决策，外部脚本负责记录化、实测计数、回执和审计。
 

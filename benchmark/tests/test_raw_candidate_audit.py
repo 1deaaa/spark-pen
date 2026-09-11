@@ -32,6 +32,14 @@ def _candidate(chars: int, *, think: str = "守住当前单元边界。") -> str
     )
 
 
+def _candidate_with_body(chars: int, body: str, *, think: str = "守住当前单元边界。") -> str:
+    prefix = (
+        f"<think>{think}</think>\n\n"
+        "<conception>当前单元只完成一次状态变化。</conception>\n\n"
+    )
+    return prefix + body + "字" * max(0, chars - len(body))
+
+
 def test_valid_candidate_passes(tmp_path: Path) -> None:
     candidate_dir = tmp_path / "candidates"
     candidate_dir.mkdir()
@@ -43,6 +51,7 @@ def test_valid_candidate_passes(tmp_path: Path) -> None:
 
     assert verdict["verdict"] == "PASS"
     assert verdict["measured_chars"] == 3200
+    assert verdict["review_flags"] == []
 
 
 def test_below_minimum_is_rejected(tmp_path: Path) -> None:
@@ -58,18 +67,124 @@ def test_below_minimum_is_rejected(tmp_path: Path) -> None:
     assert "length_below_min:2800<3000" in verdict["reasons"]
 
 
-def test_production_meta_is_rejected(tmp_path: Path) -> None:
+def test_production_meta_is_review_flag_only(tmp_path: Path) -> None:
     candidate_dir = tmp_path / "candidates"
     candidate_dir.mkdir()
     commissions = tmp_path / "commissions.jsonl"
     _write_commission(commissions)
-    text = _candidate(3200, think="根据用户要求完成返修并检查字数。")
+    text = _candidate_with_body(
+        3200,
+        "‘上一章’留下的误会没有人愿意先解释。她翻到‘本文’末尾，笑着说：‘返修先放一放。’\n",
+    )
+    (candidate_dir / "case_001.md").write_text(text, encoding="utf-8")
+
+    verdict = RAW_AUDIT.audit_directory(candidate_dir, commissions)[0]
+
+    assert verdict["verdict"] == "PASS"
+    assert verdict["reasons"] == []
+    terms = {flag["term"] for flag in verdict["review_flags"]}
+    assert {"上一章", "本文", "返修"} <= terms
+    assert all(flag["context"] for flag in verdict["review_flags"])
+
+
+def test_natural_meta_word_is_not_a_hard_failure(tmp_path: Path) -> None:
+    candidate_dir = tmp_path / "candidates"
+    candidate_dir.mkdir()
+    commissions = tmp_path / "commissions.jsonl"
+    _write_commission(commissions)
+    text = _candidate_with_body(3200, "本文只写当前单元，上一章的事实不在本轮重述。\n")
+    (candidate_dir / "case_001.md").write_text(text, encoding="utf-8")
+
+    verdict = RAW_AUDIT.audit_directory(candidate_dir, commissions)[0]
+
+    assert verdict["verdict"] == "PASS"
+    assert verdict["reasons"] == []
+    terms = {flag["term"] for flag in verdict["review_flags"]}
+    assert {"本文", "上一章"} <= terms
+
+
+def test_format_and_length_failures_remain_hard_gates(tmp_path: Path) -> None:
+    candidate_dir = tmp_path / "candidates"
+    candidate_dir.mkdir()
+    commissions = tmp_path / "commissions.jsonl"
+    _write_commission(commissions)
+    (candidate_dir / "case_001.md").write_text(
+        _candidate(2800, think="根据用户要求完成返修。") + "```",
+        encoding="utf-8",
+    )
+
+    verdict = RAW_AUDIT.audit_directory(candidate_dir, commissions)[0]
+
+    assert verdict["verdict"] == "REJECT"
+    assert "length_below_min:2800<3000" in verdict["reasons"]
+    assert "code_fence" in verdict["reasons"]
+    assert any(flag["term"] == "返修" for flag in verdict["review_flags"])
+
+
+def test_missing_think_is_rejected(tmp_path: Path) -> None:
+    candidate_dir = tmp_path / "candidates"
+    candidate_dir.mkdir()
+    commissions = tmp_path / "commissions.jsonl"
+    _write_commission(commissions)
+    (candidate_dir / "case_001.md").write_text(
+        "<conception>当前单元只完成一次状态变化。</conception>\n\n" + "字" * 3200,
+        encoding="utf-8",
+    )
+
+    verdict = RAW_AUDIT.audit_directory(candidate_dir, commissions)[0]
+
+    assert verdict["verdict"] == "REJECT"
+    assert "think_count_0" in verdict["reasons"]
+
+
+def test_multiple_conceptions_are_rejected(tmp_path: Path) -> None:
+    candidate_dir = tmp_path / "candidates"
+    candidate_dir.mkdir()
+    commissions = tmp_path / "commissions.jsonl"
+    _write_commission(commissions)
+    text = _candidate(3200).replace(
+        "</conception>",
+        "</conception>\n<conception>不应出现第二个 conception。</conception>",
+        1,
+    )
     (candidate_dir / "case_001.md").write_text(text, encoding="utf-8")
 
     verdict = RAW_AUDIT.audit_directory(candidate_dir, commissions)[0]
 
     assert verdict["verdict"] == "REJECT"
-    assert any(reason.startswith("production_meta:") for reason in verdict["reasons"])
+    assert "conception_count_2" in verdict["reasons"]
+
+
+def test_novel_arc_marker_is_rejected(tmp_path: Path) -> None:
+    candidate_dir = tmp_path / "candidates"
+    candidate_dir.mkdir()
+    commissions = tmp_path / "commissions.jsonl"
+    _write_commission(commissions)
+    (candidate_dir / "case_001.md").write_text(
+        _candidate_with_body(3200, "@intro\n\n正文继续。\n"),
+        encoding="utf-8",
+    )
+
+    verdict = RAW_AUDIT.audit_directory(candidate_dir, commissions)[0]
+
+    assert verdict["verdict"] == "REJECT"
+    assert "arc_marker_in_novel" in verdict["reasons"]
+
+
+def test_think_too_long_is_rejected(tmp_path: Path) -> None:
+    candidate_dir = tmp_path / "candidates"
+    candidate_dir.mkdir()
+    commissions = tmp_path / "commissions.jsonl"
+    _write_commission(commissions)
+    (candidate_dir / "case_001.md").write_text(
+        _candidate(3200, think="计划" * 401),
+        encoding="utf-8",
+    )
+
+    verdict = RAW_AUDIT.audit_directory(candidate_dir, commissions)[0]
+
+    assert verdict["verdict"] == "REJECT"
+    assert any(reason.startswith("think_too_long:") for reason in verdict["reasons"])
 
 
 def test_missing_candidate_is_rejected(tmp_path: Path) -> None:
