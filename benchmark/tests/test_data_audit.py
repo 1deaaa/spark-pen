@@ -112,6 +112,52 @@ def test_final_only_explicit_recipe_accepts_three_messages_without_think() -> No
     assert verdict["think_chars"] == 0
 
 
+def test_final_only_rejects_over_target_even_when_over_target_is_allowed() -> None:
+    verdict = DATA_AUDIT.audit_record(
+        _final_only_record(body_chars=150, target=100),
+        window=0.30,
+        min_chars=1,
+        allow_over_target=True,
+        label_recipe="final_only_v1",
+    )
+
+    assert verdict["verdict"] == "REJECT"
+    assert "length_out_of_window:50%" in verdict["reasons"]
+    assert verdict["over_target_allowed"] is False
+
+
+def test_final_only_rejects_under_target_against_real_target() -> None:
+    verdict = DATA_AUDIT.audit_record(
+        _final_only_record(body_chars=60, target=100),
+        window=0.30,
+        min_chars=1,
+        label_recipe="final_only_v1",
+    )
+
+    assert verdict["verdict"] == "REJECT"
+    assert "length_out_of_window:40%" in verdict["reasons"]
+
+
+def test_final_only_rejects_misplaced_conception() -> None:
+    record = _final_only_record(body_chars=100, target=100)
+    record["messages"][2]["content"] = "前置文字\n" + record["messages"][2]["content"]
+
+    verdict = DATA_AUDIT.audit_record(record, window=0.30, label_recipe="final_only_v1")
+
+    assert verdict["verdict"] == "REJECT"
+    assert "conception_position" in verdict["reasons"]
+
+
+def test_final_only_rejects_missing_conception() -> None:
+    record = _final_only_record(body_chars=100, target=100)
+    record["messages"][2]["content"] = "正文没有 conception。" + "字" * 100
+
+    verdict = DATA_AUDIT.audit_record(record, window=0.30, label_recipe="final_only_v1")
+
+    assert verdict["verdict"] == "REJECT"
+    assert "conception_count" in verdict["reasons"]
+
+
 def test_final_only_cannot_be_selected_by_record_self_report() -> None:
     record = _final_only_record()
     record["label_recipe"] = "final_only_v1"

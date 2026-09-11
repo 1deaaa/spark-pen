@@ -33,6 +33,15 @@ from sparkbench.validators import (  # noqa: E402
 
 import re  # noqa: E402
 
+SFT_ROOT = Path(__file__).resolve().parent
+if str(SFT_ROOT) not in sys.path:
+    sys.path.insert(0, str(SFT_ROOT))
+
+from final_only_labels import (  # noqa: E402
+    FinalOnlyLabelError,
+    validate_final_only_conception,
+)
+
 _CONCEPTION_RE = re.compile(r"<conception>([\s\S]*?)</conception>")
 _SCENE_TITLE_RE = re.compile(r"^#\s+.+$", re.MULTILINE)
 _SPEAKER_RE = re.compile(r"^\[([^\]\r\n]+)\]\s*$", re.MULTILINE)
@@ -332,9 +341,16 @@ def audit_record(
     if body_required:
         if label_recipe == "legacy" and not had_think:
             fails.append("no_think")
-        conc = submission.count("<conception>")
-        if conc != 1:
-            fails.append(f"conception_count_{conc}")
+        if label_recipe == "final_only_v1":
+            if submission:
+                try:
+                    validate_final_only_conception(submission)
+                except FinalOnlyLabelError as exc:
+                    fails.append(exc.code)
+        else:
+            conc = submission.count("<conception>")
+            if conc != 1:
+                fails.append(f"conception_count_{conc}")
         for violation in find_markup_violations(submission, mode):
             if violation not in fails:
                 fails.append(violation)
@@ -375,7 +391,9 @@ def audit_record(
     if body_required and target and measured:
         rel_err = abs(measured - target) / target
         over_target = measured > target
-        if rel_err > window and not (allow_over_target and over_target):
+        if rel_err > window and not (
+            label_recipe != "final_only_v1" and allow_over_target and over_target
+        ):
             fails.append(f"length_out_of_window:{rel_err:.0%}")
     if body_required and min_chars is not None and measured < min_chars:
         fails.append(f"length_below_min:{measured}<{min_chars}")
@@ -457,7 +475,12 @@ def audit_record(
             else None
         ),
         "minimum_chars": min_chars,
-        "over_target_allowed": bool(allow_over_target and target and measured > target),
+        "over_target_allowed": bool(
+            label_recipe != "final_only_v1"
+            and allow_over_target
+            and target
+            and measured > target
+        ),
         "think_chars": len(re.sub(r"\s+", "", all_think)),
         "label_recipe": label_recipe,
         "verdict": "PASS" if not fails else "REJECT",

@@ -107,19 +107,13 @@ def _validate_messages(
     return contents[0], contents[1], contents[2]
 
 
-def _validate_assistant_content(content: str, *, tokenizer: Any) -> tuple[int, str]:
-    if "<think>" in content or "</think>" in content:
-        _reject("think_in_assistant", "最终 assistant 正文不得包含 think 标签")
-    control_tokens = set(_CONTROL_TOKEN_FALLBACKS)
-    for token in getattr(tokenizer, "all_special_tokens", ()) or ():
-        if isinstance(token, str) and token:
-            control_tokens.add(token)
-    retained = sorted(token for token in control_tokens if token in content)
-    if retained:
-        _reject(
-            "control_token_in_assistant",
-            f"最终 assistant 不得保留消息控制 token：{retained!r}",
-        )
+def validate_final_only_conception(content: str) -> tuple[int, str]:
+    """校验 final_only_v1 成品的 conception 位置并返回正文区间。
+
+    这是不依赖 tokenizer 的协议真相源；原稿审计、装配后审计和标签器都必须
+    复用它，避免各层对“唯一且置顶”的定义漂移。
+    """
+
     if content.count("<conception>") != 1 or content.count("</conception>") != 1:
         _reject("conception_count", "最终 assistant 必须有且只有一个 conception 块")
     if not content.startswith("<conception>"):
@@ -137,6 +131,22 @@ def _validate_assistant_content(content: str, *, tokenizer: Any) -> tuple[int, s
     if not body.strip():
         _reject("body_empty", "正文内容不能为空")
     return conception_end, body
+
+
+def _validate_assistant_content(content: str, *, tokenizer: Any) -> tuple[int, str]:
+    if "<think>" in content or "</think>" in content:
+        _reject("think_in_assistant", "最终 assistant 正文不得包含 think 标签")
+    control_tokens = set(_CONTROL_TOKEN_FALLBACKS)
+    for token in getattr(tokenizer, "all_special_tokens", ()) or ():
+        if isinstance(token, str) and token:
+            control_tokens.add(token)
+    retained = sorted(token for token in control_tokens if token in content)
+    if retained:
+        _reject(
+            "control_token_in_assistant",
+            f"最终 assistant 不得保留消息控制 token：{retained!r}",
+        )
+    return validate_final_only_conception(content)
 
 
 def _span_indices(

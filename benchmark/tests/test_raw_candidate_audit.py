@@ -6,6 +6,8 @@ import importlib.util
 import json
 from pathlib import Path
 
+import pytest
+
 
 ROOT = Path(__file__).resolve().parents[2]
 AUDIT_PATH = ROOT / "sft-data-gen" / "raw_candidate_audit.py"
@@ -160,6 +162,71 @@ def test_final_only_explicit_recipe_accepts_no_think(tmp_path: Path) -> None:
     assert verdict["verdict"] == "PASS", verdict["reasons"]
     assert verdict["label_recipe"] == "final_only_v1"
     assert verdict["diagnostics"]["think_chars"] == 0
+
+
+def test_final_only_rejects_over_target_even_when_over_target_is_allowed(tmp_path: Path) -> None:
+    candidate_dir = tmp_path / "candidates"
+    candidate_dir.mkdir()
+    commissions = tmp_path / "commissions.jsonl"
+    _write_commission(commissions, target=3200)
+    (candidate_dir / "case_001.md").write_text(_final_only_candidate(4200), encoding="utf-8")
+
+    verdict = RAW_AUDIT.audit_directory(
+        candidate_dir,
+        commissions,
+        min_chars=1,
+        allow_over_target=True,
+        label_recipe="final_only_v1",
+    )[0]
+
+    assert verdict["verdict"] == "REJECT"
+    assert "length_out_of_window:31%" in verdict["reasons"]
+
+
+def test_final_only_rejects_under_target_against_real_target(tmp_path: Path) -> None:
+    candidate_dir = tmp_path / "candidates"
+    candidate_dir.mkdir()
+    commissions = tmp_path / "commissions.jsonl"
+    _write_commission(commissions, target=3200)
+    (candidate_dir / "case_001.md").write_text(_final_only_candidate(2000), encoding="utf-8")
+
+    verdict = RAW_AUDIT.audit_directory(
+        candidate_dir,
+        commissions,
+        min_chars=1,
+        label_recipe="final_only_v1",
+    )[0]
+
+    assert verdict["verdict"] == "REJECT"
+    assert "length_out_of_window:38%" in verdict["reasons"]
+
+
+@pytest.mark.parametrize(
+    ("content", "reason"),
+    [
+        ("前置文字\n" + _final_only_candidate(3200), "conception_position"),
+        ("正文没有 conception。" + "字" * 3200, "conception_count"),
+    ],
+)
+def test_final_only_conception_must_be_unique_and_at_start(
+    tmp_path: Path,
+    content: str,
+    reason: str,
+) -> None:
+    candidate_dir = tmp_path / "candidates"
+    candidate_dir.mkdir()
+    commissions = tmp_path / "commissions.jsonl"
+    _write_commission(commissions)
+    (candidate_dir / "case_001.md").write_text(content, encoding="utf-8")
+
+    verdict = RAW_AUDIT.audit_directory(
+        candidate_dir,
+        commissions,
+        label_recipe="final_only_v1",
+    )[0]
+
+    assert verdict["verdict"] == "REJECT"
+    assert reason in verdict["reasons"]
 
 
 def test_final_only_rejects_think_and_control_tokens(tmp_path: Path) -> None:
