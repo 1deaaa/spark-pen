@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import sys
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -16,9 +17,12 @@ SPARKARC_ROOT = PEN_ROOT.parent
 SERVER_DIR = SPARKARC_ROOT / "server"
 if str(SERVER_DIR) not in sys.path:
     sys.path.insert(0, str(SERVER_DIR))
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
 
 from agents.project_context import resolve_outline_scene_contract  # noqa: E402
 from story.outline_parser import parse_outline_markup  # noqa: E402
+from seed_parser_gate import validate_seed  # noqa: E402
 
 
 # 研究决策为四个项目分别指定控制目标；不能按 workspace_mode 推导第四档。
@@ -47,11 +51,79 @@ W200_V3_WORKSPACE_MODES = tuple(
 )
 
 
-def _targets_for_project(project_seed_id: str, workspace_mode: str) -> tuple[int, ...]:
+def _normalize_project_config(project_config: Mapping[str, Any]) -> dict[str, Any]:
+    """校验显式项目配置，拒绝目标缺失、推导和隐式默认值。"""
+
+    if not isinstance(project_config, Mapping):
+        raise ValueError("project_config 必须是对象")
+    project_seed_id = str(project_config.get("project_seed_id") or "").strip()
+    workspace_mode = str(project_config.get("workspace_mode") or "").strip()
+    if not project_seed_id:
+        raise ValueError("project_config 缺少 project_seed_id")
+    if workspace_mode not in {"novel", "script"}:
+        raise ValueError(f"project_config.workspace_mode 非法：{workspace_mode!r}")
+    raw_targets = project_config.get("target_chars")
+    if not isinstance(raw_targets, Sequence) or isinstance(raw_targets, (str, bytes)):
+        raise ValueError("project_config 必须显式提供 target_chars 数组")
+    if len(raw_targets) != 4:
+        raise ValueError("project_config.target_chars 必须按 4 个 story_unit 显式提供")
+    targets: list[int] = []
+    for index, value in enumerate(raw_targets):
+        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+            raise ValueError(f"project_config.target_chars[{index}] 必须是正整数")
+        targets.append(int(value))
+    return {
+        "project_seed_id": project_seed_id,
+        "workspace_mode": workspace_mode,
+        "target_chars": tuple(targets),
+    }
+
+
+def _load_project_config(path: Path) -> dict[str, Any]:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        raise ValueError(f"项目配置无法解析：{path}: {exc}") from exc
+    return _normalize_project_config(value)
+
+
+def _assert_seed_parser_gate(
+    *,
+    seed_dir: Path,
+    project_seed_id: str,
+    workspace_mode: str,
+) -> None:
+    """显式项目配置必须基于真实 SparkArc 种子解析通过后才能冻结。"""
+
+    report = validate_seed(seed_dir.resolve(), project_seed_id, workspace_mode)
+    if report.get("passed") is True:
+        return
+    codes = [str(item.get("code") or "unknown") for item in report.get("errors") or []]
+    raise ValueError(
+        "项目种子未通过 seed_parser_gate，拒绝冻结："
+        f"{project_seed_id}; errors={codes}"
+    )
+
+
+def _targets_for_project(
+    project_seed_id: str,
+    workspace_mode: str,
+    *,
+    project_config: Mapping[str, Any] | None = None,
+) -> tuple[int, ...]:
     """返回项目冻结目标；未知项目或模式不匹配时必须显式失败。"""
-    config = W200_V3_PROJECT_TARGETS.get(str(project_seed_id))
+    config = (
+        _normalize_project_config(project_config)
+        if project_config is not None
+        else W200_V3_PROJECT_TARGETS.get(str(project_seed_id))
+    )
     if config is None:
         raise ValueError(f"未注册 W200 v3 项目目标：{project_seed_id}")
+    configured_id = str(config.get("project_seed_id", project_seed_id))
+    if configured_id != str(project_seed_id):
+        raise ValueError(
+            f"project_config.project_seed_id 不匹配：{configured_id} != {project_seed_id}"
+        )
     expected_mode = str(config["workspace_mode"])
     if str(workspace_mode) != expected_mode:
         raise ValueError(
@@ -91,7 +163,20 @@ def _build_rows(
     project_seed_id: str,
     workspace_mode: str,
     outline_path: Path,
+    project_config: Mapping[str, Any] | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    targets = _targets_for_project(
+        project_seed_id,
+        workspace_mode,
+        project_config=project_config,
+    )
+    if project_config is not None:
+        _assert_seed_parser_gate(
+            seed_dir=outline_path.resolve().parent,
+            project_seed_id=project_seed_id,
+            workspace_mode=workspace_mode,
+        )
+
     raw = outline_path.read_text(encoding="utf-8")
     outline = parse_outline_markup(raw)
     nodes = outline.get("nodes") or []
@@ -105,7 +190,6 @@ def _build_rows(
     if len(scenes) < 4:
         raise ValueError(f"冻结大纲可解析 story_unit 少于 4 个：{len(scenes)}")
 
-    targets = _targets_for_project(project_seed_id, workspace_mode)
     commissions: list[dict[str, Any]] = []
     oracles: list[dict[str, Any]] = []
     outline_sha256 = _sha256_file(outline_path)
@@ -190,6 +274,12 @@ def main() -> None:
     parser.add_argument("--seed-dir", type=Path, required=True)
     parser.add_argument("--project-seed-id", required=True)
     parser.add_argument("--workspace-mode", choices=W200_V3_WORKSPACE_MODES, required=True)
+    parser.add_argument(
+        "--project-config",
+        type=Path,
+        default=None,
+        help="显式项目配置 JSON；提供后必须包含 project_seed_id、workspace_mode 和 4 个 target_chars，且会执行真实 seed_parser_gate。",
+    )
     parser.add_argument("--commissions-output", type=Path, required=True)
     parser.add_argument("--oracle-output", type=Path, required=True)
     args = parser.parse_args()
@@ -200,10 +290,21 @@ def main() -> None:
     outline_path = seed_dir / "大纲.txt"
     if not outline_path.is_file():
         raise FileNotFoundError(f"缺少冻结大纲：{outline_path}")
+    project_config = _load_project_config(args.project_config) if args.project_config else None
+    if project_config is not None:
+        if project_config["project_seed_id"] != args.project_seed_id:
+            raise ValueError(
+                "--project-seed-id 必须与 project_config.project_seed_id 一致"
+            )
+        if project_config["workspace_mode"] != args.workspace_mode:
+            raise ValueError(
+                "--workspace-mode 必须与 project_config.workspace_mode 一致"
+            )
     commissions, oracles = _build_rows(
         project_seed_id=args.project_seed_id,
         workspace_mode=args.workspace_mode,
         outline_path=outline_path,
+        project_config=project_config,
     )
     for path in (args.commissions_output, args.oracle_output):
         path = path.resolve()

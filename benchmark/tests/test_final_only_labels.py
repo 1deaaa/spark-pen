@@ -6,6 +6,7 @@ import copy
 import importlib.util
 import json
 import os
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -63,6 +64,59 @@ def _valid_assistant(body: str = "雨停了，窗台留下细小的水痕。") -
     return f"<conception>保持当前单元的视角和收束。</conception>\n\n{body}"
 
 
+class _FakeEncoding:
+    def __init__(self, ids: list[int], offsets: list[tuple[int, int]]) -> None:
+        self.ids = ids
+        self.offsets = offsets
+
+
+class _FakeBatch(dict[str, Any]):
+    def __init__(self, ids: list[int], offsets: list[tuple[int, int]]) -> None:
+        super().__init__(
+            input_ids=ids,
+            attention_mask=[1] * len(ids),
+            offset_mapping=offsets,
+        )
+        self.encodings = [_FakeEncoding(ids, offsets)]
+
+
+class _FakeTokenizer:
+    """只覆盖 P3 路由所需的确定性模板，不加载模型或 GPU。"""
+
+    eos_token = "<|im_end|>"
+    eos_token_id = 9001
+    all_special_tokens = ["<|im_start|>", "<|im_end|>"]
+
+    def apply_chat_template(self, messages: Any, **kwargs: Any) -> Any:
+        system, user = messages[0]["content"], messages[1]["content"]
+        prefix = (
+            f"<|im_start|>system\n{system}<|im_end|>\n"
+            f"<|im_start|>user\n{user}<|im_end|>\n"
+            f"<|im_start|>assistant\n"
+        )
+        assistant = messages[2].get("content") if len(messages) == 3 else None
+        if kwargs.get("add_generation_prompt") is True or assistant is None:
+            rendered = prefix + "<think>\n\n"
+        else:
+            rendered = prefix + "<think>\n\n</think>\n\n" + assistant + "<|im_end|>\n"
+        if kwargs.get("tokenize") is not True:
+            return rendered
+        ids: list[int] = []
+        offsets: list[tuple[int, int]] = []
+        index = 0
+        special = self.eos_token
+        while index < len(rendered):
+            if rendered.startswith(special, index):
+                ids.append(self.eos_token_id)
+                offsets.append((index, index + len(special)))
+                index += len(special)
+            else:
+                ids.append(ord(rendered[index]))
+                offsets.append((index, index + 1))
+                index += 1
+        return _FakeBatch(ids, offsets)
+
+
 def test_empty_template_think_is_ignored_and_final_content_eos_are_supervised(tokenizer: Any) -> None:
     full_ids, labels, stats = LABELS.final_only_v1_labels(
         tokenizer,
@@ -91,6 +145,76 @@ def test_think_strategy_is_separate_from_legacy(tokenizer: Any) -> None:
     # 旧路径对模板自动补出的空 think 前缀无法稳定构造，而新路径可无歧义监督成品。
     _, labels, _ = LABELS.final_only_v1_labels(tokenizer, _messages(assistant=_valid_assistant()))
     assert any(value != -100 for value in labels)
+
+
+def test_p3_explicit_route_uses_final_only_mask_and_eos(tokenizer: Any) -> None:
+    messages = _messages(assistant=_valid_assistant("第一句。\n第二句。"))
+    full_ids, labels, first_supervised = P3.assistant_labels(
+        tokenizer,
+        messages,
+        label_recipe="final_only_v1",
+    )
+
+    assert len(full_ids) == len(labels)
+    assert first_supervised > 0
+    assert all(value == -100 for value in labels[:first_supervised])
+    assert any(value != -100 for value in labels[first_supervised:])
+    assert tokenizer.eos_token_id in labels[first_supervised:]
+
+    audit = P3.template_audit(
+        tokenizer,
+        [{"id": "final-only-route", "messages": messages}],
+        max_seq_length=len(full_ids) + 1,
+        label_recipe="final_only_v1",
+    )
+    assert audit["status"] == "PASS", audit["failures"]
+    assert audit["label_recipe"] == "final_only_v1"
+    assert audit["samples"][0]["label_recipe"] == "final_only_v1"
+    assert audit["minimal_probe"]["label_recipe"] == "final_only_v1"
+
+
+def test_p3_route_runs_without_model_or_gpu() -> None:
+    tokenizer = _FakeTokenizer()
+    messages = _messages(assistant=_valid_assistant("第一句。\n第二句。"))
+    full_ids, labels, first_supervised = P3.assistant_labels(
+        tokenizer,
+        messages,
+        label_recipe="final_only_v1",
+    )
+
+    assert len(full_ids) == len(labels)
+    assert all(value == -100 for value in labels[:first_supervised])
+    assert tokenizer.eos_token_id in labels[first_supervised:]
+    assert labels[-2] == tokenizer.eos_token_id or tokenizer.eos_token_id in labels
+
+    legacy_messages = _messages(
+        assistant="<think>旧路径。</think>\n\n" + _valid_assistant()
+    )
+    legacy_ids, legacy_labels, legacy_prompt = P3.assistant_labels(tokenizer, legacy_messages)
+    assert len(legacy_ids) == len(legacy_labels)
+    assert all(value == -100 for value in legacy_labels[:legacy_prompt])
+    assert any(value != -100 for value in legacy_labels[legacy_prompt:])
+
+
+def test_p3_default_route_remains_legacy(tokenizer: Any) -> None:
+    messages = _messages(
+        assistant="<think>旧路径的规划。</think>\n\n" + _valid_assistant()
+    )
+    full_ids, labels, prompt_length = P3.assistant_labels(tokenizer, messages)
+
+    assert len(full_ids) == len(labels)
+    assert prompt_length > 0
+    assert all(value == -100 for value in labels[:prompt_length])
+    assert any(value != -100 for value in labels[prompt_length:])
+
+
+def test_p3_cli_exposes_explicit_label_recipe(monkeypatch: Any) -> None:
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["p3_training_smoke.py", "--label-recipe", "final_only_v1"],
+    )
+    assert P3.parse_args().label_recipe == "final_only_v1"
 
 
 def test_repeated_user_text_unicode_and_newlines_are_not_boundary_guesses(tokenizer: Any) -> None:
