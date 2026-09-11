@@ -1,11 +1,11 @@
 # SparkPen 全局进度与执行队列
 
-> 更新日期：2026-09-09（P1 真实运行态审计已通过；本文件记录本轮最终验收结果）  
+> 更新日期：2026-09-11（R2 文学修订验证与 P3 本机工程资格结果已记录；本文件记录本轮最终交接状态）  
 > 本文件是**动态状态、阶段门禁与任务顺序的唯一真相源**；长期约束以 `AGENTS.md` 为准，具体执行细节以 `workflows.md` 和 `sft-data-gen/agents.md` 为准。
 
 ## 1. 一句话状态
 
-**执行入口：**[后训练执行总计划](execution-plan.md)。§9 已明确 A–I 阶段及 R1–R9 旗舰研究审查门、提前升级条件和交接包。P0→P1 已完成，R1 已作出“限范围通过”决策；当前进入受限 P2 纯合成专有模式小试与 Auto-Write 证据补齐，工具绑定数据和训练仍未放行。
+**执行入口：**[后训练执行总计划](execution-plan.md)。§9 已明确 A–I 阶段及 R1–R9 旗舰研究审查门、提前升级条件和交接包。P0→P1 已完成，R1 已作出“限范围通过”决策；P2 纯合成专有模式硬门已完成，R2 文学门首轮未通过，四条获准原样本的 revision 已完成并等待 Astra 终态验收。P3 本机最小生命周期探针为 10/10 通过；生产长度资格已完成有限复测：`p2_script_001` 完整生命周期通过，`p2_script_008`/`p2_script_014` 标准 GC 单步通过，`p2_novel_008` 保留 OOM，其他四条未做完整长度训练。工具绑定数据、正式 SFT、DPO 和 RL 仍未放行。
 
 旗舰研究复核已落盘：[多目标、真人锚点与奖励复核](research/flagship-reassessment-20260908.md)，含 2026-09-09 的证据强度与统计边界更正。论文路线与多 Agent/信标/恢复机制的相似性审查见：[论文路线与新颖性审查](research/paper-roadmap-and-novelty-audit.md)。保留 200 阶段来源三臂；60/25/15 仅为后续待验证假设，不是执行配额。通用保持评测必做，replay 另行消融。下一研究工程重点是连续 3–5 个 story_unit、原子事实与知情边界、语义污染检查，以及本地评委校准；不得将这些设计项标成已经实现或测过。
 
@@ -20,15 +20,15 @@ P1 报告：[首次真实运行态报告](benchmark/reports/P1-20260909-real/con
 | 工作域 | 状态 | 已有产物 | 尚缺内容 | 是否阻塞下一步 |
 |---|---|---|---|---|
 | 研究设计 | 已完成当前轮 | Qwen3.5/Unsloth/量化、长度、多目标、真人原文与结构蒸馏、轻量奖励、DPO/RL 研究 | 后续只随实验结果补充 | 不阻塞 |
-| 本地环境 | 已完成 | Windows `unsloth` 环境；Qwopus 9B BF16 源、Q8_0 GGUF、llama.cpp CUDA 链路 | 正式训练前做 8 条全生命周期烟雾测试 | 阻塞正式训练 |
+| 本地环境 | 已完成；最小探针 10/10 PASS，生产长度资格有限通过 | Windows `unsloth` 环境；Qwopus 9B HF 源、Q8_0 GGUF、llama.cpp CUDA 链路；标准 GC 的 5.8K/6.6K/7.8K 单步证据和 6.6K 完整保存闭环 | Linux/云端可迁移显存与多步稳定性仍需独立验证 | R2 数据门仍阻塞正式训练 |
 | benchmark-v0 | 已完成 | `length_smoke` 24 题、确定性 validator、fixture、B0 两轮重判 | 无 | 不阻塞 |
 | B0 文学基线 | 机器部分完成 | 6 份盲评抽样已导出 | 负责人填写最终文学判断 | **只阻塞基座训练决策** |
 | benchmark-v1 | 核心实现完成，P1 真实验收通过，R1 限范围通过 | 三模态渲染、工具 reference/rules/schema、PreWrite→建章→保存、回执和伪成功门禁；未知 Markup、正文重复、失败重试和真实生命周期审计已补齐 | P2 纯合成专有模式试批；补齐 Auto-Write PreWrite 闭环证据 | **工具绑定数据和训练仍冻结** |
 | 数据生产管线 | 工程骨架完成 | 委任/oracle→创作隔离→机器装配→零信任审计；`data_audit.py` | 与 benchmark-v1 共用的真实渲染和工具闭环 | 部分阻塞 |
-| 文学试产 | 已完成探索性试验 | 旧批两次发现元数据造假；2026-08-26 的 `fresh_v4/v5` 等验证了长度和硬协议可达 | 文学质量仍有阴谋化、程序化、总结腔；需按新混合路线小批复验 | 不得计入训练集 |
+| 文学试产 | R2 首轮文学门未通过；四条 revision 已完成 | 旧批失败证据；P2 32 条原稿硬门；`r2_quality_revision_*` 四条修订与独立确定性审计 | Astra/人工文学终态、Oracle 语义和是否入库仍未决；修订稿不得直接 accepted | **阻塞训练数据** |
 | 真人数据路线 | 方案已预注册 | `S200/HV200/HG200` 等 token 三臂；许可、泄漏、来源标签和记忆审计规范 | 许可清单及 8–12 条流程试批 | 阻塞真人臂 |
 | 正式 SFT 数据 | 未开始 | 无 | 先过试批，再构造约 260 条独特样本支持三臂 | **阻塞 SFT** |
-| 9B SFT | 未开始 | 无 | 烟雾测试、三臂数据和基线决策 | — |
+| 9B SFT | 未开始；P3 工程资格 PASS | 8 条隔离非正式样本的 INT8 LoRA 生命周期 run | R2 文学/Oracle 终态、正式三臂数据和基线决策 | **阻塞 SFT** |
 | DPO/SimPO | 未开始 | 仅有资格与奖励设计 | 必须先出现稳定的 SFT 剩余缺陷 | — |
 | 27B | 仅完成算力路线研究 | 32GB 单 vGPU 已核验；Q4 QLoRA 训练、Q8 部署路线明确 | 9B 价值验证 | — |
 | GRPO | 研究支线 | POLARIS 等近邻证据已核验 | 奖励校准、额外算力与明确剩余缺陷 | 当前不进入 |
@@ -36,10 +36,12 @@ P1 报告：[首次真实运行态报告](benchmark/reports/P1-20260909-real/con
 ### 2.1 当前正式计数
 
 - 可训练 accepted：**0 条**。`sft-data-gen/workspace/` 内旧 accepted、候选、修订稿和审计报告只作失败回归或提示词研究证据。
+- R2 修订：**4 条已完成、0 条 accepted**。四条原稿仍在原候选目录，修订稿位于独立 `workspace/revisions/p2_medium_long_v1_20260910_r2_quality_revision_20260910/`，仅待 Astra/人工文学验收。
 - B0 待人工抽样：**6 份**，位于 `benchmark/reports/B0-20260822-q8_0-gpu/human_review/`：`ns07/sc01/sc04/sc07/sc10/sc12`。
 - benchmark-v1：**核心实现完成；P1 真实运行态验收 PASS**。Director 与 Auto-Write capture、真实保存回执、ARC/小说正文、StoryMemory 和生命周期均通过；工具绑定数据在 R1 前冻结。
 - benchmark 回归：**27 项通过**；本轮 Scriptwriter/场景身份定向回归：**33 项通过**；此前正确 `llm` 环境下后端定向回归：`15 + 11 + 15 + 39` 项通过。
 - SFT/DPO/RL run：**0 个**。
+- P3 本机工程烟雾测试：**1 个 run，10/10 PASS**；仅为训练生命周期资格证据，不是正式 SFT，也不产生文学收益结论。
 - 8080 推理服务：本轮检查仍在监听；它是当前本地模型服务，不把“正在监听”写成跨会话常驻保证，重启后按 `windows.md` 重新确认。
 - 本轮临时取证服务 `6689`、`6690`、`6691` 已停止；`6688` 原服务与 `8080` 本地推理服务未改动。
 
@@ -197,11 +199,328 @@ GGUF：D:\unsloth-workspace\models\gguf\
 新 Agent 应先读 `AGENTS.md`，再读本文件，并以以下状态开始：
 
 ```text
-当前阶段：训练前资格阶段；B0 机器基线完成，6 份文学盲评待负责人；benchmark-v1 核心实现完成，P1 真实运行态验收为 PASS，等待强制 R1 旗舰研究复核。
+当前阶段：训练前资格阶段；B0 机器基线完成，6 份文学盲评待负责人；benchmark-v1 核心实现完成，P1 真实运行态验收为 PASS；P3 本机 INT8 LoRA 工程烟雾测试 10/10 PASS；R2 首轮文学门未通过，四条指定 revision 已完成，等待 Astra 终态验收。
 正式数据：0 条；旧批和 8 月 26 日试产只作失败回归/提示词研究。
-当前最高优先级：按 [review_decision.md](review_decision.md) 执行受限 P2 纯合成专有模式小试，补齐 Auto-Write PreWrite 消息闭环证据，并完成人工侧 6 份 B0 抽样；P2 与补证完成后进入 R2。工具绑定数据、正式训练和 DPO/RL 仍冻结。
+当前最高优先级：由 Astra 审阅 `r2_quality_revision_provenance_20260910.json`、四条 revision 和 diff，完成文学/Oracle 终态决策；随后再决定是否为通过样本重新装配。不要把 revision 直接复制到 `accepted/`，不要在缺少 teacher 原始消息时伪造 provenance。工具绑定数据、正式训练和 DPO/RL 仍冻结。
 数据路线：先小试批，再以约 260 条独特样本构造等 token 的 S200/HV200/HG200。
-训练路线：8 条生命周期烟雾测试 → 9B 三臂 SFT → 胜出配方 600/可选 1200 → 条件满足才 DPO。
+训练路线：P3 8 条生命周期烟雾测试已通过 → 等待 R2/数据门 → 9B 三臂 SFT → 胜出配方 600/可选 1200 → 条件满足才 DPO。
 27B：仅在 9B 通过部署和 2×2 后迁移；32GB 用 Q4 QLoRA 训练、Q8 部署。
-禁止：Git、未授权下载/训练/AutoDL、放行未过闸数据、把整部作品当单次输出；R1 批准前禁止工具绑定数据生产、正式训练和 DPO/RL。
+禁止：Git、未授权下载/训练/AutoDL、放行未过闸数据、把整部作品当单次输出；R2 文学/Oracle 终态验收前禁止工具绑定数据生产、正式训练和 DPO/RL。P3 的 PASS 不改变这些门禁。
 ```
+
+## 2026-09-10：R2 文学门修订验证完成
+
+角色：Luna（执行）/ AGY（文学修订）/ Astra（待终态验收）
+
+R2 首轮文学抽样未通过，但 Astra 允许只对四条原样本做修订验证，不扩增独特样本数。原稿保留在 `workspace/candidates/p2_medium_long_v1_20260910/`；四条 revision 写入独立目录 `workspace/revisions/p2_medium_long_v1_20260910_r2_quality_revision_20260910/`，并在其 `originals/` 下保留原稿副本。`workspace/accepted/` 未写入。
+
+修订目标固定为：`p2_novel_008=3600`、`p2_script_001=1800`、`p2_script_008=3600`、`p2_script_014=1200`。AGY 使用已核验的 `gemini-3.7-flash-high`、`effort=high`，实际运行日志为 `.tmp/antigravity/r2-quality-revision-20260910.ndjson`，最终 `result.status=SUCCESS`。过程中一次绝对路径 `write_to_file` 被 AGY artifact 规则拒绝，随后同一会话成功完成写入；该错误已留在日志和 provenance，未扩大重试。
+
+独立确定性结果：
+
+- `p2_novel_008`：3722 字符，误差 3.39%；
+- `p2_script_001`：1615 字符，误差 10.28%，ARC 单场解析成功；
+- `p2_script_008`：3183 字符，误差 11.58%，ARC 单场解析成功；
+- `p2_script_014`：1048 字符，误差 12.67%，ARC 单场解析成功；
+- 四条均有唯一 `think`/`conception`，无括号动作、未知 Markup、代码围栏；原稿硬审计 4/4 通过。
+
+证据入口：`workspace/reports/r2_quality_revision_provenance_20260910.json`、`r2_quality_revision_contract_20260910.json`、`r2_quality_revision_audit_20260910.jsonl`、`r2_quality_revision_diff_20260910.patch` 和 `.tmp/antigravity/r2-quality-revision-prompt-20260910.md`。本轮不作文学质量通过结论；Astra/人工仍需检查证据边界、连续性、文学增量和是否重新装配。原始候选 JSONL 的 `messages` 未被升级为 AGY 原始请求，缺少 teacher capture 的来源继续标记为 `unknown`；`p2_novel_007` 保持 `provenance_incomplete`。
+
+## 2026-09-10：P3 本机 INT8 LoRA 工程烟雾测试完成
+
+角色：Luna（执行）/ Astra（此前已授权本机工程资格）
+
+状态：**10/10 PASS**。本轮只验证训练工程生命周期，不验证文学质量，不产生正式训练授权。
+
+### 输入与边界
+
+- 本地 HF Transformers 检查点：`D:\unsloth-workspace\models\qwopus-v3`；GGUF 未用于训练。
+- 固定隔离数据：8 条 P2 非正式样本（4 条小说、4 条 ARC），复制到本 run 的 `data\p3_smoke_samples.jsonl`；没有扩大数据集。
+- 配置：BitsAndBytes `load_in_8bit=True`、BF16 计算、LoRA rank/alpha=16、batch=1、Unsloth gradient checkpointing、`AdamW8bit`、`max_seq_length=2048`、无 CPU offload。
+- P3 run：`D:\unsloth-workspace\runs\20260910-p3-qwopus-int8-smoke-20260910-150000`。
+
+### 已验证证据
+
+1. 环境与 CUDA 导入、HF checkpoint、数据 schema/确定性审计、Chat Template/mask/token budget 全部 PASS。
+2. 模型加载和设备映射 PASS：单卡 `NVIDIA GeForce RTX 4070 Ti SUPER`，总显存 15.992 GiB；模型加载后约 11.5 GiB；`Qwen3_5ForConditionalGeneration` 首参数位于 `cuda:0`。
+3. LoRA 与视觉冻结 PASS：预期 248 个文本线性投影目标全部注入，视觉参数没有可训练项。
+4. 单步前向、loss、反向和 `AdamW8bit` 更新 PASS：最小非质量探针 62 tokens，loss `3.9633`，梯度有限，496 个梯度张量和 496 个 adapter 张量发生更新。该 loss 和更新只说明生命周期能运行，不能说明文学收益。
+5. adapter 保存 PASS；独立进程重载和生成 PASS（32 个生成 token）。合并导出 PASS，结果在 `checkpoints\merged\`，输出为 6 个 safetensors 分片。
+6. `workspace\accepted\` 没有新增 P3 样本，run 中 `accepted_written=false`。目录内已有的历史 `sft_10_samples_v2.jsonl` 未被本轮改写；它不构成 P3 accepted。
+
+### 长度资格边界
+
+8 条真实样本按真实 Chat Template 完整渲染均未被静默截断，但全部超过本轮 `max_seq_length=2048`：小说约 12,696–14,710 tokens，剧本约 5,791–7,815 tokens。每条均满足 prompt 标签全为 `-100`、assistant target 非空且 EOS 位于监督区域。故本轮 2K 只证明最小工程生命周期；生产长度必须另做 4K/8K 等资源资格测试，不能把本轮 PASS 当作完整 story unit 可训练的证明。
+
+### 失败与警告
+
+- 首次独立合并因 Qwen3.5/Unsloth 配置树含不可序列化 `function` 失败，保留在 `merge_report_initial.json`；清理配置树后重试成功，当前 `merge_report.json` 为 PASS。
+- PEFT 仍警告：将 LoRA 合并到 8-bit 线性层可能因量化舍入造成生成差异；合并成功不等于与 adapter 推理质量等价。
+- 8080 的 `llama.cpp` GGUF 推理服务确认是独立基线，本轮未停止、未作为训练模型使用。
+
+### 交接决策边界
+
+正式 SFT、DPO/SimPO、RL、工具轨迹扩产、云端运行和 accepted 放行均未由 P3 自动授权。待 Astra 完成 R2 文学/Oracle 终态、基座资格和数据冻结审查后，再决定是否进入正式三臂 SFT；当前仍不能把最小探针、生成文本或合并产物解释为后训练收益。
+
+证据入口：`artifacts.json`、`lifecycle_report.md`、`decision.md`、`length_feasibility.json`、`reload_report.json`、`merge_report.json`、`merge_report_initial.json`、`data_manifest.json`。
+
+### 复现命令
+
+以下命令用于新建独立 run；不要把新的完整运行指向已有 run 目录：
+
+```powershell
+& 'D:\APP\conda\envs\unsloth\python.exe' 'D:\Desktop\sparkarc\!spark-pen\sft-data-gen\p3_training_smoke.py' `
+  --data 'D:\Desktop\sparkarc\!spark-pen\sft-data-gen\workspace\candidates\p2_medium_long_v1_20260910.jsonl' `
+  --commissions 'D:\Desktop\sparkarc\!spark-pen\sft-data-gen\workspace\manifests\commissions_p2_medium_long_v1_20260910.jsonl' `
+  --model 'D:\unsloth-workspace\models\qwopus-v3' `
+  --run-dir 'D:\unsloth-workspace\runs\<new-run-id>' `
+  --max-seq-length 2048
+```
+
+本次已执行的独立子流程命令记录在 `artifacts.json`；其固定参数为 `--reload-only` 和 `--merge-only`，均使用同一 run 的 `checkpoints\adapter` 与 `--max-seq-length 2048`。数据审计命令也完整保存在 `artifacts.json` 的 `data_audit.command` 字段。
+
+## 2026-09-10：P3 生产长度资格测试完成
+
+角色：Luna（执行）/ Astra（待验收）
+
+### 测试目的与边界
+
+在不进入正式 SFT、不扩大数据、不写入 `workspace/accepted/` 的前提下，使用本地 `unsloth/Qwen3.5-9B` HF 检查点和当前 BitsAndBytes INT8 LoRA 配置，对三条固定真实候选执行完整 assistant target 的一次 forward、loss、backward 与 `AdamW8bit` optimizer step。测试禁止截断，独立进程、独立 run；不使用 GGUF 训练，不启用 CPU offload，不启动 DPO/RL。
+
+执行脚本已增加独立入口：`p3_training_smoke.py --qualification-only --qualification-id ...`。该入口按固定候选 ID 隔离数据，重新运行 SparkArc 数据闸机和真实 chat template，完整监督 assistant target，保存环境、模型、mask、梯度、显存和异常报告。
+
+### 三档结果
+
+| 候选 | 完整序列 | 状态 | 关键结果 | 独立 run |
+| --- | ---: | --- | --- | --- |
+| `p2_script_014` | 5,791 tokens | **PASS** | loss `2.2383`；496 个梯度张量有限并更新；约 1,230.7 秒 | `D:\unsloth-workspace\runs\20260910-p3-length-qualification-int8-20260910-230000-script014` |
+| `p2_script_008` | 7,815 tokens | **PASS** | loss `2.0744`；496 个梯度张量有限并更新；约 321.8 秒 | `D:\unsloth-workspace\runs\20260910-p3-length-qualification-int8-20260910-232500-script008` |
+| `p2_novel_008` | 14,710 tokens | **OOM** | 首次完整 forward 的 BitsAndBytes INT8 矩阵量化阶段 CUDA OOM；未完成反向 | `D:\unsloth-workspace\runs\20260910-p3-length-qualification-int8-20260910-233200-novel008` |
+
+三条样本的确定性数据闸机、assistant-only mask、EOS 监督和完整 token 渲染均通过；前两档没有静默截断。前两档报告中的 `peak_allocated/peak_reserved` 分别约为 24.43/25.53 GB、33.06/34.64 GB，显著高于 RTX 4070 Ti SUPER 的 15.992 GiB 物理显存，说明 Windows WDDM/Unsloth 智能梯度卸载参与了运行，不能把这些虚拟分配值当成可迁移到 Linux 云端的真实显存需求或良好吞吐证明。
+
+### 解释边界
+
+- `PASS` 只表示当前本机路径能完成一次完整序列的训练生命周期探针，不表示正式 SFT 可接受，也不表示文学收益。
+- 14,710 tokens 在相同配置下 OOM，因此当前本机 INT8 LoRA 配置没有获得该长度档的生产资格；按授权停止更长档，不能以截断、CPU offload 或改 batch 掩盖边界。
+- 5,791 tokens 档耗时约 20.5 分钟，7,815 tokens 档约 5.4 分钟，耗时异常差异和 Windows 分页行为需要 Astra 在正式训练决策中单独解释；Luna 不据此推荐训练配方。
+- Qwen tokenizer 仍报告 Mistral regex 修复警告；本轮没有擅自改变 tokenizer 或重新生成历史 token 统计，需 Astra 决定是否建立 tokenizer 修复后的对照资格 run。
+
+### 8080 服务状态
+
+为释放约 5 GiB 显存，资格测试开始前已正常停止此前确认的 PID `42452` 的独立 `llama-server`；SparkArc 后端及其他进程未停止。当前没有 `llama-server` 进程。需要恢复基线时使用原命令：
+
+```powershell
+& 'D:\unsloth-workspace\tools\llama.cpp\bin\llama-server.exe' `
+  --model 'D:\unsloth-workspace\models\gguf\qwopus-v3-q8_0.gguf' `
+  --host 127.0.0.1 --port 8080 --n-gpu-layers all `
+  --ctx-size 65536 --parallel 1 --alias qwopus-v3-q8
+```
+
+### Astra 验收边界
+
+本轮没有授权正式 SFT、数据放行、云端运行、DPO/SimPO 或 RL。Astra 需要结合 R2 文学/Oracle 终态和数据冻结，决定是否保留当前 5.8K/7.8K 档作为正式训练候选、是否先处理 tokenizer 警告，以及正式训练是否必须迁移到 Linux/云端再做长度资格。所有资格证据入口为各 run 的 `qualification_report.json`、`qualification_report.md`、`artifacts.json`、`length_feasibility.json` 和 `data_manifest.json`。
+
+## 2026-09-11：P3 标准 Gradient Checkpointing 更正复测
+
+角色：Luna（执行）/ Astra（待验收）
+
+### 触发与目标
+
+历史 5,791/7,815 token 资格 run 的参数使用了 `use_gradient_checkpointing="unsloth"`，运行时出现 `Unsloth: Will smartly offload gradients to save VRAM!`。它们只能标记为 `execution_pass / offload_detected`，不能作为“无 smart offload”显存资格证据。本轮依据 Unsloth 当前公开实现，将 `FastVisionModel.from_pretrained` 和 `FastVisionModel.get_peft_model` 两处参数统一改为 `use_gradient_checkpointing=True`，不改 site-packages、不启用权重 CPU offload、不修改模型和候选数据，然后在新 run 中复测前两档。14,710 token 档不重测。
+
+### 标准 GC 运行时判定
+
+`p3_training_smoke.py` 现在把运行时 checkpoint 实现写入报告：标准路径应为 `CheckpointFunction`、`checkpoint`、`transformers.modeling_utils.checkpoint`，并且 `smart_gradient_offload_active=false`。两次新 run 均满足这一判定；模型报告仍显示 `device_map=null`、首参数位于 `cuda:0`、`is_loaded_in_8bit=true`，没有证据表明权重被放到 CPU。
+
+### 复测结果
+
+| 候选 | 完整序列 | 状态 | 运行时间 | loss | 峰值 allocated/reserved | smart offload | 新 run |
+| --- | ---: | --- | ---: | ---: | ---: | --- | --- |
+| `p2_script_014` | 5,791 tokens | **PASS** | 3,010.45 秒 | 2.2383466 | 25.80/27.17 GB | false | `D:\unsloth-workspace\runs\20260911-p3-length-qualification-int8-standard-gc-script014` |
+| `p2_script_008` | 7,815 tokens | **PASS** | 549.03 秒 | 2.0743830 | 34.97/36.86 GB | false | `D:\unsloth-workspace\runs\20260911-p3-length-qualification-int8-standard-gc-script008` |
+
+两档均通过真实 Chat Template、assistant-only mask、EOS 监督、完整 forward/loss/backward、有限梯度和 `AdamW8bit` 更新；每档 496 个 LoRA 张量发生更新。两档均未静默截断，`accepted_written=false`。详细证据在各 run 的 `qualification_report.json`、`qualification_report.md`、`length_feasibility.json`、`data_manifest.json` 和 `logs`。
+
+### 解释边界
+
+- 这两次 PASS 是“标准 GC 条件下单条真实样本完成一次训练步骤”的工程执行证据，不是正式 SFT 资格、吞吐承诺或文学质量收益。
+- PyTorch 的虚拟 `allocated/reserved` 数值高于 15.992 GiB 物理显存，说明 Windows WDDM 共享系统内存/分页可能参与；这不是 Unsloth smart gradient offload，也不能直接换算为 Linux/云端真实显存需求。
+- 5,791 档耗时约 50 分钟、7,815 档约 9 分钟，差异说明本机 WDDM 分页/缓存状态对吞吐影响很大；不得据此给正式训练估算速度。
+- 启动时仍有 tokenizer 的 Mistral regex 修复警告。本轮没有改变 tokenizer，也没有重算历史 run；是否另建 `fix_mistral_regex=True` 对照由 Astra 决定。
+- 14,710 token 历史 run 仍为 OOM，按原停止条件不重测；更长档不得通过截断或未授权 offload 掩盖。
+
+### 服务与后续边界
+
+本轮没有连接 AutoDL、没有下载模型、没有写入 `accepted/`、没有启动正式 SFT/DPO/RL，也没有修改 SparkArc 主项目链路。资格测试结束后应恢复 8080 独立 `llama-server` 并检查 `/health`；服务恢复不改变上述训练结论。Astra 后续需要决定：是否在 Linux/云端重复长度资格、是否先做 tokenizer 修复对照、以及是否把 5.8K/7.8K 纳入正式训练候选。
+
+## 2026-09-11：P3 本机资格阶段交接收口
+
+角色：Luna（执行）/ Astra（待验收）
+
+### `p2_script_001` 完整生命周期
+
+独立 run：`D:\unsloth-workspace\runs\20260911-p3-length-qualification-int8-standard-gc-script001-lifecycle`；报告：`qualification_report.json`、`qualification_report.md`、`length_feasibility.json`、`data_manifest.json`、`artifacts.json`。
+
+- 完整序列 `6,638` tokens；prompt `4,638`；assistant target `2,000`；正文 `2,822` 字符；无截断，EOS 在监督区。
+- 标准 PyTorch Gradient Checkpointing：`CheckpointFunction` / `checkpoint`；`smart_gradient_offload_active=false`；`cpu_offload=false`；`device_map=null`；首参数位于 `cuda:0`。
+- full forward/loss/backward、`AdamW8bit` 更新、496 个 LoRA 张量有限且发生更新：**PASS**；loss `2.2645113468170166`。
+- adapter 保存：**PASS**；独立重载与生成：**PASS**（41.76 秒）；合并导出：**PASS**（47.91 秒）。完整生命周期四项均通过。
+- 峰值统计约为 allocated `29.60 GB` / reserved `30.83 GB`。这是 Windows WDDM/PyTorch 虚拟分配观测，不能直接当作 Linux 物理显存需求。
+- `accepted_written=false`；没有把资格样本写入正式数据。
+
+### 8 条真实样本的长度状态
+
+| 样本 | 完整 tokens | 本阶段状态 | 说明 |
+| --- | ---: | --- | --- |
+| `p2_novel_001` | 13,185 | `NOT_RUN` | 仅有 62-token 最小探针，完整长度未运行 |
+| `p2_novel_004` | 13,905 | `NOT_RUN` | 仅有 62-token 最小探针，完整长度未运行 |
+| `p2_novel_008` | 14,710 | `OOM` | 历史完整长度测试 OOM；按停止条件不重测 |
+| `p2_novel_014` | 12,696 | `NOT_RUN` | 仅有 62-token 最小探针，完整长度未运行 |
+| `p2_script_001` | 6,638 | `PASS` | 标准 GC、完整 forward/backward/optimizer、保存/重载/合并均通过 |
+| `p2_script_004` | 7,364 | `NOT_RUN` | 仅有 62-token 最小探针，完整长度未运行 |
+| `p2_script_008` | 7,815 | `PASS` | 标准 GC 完整单步通过；未做保存/重载/合并 |
+| `p2_script_014` | 5,791 | `PASS` | 标准 GC 完整单步通过；未做保存/重载/合并 |
+
+这里的 `NOT_RUN` 指没有完成真实长度的训练步骤，不是失败；历史最小探针的 10/10 PASS 也不能外推到完整 Story Unit。三个 `PASS` 只表示当前 Windows 工程路径在相应边界完成一次真实长度训练步骤，其中只有 `p2_script_001` 完成了完整保存闭环；不表示正式 SFT 已获准、不表示文学质量收益，也不表示云端资源已经资格通过。
+
+### 8080 服务状态
+
+独立 `llama-server` 已按既有 Q8 GGUF 基线命令恢复，PID `34584`，`GET http://127.0.0.1:8080/health` 返回 `HTTP 200` 与 `{"status":"ok"}`。本次只恢复独立推理基线，没有停止或修改 SparkArc 后端。
+
+### 下一步边界
+
+父代理验收前继续冻结：不重测 `p2_novel_008`，不扩充数据，不写 `workspace/accepted/`，不连接 AutoDL，不启动正式 SFT、DPO 或 RL。若进入云端，必须重新记录 Linux 物理显存、权重设备、checkpoint/offload 模式、序列长度、吞吐和多步稳定性；不能复用 Windows WDDM 数值。
+
+## 2026-09-11：P3 迁移风险审计完成
+
+详细报告：[P3 本机资格结果的迁移风险审计](research/p3-migration-risk-audit-20260911.md)。本轮没有重新加载模型或运行长序列 GPU；只读取脚本、已有 run、safetensors header、安装源码、tokenizer/config 和 8 条固定材料，并运行纯函数回归。
+
+### 关键结论
+
+- `merge_only` 的真实链路是：INT8 基座 `load_in_8bit=True` → `PeftModel.from_pretrained(adapter)` → `merge_and_unload()` → `save_pretrained()`。没有 BF16/F16 反量化合并分支。
+- 初次失败是 `merged.config` 中 `get_loading_attributes` callable 无法 JSON 序列化；当前清理逻辑只把 `merged.config` 内 callable 替换为字符串，不删除量化配置，也不改变 tensor dtype。
+- merged 产物共 1472 个 tensor：`BF16=189`、`F32=571`、`I8=356`、`U8=356`；有 356 个 `I8` 权重、356 个 `F32 SCB` 和 356 个 `U8 weight_format`。配置仍为 BitsAndBytes `load_in_8bit=true`，`torch_dtype=null`。
+- PEFT 日志存在 8-bit merge rounding warning。`merge_export=PASS` 只代表序列化成功，不能代表可部署或与 adapter 推理等价。
+- 已有 `reload=PASS` 只验证“INT8 基座 + adapter”，没有从 `checkpoints/merged` 独立加载；merged 部署状态为 `NOT_PROVEN`。
+- Mistral regex warning 是 Transformers `5.5.0` 的通用检测误触发：Qwen3.5 `model_type=qwen3_5`，本地 tokenizer 配置正则与 Qwen3.5 源码逐字一致。本轮未启用 `fix_mistral_regex=True`，未改历史 token 统计。
+- `p2_script_001` 的 `2822` 是 assistant raw content 字符数，`1918` 是 `count_story_body_chars(..., "arc")` 的正文字符数；同一原文、不同口径，没有数据被改写。
+
+### 本轮改动与验证
+
+- 修复 `p3_training_smoke.py` 资格报告重复 checkpoint 行，并让 `CUDAOutOfMemoryError` 也写出资源边界说明。
+- 新增 `benchmark/tests/test_p3_training_smoke.py`，不加载模型覆盖 OOM 不误标 PASS、无静默截断、报告字段和生命周期 gate。
+- 绝对路径 Python 回归：`29 passed`；没有连接 AutoDL、下载模型、扩大数据或写入 `accepted/`。
+
+### 迁移阻塞项
+
+迁移前必须新增“从 merged 目录独立加载、生成、记录 dtype/量化配置和输出差异”的验证。当前 `--reload-only` 仍只加载原始 INT8 基座和 adapter，8080 运行的是原始 Q8 GGUF，也不能替代 merged 验证。Linux/云端显存、多步训练和 tokenizer 版本对照仍未覆盖。
+
+## 2026-09-11：AutoDL 首启前数据与环境预检完成
+
+角色：Luna（客观工程审计）/ Astra（后续验收）
+
+### 本轮完成
+
+- 重新运行 P2 原始装配 JSONL 的 `data_audit.py`，使用真实委任清单，结果 **32/32 PASS**；输出：`sft-data-gen/workspace/reports/preflight_data_audit_p2_20260911.jsonl`。
+- 新增 tokenizer-only 预检脚本：`sft-data-gen/preflight_context_audit.py`。它复用 P3 的真实 `apply_chat_template`、prompt 前缀和 assistant-only mask 逻辑，不加载模型权重、不执行 GPU 训练。
+- 使用本地 HF 检查点 `D:\unsloth-workspace\models\qwopus-v3` 重新计算 P2 全部 32 条完整上下文：输出：`sft-data-gen/workspace/reports/preflight_context_audit_p2_20260911.json` 与同名 `.md`。
+- 预检结果：完整序列范围 `5,568–14,710` tokens；32/32 超过 2K，32/32 超过 4K，16/32 超过 8K，0/32 超过 16K；32/32 assistant target 非空、EOS 位于监督区、prompt 标签全为 `-100`。
+- 角色、工具调用/回执配对和 provenance 表面字段均为 32/32 PASS；这不等于 provenance 已经过 AGY 原始请求真实性核验，也不等于文学质量或 Oracle 语义通过。
+- 新增首启手册：`research/autodl-first-start-package-20260911.md`，固化基础镜像、代理、缓存、M0–M4 阶段、9B/27B 边界、镜像保存门和停止条件。
+
+### 当前决策
+
+**可以准备并执行第一条 Linux/AutoDL 迁移资格测试；不能直接放行小批 SFT。**
+
+允许的首启范围：
+
+1. M0：记录单 vGPU、物理显存、CUDA、实际 Python/Unsloth 版本和缓存路径；
+2. M1：在云端仅运行 tokenizer/parser 预检；
+3. M2：在隔离短 fixture 上做 batch 1、rank 16、标准 PyTorch gradient checkpointing、BF16 计算、`AdamW8bit` 的 3-step 生命周期测试。
+
+仍然冻结：连接后立即跑全 P2、正式 SFT、`workspace/accepted/` 写入、AGY 扩产、DPO、RL、27B 长序列和任何把 P2 candidate 当 accepted 的操作。正式数据仍需 R2 文学/Oracle/Astra 终态、B0 基座决定和三臂数据冻结。
+
+### 云端验收必须补齐的证据
+
+- Linux 实际物理显存、权重设备、checkpoint/offload 运行态和峰值；
+- 2K/4K/6K–8K 代表性长度的无截断资格；必要时再决定 12K–16K；
+- 多 step loss/梯度有限性、adapter 保存、独立重载、继续训练和部署导出；
+- merged 目录独立加载/生成与 adapter 路径差异；
+- 云端 tokenizer/Transformers 版本是否改变历史 token 统计。
+
+AutoDL 首启包已明确：镜像只保存干净环境，模型、数据、缓存、checkpoint 和日志
+放 `/root/autodl-tmp` 或独立文件存储；保存镜像前必须停止 Studio、清理 token/代理
+明文并记录版本清单。若真实 GPU 数、显存、依赖、mask/EOS、保存恢复或无 offload
+门失败，保留独立 run 并停止，不用截断或 CPU offload 掩盖。
+
+## 2026-09-11：AutoDL 命令可执行性与数据分层收口
+
+角色：Luna（执行与客观工程审计）
+
+### 首启手册修正
+
+- M0 现在实际执行 `1024×1024` CUDA FP16 矩阵乘并检查有限值，不再只记录版本。
+- Studio 启停/升级脚本改为逐项检查：基础镜像尚未安装脚本时不把 M0 误判为脚本失败，但明确只能停在 M0，安装官方 Studio 后才进入 M2。
+- M1 统一使用 `SPARKPEN_REPO`，要求它是包含 `benchmark` 与 `sft-data-gen` 的 SparkPen 子项目根目录；同时补齐 `data_audit.py --commissions` 和 tokenizer-only 预检的可直接命令。
+- M2 统一使用数据盘 `SPARKPEN_DATA`、HF Transformers checkpoint 路径和独立 `M2_RUN_DIR`，调用 P3 内联 `minimal_probe_messages()`；当前入口执行一次非质量 probe step，并完成 adapter 保存、独立重载和 merged 序列化，不把它伪装成多步或文学训练。
+- `p3_training_smoke.py` 改为从自身 `!spark-pen` 子项目定位 `PROJECT_ROOT`。云端只复制 SparkPen 子项目时，内部 `data_audit` 子进程不会再错误寻找主仓库父目录下的 `!spark-pen`。
+
+### 数据分层清单
+
+正式清单：
+`sft-data-gen/workspace/manifests/data_strata_manifest_v1_20260911.json`，人读版同名 `.md`。
+
+- P2 原始候选：32 条，全部为 `candidate_not_accepted`；硬审计 32/32，但 Oracle、文学和 Astra 终态未完成。
+- R2 返修候选：4 条，状态 `revision_complete_not_accepted`；与 P2 的四个 ID 重叠，返修 think/conception 不能与原 teacher trace 拼接，原始 teacher provenance 为 unknown。
+- 工程 fixture：内联最小探针 1 个、P3 smoke 选样 8 条、benchmark v0 fixture 9 个；全部 `never_training_data`。
+- 历史 `sft_10_samples_v2.jsonl`：10 条混合旧批，缺当前 quality/provenance 证据，状态 `legacy_quarantine`；路径含 `accepted` 不改变当前正式 accepted 为 0 的事实。
+
+### 下一阶段唯一入口
+
+用户明确启动 AutoDL 后，按首启包逐步执行 M0 → M1 → M2。M0–M2 结果交 Astra 验收，
+再决定是否进行 R2 终态、长度资格和 S200/HV200/HG200 冻结。此交接前不得生成新 AGY
+数据、扩充 P2、写入 accepted、启动正式 SFT、DPO 或 RL。
+
+资源选择不由代理代替用户：
+
+- 32GB 先测：默认建议，成本低，先验证现有单 vGPU 路线；
+- 48GB 直接测：为 27B/更长上下文留余量，但仍必须执行 M0–M2，不能购买或切换实例后宣称已通过训练资格。
+
+## 2026-09-11：W200 v2 本机试批完成，等待文学验收
+
+角色：Luna（执行与确定性审计）；本节不作文学质量结论，不授权训练。
+
+### 批次范围与生成证据
+
+- 批次：`w200_v2_20260911`；入口：`sparkpen-literary-author-v2`；固定 AGY 模型：`gemini-3.7-flash-high`，`effort=high`。
+- 4 个全新项目、每项目 4 条独立 `story_unit`，共 16 条纯合成专有模式候选；没有下载模型，没有训练，没有写入 `workspace/accepted/`。
+- 项目为：日常关系小说、幻想冒险小说、喜剧 ARC、现实职业 ARC。项目种子 `context` 保持真实空态，没有伪造 StoryMemory 或前置正文。
+- 执行器修复包括：引用文件快照、动态最小长度、全新候选目录、越界文件禁止、委任文件存在性检查、AGY 退出码和 `result.status=SUCCESS`/模型锁定检查、运行 manifest/候选快照/审计记录，以及只针对确定性审计错误的自动修订。Pester：`3 passed, 0 failed`。
+- 4 个 AGY 会话均返回 `SUCCESS`：
+  - 日常关系：`bf7ceede-64be-46ec-baa0-875abe51d26a`；正文字符 `1479/2291/3467/446`，4/4 通过。
+  - 幻想冒险：`3e64fe2b-2f9f-4be6-95f9-dab07e33b708`；正文字符 `1741/2445/3225/712`，4/4 通过。
+  - 喜剧：`de2c5fc1-18b0-46da-b128-3c9b989e7e22`；正文字符 `1750/2437/3316/1169`，4/4 通过。`u02` 曾因确定性生产元词 `原稿` 被定向替换为排练语境中的“老台本/旧台本”，再次审计通过；没有文学重写。
+  - 现实职业：`bdc37b90-fe1d-4fd3-b468-dce3c3bc1220`；正文字符 `2053/2710/3521/1626`，4/4 通过。
+
+### 装配与硬门禁
+
+- 新增 `sft-data-gen/assemble_w200_v2.py`。它复用 `benchmark.sparkbench.prompts.build_messages`、SparkArc `count_story_body_chars` 和真实项目文件；assistant 原稿逐字保留，`system + user + assistant` 消息规范化保存，本批没有工具调用，因此没有伪造 `tools/tool_calls`。
+- 装配输出：`sft-data-gen/workspace/assembled/w200_v2_20260911_sparkpen_sft2.jsonl`，16 条；合并委任：`w200_v2_20260911_commissions.jsonl`；装配 manifest：`w200_v2_20260911_assembly_manifest.json`。
+- `length_spec.actual`、原稿审计和 provenance 哈希均由脚本实测回填。`source_id` 使用 `synthetic:<sample_id>` 以通过 provenance 表面闸机；AGY 未暴露的原始 teacher request/response 仍明确记录为 `unknown`，不能解释为完整 teacher trace。
+- `data_audit.py --commissions --allow-over-target`：**16/16 PASS**。正文格式、唯一 conception、ARC 解析/小说模式、括号动作、长度窗口和实测元数据均通过；`accepted_written=false`，`quality.human_reviewed=false`。
+
+### tokenizer-only 证据
+
+- 模型 tokenizer：`D:\unsloth-workspace\models\qwopus-v3`，`model_type=qwen3_5`，`TokenizersBackend`。没有加载模型权重或执行 GPU 计算。
+- 输出：`w200_v2_20260911_token_audit.json/.md` 与 `w200_v2_20260911_token_summary.json/.md`。
+- 全量 chat template：完整序列 `3845–7595` tokens，总计 `93834`；prompt 总计 `60799`，assistant target 总计 `33035`；SparkArc 正文总计 `34388` 字符。
+- 16/16 超过 2K，15/16 超过 4K，0/16 超过 8K；16/16 prompt 标签全为 `-100`、assistant target 非空、EOS 位于监督区、解析器侧无截断。
+- 模式聚合：小说 8 条，完整序列 `3845–6557`、assistant target 总计 `14143`；ARC 8 条，完整序列 `5594–7595`、assistant target 总计 `18892`。详细项目/模式/长度桶统计见 token summary。
+- Transformers 仍打印 Mistral regex 通用警告。本轮未传 `fix_mistral_regex=True`，未修改 tokenizer，统计必须与未来修复分支分开比较。
+
+### 当前边界与下一步
+
+- W200 v2 当前状态是 `candidate_assembled_hard_audit_pending_literary_review`，正式 accepted 仍为 **0**。硬门禁通过不等于文学质量、Oracle 语义、跨单元连续性或可训练收益通过。
+- 下一道门是 Astra/人工隐藏来源的文学盲评与 Oracle 语义核验；在该门完成前，不把 16 条复制到 `accepted/`，不启动正式 SFT、DPO/SimPO 或 RL，不扩充 W200。
+- teacher 原始请求/响应不可追溯是本批 provenance 限制；如果后续正式训练要求真实 teacher trace，必须让 AGY 适配器保存原始输入/输出捕获，再单独装配新 revision，不能事后从本 JSONL 推断。

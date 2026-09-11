@@ -12,7 +12,7 @@
 
 AGY 负责文学创作、项目文件内容、正文和必要工具决策；Luna 负责装配、机器闸机、物理计数、字段校验和证据记录。Luna 不得以自身文学审美改写 AGY 的创作意图。
 
-创作提示固定使用 `sparkpen-literary-author-v1`；协议修订使用 `sparkpen-literary-revision-protocol-v1`；经 Astra 或人工授权的文学质量修订才可使用 `sparkpen-literary-revision-quality-review-v1`。文学诊断标签（如 `generic_prose`、`purple_prose`、`ai_flavored_prose`）仅用于后置评审，不能单独触发无人值守重写。Luna 只能反馈可复现证据，不得反馈“少用比喻”“不要太文艺”“改得更克制/高级”等抽象审美指令。纯文学问题默认挂起，原始候选只增不改，修订必须产生新 revision。
+新创作提示固定使用 `sparkpen-literary-author-v2`（见 [literary-author-v2.md](literary-author-v2.md)）；历史 `author-v1` 运行记录只作溯源，不回写、不复用为当前活动入口。协议修订使用 `sparkpen-literary-revision-protocol-v1`；经 Astra 或人工授权的文学质量修订才可使用 `sparkpen-literary-revision-quality-review-v1`。文学诊断标签（如 `generic_prose`、`purple_prose`、`ai_flavored_prose`）仅用于后置评审，不能单独触发无人值守重写。Luna 只能反馈可复现证据，不得反馈“少用比喻”“不要太文艺”“改得更克制/高级”等抽象审美指令。纯文学问题默认挂起，原始候选只增不改，修订必须产生新 revision。
 
 1. **一次 completion 只处理一个 `story_unit`。**完整小说或完整剧本是项目级作品；剧本的 `story_unit` 是场景，小说的 `story_unit` 是章节。不要把一整幕、一整卷或整本作品塞进一条样本。
 2. **文学 Agent 只负责创作和修订。**它不填写 `actual`、`validators`、`written_chars`、`judge_votes`、`provenance`，也不能在生成后把委任的 `target_chars` 改成实测值。
@@ -898,15 +898,9 @@ workspace/oracles/oracle_hl_trial_01.jsonl
 
 ### 6.4 常见 AI 写作毛病的现场处理
 
-生成前用“执行卡”提醒，而不是用无限黑名单控制文学：
+创作入口使用 [作者提示 v2](literary-author-v2.md)，不再追加固定开场、句长差异、修辞删改或特定结尾模板。作者自主选择表达；任务要求保留角色知情边界、可成立的观察条件、单元范围和真实输出协议。
 
-- **模板化开头/收束：**先给一个现场物件和具体行动，禁止每条都从“夜幕降临”开始；
-- **紫色散文：**比喻必须来自当前视角人物的经验并承担信息或情绪功能，删掉后毫无损失就删；
-- **过度解释：**让角色有欲望、隐瞒和风险，用行动错位表达潜台词；
-- **人物同声：**给每个角色不同的句长、礼貌度、回避方式，做去名说话人盲测；
-- **逻辑便利：**未知事实用中性表达，oracle 禁止的事实不能为了推进而补出；
-- **结尾膨胀/复读：**只完成本单元的状态变化，最后一拍留下下一单元的空间；
-- **think 失控：**写“怎么安排本场”，不写长篇自我解释，不在 think 中复述正文。
+共性问题记录为后置诊断，具体返修说明只进入隔离的返修会话。返修答案若含批次、版本、评审或修改过程说明，不可直接伪装成原始创作任务的干净 SFT 目标。新创作不展示历史失败稿、评审分数或返修指令。
 
 硬门禁只处理可客观复现的事实；不能用“出现了某个词”判定文学好坏。
 

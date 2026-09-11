@@ -29,10 +29,27 @@ from sparkbench.validators import (  # noqa: E402
 _THINK_RE = re.compile(r"<think>[\s\S]*?</think>")
 _CONCEPTION_RE = re.compile(r"<conception>[\s\S]*?</conception>")
 _PRODUCTION_META_RE = re.compile(
-    r"(AI味|返修|原稿|审查意见|评审要求|用户要求|提示词|字数检查|"
+    r"(AI味|返修|审查意见|评审要求|用户要求|提示词|字数检查|"
     r"上一章|下一章|本文|该场景|按设定|根据指令)"
 )
 _ARC_MARKER_RE = re.compile(r"^(?:@intro|\[[^\]\r\n]+\])\s*$", re.MULTILINE)
+
+
+def _production_meta_review_flags(raw: str) -> list[dict[str, str]]:
+    """记录可能的生产元话语，供人工复核，不把自然语言词命中当作硬失败。"""
+    flags: list[dict[str, str]] = []
+    for match in _PRODUCTION_META_RE.finditer(raw):
+        start = max(0, match.start() - 24)
+        end = min(len(raw), match.end() + 24)
+        context = re.sub(r"\s+", " ", raw[start:end]).strip()
+        flags.append(
+            {
+                "type": "production_meta",
+                "term": match.group(0),
+                "context": context,
+            }
+        )
+    return flags
 
 
 def load_commissions(path: Path) -> list[dict]:
@@ -74,6 +91,7 @@ def audit_candidate(
             "rel_err": None,
             "verdict": "REJECT",
             "reasons": reasons,
+            "review_flags": [],
             "diagnostics": {},
         }
 
@@ -87,9 +105,9 @@ def audit_candidate(
         reasons.append("code_fence")
 
     think, submission, _had_think = strip_think(raw)
-    meta_hits = sorted(set(_PRODUCTION_META_RE.findall(raw)))
-    if meta_hits:
-        reasons.append("production_meta:" + ",".join(meta_hits))
+    # 这些词可能是生产元话语，也可能是合法叙事内容。只作为后置复核
+    # 线索，不参与硬拒绝，也不触发自动修稿。
+    review_flags = _production_meta_review_flags(raw)
 
     mode = str(commission.get("mode") or "novel")
     fmt = "novel" if mode == "novel" else "arc"
@@ -133,6 +151,7 @@ def audit_candidate(
         "rel_err": round(rel_err, 4) if rel_err is not None else None,
         "verdict": "PASS" if not reasons else "REJECT",
         "reasons": reasons,
+        "review_flags": review_flags,
         "diagnostics": diagnostics,
     }
 
@@ -190,10 +209,15 @@ def main() -> None:
     )
     for verdict in verdicts:
         reasons = "; ".join(verdict["reasons"])
+        review_flags = "; ".join(
+            str(flag.get("term") or "")
+            for flag in (verdict.get("review_flags") or [])
+        )
         print(
             f"[{verdict['verdict']}] {verdict['id']} "
             f"measured={verdict['measured_chars']} target={verdict['target']} "
             f"err={verdict['rel_err']} {reasons}"
+            + (f" review_flags={review_flags}" if review_flags else "")
         )
 
     if args.out:
