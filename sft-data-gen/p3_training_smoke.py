@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 import shutil
@@ -23,10 +24,39 @@ from typing import Any
 # 以 SparkPen 子项目自身为根，避免云端只复制 `!spark-pen` 后仍依赖主仓库父目录。
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 REPO_ROOT = PROJECT_ROOT.parent
+SFT_DATA_ROOT = PROJECT_ROOT / "sft-data-gen"
 DEFAULT_DATA = PROJECT_ROOT / "sft-data-gen" / "workspace" / "candidates" / "p2_medium_long_v1_20260910.jsonl"
 DEFAULT_COMMISSIONS = PROJECT_ROOT / "sft-data-gen" / "workspace" / "manifests" / "commissions_p2_medium_long_v1_20260910.jsonl"
 DEFAULT_MODEL = Path(r"D:\unsloth-workspace\models\qwopus-v3")
 DEFAULT_RUN_ROOT = Path(r"D:\unsloth-workspace\runs")
+
+LABEL_RECIPES = ("legacy", "final_only_v1")
+_FINAL_ONLY_LABELS: Any | None = None
+
+
+def validate_label_recipe(label_recipe: str) -> str:
+    """验证显式训练配方，禁止从样本字段隐式切换。"""
+
+    normalized = str(label_recipe or "").strip()
+    if normalized not in LABEL_RECIPES:
+        raise ValueError(f"未知 label_recipe：{label_recipe!r}；可选值：{LABEL_RECIPES}")
+    return normalized
+
+
+def _load_final_only_labels() -> Any:
+    """加载既有 final-only 标注器，避免在训练烟雾脚本复制 mask 逻辑。"""
+
+    global _FINAL_ONLY_LABELS
+    if _FINAL_ONLY_LABELS is not None:
+        return _FINAL_ONLY_LABELS
+    path = SFT_DATA_ROOT / "final_only_labels.py"
+    spec = importlib.util.spec_from_file_location("sparkpen_final_only_labels_for_p3", path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"无法加载 final_only 标注器：{path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    _FINAL_ONLY_LABELS = module
+    return module
 
 SMOKE_IDS = [
     "p2_novel_001",
@@ -277,7 +307,23 @@ def tokenizer_ids(tokenizer: Any, messages: list[dict[str, Any]], *, add_generat
     return [int(value) for value in ids]
 
 
-def assistant_labels(tokenizer: Any, messages: list[dict[str, Any]]) -> tuple[list[int], list[int], int]:
+def assistant_labels(
+    tokenizer: Any,
+    messages: list[dict[str, Any]],
+    *,
+    label_recipe: str = "legacy",
+) -> tuple[list[int], list[int], int]:
+    label_recipe = validate_label_recipe(label_recipe)
+    if label_recipe == "final_only_v1":
+        labels_module = _load_final_only_labels()
+        full_ids, labels, _stats = labels_module.final_only_v1_labels(tokenizer, messages)
+        supervised_indices = [index for index, value in enumerate(labels) if value != -100]
+        if not supervised_indices:
+            raise ValueError("final_only_v1 没有任何监督 token")
+        # 下游报告仍以 prompt_tokens 表示“首个监督 token 之前的忽略区”；真实
+        # conception 从 assistant 内部开始，不能再用单独 prompt 渲染猜边界。
+        return full_ids, labels, supervised_indices[0]
+
     if not messages or messages[-1].get("role") != "assistant":
         raise ValueError("训练样本最后一条消息必须是 assistant")
     prompt_ids = tokenizer_ids(tokenizer, messages[:-1], add_generation_prompt=True)
@@ -288,30 +334,48 @@ def assistant_labels(tokenizer: Any, messages: list[dict[str, Any]]) -> tuple[li
     return full_ids, labels, len(prompt_ids)
 
 
-def minimal_probe_messages() -> list[dict[str, str]]:
+def minimal_probe_messages(*, label_recipe: str = "legacy") -> list[dict[str, str]]:
     """最小探针只验证工程，不代表文学数据或质量正例。"""
 
+    label_recipe = validate_label_recipe(label_recipe)
+    assistant_content = (
+        "<conception>保持一句话。</conception>\n\n雨停了。"
+        if label_recipe == "final_only_v1"
+        else "<think>规划一句简短句子。</think>\n\n<conception>保持一句话。</conception>\n\n雨停了。"
+    )
     return [
         {"role": "system", "content": "你是 SparkPen 训练生命周期探针，只验证格式和梯度。"},
         {"role": "user", "content": "请输出一句简短的中文句子。"},
         {
             "role": "assistant",
-            "content": "<think>规划一句简短句子。</think>\n\n<conception>保持一句话。</conception>\n\n雨停了。",
+            "content": assistant_content,
         },
     ]
 
 
-def template_audit(tokenizer: Any, rows: list[dict[str, Any]], max_seq_length: int) -> dict[str, Any]:
+def template_audit(
+    tokenizer: Any,
+    rows: list[dict[str, Any]],
+    max_seq_length: int,
+    *,
+    label_recipe: str = "legacy",
+) -> dict[str, Any]:
+    label_recipe = validate_label_recipe(label_recipe)
     sample_results = []
     failures: list[str] = []
     for row in rows:
         try:
-            full_ids, labels, prompt_len = assistant_labels(tokenizer, row["messages"])
+            full_ids, labels, prompt_len = assistant_labels(
+                tokenizer,
+                row["messages"],
+                label_recipe=label_recipe,
+            )
             target = labels[prompt_len:]
             eos_id = getattr(tokenizer, "eos_token_id", None)
             sample_results.append(
                 {
                     "id": row.get("id"),
+                    "label_recipe": label_recipe,
                     "full_tokens": len(full_ids),
                     "prompt_tokens": prompt_len,
                     "assistant_target_tokens": sum(value != -100 for value in labels),
@@ -330,10 +394,15 @@ def template_audit(tokenizer: Any, rows: list[dict[str, Any]], max_seq_length: i
                 failures.append(f"{row.get('id')}:eos_not_supervised")
         except Exception as exc:
             failures.append(f"{row.get('id')}:template:{type(exc).__name__}:{exc}")
-    probe = minimal_probe_messages()
-    probe_full, probe_labels, probe_prompt_len = assistant_labels(tokenizer, probe)
+    probe = minimal_probe_messages(label_recipe=label_recipe)
+    probe_full, probe_labels, probe_prompt_len = assistant_labels(
+        tokenizer,
+        probe,
+        label_recipe=label_recipe,
+    )
     probe_result = {
         "source": "explicit_minimal_non_quality_probe",
+        "label_recipe": label_recipe,
         "full_tokens": len(probe_full),
         "prompt_tokens": probe_prompt_len,
         "assistant_target_tokens": sum(value != -100 for value in probe_labels),
@@ -588,12 +657,23 @@ def inject_lora(model: Any, max_seq_length: int) -> tuple[Any, dict[str, Any]]:
     return model, result
 
 
-def run_probe_step(model: Any, tokenizer: Any, max_seq_length: int) -> dict[str, Any]:
+def run_probe_step(
+    model: Any,
+    tokenizer: Any,
+    max_seq_length: int,
+    *,
+    label_recipe: str = "legacy",
+) -> dict[str, Any]:
     import bitsandbytes as bnb
     import torch
 
-    messages = minimal_probe_messages()
-    full_ids, labels, prompt_len = assistant_labels(tokenizer, messages)
+    label_recipe = validate_label_recipe(label_recipe)
+    messages = minimal_probe_messages(label_recipe=label_recipe)
+    full_ids, labels, prompt_len = assistant_labels(
+        tokenizer,
+        messages,
+        label_recipe=label_recipe,
+    )
     if len(full_ids) > max_seq_length:
         raise ValueError(f"最小探针也超过 max_seq_length: {len(full_ids)}>{max_seq_length}")
     device = next(model.parameters()).device
@@ -624,6 +704,7 @@ def run_probe_step(model: Any, tokenizer: Any, max_seq_length: int) -> dict[str,
     changed = [value for value in deltas if value > 0.0 and value == value]
     result = {
         "status": "PASS" if changed else "FAIL",
+        "label_recipe": label_recipe,
         "probe_tokens": len(full_ids),
         "prompt_tokens": prompt_len,
         "assistant_target_tokens": sum(value != -100 for value in labels),
@@ -640,14 +721,26 @@ def run_probe_step(model: Any, tokenizer: Any, max_seq_length: int) -> dict[str,
     return result
 
 
-def run_full_sequence_step(model: Any, tokenizer: Any, row: dict[str, Any], max_seq_length: int) -> dict[str, Any]:
+def run_full_sequence_step(
+    model: Any,
+    tokenizer: Any,
+    row: dict[str, Any],
+    max_seq_length: int,
+    *,
+    label_recipe: str = "legacy",
+) -> dict[str, Any]:
     """对一条真实候选执行完整序列的前向、反向和单次优化更新。"""
 
     import bitsandbytes as bnb
     import torch
 
+    label_recipe = validate_label_recipe(label_recipe)
     messages = row.get("messages") or []
-    full_ids, labels, prompt_len = assistant_labels(tokenizer, messages)
+    full_ids, labels, prompt_len = assistant_labels(
+        tokenizer,
+        messages,
+        label_recipe=label_recipe,
+    )
     if len(full_ids) > max_seq_length:
         raise ValueError(f"真实样本超过 max_seq_length，拒绝截断: {len(full_ids)}>{max_seq_length}")
     target_tokens = sum(value != -100 for value in labels)
@@ -692,6 +785,7 @@ def run_full_sequence_step(model: Any, tokenizer: Any, row: dict[str, Any], max_
     optimizer.zero_grad(set_to_none=True)
     return {
         "status": "PASS" if changed else "FAIL",
+        "label_recipe": label_recipe,
         "sample_id": row.get("id"),
         "workspace_mode": row.get("workspace_mode"),
         "full_tokens": len(full_ids),
@@ -760,6 +854,7 @@ def qualification_only(args: argparse.Namespace) -> int:
         "run_id": run_dir.name,
         "started_at": datetime.now().isoformat(),
         "qualification_id": args.qualification_id,
+        "label_recipe": args.label_recipe,
         "model": str(args.model),
         "data": str(args.data),
         "commissions": str(args.commissions),
@@ -779,6 +874,7 @@ def qualification_only(args: argparse.Namespace) -> int:
             "full_sequence": True,
             "full_lifecycle": True,
             "truncation": "forbidden",
+            "label_recipe": args.label_recipe,
         },
         "status": "FAIL",
         "accepted_written": False,
@@ -786,7 +882,7 @@ def qualification_only(args: argparse.Namespace) -> int:
     }
     write_text(
         run_dir / "RUN.md",
-        f"# P3 生产长度资格测试\n\n运行目录：`{run_dir}`\n\n样本：`{args.qualification_id}`\n\n本轮不写 accepted、不下载、不连接 AutoDL。\n",
+        f"# P3 生产长度资格测试\n\n运行目录：`{run_dir}`\n\n样本：`{args.qualification_id}`\n\n标注配方：`{args.label_recipe}`\n\n本轮不写 accepted、不下载、不连接 AutoDL。\n",
     )
     model = None
     try:
@@ -802,19 +898,31 @@ def qualification_only(args: argparse.Namespace) -> int:
             Path(args.data), run_dir, args.qualification_id
         )
         report["data_manifest"] = data_manifest
+        data_manifest["label_recipe"] = args.label_recipe
+        write_json(run_dir / "data_manifest.json", data_manifest)
         report["isolated_data"] = str(isolated_path)
-        audit = run_data_audit(isolated_path, Path(args.commissions), run_dir)
+        audit = run_data_audit(
+            isolated_path,
+            Path(args.commissions),
+            run_dir,
+            label_recipe=args.label_recipe,
+        )
         report["data_audit"] = audit
         if audit["status"] != "PASS":
             raise RuntimeError(f"数据闸机失败: {audit}")
         from transformers import AutoProcessor
 
         processor = AutoProcessor.from_pretrained(str(args.model), local_files_only=True)
-        full_ids, labels, prompt_len = assistant_labels(processor.tokenizer, row["messages"])
+        full_ids, labels, prompt_len = assistant_labels(
+            processor.tokenizer,
+            row["messages"],
+            label_recipe=args.label_recipe,
+        )
         eos_id = getattr(processor.tokenizer, "eos_token_id", None)
         template = {
             "status": "PASS",
             "sample_id": args.qualification_id,
+            "label_recipe": args.label_recipe,
             "full_tokens": len(full_ids),
             "prompt_tokens": prompt_len,
             "assistant_target_tokens": sum(value != -100 for value in labels),
@@ -844,7 +952,13 @@ def qualification_only(args: argparse.Namespace) -> int:
             raise RuntimeError("LoRA 覆盖或视觉冻结验收失败")
         if lora_details["gradient_checkpointing"]["smart_gradient_offload_active"]:
             raise RuntimeError("LoRA 注入阶段仍检测到 Unsloth smart gradient offload")
-        step = run_full_sequence_step(model, loaded_processor.tokenizer, row, args.max_seq_length)
+        step = run_full_sequence_step(
+            model,
+            loaded_processor.tokenizer,
+            row,
+            args.max_seq_length,
+            label_recipe=args.label_recipe,
+        )
         report["full_sequence_step"] = step
         report["gradient_checkpointing"] = step.get("gradient_checkpointing")
         if report["gradient_checkpointing"].get("smart_gradient_offload_active"):
@@ -863,8 +977,22 @@ def qualification_only(args: argparse.Namespace) -> int:
             torch.cuda.empty_cache()
         except Exception:
             pass
-        reload_result = run_child("--reload-only", Path(args.model), adapter_dir, run_dir, args.max_seq_length)
-        merge_result = run_child("--merge-only", Path(args.model), adapter_dir, run_dir, args.max_seq_length)
+        reload_result = run_child(
+            "--reload-only",
+            Path(args.model),
+            adapter_dir,
+            run_dir,
+            args.max_seq_length,
+            label_recipe=args.label_recipe,
+        )
+        merge_result = run_child(
+            "--merge-only",
+            Path(args.model),
+            adapter_dir,
+            run_dir,
+            args.max_seq_length,
+            label_recipe=args.label_recipe,
+        )
         report["reload"] = reload_result
         report["merge"] = merge_result
         report["lifecycle_gates"] = {
@@ -903,14 +1031,37 @@ def qualification_only(args: argparse.Namespace) -> int:
     return 0 if report["status"] == "PASS" else 1
 
 
-def run_data_audit(data_path: Path, commissions: Path, run_dir: Path) -> dict[str, Any]:
+def run_data_audit(
+    data_path: Path,
+    commissions: Path,
+    run_dir: Path,
+    *,
+    label_recipe: str = "legacy",
+) -> dict[str, Any]:
+    label_recipe = validate_label_recipe(label_recipe)
     audit_script = PROJECT_ROOT / "sft-data-gen" / "data_audit.py"
     output_path = run_dir / "logs" / "data_audit.jsonl"
-    command = [sys.executable, str(audit_script), str(data_path), "--commissions", str(commissions), "-o", str(output_path)]
+    command = [
+        sys.executable,
+        str(audit_script),
+        str(data_path),
+        "--commissions",
+        str(commissions),
+        "--label-recipe",
+        label_recipe,
+        "-o",
+        str(output_path),
+    ]
     result = subprocess.run(command, cwd=str(PROJECT_ROOT), capture_output=True, text=True, encoding="utf-8", errors="replace")
     write_text(run_dir / "logs" / "data_audit.stdout.log", result.stdout)
     write_text(run_dir / "logs" / "data_audit.stderr.log", result.stderr)
-    return {"status": "PASS" if result.returncode == 0 else "FAIL", "returncode": result.returncode, "command": command, "output": str(output_path)}
+    return {
+        "status": "PASS" if result.returncode == 0 else "FAIL",
+        "returncode": result.returncode,
+        "label_recipe": label_recipe,
+        "command": command,
+        "output": str(output_path),
+    }
 
 
 def save_adapter(model: Any, processor: Any, adapter_dir: Path) -> dict[str, Any]:
@@ -921,7 +1072,16 @@ def save_adapter(model: Any, processor: Any, adapter_dir: Path) -> dict[str, Any
     return {"status": "PASS", "path": str(adapter_dir), "files": files}
 
 
-def run_child(mode: str, model_dir: Path, adapter_dir: Path, run_dir: Path, max_seq_length: int) -> dict[str, Any]:
+def run_child(
+    mode: str,
+    model_dir: Path,
+    adapter_dir: Path,
+    run_dir: Path,
+    max_seq_length: int,
+    *,
+    label_recipe: str = "legacy",
+) -> dict[str, Any]:
+    label_recipe = validate_label_recipe(label_recipe)
     command = [
         sys.executable,
         str(Path(__file__).resolve()),
@@ -934,6 +1094,8 @@ def run_child(mode: str, model_dir: Path, adapter_dir: Path, run_dir: Path, max_
         str(run_dir),
         "--max-seq-length",
         str(max_seq_length),
+        "--label-recipe",
+        label_recipe,
     ]
     started = time.time()
     try:
@@ -941,17 +1103,35 @@ def run_child(mode: str, model_dir: Path, adapter_dir: Path, run_dir: Path, max_
         log_prefix = "reload" if mode == "--reload-only" else "merge"
         write_text(run_dir / "logs" / f"{log_prefix}.stdout.log", completed.stdout)
         write_text(run_dir / "logs" / f"{log_prefix}.stderr.log", completed.stderr)
-        return {"status": "PASS" if completed.returncode == 0 else "FAIL", "returncode": completed.returncode, "elapsed_seconds": time.time() - started, "command": command}
+        return {
+            "status": "PASS" if completed.returncode == 0 else "FAIL",
+            "returncode": completed.returncode,
+            "label_recipe": label_recipe,
+            "elapsed_seconds": time.time() - started,
+            "command": command,
+        }
     except subprocess.TimeoutExpired as exc:
         write_text(run_dir / "logs" / f"{mode[2:]}.stdout.log", str(exc.stdout or ""))
         write_text(run_dir / "logs" / f"{mode[2:]}.stderr.log", str(exc.stderr or ""))
-        return {"status": "FAIL", "returncode": None, "elapsed_seconds": time.time() - started, "command": command, "error": "timeout"}
+        return {
+            "status": "FAIL",
+            "returncode": None,
+            "label_recipe": label_recipe,
+            "elapsed_seconds": time.time() - started,
+            "command": command,
+            "error": "timeout",
+        }
 
 
 def reload_only(args: argparse.Namespace) -> int:
     set_offline_environment()
     run_dir = Path(args.run_dir)
-    report: dict[str, Any] = {"mode": "reload_only", "started_at": datetime.now().isoformat(), "status": "FAIL"}
+    report: dict[str, Any] = {
+        "mode": "reload_only",
+        "started_at": datetime.now().isoformat(),
+        "label_recipe": args.label_recipe,
+        "status": "FAIL",
+    }
     try:
         import torch
         from peft import PeftModel
@@ -959,7 +1139,7 @@ def reload_only(args: argparse.Namespace) -> int:
         model, processor, load_details = load_model(Path(args.model), args.max_seq_length)
         model = PeftModel.from_pretrained(model, str(args.adapter), is_trainable=False, local_files_only=True)
         tokenizer = processor.tokenizer
-        prompt_messages = minimal_probe_messages()[:-1]
+        prompt_messages = minimal_probe_messages(label_recipe=args.label_recipe)[:-1]
         prompt_ids = tokenizer_ids(tokenizer, prompt_messages, add_generation_prompt=True)
         device = next(model.parameters()).device
         input_ids = torch.tensor([prompt_ids], dtype=torch.long, device=device)
@@ -981,7 +1161,12 @@ def reload_only(args: argparse.Namespace) -> int:
 def merge_only(args: argparse.Namespace) -> int:
     set_offline_environment()
     run_dir = Path(args.run_dir)
-    report: dict[str, Any] = {"mode": "merge_only", "started_at": datetime.now().isoformat(), "status": "FAIL"}
+    report: dict[str, Any] = {
+        "mode": "merge_only",
+        "started_at": datetime.now().isoformat(),
+        "label_recipe": args.label_recipe,
+        "status": "FAIL",
+    }
     try:
         from peft import PeftModel
 
@@ -1063,6 +1248,7 @@ def main(args: argparse.Namespace) -> int:
     results: dict[str, Any] = {
         "run_id": run_dir.name,
         "started_at": datetime.now().isoformat(),
+        "label_recipe": args.label_recipe,
         "model": str(args.model),
         "data": str(args.data),
         "config": {
@@ -1077,10 +1263,14 @@ def main(args: argparse.Namespace) -> int:
             "optimizer": "bitsandbytes.optim.AdamW8bit",
             "cpu_offload": False,
             "seed": 3407,
+            "label_recipe": args.label_recipe,
         },
         "gates": {},
     }
-    write_text(run_dir / "RUN.md", f"# P3 INT8 LoRA 烟雾测试\n\n运行目录：`{run_dir}`\n\n启动时间：{results['started_at']}\n\n本轮不写 accepted、不下载、不连接 AutoDL。\n")
+    write_text(
+        run_dir / "RUN.md",
+        f"# P3 INT8 LoRA 烟雾测试\n\n运行目录：`{run_dir}`\n\n启动时间：{results['started_at']}\n\n标注配方：`{args.label_recipe}`\n\n本轮不写 accepted、不下载、不连接 AutoDL。\n",
+    )
     try:
         environment = import_runtime()
         results["environment"] = environment
@@ -1103,9 +1293,15 @@ def main(args: argparse.Namespace) -> int:
         return 1
 
     isolated_path, rows, data_manifest = isolate_samples(Path(args.data), run_dir)
+    data_manifest["label_recipe"] = args.label_recipe
     results["data_manifest"] = data_manifest
     write_json(run_dir / "data_manifest.json", data_manifest)
-    audit = run_data_audit(isolated_path, Path(args.commissions), run_dir)
+    audit = run_data_audit(
+        isolated_path,
+        Path(args.commissions),
+        run_dir,
+        label_recipe=args.label_recipe,
+    )
     results["data_audit"] = audit
     results["gates"]["3 数据 schema 与确定性审计"] = audit["status"]
 
@@ -1113,7 +1309,12 @@ def main(args: argparse.Namespace) -> int:
         from transformers import AutoProcessor
 
         processor = AutoProcessor.from_pretrained(str(args.model), local_files_only=True)
-        template = template_audit(processor.tokenizer, rows, args.max_seq_length)
+        template = template_audit(
+            processor.tokenizer,
+            rows,
+            args.max_seq_length,
+            label_recipe=args.label_recipe,
+        )
         results["template_audit"] = template
         results["gates"]["4 chat template、mask 与 token budget"] = template["status"]
     except Exception as exc:
@@ -1133,7 +1334,12 @@ def main(args: argparse.Namespace) -> int:
         results["gates"]["6 LoRA 注入与视觉冻结"] = lora_details["status"]
         if lora_details["status"] != "PASS":
             raise RuntimeError("LoRA 覆盖或视觉冻结验收失败")
-        probe = run_probe_step(model, loaded_processor.tokenizer, args.max_seq_length)
+        probe = run_probe_step(
+            model,
+            loaded_processor.tokenizer,
+            args.max_seq_length,
+            label_recipe=args.label_recipe,
+        )
         results["probe_step"] = probe
         results["gates"]["7 forward、loss、backward 与 optimizer step"] = probe["status"]
         if probe["status"] != "PASS":
@@ -1146,9 +1352,23 @@ def main(args: argparse.Namespace) -> int:
         import torch
 
         torch.cuda.empty_cache()
-        reload_result = run_child("--reload-only", Path(args.model), adapter_dir, run_dir, args.max_seq_length)
+        reload_result = run_child(
+            "--reload-only",
+            Path(args.model),
+            adapter_dir,
+            run_dir,
+            args.max_seq_length,
+            label_recipe=args.label_recipe,
+        )
         results["reload"] = reload_result
-        merge_result = run_child("--merge-only", Path(args.model), adapter_dir, run_dir, args.max_seq_length)
+        merge_result = run_child(
+            "--merge-only",
+            Path(args.model),
+            adapter_dir,
+            run_dir,
+            args.max_seq_length,
+            label_recipe=args.label_recipe,
+        )
         results["merge"] = merge_result
         results["gates"]["9 独立进程重载与生成"] = reload_result["status"]
         results["gates"]["10 合并导出"] = merge_result["status"]
@@ -1189,6 +1409,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--run-dir", type=Path, default=None)
     parser.add_argument("--adapter", type=Path, default=None)
     parser.add_argument("--max-seq-length", type=int, default=2048)
+    parser.add_argument(
+        "--label-recipe",
+        choices=LABEL_RECIPES,
+        default="legacy",
+        help="训练监督与数据审计配方；默认 legacy 保持历史行为。",
+    )
     parser.add_argument("--reload-only", action="store_true")
     parser.add_argument("--merge-only", action="store_true")
     parser.add_argument("--finalize-existing", action="store_true")
