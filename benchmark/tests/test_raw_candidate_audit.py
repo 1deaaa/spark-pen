@@ -40,6 +40,13 @@ def _candidate_with_body(chars: int, body: str, *, think: str = "守住当前单
     return prefix + body + "字" * max(0, chars - len(body))
 
 
+def _final_only_candidate(chars: int, body: str = "") -> str:
+    return (
+        "<conception>当前单元只完成一次状态变化。</conception>\n\n"
+        + (body or "字" * chars)
+    )
+
+
 def test_valid_candidate_passes(tmp_path: Path) -> None:
     candidate_dir = tmp_path / "candidates"
     candidate_dir.mkdir()
@@ -135,6 +142,45 @@ def test_missing_think_is_rejected(tmp_path: Path) -> None:
 
     assert verdict["verdict"] == "REJECT"
     assert "think_count_0" in verdict["reasons"]
+
+
+def test_final_only_explicit_recipe_accepts_no_think(tmp_path: Path) -> None:
+    candidate_dir = tmp_path / "candidates"
+    candidate_dir.mkdir()
+    commissions = tmp_path / "commissions.jsonl"
+    _write_commission(commissions)
+    (candidate_dir / "case_001.md").write_text(_final_only_candidate(3200), encoding="utf-8")
+
+    verdict = RAW_AUDIT.audit_directory(
+        candidate_dir,
+        commissions,
+        label_recipe="final_only_v1",
+    )[0]
+
+    assert verdict["verdict"] == "PASS", verdict["reasons"]
+    assert verdict["label_recipe"] == "final_only_v1"
+    assert verdict["diagnostics"]["think_chars"] == 0
+
+
+def test_final_only_rejects_think_and_control_tokens(tmp_path: Path) -> None:
+    candidate_dir = tmp_path / "candidates"
+    candidate_dir.mkdir()
+    commissions = tmp_path / "commissions.jsonl"
+    _write_commission(commissions)
+    (candidate_dir / "case_001.md").write_text(
+        "<think>不应进入成品。</think>\n\n" + _final_only_candidate(3200),
+        encoding="utf-8",
+    )
+    verdict = RAW_AUDIT.audit_directory(candidate_dir, commissions, label_recipe="final_only_v1")[0]
+    assert verdict["verdict"] == "REJECT"
+    assert "think_forbidden" in verdict["reasons"]
+
+    (candidate_dir / "case_001.md").write_text(
+        _final_only_candidate(3200) + "\n<|im_end|>", encoding="utf-8"
+    )
+    verdict = RAW_AUDIT.audit_directory(candidate_dir, commissions, label_recipe="final_only_v1")[0]
+    assert verdict["verdict"] == "REJECT"
+    assert "control_token_in_assistant" in verdict["reasons"]
 
 
 def test_multiple_conceptions_are_rejected(tmp_path: Path) -> None:

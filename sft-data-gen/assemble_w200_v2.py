@@ -22,7 +22,12 @@ sys.path.insert(0, str(BENCH_ROOT))
 
 from sparkbench.contract import import_sparkarc_story_modules  # noqa: E402
 from sparkbench.prompts import build_messages  # noqa: E402
-from raw_candidate_audit import audit_candidate, load_commissions  # noqa: E402
+from raw_candidate_audit import (  # noqa: E402
+    LABEL_RECIPES,
+    audit_candidate,
+    load_commissions,
+    validate_label_recipe,
+)
 from sparkarc_scriptwriter_context import (  # noqa: E402
     SCRIPTWRITER_INPUT_SCHEMA,
     build_scriptwriter_input,
@@ -35,6 +40,10 @@ PROJECT_SESSIONS = {
     "w200_v2_fantasy_002": "3e64fe2b-2f9f-4be6-95f9-dab07e33b708",
     "w200_v2_comedy_003": "de2c5fc1-18b0-46da-b128-3c9b989e7e22",
     "w200_v2_profession_004": "bdc37b90-fee1-4fd3-b468-dce3c3bc1220",
+    "w200_v3_daily_rel_001": "d312e52f-1497-4b12-93db-87aa46707f9a",
+    "w200_v3_fantasy_002": "e2fad5b6-9d1a-4118-8178-4d4b32141286",
+    "w200_v3_comedy_003": "4361a796-7dda-4406-9878-afc3439de55d",
+    "w200_v3_profession_004": "3e18df2a-5ecf-4c82-a14d-0216b9c2d7bf",
 }
 
 
@@ -59,7 +68,10 @@ def sha256_file(path: Path) -> str:
 
 
 def relative_path(path: Path) -> str:
-    return path.relative_to(PEN_ROOT).as_posix()
+    try:
+        return path.relative_to(PEN_ROOT).as_posix()
+    except ValueError:
+        return str(path)
 
 
 def load_project_task(
@@ -146,7 +158,10 @@ def assemble_record(
     *,
     created_at: str,
     scriptwriter_inputs: dict[str, dict] | None = None,
+    author_entry: str = "v2",
+    label_recipe: str = "legacy",
 ) -> tuple[dict, dict]:
+    label_recipe = validate_label_recipe(label_recipe)
     path = candidate_path(project, commission)
     if not path.is_file():
         raise FileNotFoundError(f"候选缺失：{relative_path(path)}")
@@ -158,6 +173,7 @@ def assemble_record(
         window=0.30,
         allow_over_target=True,
         max_think_chars=800,
+        label_recipe=label_recipe,
     )
     if raw_audit["verdict"] != "PASS":
         raise ValueError(f"候选未通过原稿硬审计：{raw_audit}")
@@ -221,7 +237,7 @@ def assemble_record(
         "tools": [],
         "messages": messages,
         "thinking_spec": {
-            "present": True,
+            "present": label_recipe == "legacy",
             "language": "zh",
             "style": "narrative_planning",
             "char_budget": "≤正文60%",
@@ -243,11 +259,11 @@ def assemble_record(
         },
         "provenance": {
             "source_kind": "synthetic_harness_native",
-            "generator": "AGY:sparkpen-literary-author-v2",
+            "generator": f"AGY:sparkpen-literary-author-{author_entry}",
             "generator_config": {
                 "model": "gemini-3.7-flash-high",
                 "effort": "high",
-                "entry": "sparkpen-literary-author-v2",
+                "entry": f"sparkpen-literary-author-{author_entry}",
                 "session_id": session_id,
             },
             "source_license": "synthetic",
@@ -269,11 +285,25 @@ def assemble_record(
             "context_trace": task["scriptwriter_input_trace"],
         },
     }
+    if label_recipe != "legacy":
+        record["label_recipe"] = label_recipe
     return record, raw_audit
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="装配 W200 v2 专有模式候选")
+    parser = argparse.ArgumentParser(description="装配 W200 专有模式候选")
+    parser.add_argument(
+        "--author-entry",
+        choices=("v2", "v3"),
+        default="v2",
+        help="候选使用的 AGY 作者入口；默认 v2 以保持旧批次兼容。",
+    )
+    parser.add_argument(
+        "--label-recipe",
+        choices=LABEL_RECIPES,
+        default="legacy",
+        help="训练标注与对应硬审计配方；默认 legacy 保持历史行为。",
+    )
     parser.add_argument(
         "--batch-manifest",
         type=Path,
@@ -320,6 +350,10 @@ def main() -> None:
     )
 
     batch = read_json(args.batch_manifest)
+    expected_entry = f"sparkpen-literary-author-{args.author_entry}"
+    declared_entry = str(batch.get("generation_policy", {}).get("literary_author_entry") or "")
+    if declared_entry and declared_entry != expected_entry:
+        raise ValueError(f"批次声明的作者入口与命令不一致：{declared_entry} != {expected_entry}")
     created_at = datetime.now(timezone.utc).isoformat()
     records: list[dict] = []
     raw_verdicts: list[dict] = []
@@ -361,6 +395,8 @@ def main() -> None:
                 oracle,
                 created_at=created_at,
                 scriptwriter_inputs=scriptwriter_inputs,
+                author_entry=args.author_entry,
+                label_recipe=args.label_recipe,
             )
             records.append(record)
             raw_verdicts.append(verdict)
@@ -400,6 +436,9 @@ def main() -> None:
             for record in records
         },
     }
+    if args.label_recipe != "legacy":
+        manifest["label_recipe"] = args.label_recipe
+        manifest["label_recipe_scope"] = "offline_training_labels_only"
     args.manifest_output.parent.mkdir(parents=True, exist_ok=True)
     args.manifest_output.write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",

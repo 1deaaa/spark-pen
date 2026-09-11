@@ -634,3 +634,136 @@ Transformers `5.5.0` 的通用 `_patch_mistral_regex()` 在大词表 tokenizer �
 ## 2026-09-11：W200 v2 首16条文学审阅与输入协议纠偏
 
 主代理全文审阅16条候选并核对四份种子/Oracle。初审暂列9条可用候选、7条需返修，低于12/16扩批门，因此不扩大生产、不写accepted、不启动AutoDL。发现装配器把完整Oracle（含must_not_assert、knowledge_boundary等评测字段）注入模型用户消息，并把种子style_profile当作运行风格档案；这会造成训练输入分布偏移，不能视为真实Scriptwriter上下文。已修正`assemble_w200_v2.py`：指导只保留当前任务字段，style_profile恢复真实空态，由运行时代码fallback；Oracle仍保留在记录中供审计。另发现`raw_candidate_audit.py`把“原稿”作为全篇禁词，误伤合法戏剧对白，已移除该词。协议修正后的16条重新装配通过，硬审计16/16，仍保持candidate_not_accepted。下一步优先生成一批协议修正后的独立候选验证流程，不救旧7条、不机械扩到200；继续由Astra审阅，Luna只做确定性核验。
+
+## 2026-09-11：W200 v3 独立试批启动前收口
+
+角色：Luna（执行与确定性审计）；AGY（唯一文学作者）；Astra（批末文学验收）
+
+### 触发与范围
+
+R1 复核决定 W200 v2 首 16 条中暂列 9 条可用、7 条需返修，未达到 12/16 扩批门；正式 accepted 仍为 0。仅授权一批独立 W200 v3：四个由 AGY 全新原创的项目，两个小说、两个 ARC，每项目 4 个独立 `story_unit`，目标为 1800/2600/3600 与一个 600/800/1200/1600 控制单元，总候选 16 条，不能复用 v2 项目、旧稿或旧评语。
+
+### 已验证的工程状态
+
+- `assemble_w200_v2.py` 已调用真实 SparkArc 公共上下文构建器；Oracle 保留在记录元数据，不进入作者消息；作者输入和训练装配均来自冻结 Scriptwriter 输入。
+- `run-agy-data-gen.ps1` 新增显式 `-AuthorEntry v2|v3`，默认仍为 v2；v3 会保存对应提示快照、入口标识和运行时边界，输入投影不复制 `seed_context.json`。
+- 入口只允许 AGY 生成正文；Luna 不代拟情节、不生成 style/Muse/Critic，不执行文学关键词返修。外层最多一次确定性硬门返修，`review_flags` 不驱动返修。
+- 前序工程回归为 benchmark `34 passed`、Pester `5 passed`；这些结果不等于 v3 文学质量通过。
+
+### 执行边界与停止条件
+
+先以完全相同的 v3 配置真实运行一个项目，确认 AGY 模型、effort、工作区投影、写入边界、原稿快照和硬审计均可用，再运行余下三个项目。所有项目的原 teacher envelope 不可见，必须记录为 `unknown`；每个项目记录 CLI 状态、耗时、重试和人工介入。出现两次相同 AGY 沙箱/权限失败时保留日志并停止，不关闭保护、不无限重试；确定性工程错误只能测试后局部修复。任何候选不得写入 `workspace/accepted/`，批末由 Astra 全读后决定下一步。
+
+## 2026-09-11：W200 v3 四项目生产与工程终验
+
+角色：Luna（确定性执行与证据整理）；AGY（唯一文学作者）；Astra/人工（待文学与 Oracle 终态验收）
+
+### 已验证事实
+
+- 四个项目的最终种子运行均为 `SUCCESS`，均生成 8 个真实协议文件；幻想项目有一次缺 `seed_index.json` 的失败尝试，职业项目有一次 `result_status=ERROR` 的失败尝试，失败证据保留。
+- 四个正文运行最终均为 `SUCCESS`。喜剧和职业项目各执行一次既定确定性返修；职业项目日志记录了一次被拒绝的 `unsandboxed RunCommand`，没有关闭沙箱或请求权限绕过。
+- 装配得到 16 条唯一候选；16 条 provenance 均为 `AGY:sparkpen-literary-author-v3`；批次和记录的 `accepted_written` 均为 false，正式 accepted 仍为 0。
+- 冻结作者输入不含 `oracle`/`seed_context` 字段或 Oracle 实例。每行的 `builder_trace.limitations` 有审计说明“oracle 不进入 author_input”，这是字面说明，不是实例泄漏。
+- 外层候选硬门最终 16/16；严格 `data_audit.py` 13/16。3 条失败均为 `parenthetical_action`，命中内容是 ARC 中的技术/规格括号。未改原稿，未放宽 validator，唯一 AGY 返修轮已耗尽。
+- tokenizer 预检完整序列 `8264–11722`，16/16 超过 8K、0 条超过 16K；prompt mask、assistant target、EOS 和解析截断检查 16/16 通过。总状态因上述 3 条严格正文失败而为 `FAIL`。
+- `D:\APP\conda\envs\llm\python.exe -m pytest benchmark/tests -q` 为 `38 passed`；Pester 为 `5 passed, 0 failed`。`unsloth` 环境的 2 项失败由缺 `fastapi` 导致，换用已有 `llm` 开发环境后全绿，未安装依赖。
+
+### 研究判断与影响
+
+本批只提供“真实上下文投影 → AGY 原稿 → 确定性装配 → 严格审计 → tokenizer 预检”的工程证据。它没有提供文学质量、Oracle 语义、跨单元连续性或训练收益证据；严格审计的 3 条失败不能通过技术括号的内容直觉自动放行。最终报告为 `sft-data-gen/workspace/reports/w200_v3_20260911_final.md`，正式训练数据和训练路线保持冻结。
+
+### 后续待负责人判断
+
+- 是否把技术/规格括号从 `parenthetical_action` 中拆为单独语义类别，或要求新的 AGY 候选；
+- 16 条中哪些样本通过隐藏来源文学盲评与 Oracle 语义核验；
+- 是否按可接受子集重新做 token 配平、项目隔离和训练前长度资格。
+
+## 2026-09-11：Astra 拒绝 v3 扩批，转入有限调度归因
+
+角色：Astra（全文文学验收与研究决策），Luna（配额、来源和括号事实核验）。
+
+本节点输入为v3全部16条原稿、四项目种子、作者提示、实际运行提示及Luna只读终验。Astra已知作者和版本，属于知源诊断而非盲评。至少daily u02/u03、fantasy u02/u03的固定限知越界和profession u04的40/38毫米“分毫不差”构成五条重大缺陷，合格数上界11/16，未达12/16预注册门。其余没有全部宣判失败，也没有自动accepted。正式accepted仍0，200扩产和AutoDL继续不放行。
+
+重要学习：工程通过与文学通过必须分开。真实公共上下文构建器、冻结同源输入和token检查解决了装配可信性，不能消除教师在正文中违背视角或内部事实的风险。只有冻结输入文件相同，也不能证明AGY的完整原始消息信封与训练完全一致；该信封仍unknown。喜剧唯一修订有扩篇幅，不能称完全没有正文变化；职业重试才产出首个有效稿。
+
+种子大纲本身预设了详细专业论证和彻底和解等结论，问题不是简单给正文再加一句“提高文学质量”就能解决。当前作者提示并未指定那些专业参数；不能把所有限制归因于Luna，也不能凭本批判定AGY通用文学能力不足。下一步仅授权四条单会话单commission诊断，保持文学提示和完整项目上下文，检验调度粒度是否值得继续研究；这与旧批次的比较有历史和重试混杂，只能作可行性诊断。
+
+配额错误在冻结生成器按模式固定控制目标，而非正文计数器；未来代码修复，旧样本保留600/1200真实目标，不事后改成800/1600。主项目禁止括号动作，合成规范禁止所有括号解释，两者不是同一语义；当前审计失败保留，但不得把这种检测直接当精准文学/RL动作奖励。
+
+影响文件：`review_decision.md`、`sft-data-gen/workspace/reports/w200_v3_astra_review_20260911.md`，后续配额代码与测试。诊断限4条、最多一次确定性修订；至少3/4没有重大缺陷且无新增协议失败才考虑独立确认，否则结束该调度假设的重复尝试，回到种子/教师归因。不开云、不下载模型、不改主项目、不覆盖历史证据。
+
+### 同日后续：单委任诊断没有获得扩批资格
+
+Luna完成4条单ID隔离运行，报告外层3/4通过；Astra全文审阅后未放行。幻想的think/conception缺失在唯一修订后仍存在，原限知越界也未解决；日常篇幅+33.23%却raw PASS，须补严格审计归因。AGY累计usage不能替代训练样本token预检，已要求执行者补证。职业稿原先的内部数值矛盾未复现，且42mm可追溯到种子节拍表；这是局部改善，不足以推出整体调度或训练收益。
+
+本轮再次说明审阅者也需核对来源，不能把旧稿事实当真相，不能把喜剧人物故意胡说当作者科普，不能把职业“返修”当数据生产污染。单ID工程隔离可保留，文学有效性另评。不再重复该调度实验；当前只继续审计和输入负担取证，后续生成需Astra新决策。报告：`sft-data-gen/workspace/reports/w200_v3_single_commission_astra_review_20260911.md`。
+
+### 同日补证：任务包与评判口径的工程风险
+
+执行记录显示部分会话反复读取约54KB的agents与约69KB的production-guide，幻想却未观察到这两份文件读取，且唯一修订因命令权限失败根本没有写入。这证明交付失败包含流程问题，不能全归于文学能力。token预检中无think候选的模板换行分词导致前缀不匹配；保留拒绝，不用假mask掩盖。ARC重复率含结构标签，不能解释成正文注水。
+
+Astra纠正执行报告：职业单委任已明确授权保持1200目标，不能套未来1600配额追溯拒收；严格结果按实际委任仍3/4。daily的+33.23%在allow_over_target实现下通过，只是当前入口行为，不说明双向长度控制合格。授权离线构建复用真实训练system/user的专有作者输入包，减少主动发送无关流程手册，保持完整context、文学自由与历史证据；不立即生成、不改模型或正式数据标准。新入口完成后须Astra验收再作下一实验决定。
+
+### 同日研究转折：不要把思考信封误认成作品协议
+
+Astra核对新输入包发现，真实system只有conception要求且明确内部推理留内部，旧数据门却强制非空think。Context7与上游源码确认ms-swift的Qwen3.5例子支持非思考前缀及空思考损失屏蔽，因此不能把本地空think token前缀断言失败解释成模型必需教师思维链。人工补写think也不是教师原生推理。资料与边界已保存在 `research/thinking-envelope-vs-story-protocol-20260911.md`。
+
+仅授权Luna离线检查三种输入的模板/监督区，修复新入口错误说明与重复读取引导，暂不改变正式数据门、训练函数、推理模式或开始生成。该节点将作品协议与模型模板分开，避免错误门禁驱动长期返工；尚未证明取消人工think监督会改善文学或保留推理能力。
+
+### 同日模板决策：独立验证成品监督，不改旧路径
+
+本地fixture证明Qwopus模板不读取enable_thinking，官方关闭思考参数不能直接使用。Astra授权默认关闭的final_only_v1离线配方：保留模型原模板，屏蔽空思考块及所有输入，只监督真实conception/正文/EOS；用完整渲染的一次分词offset核对边界，禁止最长公共前缀猜测和静默丢token。旧样本、旧validator默认与旧训练保持不动；配置由实验指定，不能候选自报免检。Luna先做测试和真实上下文短fixture，Astra验收后才可能允许两条新生成，不开云。该方案不等于已验证推理能力保持，也不证明文学增益。
+
+### 同日两稿验收：工程可行与文学不通过同时成立
+
+final_only_v1完成离线资格后，授权daily/comedy各一条真实生成。daily完整工程闭环通过，但固定限知越界在正文私人回忆段再次出现；comedy超目标38.77%，外层单向允许超长不代表可控长度合格，且标题先于conception触发新label位置限制。真实ARC示例标题在前与system起始要求存在张力，需作为协议差异处理，不让文学作者为未经澄清的格式假设反复返工。两条均非accepted，没有训练，不声称监督配方文学收益。
+
+Astra全文记录见`workspace/reports/w200_final_only_two_sample_astra_review_20260911.md`。停止重复同一失败种子；后续转向种子内容负担的审核，保留真实格式，避免预定每句对白、精密论证与彻底和解等表现结论。Luna只补工程证据，不负责改写故事。
+
+## 2026-09-11：单委任专有输入投影离线验收
+
+角色：Luna（确定性执行与证据整理）；AGY 未启动；Astra/负责人待判断后续实验。
+
+### 触发与输入
+
+依据上一条授权，使用 `-PrepareOnly -SpecializedInputProjection` 为四条既有单委任诊断准备可审阅输入包：`w200_v3_daily_rel_001_u02`、`w200_v3_fantasy_002_u03`、`w200_v3_comedy_003_u02`、`w200_v3_profession_004_u04`。输入来源为各自旧 runner 的冻结 `scriptwriter_inputs.jsonl` 与原 commission manifest；没有启动 AGY、模型、训练或云端资源。
+
+### 已验证事实
+
+- 四个 run manifest 均为 `decision=prepared_only`、AGY 回合数为 0，候选目录为空；每包严格包含一条 commission 和一条冻结 `author_input`。
+- `author_input` 与旧 runner 冻结输入逐对象一致；`messages` 与 `benchmark.sparkbench.prompts.build_messages` 逐字一致。输入视图未包含 `agents.md`、`production-guide.md`、Oracle、评审、旧稿、装配结果或原始 `commission.filtered.jsonl`。
+- 实际旧诊断目标保持为 daily `2600`、fantasy `3600`、comedy `2600`、profession `1200`。profession `1600` 仅记录为未来配额反事实，不回写旧 commission 或候选。
+- 按未修改的 `duplicate_paragraph_ratio`，comedy 为 171 段、57 次额外重复、`57/171=0.333333...`；结构标记总出现 62 次，去除纯结构标记后为 `0.0`。
+- Pester 回归为 `10 passed, 0 failed`；`benchmark/tests` 全量回归为 `49 passed`。
+
+### 影响文件与边界
+
+影响文件：`sft-data-gen/specialized_input_projection.py`、`sft-data-gen/run-agy-data-gen.ps1`、`sft-data-gen/tests/run-agy-data-gen.Tests.ps1`、`sft-data-gen/workspace/reports/w200_v3_single_commission_diagnostic_completion_20260911.md`。本轮只新增离线输入快照和工程证据，没有写入 `workspace/accepted`，没有修改 validator、旧候选、冻结 commission 或训练配置。
+
+### 待判断事项与停止条件
+
+输入包是否进入下一次文学实验、是否重新生成正文、以及未来配额 revision 均待 Astra/负责人判断。在该判断前保持四包为可复核的 candidate/diagnostic 证据，不启动 AGY、训练、DPO/SimPO、RL 或付费云资源。本记录只证明输入投影、消息装配和边界校验，不证明文学质量、Oracle 语义或训练收益。
+
+## 2026-09-11：专有 system 协议与历史 think 门禁边界诊断
+
+角色：Luna（确定性核验）；AGY 未启动；未来监督协议由 Astra/负责人判断。
+
+### 触发与证据
+
+新包验收发现 runner 隔离提示把真实专有 system 错述为 `think/conception` 协议，并要求作者重复读取仅供审计的 `author_input.json`；`commission.json` 也没有输出路径。直接检查真实 `build_messages` 产出的 novel/script system、`run-agy-data-gen.ps1`、`p3_training_smoke.py::assistant_labels` 和本地 `D:\unsloth-workspace\models\qwopus-v3` tokenizer/chat template 后完成纠偏。诊断命令与原始渲染保存在 `sft-data-gen/workspace/reports/w200_v3_specialized_protocol_think_diagnostic_20260911.md`，只读脚本为 `sft-data-gen/diagnostics/diagnose_think_template.py`。
+
+### 已验证事实
+
+- 真实 SparkArc 专有 system 要求 `<conception>...</conception>`，不包含 `<think>`；非空 `<think>` 是 SparkPen 历史训练监督/审计门禁，不是 SparkArc 正文格式。
+- 本地 `TokenizersBackend` 的 chat template 源码不读取 `enable_thinking`，默认与 `False` 的六组 fixture 渲染完全相同。非空 think fixture 为 `28/51` tokens、前缀一致、assistant target 23、EOS 在监督区；空 think 与仅 conception fixture 均为 `28/46`、token 27 断前缀，现有 `assistant_labels` 按设计抛出 ValueError。
+- runner 已改为说明真实 conception 协议、区分历史 think 门禁、以运行时边界提供输出路径，并不再要求作者重复读取 `author_input.json`。新增回归断言实际 system 包含 conception 且不包含 think。
+- Pester 为 `10 passed, 0 failed`；benchmark 全量为 `49 passed`。没有修改训练函数、validator、默认入口、候选或 accepted。
+
+### 待判断与停止条件
+
+是否在未来专有样本中取消非空 think 监督，需另行设计并验证新的 chat template、assistant mask、EOS 和训练协议；本轮不据此放宽历史数据门禁、不重写候选、不启动真实生成或训练。
+### 2026-09-11：成果优先策略转折
+
+用户指出数据生产耗时和成本效率不理想，首要目标调整为尽快取得可归因的微调结果。研究路线改为“硬协议零容忍、文学缺陷分层”：格式不可解析、上下文泄漏、伪工具/伪回执、严重长度不足、多Story Unit及明显因果或视角崩坏才拒收；轻微术语、说教、喜剧夸张和局部节奏问题仅记录`literary_flags`。首轮不再等待所有样本达到出版级审美。
+
+训练先做最小两臂：SparkArc专有数据，对照“专有数据+约20%授权或合成通用文学Story Unit”。固定基座、token预算、训练步数、LoRA和独立评测集，比较格式、长度、上下文事实使用与隐藏身份文学盲评；先获得方向性成果，再决定200/600扩量。通用文学不得整本裸切，统一转为“前文状态/人物状态/本段目标→一个Story Unit”。暂不进入RL/DPO或27B。没有方向一致收益先归因，不机械堆数据；有收益再扩大。该决策不降低事实性协议门禁。

@@ -1,0 +1,226 @@
+"""从冻结的真实 SparkArc 大纲投影 v3 委任与机器事实 Oracle。"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+PEN_ROOT = SCRIPT_DIR.parent
+SPARKARC_ROOT = PEN_ROOT.parent
+SERVER_DIR = SPARKARC_ROOT / "server"
+if str(SERVER_DIR) not in sys.path:
+    sys.path.insert(0, str(SERVER_DIR))
+
+from agents.project_context import resolve_outline_scene_contract  # noqa: E402
+from story.outline_parser import parse_outline_markup  # noqa: E402
+
+
+# 研究决策为四个项目分别指定控制目标；不能按 workspace_mode 推导第四档。
+# 前三档是所有项目共用的主档，第四档按项目 ID 显式冻结，避免新项目静默继承错误配额。
+W200_V3_PROJECT_TARGETS: dict[str, dict[str, Any]] = {
+    "w200_v3_daily_rel_001": {
+        "workspace_mode": "novel",
+        "target_chars": (1800, 2600, 3600, 600),
+    },
+    "w200_v3_fantasy_002": {
+        "workspace_mode": "novel",
+        "target_chars": (1800, 2600, 3600, 800),
+    },
+    "w200_v3_comedy_003": {
+        "workspace_mode": "script",
+        "target_chars": (1800, 2600, 3600, 1200),
+    },
+    "w200_v3_profession_004": {
+        "workspace_mode": "script",
+        "target_chars": (1800, 2600, 3600, 1600),
+    },
+}
+
+W200_V3_WORKSPACE_MODES = tuple(
+    sorted({str(config["workspace_mode"]) for config in W200_V3_PROJECT_TARGETS.values()})
+)
+
+
+def _targets_for_project(project_seed_id: str, workspace_mode: str) -> tuple[int, ...]:
+    """返回项目冻结目标；未知项目或模式不匹配时必须显式失败。"""
+    config = W200_V3_PROJECT_TARGETS.get(str(project_seed_id))
+    if config is None:
+        raise ValueError(f"未注册 W200 v3 项目目标：{project_seed_id}")
+    expected_mode = str(config["workspace_mode"])
+    if str(workspace_mode) != expected_mode:
+        raise ValueError(
+            f"W200 v3 项目模式不匹配：{project_seed_id} 需要 {expected_mode}，收到 {workspace_mode}"
+        )
+    targets = tuple(int(value) for value in config["target_chars"])
+    if len(targets) != 4:
+        raise ValueError(f"W200 v3 项目目标必须包含 4 档：{project_seed_id}")
+    return targets
+
+
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _read_json(path: Path) -> dict[str, Any]:
+    value = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(value, dict):
+        raise ValueError(f"JSON 顶层必须是对象：{path}")
+    return value
+
+
+def _split_facts(value: str) -> list[str]:
+    text = str(value or "").strip()
+    if not text:
+        return []
+    parts = [item.strip() for item in text.replace("；", "\n").replace(";", "\n").splitlines()]
+    return [item for item in parts if item and item not in {"无", "暂无"}]
+
+
+def _build_rows(
+    *,
+    project_seed_id: str,
+    workspace_mode: str,
+    outline_path: Path,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    raw = outline_path.read_text(encoding="utf-8")
+    outline = parse_outline_markup(raw)
+    nodes = outline.get("nodes") or []
+    scenes: list[tuple[int, int, dict[str, Any], dict[str, Any]]] = []
+    for chapter_index, chapter in enumerate(nodes):
+        if not isinstance(chapter, dict):
+            continue
+        for scene_index, scene in enumerate(chapter.get("children") or []):
+            if isinstance(scene, dict):
+                scenes.append((chapter_index, scene_index, chapter, scene))
+    if len(scenes) < 4:
+        raise ValueError(f"冻结大纲可解析 story_unit 少于 4 个：{len(scenes)}")
+
+    targets = _targets_for_project(project_seed_id, workspace_mode)
+    commissions: list[dict[str, Any]] = []
+    oracles: list[dict[str, Any]] = []
+    outline_sha256 = _sha256_file(outline_path)
+    for ordinal, (chapter_index, scene_index, chapter, scene) in enumerate(scenes[:4]):
+        contract = resolve_outline_scene_contract(
+            outline,
+            chapter_index=chapter_index,
+            scene_index=scene_index,
+        )
+        if not contract:
+            raise ValueError(f"无法解析当前大纲场景契约：{chapter_index}/{scene_index}")
+        scene_name = str(contract.get("scene_title") or scene.get("name") or "").strip()
+        chapter_name = str(contract.get("chapter_title") or chapter.get("name") or "").strip()
+        if not scene_name or not chapter_name:
+            raise ValueError(f"大纲单元缺少标题：{chapter_index}/{scene_index}")
+        unit_id = f"unit_{chapter_index + 1:02d}_{scene_index + 1:02d}"
+        sample_id = f"{project_seed_id}_u{ordinal + 1:02d}"
+        tier = "concise" if ordinal == 3 else "expanded"
+        commission = {
+            "id": sample_id,
+            "project_seed_id": project_seed_id,
+            "family": "specialized_story_unit_write",
+            "mode": workspace_mode,
+            "story_group_id": f"group_{chapter_index + 1:02d}",
+            "story_unit": unit_id,
+            "chapter_name": chapter_name,
+            "scene_name": scene_name,
+            "oracle_id": sample_id,
+            "target_chars": targets[ordinal],
+            "length_kind": "chars",
+            "length_tier": tier,
+            "variant": "v3",
+            "must_stop_after_current_unit": True,
+            "control_target": ordinal == 3,
+            "seed_outline_sha256": outline_sha256,
+        }
+        characters = [str(item).strip() for item in contract.get("characters") or [] if str(item).strip()]
+        preserve = [
+            f"当前单元为《{scene_name}》，属于《{chapter_name}>。".replace(">", "》"),
+            f"当前单元目标：{contract.get('objective')}",
+            f"当前单元转折：{contract.get('turn')}",
+            f"当前单元后置状态：{contract.get('post_state')}",
+        ]
+        preserve = [item for item in preserve if not item.endswith("：") and str(item).strip()]
+        forbidden = _split_facts(str(contract.get("forbidden_setup") or ""))
+        knowledge_before = str(contract.get("knowledge_before") or "").strip()
+        knowledge_after = str(contract.get("knowledge_after") or "").strip()
+        boundary = {
+            character: [
+                f"单元开始时仅以大纲记录为准：{knowledge_before}" if knowledge_before else "单元开始时只使用输入中可观察事实",
+                f"单元结束时允许到达：{knowledge_after}" if knowledge_after else "单元结束时只确认正文中可观察到的变化",
+            ]
+            for character in characters
+        }
+        oracle = {
+            "id": sample_id,
+            "source_oracle_id": project_seed_id,
+            "source_kind": "deterministic_outline_projection",
+            "source_outline_sha256": outline_sha256,
+            "frozen_before_author": True,
+            "must_preserve": preserve,
+            "must_not_assert": forbidden,
+            "allowed_speakers": characters if workspace_mode == "script" else [],
+            "expected_state_transitions": [
+                {
+                    "from": str(contract.get("pre_state") or "").strip(),
+                    "to": str(contract.get("post_state") or "").strip(),
+                }
+            ],
+            "knowledge_boundary": boundary,
+            "story_unit_start_boundary": str(contract.get("pre_state") or "").strip(),
+            "story_unit_end_boundary": str(contract.get("post_state") or "").strip(),
+            "outline_scene_contract": contract,
+        }
+        commissions.append(commission)
+        oracles.append(oracle)
+    return commissions, oracles
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="从 v3 冻结种子生成委任和 Oracle")
+    parser.add_argument("--seed-dir", type=Path, required=True)
+    parser.add_argument("--project-seed-id", required=True)
+    parser.add_argument("--workspace-mode", choices=W200_V3_WORKSPACE_MODES, required=True)
+    parser.add_argument("--commissions-output", type=Path, required=True)
+    parser.add_argument("--oracle-output", type=Path, required=True)
+    args = parser.parse_args()
+
+    seed_dir = args.seed_dir.resolve()
+    if not seed_dir.is_dir():
+        raise FileNotFoundError(f"种子目录不存在：{seed_dir}")
+    outline_path = seed_dir / "大纲.txt"
+    if not outline_path.is_file():
+        raise FileNotFoundError(f"缺少冻结大纲：{outline_path}")
+    commissions, oracles = _build_rows(
+        project_seed_id=args.project_seed_id,
+        workspace_mode=args.workspace_mode,
+        outline_path=outline_path,
+    )
+    for path in (args.commissions_output, args.oracle_output):
+        path = path.resolve()
+        if path.exists():
+            raise FileExistsError(f"输出必须全新且唯一：{path}")
+        path.parent.mkdir(parents=True, exist_ok=True)
+    args.commissions_output.resolve().write_text(
+        "\n".join(json.dumps(row, ensure_ascii=False) for row in commissions) + "\n",
+        encoding="utf-8",
+    )
+    args.oracle_output.resolve().write_text(
+        "\n".join(json.dumps(row, ensure_ascii=False) for row in oracles) + "\n",
+        encoding="utf-8",
+    )
+    print(f"已从真实大纲冻结委任：{args.commissions_output}；数量={len(commissions)}")
+    print(f"已从真实大纲冻结 Oracle：{args.oracle_output}；数量={len(oracles)}")
+
+
+if __name__ == "__main__":
+    main()
