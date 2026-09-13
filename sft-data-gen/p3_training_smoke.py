@@ -672,7 +672,7 @@ def load_model(model_dir: Path, max_seq_length: int) -> tuple[Any, Any, dict[str
     return model, processor, details
 
 
-def inject_lora(model: Any, max_seq_length: int) -> tuple[Any, dict[str, Any]]:
+def inject_lora(model: Any, max_seq_length: int, *, seed: int = 3407) -> tuple[Any, dict[str, Any]]:
     import torch
     from unsloth import FastVisionModel
 
@@ -696,7 +696,7 @@ def inject_lora(model: Any, max_seq_length: int) -> tuple[Any, dict[str, Any]]:
         lora_dropout=0.0,
         bias="none",
         use_gradient_checkpointing=QUALIFICATION_GRADIENT_CHECKPOINTING,
-        random_state=3407,
+        random_state=seed,
         max_seq_length=max_seq_length,
     )
     adapter_modules = []
@@ -712,6 +712,7 @@ def inject_lora(model: Any, max_seq_length: int) -> tuple[Any, dict[str, Any]]:
     config_dict = config.to_dict() if config is not None and hasattr(config, "to_dict") else str(config)
     result = {
         "rank": 16,
+        "seed": seed,
         "alpha": 16,
         "dropout": 0.0,
         "target_module_suffixes": TARGET_MODULE_SUFFIXES,
@@ -1026,7 +1027,7 @@ def qualification_only(args: argparse.Namespace) -> int:
             raise RuntimeError(f"模型出现非预期设备映射: {load_details['bad_devices']}")
         if load_details["gradient_checkpointing"]["smart_gradient_offload_active"]:
             raise RuntimeError("模型加载阶段仍检测到 Unsloth smart gradient offload")
-        model, lora_details = inject_lora(model, args.max_seq_length)
+        model, lora_details = inject_lora(model, args.max_seq_length, seed=results["config"]["seed"])
         report["lora"] = lora_details
         if lora_details["status"] != "PASS":
             raise RuntimeError("LoRA 覆盖或视觉冻结验收失败")

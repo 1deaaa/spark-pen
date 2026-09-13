@@ -1,0 +1,9 @@
+{
+  "status": "PASS",
+  "checked_rows": 16,
+  "failures": [],
+  "task_sha256": {
+    "dev": "0c37308680969d867b0c8d0cf3d8aea39b1067a4c6a21b5ed441e1196c7c55e9",
+    "blind": "05e2ed37d122c376ae700eed1c0ddf8c00581e3742f6512d27bfc0304fe84f9e"
+  }
+}

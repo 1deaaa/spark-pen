@@ -1,0 +1,91 @@
+# AutoDL 首启一次性训练
+
+`run_once.sh` 是一次性编排入口。默认执行只读门禁和 dry-run；只有显式传入
+`--execute` 才会加载 checkpoint、运行 M0、执行正式 SFT 和生成评测结果。主流程
+不依赖预启动 HTTP 推理服务，也不下载模型；任何阶段失败都会立即退出并保留
+当前 run 目录，避免付费实例空转。
+
+## 固定输入
+
+本轮使用 W200 v2 冻结候选：27 条训练样本、27 条委任、5 条排除。训练 manifest
+必须为 `status=candidate_frozen_not_accepted`、`immutable=true`、`version=v2`，并
+且会逐一校验 candidate、commissions、data audit、decisions、preflight 的 SHA256。
+这不是文学 accepted 数据，带旗标样本的旗标会原样保留。
+
+独立评测使用冻结的 8 条 dev + 8 条 blind。启动时先把两个 split 合并为一个
+不可变 JSONL，formal runner 在同一训练 run 中分别生成原版 baseline 与 SFT，之后
+自动生成确定性离线比较和隐藏身份的成对盲评包。
+
+## 开机准备
+
+建议使用 AutoDL 数据盘保存模型、冻结物和输出：
+
+```bash
+export SPARKPEN_REPO=/root/spark-pen
+export SPARKPEN_DATA=/root/autodl-tmp
+export SPARKPEN_MODEL=/root/autodl-tmp/unsloth/models/qwopus-v3
+```
+
+将以下 v2 文件复制到同一个数据盘目录，例如
+`/root/autodl-tmp/unsloth/datasets/w200-v2/`：
+
+```text
+w200_train_20260912_candidate_manifest_v2.json
+w200_train_20260912_candidate_v2.jsonl
+w200_train_20260912_candidate_commissions_v2.jsonl
+w200_train_20260912_candidate_data_audit_v2.jsonl
+w200_train_20260912_decisions_v2.jsonl
+w200_train_20260912_candidate_preflight_v2.json
+```
+
+然后指定冻结目录。仓库内保留完整 `.tmp/w200-v3-prelaunch-20260913/` 时可以不
+设置这一项：
+
+```bash
+export SPARKPEN_TRAIN_FREEZE_ROOT=/root/autodl-tmp/unsloth/datasets/w200-v2
+```
+
+确认 `SPARKPEN_MODEL` 是 HF Transformers checkpoint，包含 `config.json`、
+tokenizer 文件和权重分片；GGUF 只能用于推理，不能作为训练输入。训练入口会
+强制单 CUDA 设备、禁止 CPU offload，并在保存后独立 reload/merge。
+
+## 启动命令
+
+先在同一终端执行一次 dry-run：
+
+```bash
+bash /root/spark-pen/autodl/run_once.sh --dry-run
+```
+
+确认输出包含 `v2 冻结门禁 PASS`、`27 train / 16 eval`、`56 steps` 后，在仍然
+准备继续计费的实例中执行：
+
+```bash
+bash /root/spark-pen/autodl/run_once.sh --execute
+```
+
+默认训练参数为 2 epoch / 56 steps / learning rate `1e-4`，每 28 steps 保存一次
+中间 adapter；完整输出写入：
+
+```text
+/root/autodl-tmp/unsloth/outputs/autodl-<时间戳>/
+```
+
+重点产物：
+
+```text
+m0.json
+prelaunch/dry_run.json
+sft/training_report.json
+sft/checkpoints/adapter/
+sft/checkpoints/merged/
+sft/eval/baseline_generations.jsonl
+sft/eval/sft_generations.jsonl
+offline-comparison/comparison.json
+paired-review/review_manifest.json
+paired-review/private_label_map.json
+```
+
+`comparison.json` 中的 hard validator failure 是实验结果，不会被误报成基础设施
+失败；文学、事实、限知和停止边界仍需按盲评包人工复核。不要在训练中途更新
+镜像、替换模型或改写冻结物；完成后先备份输出，再按 AutoDL 控制台关机。

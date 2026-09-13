@@ -1,5 +1,15 @@
 # SparkPen 全局进度与执行队列
 
+## 2026-09-13 当前状态：W200 v2 已冻结，AutoDL 可开机执行但尚未开云
+
+- 原始 W200 批次为 32 条；依据 Astra 已确认的视角、因果、算术和空间自洽问题，v2 冻结候选排除 5 条，保留 **27 条**探索性候选。状态为 `candidate_frozen_not_accepted`，`accepted=0`；5 个纳入旗标只作运行/诊断记录，不等于文学通过。
+- v2 产物位于 `.tmp/w200-v3-prelaunch-20260913/`，manifest 为 `w200_train_20260912_candidate_manifest_v2.json`。`data_audit=27/27 PASS`，真实 tokenizer/context preflight `27/27 PASS`；完整序列 `8114–13434` tokens，26 条超过 8192，0 条超过 16384；prompt 全 mask、assistant target 非空、EOS 监督和无截断均通过。
+- 独立评测已冻结为 8 条 dev + 8 条 blind（训练项目零重叠），并有合并器、确定性离线比较器和匿名成对盲评包生成器。评测硬失败是实验结果；只有请求/生成异常、OOM、非有限值、保存/重载/合并失败才停止流程。
+- 正式 runner 为 BitsAndBytes INT8 LoRA、`final_only_v1`、batch 1、标准 gradient checkpointing、无 CPU/smart offload、`max_seq_length=16384`。当前首轮固定 2 epoch / 56 steps / `1e-4`，每 28 steps checkpoint；先生成同一模型加载周期的 baseline，再训练并生成 SFT，随后独立 reload/merge 和离线比较。
+- 唯一云端入口为 `autodl/run_once.sh`：默认 dry-run；显式 `--execute` 才加载模型、运行 M0 和正式 SFT。它不依赖预启动 HTTP 推理服务、不下载模型、不等待文学审阅；开机后先把模型与 v2 冻结文件放到数据盘，dry-run 看到 `v2 冻结门禁 PASS`、`27 train / 16 eval`、`56 steps` 后即可执行。
+- 本机已验证：真实 HF checkpoint prelaunch `READY`；不依赖 SparkArc 服务的核心测试 `71 passed`；bash 语法、Python 编译和入口 dry-run 通过。全量 pytest 仍有一个既有环境缺口：`unsloth` 环境缺少 `fastapi`，导致 SparkArc 导入型测试无法收集；未擅自安装或修改主项目。
+- 未训练、未连接 AutoDL、未产生云端计费。开云后 M0 只做一次短环境/首 batch 门禁，通过即连续执行；硬件或依赖门失败立即停机并保留证据。
+
 ## 2026-09-11 当前执行入口更正
 
 ### 2026-09-12 本轮终态：AGY外部区域限制
