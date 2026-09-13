@@ -795,3 +795,54 @@ Astra读完历史六份待审输出，形成`b0-six-output-diagnostic-review-202
 - 外部失败：daily/comedy真实修订调用都收到`FAILED_PRECONDITION: User location is not supported for the API use.`。按用户授权切换日本、美国节点后的AGY探针仍同错，原新加坡选择已恢复。日志位于`.tmp/agy-probes/`，不记录凭证。此结果不能区分账号地区、实际出口或上游策略。
 - 数据事实：原种子不变，revision目录为空，未新增正文和accepted。工程通过不能包装成数据产出。
 - 下一步与停止：暂停AGY并请求用户恢复可用性；恢复后做一次低成本探针，继续原修订工作包，验收后冻结最多8条试产。现阶段不开AutoDL，避免用付费GPU等待外部文学服务。
+
+## 2026-09-12：AGY恢复后的门禁统一与批量生产
+
+- 角色：Astra负责阶段审阅；Luna负责确定性审计和生产编排；AGY负责文学写作。
+- 恢复事实：此前地区限制不再作为当前阻塞。两份独立修订种子进入8条正文试产，原件保留。既有阶段审计严格通过6/8：一条超长32%，一条conception位置错误。机器通过不是文学accepted，不能宣称已取得训练收益。
+- 工程转折：外层宽松检查曾给出8/8，与训练配方不一致。现由final_only_labels中的唯一conception校验供raw/data审计复用，final_only固定双侧长度窗口，preflight显式贯穿配方。Luna交付全量80通过、17跳过及Pester13/13；Astra上一执行段在真实unsloth环境独立跑45项通过。
+- 文学抽查：发现部分限知视角越界等具体问题。轻微修饰、节奏和审美分歧只记flags，不再要求出版级逐篇审批。抽查已知来源，不是盲评。
+- 已授权执行包：4条各最多一次独立修订；新增8个train项目、每项目4个单元，共32候选。普通失败隔离继续，批末汇报，未授权自动accepted、训练或开云。恢复上下文后实际查询子代理仍在运行，并已重申不因路线讨论暂停。
+- 影响：统一门禁相关Python文件与顶部review_decision的生产授权；本日志只补记事实，不扩大生产量。若系统性协议错误、数据污染或AGY持续外部故障才中止相应流程。
+
+## 2026-09-12：授权原文作为文学底座的路线讨论
+
+- 触发：用户提出用已授权作品反构上下文并适配格式，减少从零合成的逻辑错误和返工。
+- 研究判断：优先试验保留小说原文、反构真实上下文；小说转ARC属于合成改编，不能继承真人原文的质量标签。工具回执必须真实执行，章节知情状态与未来计划不能混淆。
+- 证据与边界：本轮检索确认指令反向生成方法有公开资料，但未重新核验论文实验数值；尚无授权素材清单和SparkPen来源对照结果。详细来源、风险及8–12单元候选试批见`human-grounded-production-followup-20260912.md`。
+- 后续：当前纯合成批次继续，不立即切换主线；待素材与许可就绪后再决定启动来源试验。用有效产出效率与训练后的独立评测判断是否扩大，而不是仅凭原文出自真人自动判优。
+
+## 2026-09-12：首次生产效率复盘
+
+- 触发：用户要求从委派与迭代历史总结最大时间消耗及下次改进方式。
+- 角色与证据：Astra核对HANDOFF、review_decision、学习日志、v2审阅与单委任诊断完整报告。没有统一全程计时，不报告虚构占比。
+- 判断：主要可避免循环来自真实输入、作者交付、审计与训练mask契约对齐过晚；其次是研究门过细、整批阻塞、作者反复读取工程大手册和未成功写入的修订。种子矛盾、外部服务限制与Windows分页是另外的明确成本来源，不能一概归因为文学模型弱。
+- 责任与改进：研究负责人承担过度阶段化的决策成本。下次先2–4条贯穿全接口，再批产、批末抽查、小SFT；普通失败隔离，系统性错误才停批。详细证据和可复用启动顺序见`production-efficiency-retrospective-20260912.md`。
+- 边界：本次只做复盘，不改当前运行配方，不承诺无人值守稳定性或训练收益。生产子代理继续，回答后主代理阻塞等待其阶段结果。
+
+## 2026-09-12：网络中断恢复及32条批末收尾
+
+- 触发：用户报告子代理运行至最后项目时网络中断。恢复时live agents只剩主代理，重新明确委派gpt-5.6-luna/max接续同批，不重复生产已完成项目。
+- 已交付：最后script_scifi_008_u04落盘1176/1200；32条最终选稿raw/data/template检查通过，完整序列8114–13434 tokens。accepted仍0，未训练、未上云。实际8K阈值为8192，不是8000。
+- 审计修正：32/32不是首次或一次修订内产率。historical007_u01存在2次generation和2次repair，mystery001_u02/u04也须跨run计数；scope四条修订只有三条实际完成，一条no-op。保留失败证据，不把runner成功等同文件变化。
+- Astra读完八项目分层样本及两条补充，发现限知越界、明确算术错误和技术因果解释未闭合；技术题材与术语本身不拒收，专业未经核实的项仅标风险。记录见`w200-batch-literary-review-20260912.md`，不是盲评或全批通过率。
+- 决策：保留整批工程成果，异常单条挂起，不重写整批；继续核对输入来源和可用子集。B0继续当前基座的小SFT决策早已完成，不重新要求用户审B0。length_smoke与训练项目无ID交集，但尚缺拟用于正式比较的冻结评测安排。
+
+## 2026-09-13：W200 预启动冻结 v2 排除局部空间自洽性问题
+
+- 执行角色：Luna（确定性冻结、审计和 tokenizer/context 预检）；排除理由来自 Astra 批末文学诊断。
+- 触发与证据：`research/w200-batch-literary-review-20260912.md:20` 明确记录 `w200_train_script_profession_005_u01` 同时写板厚 30mm、缺陷深度 28.2mm，却称信号位于截面“正中央”；该局部空间表述不自洽，测深参考面仍待核。
+- 已验证：在保留 v1 的同一预启动目录中生成独立 v2；候选由 28 条变为 27 条，新增唯一排除代码为 `spatial_self_inconsistency`。v1 未覆盖，正文和 assembled 来源未改写，未写入 `workspace/accepted/`。
+- 工程结果：v2 `data_audit.py` 为 27/27 PASS；真实 `qwopus-v3` tokenizer/context 预检为 27/27 PASS，prompt 全 mask、assistant target 非空、EOS 受监督、无 parser 截断均通过。5 个原有带旗标样本全部保留，duplicate paragraph ratio 仍仅为诊断旗标，不作文学判分。
+- 影响文件：`.tmp/w200-v3-prelaunch-20260913/` 下全部 v2 candidate、commissions、data audit、decisions、preflight、manifest 和中文审计报告；复现脚本为 `sft-data-gen/freeze_w200_prelaunch_v2.py`。
+- 边界与后续：v2 仍为 `candidate_frozen_not_accepted`，不代表文学 accepted 或正式训练授权；独立 `dev/blind` 评测和负责人后续放行仍未替代。未启动 AutoDL、未加载权重、未训练。
+
+## 2026-09-13：AutoDL 连续执行入口达到开机资格
+
+- 执行角色：Luna 完成确定性实现；Astra 负责入口审阅与阶段放行判断。
+- 触发：用户要求在付费云实例开机后直接连续完成基线、首轮 SFT、保存/重载/合并和评测，避免云端等待数据或现场修脚本。
+- 已验证：`autodl/run_once.sh` 已切换到 W200 v2 的 27 条冻结候选，启动前逐项校验 manifest 状态、候选/委任/审计/决策/预检哈希和行数；独立评测固定为 8 条 dev + 8 条 blind，合并后不可变保存。formal runner 固定 `final_only_v1`、INT8 LoRA、batch 1、标准 gradient checkpointing、无 CPU/smart offload、16,384 context、2 epoch/56 steps、每 28 steps checkpoint，并在同一模型生命周期内生成 baseline 与 SFT 原始结果。
+- 关键修正：移除预启动 HTTP endpoint 依赖；硬 validator 失败作为实验结果而非训练中止条件；评测生成按首个 EOS 截止、跳过特殊 token并记录有效 context 上限；训练后自动执行确定性离线比较和匿名成对盲评包。
+- 证据：本机真实 HF checkpoint prelaunch `READY`（27 条数据审计 PASS、16 条评测隔离 PASS）；不依赖 SparkArc 服务的核心测试 `71 passed`；bash 语法、Python 编译、入口 dry-run 和 v2 冻结门禁均通过。未加载权重、未训练、未连接 AutoDL。
+- 研究判断：当前已达到“可以开机执行”的工程资格，但 v2 仍不是文学 accepted，训练收益和主观质量必须由运行后 `comparison.json` 与匿名盲评决定；不得因机器门通过预先宣称 SparkPen 有效。
+- 后续动作与停止条件：用户把 HF checkpoint 和 v2 冻结文件放到 AutoDL 数据盘后，先执行 `bash autodl/run_once.sh --dry-run`，看到 `v2 冻结门禁 PASS`、`27 train / 16 eval`、`56 steps` 才执行 `--execute`。M0 硬件/依赖/首 batch、SFT 非有限值/OOM、保存重载合并失败或输入哈希漂移时立即停止并保留 run；硬格式失败和文学盲评分歧不在云端现场改数据。

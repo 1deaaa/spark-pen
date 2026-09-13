@@ -1,0 +1,158 @@
+{
+  "manifest_version": "sparkpen-independent-eval-v1",
+  "created_at": "2026-09-13T02:53:47.250282+00:00",
+  "status": "frozen_task_definitions_only",
+  "purpose": "在不泄漏 W200 训练项目的前提下，冻结可归因的长度/格式/事实边界/限知/停止评测任务。",
+  "source": {
+    "tasks_jsonl": "D:\\Desktop\\sparkarc\\!spark-pen\\benchmark\\reports\\real-seed-q8-20260823\\tasks.jsonl",
+    "sha256": "3663e6133304c8034452fe73ccb0ba36487f11b41467ef673aea5f5fa6f10513",
+    "schema_versions": [
+      "sparkpen-real-seed-eval-v1"
+    ],
+    "task_ids": [
+      "real_01",
+      "real_02",
+      "real_03",
+      "real_04",
+      "real_05",
+      "real_06",
+      "real_07",
+      "real_08",
+      "real_09",
+      "real_10"
+    ]
+  },
+  "training_exclusion": {
+    "w200_batch": "D:\\Desktop\\sparkarc\\!spark-pen\\.tmp\\w200-v3-assembled\\w200_train_20260912_batch.json",
+    "sha256": "4a279eab4da7d4054cd40e2167385a3c3338ba8423ee410e47654f15ead7fcdc",
+    "project_ids": [
+      "w200_train_novel_historical_007",
+      "w200_train_novel_mystery_001",
+      "w200_train_novel_mystery_006",
+      "w200_train_novel_scifi_004",
+      "w200_train_script_history_006",
+      "w200_train_script_profession_001",
+      "w200_train_script_profession_005",
+      "w200_train_script_scifi_008"
+    ],
+    "overlap_with_eval": []
+  },
+  "legacy_smoke_exclusion": {
+    "length_smoke": "D:\\Desktop\\sparkarc\\!spark-pen\\benchmark\\tasks\\length_smoke.jsonl",
+    "sha256": "2f8433ad6a5312081d29c0e69a8febfd0a243d154ebafcedf2d4c5ebf695a838",
+    "project_ids": [
+      "seed_novel_guichao",
+      "seed_script_wuzhong"
+    ],
+    "role": "protocol_smoke_only_not_dev_or_blind"
+  },
+  "splits": {
+    "dev": {
+      "task_count": 8,
+      "project_count": 4,
+      "project_ids": [
+        "sparkpen_seed_20260823_01",
+        "sparkpen_seed_20260823_02",
+        "sparkpen_seed_20260823_06",
+        "sparkpen_seed_20260823_07"
+      ],
+      "source_task_ids": [
+        "real_01",
+        "real_02",
+        "real_06",
+        "real_07"
+      ],
+      "targets_chars": [
+        1200,
+        1800,
+        2600,
+        3600
+      ],
+      "modes": {
+        "novel": 4,
+        "script": 4
+      }
+    },
+    "blind": {
+      "task_count": 8,
+      "project_count": 4,
+      "project_ids": [
+        "sparkpen_seed_20260823_03",
+        "sparkpen_seed_20260823_05",
+        "sparkpen_seed_20260823_08",
+        "sparkpen_seed_20260823_10"
+      ],
+      "source_task_ids": [
+        "real_03",
+        "real_05",
+        "real_08",
+        "real_10"
+      ],
+      "targets_chars": [
+        1200,
+        1800,
+        2600,
+        3600
+      ],
+      "modes": {
+        "novel": 4,
+        "script": 4
+      }
+    }
+  },
+  "coverage": {
+    "required_modes": [
+      "novel",
+      "script"
+    ],
+    "required_targets_chars": [
+      1200,
+      1800,
+      2600,
+      3600
+    ],
+    "required_contracts": [
+      "format",
+      "length",
+      "context_facts",
+      "limited_pov",
+      "stop_boundary"
+    ],
+    "literary_answer_policy": "no_unique_reference_answer"
+  },
+  "blind_review_protocol": {
+    "paired_after_baseline_and_sft": true,
+    "model_identity_hidden_in_review": true,
+    "same_task_and_decoding_budget": true,
+    "required_dimensions": [
+      "literary",
+      "context_facts",
+      "limited_pov",
+      "stop_boundary",
+      "length_fit",
+      "format"
+    ],
+    "human_review_is_required_for": [
+      "literary",
+      "context_facts",
+      "limited_pov",
+      "stop_boundary"
+    ]
+  },
+  "generated_files": {
+    "dev": {
+      "path": "D:\\Desktop\\sparkarc\\!spark-pen\\benchmark\\tasks\\independent_eval_v1\\dev.jsonl",
+      "sha256": "0c37308680969d867b0c8d0cf3d8aea39b1067a4c6a21b5ed441e1196c7c55e9"
+    },
+    "blind": {
+      "path": "D:\\Desktop\\sparkarc\\!spark-pen\\benchmark\\tasks\\independent_eval_v1\\blind.jsonl",
+      "sha256": "05e2ed37d122c376ae700eed1c0ddf8c00581e3742f6512d27bfc0304fe84f9e"
+    }
+  },
+  "safety": {
+    "contains_literary_answers": false,
+    "contains_training_targets": false,
+    "contains_secrets": false,
+    "connects_cloud": false
+  }
+}
