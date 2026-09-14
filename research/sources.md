@@ -185,3 +185,6 @@
 | A | [AutoDL 镜像文档](https://www.autodl.com/docs/image) | 保存镜像只保存实例系统盘，可在新实例选择“我的镜像”恢复 |
 | A | [AutoDL 存储目录说明](https://www.autodl.com/docs/env) | 系统盘进入镜像；`/root/autodl-tmp` 数据盘不进入镜像；文件存储可跨实例共享 |
 | A | [AutoDL Hugging Face 缓存说明](https://www.autodl.com/docs/huggingface) | Hugging Face 缓存应迁移到数据盘，避免撑满系统盘和污染环境镜像 |
+| A | [AutoDL 公共 API](https://www.autodl.com/docs/common_api/)、[容器实例 Pro API](https://www.autodl.com/docs/instance_pro_api/) | 普通实例公开 API 未提供生命周期控制；官方稳定的 list/status/power_on/power_off 只属于 `pro-...` 实例，且 API 暂不支持无卡开机。普通实例网页内部接口不是公开兼容承诺，SparkPen 不接入无人值守主链 |
+| A/B | [AutoDL 服务协议](https://www.autodl.com/docs/agreements/)、[当前前端资源](https://www.autodl.com/assets/instance.4daa8be5.js)、[社区逆向实现](https://github.com/Hockwang/autodl-remote) | 普通实例当前网页端存在 `api/v1/instance/power_on`/`power_off` 内部接口，但它依赖网页登录 JWT、可能随前端变化且有未授权调用风险；只作能力调查，不自动调用 |
+| A | [llama.cpp issue #21125](https://github.com/ggml-org/llama.cpp/issues/21125)、[PR #23969](https://github.com/ggml-org/llama.cpp/pull/23969)、[PR #21354](https://github.com/ggml-org/llama.cpp/pull/21354) | Qwen3.5 LoRA/V-head 转换仍有活跃修复；本地默认 lazy 转换实测产生 36 个 `Inf`，`--no-lazy` 后为 0。上游修复不能替代逐产物 finite gate；可加载 GGUF 也可能已损坏 |

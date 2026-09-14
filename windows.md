@@ -128,3 +128,47 @@ conda env config vars list -n unsloth
 5. 禁止 CPU/RAM offload 进入正式性能或论文结果；
 6. 训练前后的对比只能证明 INT8 路线有效，不能替代 BF16 非劣对照；
 7. GGUF `Q8_0` 基线与合并后 `Q8_0` 产物必须使用同一推理后端、模板、采样参数和输出上限。
+
+## 8. Qwen3.5 LoRA 转 GGUF 的强制门禁
+
+2026-09-14 的首次转换发现：llama.cpp `convert_lora_to_gguf.py` 默认 lazy 路径可在
+原始 `safetensors` 完全有限时，仍把 Qwen3.5 的部分
+`ssm_alpha/ssm_beta.weight.lora_b` 写成 `Inf`。损坏的 GGUF 仍可能被
+`llama-server` 正常加载，因此“能启动、能生成”不是完整性证明。
+
+转换必须显式使用 `--no-lazy`。命令中的基座、adapter 和输出路径按实际环境替换：
+
+```powershell
+& 'D:\APP\conda\envs\unsloth\python.exe' `
+  'D:\unsloth-workspace\tools\llama.cpp\llamacpp-src\convert_lora_to_gguf.py' `
+  '--base' 'D:\unsloth-workspace\models\qwopus-v3' `
+  '--outfile' 'D:\unsloth-workspace\runs\example\adapter-q8_0.gguf' `
+  '--outtype' 'q8_0' `
+  '--no-lazy' `
+  'D:\unsloth-workspace\runs\example\adapter-final'
+```
+
+转换后、启动评测前必须扫描 GGUF 的浮点 storage：
+
+```powershell
+& 'D:\APP\conda\envs\unsloth\python.exe' `
+  'benchmark\independent_eval\validate_gguf_finite.py' `
+  '--model' 'D:\unsloth-workspace\runs\example\adapter-q8_0.gguf' `
+  '--gguf-python-path' 'D:\unsloth-workspace\tools\llama.cpp\llamacpp-src\gguf-py' `
+  '--output' 'D:\unsloth-workspace\runs\example\gguf_finite_report.json'
+```
+
+退出码 `0` 且报告 `status=PASS` 才允许评测或部署；退出码 `2` 表示发现
+`NaN/Inf`，必须拒绝该产物。检查器会完整扫描 F16/F32 等直接浮点 storage；Q8_0
+等量化字节 storage 只统计类型，不假装完成反量化数值验证。
+
+## 9. Qwen3.5 混合架构加速依赖
+
+本机已安装并验证 `flash-linear-attention==0.5.2`，Transformers
+`is_flash_linear_attention_available()` 返回 `True`。它加速 Qwen3.5 混合架构的
+gated delta rule 路径，不等同于普通全注意力层的 FlashAttention。
+
+`causal-conv1d==1.7.0` 当前对本机 Windows、Python 3.12、Torch 2.11 组合没有已核验
+wheel，不在 Windows 上强制源码编译。AutoDL Linux 可安装两项依赖，但正式采用前
+必须用同一首批样本做短训练 A/B，分别记录导入状态、峰值显存和 tokens/s；仅导入
+成功不能证明训练实际走到快速路径，也不能证明净提速。

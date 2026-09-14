@@ -21,6 +21,51 @@ def load_jsonl(path: Path) -> list[dict]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
+def summarize_results(results: list[dict], run_role: str, split: str) -> dict:
+    def is_request_error(row: dict) -> bool:
+        return any(str(f).startswith("request_error:") for f in row.get("failures", []))
+
+    def is_complete(row: dict) -> bool:
+        return not is_request_error(row) and not bool(row.get("truncated"))
+
+    def is_length_fit(row: dict) -> bool:
+        rel_error = row.get("rel_error")
+        return is_complete(row) and isinstance(rel_error, (int, float)) and rel_error <= 0.30
+
+    def is_usable(row: dict) -> bool:
+        return bool(row.get("hard_pass")) and is_length_fit(row)
+
+    def aggregate(rows: list[dict]) -> dict:
+        return {
+            "count": len(rows),
+            "hard_pass": sum(bool(row.get("hard_pass")) for row in rows),
+            "complete": sum(is_complete(row) for row in rows),
+            "complete_hard_pass": sum(bool(row.get("hard_pass")) and is_complete(row) for row in rows),
+            "length_fit_30": sum(is_length_fit(row) for row in rows),
+            "usable": sum(is_usable(row) for row in rows),
+            "truncated": sum(bool(row.get("truncated")) for row in rows),
+        }
+
+    return {
+        "schema_version": "sparkpen-independent-eval-summary-v2",
+        "run_role": run_role,
+        "split": split,
+        "task_count": len(results),
+        "request_errors": sum(is_request_error(row) for row in results),
+        **{key: value for key, value in aggregate(results).items() if key != "count"},
+        "by_mode": {
+            mode: aggregate([row for row in results if row.get("mode") == mode])
+            for mode in ("novel", "script")
+        },
+        "metric_notes": {
+            "hard_pass": "确定性协议/格式门通过；不单独排除生成上限截断",
+            "complete": "请求成功且 finish_reason 不是 length",
+            "length_fit_30": "完整结束且正文字符相对误差不超过 30%",
+            "usable": "hard_pass AND complete AND length_fit_30",
+        },
+    }
+
+
 def run(args: argparse.Namespace) -> int:
     from sparkbench.client import ChatClient
     from sparkbench.contract import write_contract_snapshot
@@ -101,21 +146,7 @@ def run(args: argparse.Namespace) -> int:
     (out_dir / "results.jsonl").write_text(
         "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in results), encoding="utf-8"
     )
-    summary = {
-        "run_role": args.run_role,
-        "split": args.split,
-        "task_count": len(results),
-        "request_errors": sum(any(str(f).startswith("request_error:") for f in row.get("failures", [])) for row in results),
-        "hard_pass": sum(bool(row.get("hard_pass")) for row in results),
-        "truncated": sum(bool(row.get("truncated")) for row in results),
-        "by_mode": {
-            mode: {
-                "count": sum(row.get("mode") == mode for row in results),
-                "hard_pass": sum(row.get("mode") == mode and row.get("hard_pass") for row in results),
-            }
-            for mode in ("novel", "script")
-        },
-    }
+    summary = summarize_results(results, args.run_role, args.split)
     (out_dir / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     return 0
@@ -139,4 +170,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

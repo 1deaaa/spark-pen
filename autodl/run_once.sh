@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# AutoDL 一次性执行入口：冻结校验 -> eval 合并 -> M0 -> baseline/SFT -> 离线比较/盲评。
+# AutoDL 一次性执行入口：冻结校验 -> eval 合并 -> M0 -> SFT -> 可选模型评测。
 # 默认只打印计划；真实执行必须显式传 --execute。
 set -Eeuo pipefail
 
@@ -27,6 +27,7 @@ SFT_RUN_DIR="${SPARKPEN_SFT_RUN_DIR:-${OUTPUT_ROOT}/sft}"
 PRELAUNCH_RUN_DIR="${SPARKPEN_PRELAUNCH_RUN_DIR:-${OUTPUT_ROOT}/prelaunch}"
 SFT_ADAPTER="${SPARKPEN_SFT_ADAPTER:-${SFT_RUN_DIR}/checkpoints/adapter}"
 SFT_MERGED="${SPARKPEN_SFT_MERGED:-${SFT_RUN_DIR}/checkpoints/merged}"
+SFT_MERGE_REPORT="${SPARKPEN_SFT_MERGE_REPORT:-${SFT_RUN_DIR}/merge_report.json}"
 FORMAL_BASELINE="${SPARKPEN_FORMAL_BASELINE:-${SFT_RUN_DIR}/eval/baseline_generations.jsonl}"
 FORMAL_SFT="${SPARKPEN_FORMAL_SFT:-${SFT_RUN_DIR}/eval/sft_generations.jsonl}"
 OFFLINE_COMPARE_DIR="${SPARKPEN_OFFLINE_COMPARE_DIR:-${OUTPUT_ROOT}/offline-comparison}"
@@ -34,7 +35,7 @@ PAIR_REVIEW_DIR="${SPARKPEN_PAIR_REVIEW_DIR:-${OUTPUT_ROOT}/paired-review}"
 
 MAX_SEQ_LENGTH="${SPARKPEN_MAX_SEQ_LENGTH:-16384}"
 EVAL_MAX_SEQ_LENGTH="${SPARKPEN_EVAL_MAX_SEQ_LENGTH:-65536}"
-BATCH_SIZE="${SPARKPEN_BATCH_SIZE:-2}"
+BATCH_SIZE="${SPARKPEN_BATCH_SIZE:-1}"
 MAX_STEPS="${SPARKPEN_MAX_STEPS:-56}"
 EPOCHS="${SPARKPEN_EPOCHS:-2}"
 LEARNING_RATE="${SPARKPEN_LEARNING_RATE:-1e-4}"
@@ -73,7 +74,10 @@ usage() {
   SPARKPEN_LEARNING_RATE SPARKPEN_CHECKPOINT_EVERY SPARKPEN_EVAL_MAX_NEW_TOKENS
   SPARKPEN_SEED SPARKPEN_OFFLINE_COMPARE_DIR SPARKPEN_PAIR_REVIEW_DIR
 
-主流程不依赖预启动 HTTP endpoint；formal runner 在同一 run 内生成原版 baseline 和 SFT。
+主流程不依赖预启动 HTTP endpoint。默认 `SPARKPEN_RUN_MODEL_EVAL=0`，只执行训练、
+保存、独立重载和合并；未训练基座 baseline 应在本地冻结后复用。现有
+`SPARKPEN_RUN_MODEL_EVAL=1` 仍会在同一 run 中生成 baseline 与 SFT，仅用于明确的
+同进程对照实验，不是付费云端默认路径。
 EOF
 }
 
@@ -264,25 +268,15 @@ PY
 }
 
 check_formal_run() {
-  "$PYTHON" - "$SFT_RUN_DIR/training_report.json" "$FORMAL_BASELINE" "$FORMAL_SFT" "$SFT_ADAPTER" "$SFT_MERGED" "$RUN_MODEL_EVAL" <<'PY'
-import json
-import sys
-from pathlib import Path
-
-report_path, baseline_path, sft_path, adapter_path, merged_path = map(Path, sys.argv[1:6])
-require_eval = sys.argv[6] == "1"
-report = json.loads(report_path.read_text(encoding="utf-8"))
-if report.get("status") != "PASS":
-    raise SystemExit(f"formal runner 未 PASS：{report.get('status')}")
-if require_eval:
-    for path in (baseline_path, sft_path):
-        if not path.is_file() or not path.stat().st_size:
-            raise SystemExit(f"formal runner 生成文件缺失或为空：{path}")
-for path in (adapter_path, merged_path):
-    if not path.is_dir():
-        raise SystemExit(f"formal runner checkpoint 缺失：{path}")
-print("formal runner 完成门禁 PASS：baseline/SFT 生成、adapter、merged 均存在")
-PY
+  local eval_args=()
+  if [[ "$RUN_MODEL_EVAL" -eq 1 ]]; then
+    eval_args+=(--require-eval)
+  fi
+  "$PYTHON" "$REPO/autodl/check_formal_run.py" \
+    --training-report "$SFT_RUN_DIR/training_report.json" \
+    --baseline "$FORMAL_BASELINE" --sft-generations "$FORMAL_SFT" \
+    --adapter "$SFT_ADAPTER" --merged "$SFT_MERGED" \
+    --merge-report "$SFT_MERGE_REPORT" "${eval_args[@]}"
 }
 
 if [[ "$DRY_RUN" -eq 1 ]]; then

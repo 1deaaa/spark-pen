@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import logging
 import os
 import random
 import shutil
@@ -32,6 +33,7 @@ PROJECT_ROOT = p3.PROJECT_ROOT
 SCRIPT_DIR = Path(__file__).resolve().parent
 LABEL_RECIPE = "final_only_v1"
 RUNNER_VERSION = "formal-sft-int8-lora-v1"
+EVAL_RUNNER_VERSION = "checkpoint-eval-int8-lora-v1"
 DEFAULT_EPOCHS = 2
 DEFAULT_STEPS = 56
 DEFAULT_CHECKPOINT_EVERY = 28
@@ -472,6 +474,30 @@ def _resume_lora(model: Any, adapter: Path) -> tuple[Any, dict[str, Any]]:
     }
 
 
+def _load_eval_adapter(model: Any, adapter: Path) -> tuple[Any, dict[str, Any]]:
+    """以只读方式加载评测 adapter，不创建优化器或可训练参数。"""
+
+    from peft import PeftModel
+
+    if not adapter.is_dir():
+        raise FileNotFoundError(f"评测 adapter 不存在：{adapter}")
+    loaded = PeftModel.from_pretrained(model, str(adapter), is_trainable=False, local_files_only=True)
+    cpu_parameters = [name for name, parameter in loaded.named_parameters() if parameter.device.type != "cuda"]
+    trainable = [name for name, parameter in loaded.named_parameters() if parameter.requires_grad]
+    if cpu_parameters:
+        raise RuntimeError(f"评测 adapter 加载后存在 CPU 参数：{cpu_parameters[:5]}")
+    if trainable:
+        raise RuntimeError(f"评测 adapter 意外包含可训练参数：{trainable[:5]}")
+    return loaded, {
+        "status": "PASS",
+        "path": str(adapter),
+        "tree_sha256": sha256_tree(adapter),
+        "is_trainable": False,
+        "cpu_parameter_count": 0,
+        "trainable_parameter_count": 0,
+    }
+
+
 def _make_optimizer(model: Any, learning_rate: float) -> Any:
     import bitsandbytes as bnb
 
@@ -527,6 +553,8 @@ def train_examples(
         "peak_allocated": 0,
         "peak_reserved": 0,
     }
+    peak_allocated_batch: dict[str, Any] | None = None
+    peak_reserved_batch: dict[str, Any] | None = None
     model.train()
     if hasattr(model, "config"):
         model.config.use_cache = False
@@ -579,6 +607,22 @@ def train_examples(
         peak_memory["peak_reserved"] = max(
             int(peak_memory["peak_reserved"] or 0), int(memory.get("peak_reserved") or 0)
         )
+        batch_observation = {
+            "step": step,
+            "sample_ids": [item["id"] for item in batch],
+            "full_tokens": sum(item["full_tokens"] for item in batch),
+            "assistant_target_tokens": sum(item["assistant_target_tokens"] for item in batch),
+            "batch_size": batch_size,
+            "memory": memory,
+        }
+        if peak_allocated_batch is None or int(memory.get("peak_allocated") or 0) > int(
+            peak_allocated_batch["memory"].get("peak_allocated") or 0
+        ):
+            peak_allocated_batch = batch_observation
+        if peak_reserved_batch is None or int(memory.get("peak_reserved") or 0) > int(
+            peak_reserved_batch["memory"].get("peak_reserved") or 0
+        ):
+            peak_reserved_batch = batch_observation
         metric = {
             "step": step,
             "sample_ids": [item["id"] for item in batch],
@@ -608,6 +652,8 @@ def train_examples(
         "assistant_target_tokens_per_second": total_target_tokens / elapsed if elapsed else None,
         "metrics_path": str(metrics_path),
         "peak_memory": peak_memory,
+        "peak_allocated_batch": peak_allocated_batch,
+        "peak_reserved_batch": peak_reserved_batch,
         "checkpoint_reports": checkpoint_reports,
     }
 
@@ -627,6 +673,8 @@ def generate_eval(
         output_path.unlink()
     started = time.perf_counter()
     results: list[dict[str, Any]] = []
+    peak_allocated_request: dict[str, Any] | None = None
+    peak_reserved_request: dict[str, Any] | None = None
     model.eval()
     tokenizer_eos = getattr(tokenizer, "eos_token_id", None)
     model_eos = getattr(getattr(model, "generation_config", None), "eos_token_id", None)
@@ -652,6 +700,8 @@ def generate_eval(
         device = next(model.parameters()).device
         input_ids = torch.tensor([prompt_ids], dtype=torch.long, device=device)
         attention_mask = torch.ones_like(input_ids)
+        if torch.cuda.is_available():
+            torch.cuda.reset_peak_memory_stats()
         with torch.inference_mode():
             output_ids = model.generate(
                 input_ids=input_ids,
@@ -660,6 +710,9 @@ def generate_eval(
                 do_sample=False,
                 use_cache=True,
             )
+        if torch.cuda.is_available():
+            torch.cuda.synchronize()
+        memory = p3.cuda_memory(torch)
         if output_ids.ndim != 2 or output_ids.shape[0] != 1 or output_ids.shape[1] < input_ids.shape[1]:
             raise RuntimeError(f"评测 {task_id} generate 返回形状异常：{tuple(output_ids.shape)}")
         raw_generated_ids = output_ids[0, input_ids.shape[1]:].detach().cpu().tolist()
@@ -698,23 +751,173 @@ def generate_eval(
             "finish_reason_source": finish_reason_source,
             "finish_reason": finish_reason,
             "generated_chars": len(content),
+            "memory": memory,
             "content": content,
         }
         append_jsonl(output_path, result)
         results.append({key: value for key, value in result.items() if key != "content"})
+        request_observation = {
+            "task_id": task_id,
+            "prompt_tokens": len(prompt_ids),
+            "completion_tokens": len(generated_ids),
+            "memory": memory,
+        }
+        if peak_allocated_request is None or int(memory.get("peak_allocated") or 0) > int(
+            peak_allocated_request["memory"].get("peak_allocated") or 0
+        ):
+            peak_allocated_request = request_observation
+        if peak_reserved_request is None or int(memory.get("peak_reserved") or 0) > int(
+            peak_reserved_request["memory"].get("peak_reserved") or 0
+        ):
+            peak_reserved_request = request_observation
     elapsed = time.perf_counter() - started
+    completion_tokens = sum(item["completion_tokens"] for item in results)
+    round_peak_allocated = max(
+        (int((item.get("memory") or {}).get("peak_allocated") or 0) for item in results),
+        default=0,
+    )
+    round_peak_reserved = max(
+        (int((item.get("memory") or {}).get("peak_reserved") or 0) for item in results),
+        default=0,
+    )
     return {
         "status": "PASS",
         "task_count": len(results),
         "elapsed_seconds": elapsed,
-        "completion_tokens": sum(item["completion_tokens"] for item in results),
+        "completion_tokens": completion_tokens,
+        "completion_tokens_per_second": completion_tokens / elapsed if elapsed else None,
         "generation_limit_hits": sum(bool(item["generation_limit_hit"]) for item in results),
         "effective_max_new_tokens_min": min((item["effective_max_new_tokens"] for item in results), default=None),
         "effective_max_new_tokens_max": max((item["effective_max_new_tokens"] for item in results), default=None),
+        "inference_concurrency": 1,
+        "round_peak_memory": {
+            "peak_allocated": round_peak_allocated,
+            "peak_reserved": round_peak_reserved,
+        },
+        "peak_allocated_request": peak_allocated_request,
+        "peak_reserved_request": peak_reserved_request,
         "generations_path": str(output_path),
         "results": results,
         "note": "仅保存原始生成和确定性 token/字符计数；文学 judge 需另行按盲评协议执行。",
     }
+
+
+def run_evaluate(args: argparse.Namespace) -> int:
+    """独立评测基座或一个 LoRA checkpoint，不触发训练。"""
+
+    started = time.perf_counter()
+    run_dir = _path(args.run_dir)
+    prepare_run_dir(run_dir, allow_existing=args.allow_existing)
+    model_dir = _path(args.model)
+    eval_data = _path(args.eval_data)
+    adapter = _path(args.adapter) if args.adapter else None
+    if not model_dir.is_dir():
+        raise FileNotFoundError(f"HF checkpoint 不存在：{model_dir}")
+    if not eval_data.is_file():
+        raise FileNotFoundError(f"eval-data 不存在：{eval_data}")
+    if args.run_role == "baseline" and adapter is not None:
+        raise ValueError("baseline 评测不得加载 adapter")
+    if args.run_role == "sft" and adapter is None:
+        raise ValueError("sft 评测必须提供 --adapter")
+
+    eval_rows = load_rows(eval_data)
+    eval_summary = validate_eval_rows(eval_rows, [])
+    copied_eval = _copy_input(eval_data, run_dir, eval_data.name)
+    config = {
+        "runner_version": EVAL_RUNNER_VERSION,
+        "run_role": args.run_role,
+        "model": str(model_dir),
+        "adapter": str(adapter) if adapter else None,
+        "eval_data": str(eval_data),
+        "copied_eval_data": str(copied_eval),
+        "run_dir": str(run_dir),
+        "eval_max_seq_length": int(args.eval_max_seq_length),
+        "eval_max_new_tokens": int(args.eval_max_new_tokens),
+        "seed": int(args.seed),
+        "load_in_8bit": True,
+        "load_in_4bit": False,
+        "compute_dtype": "bfloat16",
+        "inference_concurrency": 1,
+        "training_performed": False,
+    }
+    write_json(run_dir / "run_config.json", config)
+    report: dict[str, Any] = {
+        "status": "FAIL",
+        "started_at": utc_now(),
+        "config": config,
+        "eval": eval_summary,
+        "input_hashes": {
+            "eval_data": sha256_file(copied_eval),
+            "adapter_tree": sha256_tree(adapter) if adapter else None,
+        },
+        "model_loaded": False,
+        "training_performed": False,
+    }
+    model = None
+    try:
+        # BitsAndBytes 会在每层、每个生成 token 重复报告同一条输入类型转换警告，
+        # 长文本评测会因此产生数 GB 无效日志；数值路径和其他告警不受影响。
+        logging.getLogger("bitsandbytes.autograd._functions").setLevel(logging.ERROR)
+        report["cache_environment"] = configure_offline_environment(run_dir)
+        checkpoint = p3.checkpoint_manifest(model_dir)
+        report["checkpoint_manifest"] = checkpoint
+        if checkpoint["required_missing"] or checkpoint["model_type"] != "qwen3_5":
+            raise RuntimeError(f"HF checkpoint 不符合要求：{checkpoint}")
+        runtime = p3.import_runtime()
+        report["environment"] = runtime
+        if not runtime["cuda"]["available"] or runtime["cuda"]["device_count"] != 1:
+            raise RuntimeError(f"CUDA 设备门失败：{runtime['cuda']}")
+        write_json(run_dir / "environment.json", runtime)
+
+        import torch
+
+        set_seed(args.seed, torch)
+        if torch.cuda.is_available():
+            torch.cuda.reset_peak_memory_stats()
+        model, processor, load_details = p3.load_model(model_dir, args.eval_max_seq_length)
+        report["model_loaded"] = True
+        report["model_load"] = load_details
+        _assert_cuda_devices(model, load_details)
+        if torch.cuda.is_available():
+            torch.cuda.synchronize()
+        report["memory_after_base_load"] = p3.cuda_memory(torch)
+        if adapter is not None:
+            model, adapter_details = _load_eval_adapter(model, adapter)
+            report["adapter"] = adapter_details
+            if torch.cuda.is_available():
+                torch.cuda.synchronize()
+            report["memory_after_adapter_load"] = p3.cuda_memory(torch)
+
+        report["generation"] = generate_eval(
+            model,
+            processor.tokenizer,
+            eval_rows,
+            args,
+            run_dir,
+            torch,
+            output_name=f"{args.run_role}_generations.jsonl",
+        )
+        report["status"] = "PASS"
+    except Exception as exc:
+        report["error"] = p3.exception_record(exc)
+        if type(exc).__name__ in {"OutOfMemoryError", "CUDAOutOfMemoryError"} or "out of memory" in str(exc).lower():
+            report["status"] = "OOM"
+    finally:
+        if model is not None:
+            del model
+        try:
+            import torch
+
+            if torch.cuda.is_available():
+                report["final_memory"] = p3.cuda_memory(torch)
+                torch.cuda.empty_cache()
+        except Exception:
+            pass
+        report["finished_at"] = utc_now()
+        report["elapsed_seconds"] = time.perf_counter() - started
+        write_json(run_dir / "eval_report.json", report)
+    print(json.dumps({"status": report["status"], "run_dir": str(run_dir), "error": report.get("error")}, ensure_ascii=False, indent=2))
+    return 0 if report["status"] == "PASS" else 1
 
 
 def run_execute(args: argparse.Namespace) -> int:
@@ -929,18 +1132,37 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         current.add_argument("--allow-existing", action="store_true")
         current.add_argument("--run-data-audit", action="store_true", default=True)
         current.add_argument("--execute", action="store_true", help="仅 launch 支持；没有此旗标永远只做 dry-run")
+    evaluate = sub.add_parser("evaluate", help="独立评测基座或一个 LoRA checkpoint；不训练")
+    evaluate.add_argument("--model", type=Path, required=True)
+    evaluate.add_argument("--adapter", type=Path, default=None)
+    evaluate.add_argument("--eval-data", type=Path, required=True)
+    evaluate.add_argument("--run-dir", type=Path, required=True)
+    evaluate.add_argument("--run-role", choices=("baseline", "sft"), required=True)
+    evaluate.add_argument("--eval-max-seq-length", type=int, default=65536)
+    evaluate.add_argument("--eval-max-new-tokens", type=int, default=DEFAULT_EVAL_MAX_NEW_TOKENS)
+    evaluate.add_argument("--seed", type=int, default=3407)
+    evaluate.add_argument("--allow-existing", action="store_true")
+    evaluate.add_argument("--execute", action="store_true", help="必须显式提供，防止误加载模型")
     args = parser.parse_args(argv)
-    if args.max_seq_length <= 0 or args.eval_max_seq_length <= 0 or args.batch_size <= 0 or args.steps < 0 or args.epochs <= 0 or args.seed < 0 or args.eval_max_new_tokens <= 0:
-        parser.error("max-seq-length/eval-max-seq-length/eval-max-new-tokens/epochs 必须为正，steps/seed 不得为负")
-    if args.checkpoint_every < 0:
-        parser.error("checkpoint-every 不得为负")
-    if args.command == "prelaunch" and args.execute:
-        parser.error("prelaunch 永远是 dry-run；请在 launch 上显式使用 --execute")
+    if args.command == "evaluate":
+        if args.eval_max_seq_length <= 0 or args.eval_max_new_tokens <= 0 or args.seed < 0:
+            parser.error("eval-max-seq-length/eval-max-new-tokens 必须为正，seed 不得为负")
+        if not args.execute:
+            parser.error("evaluate 会加载模型；必须显式使用 --execute")
+    else:
+        if args.max_seq_length <= 0 or args.eval_max_seq_length <= 0 or args.batch_size <= 0 or args.steps < 0 or args.epochs <= 0 or args.seed < 0 or args.eval_max_new_tokens <= 0:
+            parser.error("max-seq-length/eval-max-seq-length/eval-max-new-tokens/epochs 必须为正，steps/seed 不得为负")
+        if args.checkpoint_every < 0:
+            parser.error("checkpoint-every 不得为负")
+        if args.command == "prelaunch" and args.execute:
+            parser.error("prelaunch 永远是 dry-run；请在 launch 上显式使用 --execute")
     return args
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    if args.command == "evaluate":
+        return run_evaluate(args)
     if args.command == "prelaunch" or not args.execute:
         return run_prelaunch(args)
     return run_execute(args)
