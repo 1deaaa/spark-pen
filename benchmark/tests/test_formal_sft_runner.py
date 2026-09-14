@@ -88,6 +88,40 @@ def test_launch_without_execute_stays_dry_run(monkeypatch: pytest.MonkeyPatch) -
     assert seen == ["launch"]
 
 
+def test_evaluate_requires_explicit_execute() -> None:
+    with pytest.raises(SystemExit):
+        RUNNER.parse_args([
+            "evaluate",
+            "--model", "model",
+            "--eval-data", "dev.jsonl",
+            "--run-dir", "run",
+            "--run-role", "baseline",
+        ])
+
+
+def test_evaluate_routes_to_independent_evaluator(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[str] = []
+
+    def fake_evaluate(args):
+        seen.append(args.run_role)
+        return 0
+
+    def forbidden_training(_args):
+        raise AssertionError("独立评测不得进入训练")
+
+    monkeypatch.setattr(RUNNER, "run_evaluate", fake_evaluate)
+    monkeypatch.setattr(RUNNER, "run_execute", forbidden_training)
+    assert RUNNER.main([
+        "evaluate",
+        "--model", "model",
+        "--eval-data", "dev.jsonl",
+        "--run-dir", "run",
+        "--run-role", "baseline",
+        "--execute",
+    ]) == 0
+    assert seen == ["baseline"]
+
+
 def test_prelaunch_does_not_import_runtime_or_load_model(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     data = tmp_path / "data.jsonl"
     commissions = tmp_path / "commissions.jsonl"

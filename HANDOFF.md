@@ -1,5 +1,65 @@
 # SparkPen 全局进度与执行队列
 
+## 2026-09-14 当前状态：首轮 27 条 SFT 的 dev 评测完成，协议阳性但整体未过门
+
+- 有效三臂冻结 dev 已完成：baseline `usable=1/8`、clean step-28 `0/8`、clean
+  final `2/8`。最终 checkpoint 将剧本严格 ARC 从 `0/4` 提升到 `4/4`，但完整结束
+  从 baseline 的 `7/8` 降到 `5/8`，截断从 `1/8` 增到 `3/8`；step-28 有 7/8
+  问号循环并触及生成上限。当前只证明协议学习方向有效，长度、稳定性和文学质量未过门。
+- `sft-final-dev` 与 `sft-step28-dev` 使用了含 36 个 `Inf` 的 lazy 转换 GGUF，已
+  作废。有效评测只使用 `--no-lazy` 产物；新增 GGUF finite gate 可稳定接受 clean
+  final（496 tensors、0 非有限值）并拒绝旧产物（36 个非有限值）。
+- 原云端 `merge_report.status=PASS` 经本地复核为假阳性：输出仍含 BitsAndBytes
+  INT8/UINT8 tensor 和量化配置，不能转换为普通 GGUF。adapter 保存和独立重载仍
+  有效；merge 证据作废。runner 已改为 BF16 基座 merge，并在保存后检查量化残留、
+  dtype 与非有限值；该步骤留到 32 GiB 云端执行。
+- 冻结 `blind` 未触碰。当前禁止进入 200 条扩产、DPO/RL 或 27B。下一次 AutoDL
+  开机先做最终 HF adapter 两题短诊断；若任一题触及 4,096 token 上限就提前停止，
+  不做 merge。只有 HF 两题均自然结束时，才执行真正 BF16 merged 导出和 merged
+  Q8_0 转换，下载后在本地跑同一 dev，排除独立 LoRA GGUF 部署混杂因素。完整报告见
+  `research/first-sft-dev-evaluation-20260914.md`。
+
+### 当前收益与消融边界
+
+- 可以确认的是**训练显著改变了专有协议行为**：在同一冻结 dev、同一基座、同一
+  prompt、同一 llama.cpp 后端和 greedy 解码下，最终 checkpoint 的 4 道剧本题严格
+  ARC 解析从 baseline `0/4` 提升到 `4/4`。这与训练数据反复监督的 SparkArc 格式直接
+  对应，且 clean LoRA GGUF 已通过 finite gate，因此构成协议学习阳性信号。
+- 不能确认的是整体产品收益：完整结束 `7/8→5/8`、长度 ±30% 命中 `4/8→2/8`、
+  截断 `1/8→3/8`，已知身份文学诊断也没有方向一致胜出。`hard_pass 3/8→6/8` 不得
+  脱离这些退化单独宣传；4 道剧本题的样本量也不足以形成统计学强结论。
+- 当前允许执行的是**部署路径消融**：同一最终 adapter 依次比较 HF INT8+adapter、
+  clean LoRA GGUF、BF16 merged 和 merged Q8_0。它只隔离转换/挂载路径，不增加训练。
+- step-28 与 step-56 只是 checkpoint 学习曲线，不是严格消融；二者既改变训练步数，
+  又存在非单调循环行为，不能据此归因某个数据成分。
+- 当前不能声称完成数据成分消融。尚无等 token、等步数、等超参数的“仅协议”“协议+
+  长度”“协议+长度+文学”独立训练臂。只有部署归因确认故障属于训练后，才设计第二轮
+  小规模受控数据消融；归因前不扩到 200 条。
+
+## 2026-09-14 历史状态：首轮 27 条云端探索性 SFT 已完成
+
+- AutoDL 单张 `NVIDIA GeForce RTX 4080 SUPER`（32,760 MiB）上已完成
+  W200 v2 的 27 条探索性候选训练：BitsAndBytes INT8 基座、BF16 计算、LoRA
+  rank/alpha 16、batch 1、16,384 context、2 epoch / 56 steps、无 CPU/smart
+  offload。`training_report.json` 与 adapter reload 为 `PASS`。当时 merge 报告也写为
+  `PASS`，但已被上方新门禁复核判为无效证据。
+- 训练本体耗时 543.93 秒，处理 558,972 tokens，平均 1,027.65 tokens/s。
+  单批 PyTorch 峰值 allocated 为 25.415 GiB，峰值 reserved 为 30.672 GiB；
+  后续 runner 已增加峰值对应 step、样本与 token 数的显式记录。
+- `step-28` 与最终 `step-56` adapter 均已下载到
+  `D:\unsloth-workspace\runs\autodl-20260914-train-only-b1\` 并与远端
+  SHA256 对照一致。每个 adapter 权重约 165 MiB，连 tokenizer/配置约
+  185 MiB；未下载约 10–12 GiB 的 merged，因本地已有相同 HF 基座。
+- 本轮没有在云端重新生成 baseline。未训练基座的冻结 baseline 在本地生成一次；
+  评测任务、模型、量化/推理后端、chat template 或解码参数变化时才失效。
+- 当前云端实例已执行 `shutdown -h now`，SSH 已关闭；实际停止计费状态仍以
+  AutoDL 控制台为准。
+- 下一次开云前需补齐独立 checkpoint 评测入口：推理独立进程记录模型加载后
+  显存、单请求峰值、整轮峰值、生成 tokens/s 和 wall time；优先使用共享权重的
+  batch 2，而不是两个重复加载权重的 Python 进程。训练后先跑最终 checkpoint 的
+  8 题 dev；若实测不超过 10 分钟可继续云端候选评测，否则下载 adapter 后转本地。
+  `test_blind` 仍不得用于 checkpoint 选择。
+
 ## 2026-09-13 当前状态：W200 v2 已冻结，AutoDL 可开机执行但尚未开云
 
 - 原始 W200 批次为 32 条；依据 Astra 已确认的视角、因果、算术和空间自洽问题，v2 冻结候选排除 5 条，保留 **27 条**探索性候选。状态为 `candidate_frozen_not_accepted`，`accepted=0`；5 个纳入旗标只作运行/诊断记录，不等于文学通过。
@@ -34,11 +94,18 @@
 
 ## 1. 一句话状态
 
-**执行入口：**[后训练执行总计划](execution-plan.md)。§9 已明确 A–I 阶段及 R1–R9 旗舰研究审查门、提前升级条件和交接包。P0→P1 已完成，R1 已作出“限范围通过”决策；P2 纯合成专有模式硬门已完成，R2 文学门首轮未通过，四条获准原样本的 revision 已完成并等待 Astra 终态验收。P3 本机最小生命周期探针为 10/10 通过；生产长度资格已完成有限复测：`p2_script_001` 完整生命周期通过，`p2_script_008`/`p2_script_014` 标准 GC 单步通过，`p2_novel_008` 保留 OOM，其他四条未做完整长度训练。W200 v3 已完成 16 条候选的工程终验，严格正文审计 13/16，tokenizer 预检因同 3 条失败而为 FAIL；正式 accepted 仍为 0。工具绑定数据、正式 SFT、DPO 和 RL 仍未放行。
+**执行入口：**[后训练执行总计划](execution-plan.md)。首轮 27 条探索性 SFT 已在
+AutoDL 完成，冻结 dev 三臂评测也已完成；结果为“协议学习阳性，但完整性、长度与
+文学收益未过门”。step-28 已淘汰，最终 checkpoint 只保留作诊断产物。历史
+BitsAndBytes INT8 merge 已被证明是假整模；下一次云端只做 HF adapter 短诊断、BF16
+整模 merge 与部署归因。正式 accepted 口径仍为 0；blind、200 条扩产、DPO/RL 与
+27B 继续冻结。
 
 旗舰研究复核已落盘：[多目标、真人锚点与奖励复核](research/flagship-reassessment-20260908.md)，含 2026-09-09 的证据强度与统计边界更正。论文路线与多 Agent/信标/恢复机制的相似性审查见：[论文路线与新颖性审查](research/paper-roadmap-and-novelty-audit.md)。保留 200 阶段来源三臂；60/25/15 仅为后续待验证假设，不是执行配额。通用保持评测必做，replay 另行消融。下一研究工程重点是连续 3–5 个 story_unit、原子事实与知情边界、语义污染检查，以及本地评委校准；不得将这些设计项标成已经实现或测过。
 
-SparkPen 仍处于**训练前资格阶段**：9B Q8_0 基线、benchmark-v0、benchmark-v1、数据四段式管线和研究方案已经完成。P1 真实运行态审计已最终判定 **PASS**；**尚无可用于正式训练的数据，尚未开始 SFT、DPO 或 RL。**
+SparkPen 当前处于**首轮小 SFT 后的部署归因阶段**：9B Q8_0 baseline、27 条探索性
+SFT 和冻结 dev 评测已完成。当前证据不足以扩大数据或声称文学收益，必须先排除 LoRA
+GGUF 转换/挂载链与假 merged 的混杂因素；DPO、RL 和 27B 尚未开始。
 
 P1 报告：[首次真实运行态报告](benchmark/reports/P1-20260909-real/contract_drift_report.md)；[加入干净 Director capture 后的复测报告](benchmark/reports/P1-20260909-recheck/contract_drift_report.md)；[最终通过报告](benchmark/reports/P1-20260909-final/contract_drift_report.md)。最终证据使用隔离 `sft` 用户与项目 `p1_scriptwriter_recheck_20260909`：Director capture 的 `prepare_script_creation → create_chapter → create_or_rewrite_script` 在一次失败正文后成功重试，Auto-Write capture 的 `create_chapter → create_or_rewrite_script` 成功；两者均有真实保存回执、物理文件和 StoryMemory。审计器现在允许失败回执后的同工具重试，但仍拒绝多个成功保存。工具绑定数据在 R1 前继续冻结。
 
@@ -57,8 +124,8 @@ P1 报告：[首次真实运行态报告](benchmark/reports/P1-20260909-real/con
 | 文学试产 | R2 首轮文学门未通过；四条 revision 已完成 | 旧批失败证据；P2 32 条原稿硬门；`r2_quality_revision_*` 四条修订与独立确定性审计 | Astra/人工文学终态、Oracle 语义和是否入库仍未决；修订稿不得直接 accepted | **阻塞训练数据** |
 | W200 v3 独立试批 | 工程终验完成；严格正文审计 13/16；等待文学/Oracle 验收 | 4 个全新项目、16 条候选、AGY 运行与失败重试证据、装配/严格审计/tokenizer 报告 | 3 条 `parenthetical_action` 失败的负责人判断；隐藏来源文学盲评；Oracle 语义核验 | **阻塞训练数据** |
 | 真人数据路线 | 方案已预注册 | `S200/HV200/HG200` 等 token 三臂；许可、泄漏、来源标签和记忆审计规范 | 许可清单及 8–12 条流程试批 | 阻塞真人臂 |
-| 正式 SFT 数据 | 未开始 | 无 | 先过试批，再构造约 260 条独特样本支持三臂 | **阻塞 SFT** |
-| 9B SFT | 未开始；P3 工程资格 PASS | 8 条隔离非正式样本的 INT8 LoRA 生命周期 run | R2 文学/Oracle 终态、正式三臂数据和基线决策 | **阻塞 SFT** |
+| 探索性 SFT 数据 | 已冻结并完成首轮训练 | 27 条 candidate-only v2；真实 tokenizer/context preflight 27/27 PASS | 不是正式 accepted；不能据此直接扩产 | 阻塞扩产 |
+| 9B SFT | 首轮探索训练和 dev 评测完成；整体未过门 | step-28/final adapter、三臂 dev、训练/显存/转换证据 | HF adapter 与 true BF16 merged 归因 | **阻塞第二轮训练** |
 | DPO/SimPO | 未开始 | 仅有资格与奖励设计 | 必须先出现稳定的 SFT 剩余缺陷 | — |
 | 27B | 仅完成算力路线研究 | 32GB 单 vGPU 已核验；Q4 QLoRA 训练、Q8 部署路线明确 | 9B 价值验证 | — |
 | GRPO | 研究支线 | POLARIS 等近邻证据已核验 | 奖励校准、额外算力与明确剩余缺陷 | 当前不进入 |
@@ -71,7 +138,7 @@ P1 报告：[首次真实运行态报告](benchmark/reports/P1-20260909-real/con
 - B0 待人工抽样：**6 份**，位于 `benchmark/reports/B0-20260822-q8_0-gpu/human_review/`：`ns07/sc01/sc04/sc07/sc10/sc12`。
 - benchmark-v1：**核心实现完成；P1 真实运行态验收 PASS**。Director 与 Auto-Write capture、真实保存回执、ARC/小说正文、StoryMemory 和生命周期均通过；工具绑定数据在 R1 前冻结。
 - benchmark 回归：**27 项通过**；本轮 Scriptwriter/场景身份定向回归：**33 项通过**；此前正确 `llm` 环境下后端定向回归：`15 + 11 + 15 + 39` 项通过。
-- SFT/DPO/RL run：**0 个**。
+- SFT run：**1 个首轮 27 条探索性 run**；DPO/RL run：**0 个**。
 - P3 本机工程烟雾测试：**1 个 run，10/10 PASS**；仅为训练生命周期资格证据，不是正式 SFT，也不产生文学收益结论。
 - 本轮回归：benchmark **38 passed**；`run-agy-data-gen.Tests.ps1` **5 passed, 0 failed**。使用 `llm` 环境完成 benchmark；`unsloth` 环境缺 `fastapi` 的两项初始失败不是代码回归。
 - 8080 推理服务：本轮检查仍在监听；它是当前本地模型服务，不把“正在监听”写成跨会话常驻保证，重启后按 `windows.md` 重新确认。
@@ -277,7 +344,9 @@ R2 首轮文学抽样未通过，但 Astra 允许只对四条原样本做修订�
 2. 模型加载和设备映射 PASS：单卡 `NVIDIA GeForce RTX 4070 Ti SUPER`，总显存 15.992 GiB；模型加载后约 11.5 GiB；`Qwen3_5ForConditionalGeneration` 首参数位于 `cuda:0`。
 3. LoRA 与视觉冻结 PASS：预期 248 个文本线性投影目标全部注入，视觉参数没有可训练项。
 4. 单步前向、loss、反向和 `AdamW8bit` 更新 PASS：最小非质量探针 62 tokens，loss `3.9633`，梯度有限，496 个梯度张量和 496 个 adapter 张量发生更新。该 loss 和更新只说明生命周期能运行，不能说明文学收益。
-5. adapter 保存 PASS；独立进程重载和生成 PASS（32 个生成 token）。合并导出 PASS，结果在 `checkpoints\merged\`，输出为 6 个 safetensors 分片。
+5. adapter 保存 PASS；独立进程重载和生成 PASS（32 个生成 token）。当时“合并导出
+   PASS”只表示 6 个 safetensors 分片成功序列化；2026-09-14 追溯复核发现其仍含
+   BitsAndBytes INT8/UINT8 tensor 和量化配置，**整模导出结论已作废**。
 6. `workspace\accepted\` 没有新增 P3 样本，run 中 `accepted_written=false`。目录内已有的历史 `sft_10_samples_v2.jsonl` 未被本轮改写；它不构成 P3 accepted。
 
 ### 长度资格边界
@@ -286,7 +355,9 @@ R2 首轮文学抽样未通过，但 Astra 允许只对四条原样本做修订�
 
 ### 失败与警告
 
-- 首次独立合并因 Qwen3.5/Unsloth 配置树含不可序列化 `function` 失败，保留在 `merge_report_initial.json`；清理配置树后重试成功，当前 `merge_report.json` 为 PASS。
+- 首次独立合并因 Qwen3.5/Unsloth 配置树含不可序列化 `function` 失败，保留在
+  `merge_report_initial.json`；清理配置树后虽得到 `merge_report.status=PASS`，但
+  2026-09-14 新 export gate 证明它是假整模，该 PASS **不得再作部署证据**。
 - PEFT 仍警告：将 LoRA 合并到 8-bit 线性层可能因量化舍入造成生成差异；合并成功不等于与 adapter 推理质量等价。
 - 8080 的 `llama.cpp` GGUF 推理服务确认是独立基线，本轮未停止、未作为训练模型使用。
 

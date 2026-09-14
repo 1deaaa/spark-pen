@@ -1,7 +1,7 @@
 # AutoDL 首启一次性训练
 
 `run_once.sh` 是一次性编排入口。默认执行只读门禁和 dry-run；只有显式传入
-`--execute` 才会加载 checkpoint、运行 M0、执行正式 SFT 和生成评测结果。主流程
+`--execute` 才会加载 checkpoint、运行 M0、执行正式 SFT。主流程
 不依赖预启动 HTTP 推理服务，也不下载模型；任何阶段失败都会立即退出并保留
 当前 run 目录，避免付费实例空转。
 
@@ -12,9 +12,10 @@
 且会逐一校验 candidate、commissions、data audit、decisions、preflight 的 SHA256。
 这不是文学 accepted 数据，带旗标样本的旗标会原样保留。
 
-独立评测使用冻结的 8 条 dev + 8 条 blind。启动时先把两个 split 合并为一个
-不可变 JSONL，formal runner 在同一训练 run 中分别生成原版 baseline 与 SFT，之后
-自动生成确定性离线比较和隐藏身份的成对盲评包。
+独立评测使用冻结的 8 条 dev + 8 条 blind。云端默认
+`SPARKPEN_RUN_MODEL_EVAL=0`，不会重复生成本地已经冻结的原版 baseline，也不会触碰
+blind。只有明确设置 `SPARKPEN_RUN_MODEL_EVAL=1` 时，才会在同一 run 中生成 baseline
+与 SFT，并生成确定性离线比较和隐藏身份的成对盲评包。
 
 ## 开机准备
 
@@ -47,9 +48,26 @@ export SPARKPEN_TRAIN_FREEZE_ROOT=/root/autodl-tmp/unsloth/datasets/w200-v2
 
 确认 `SPARKPEN_MODEL` 是 HF Transformers checkpoint，包含 `config.json`、
 tokenizer 文件和权重分片；GGUF 只能用于推理，不能作为训练输入。训练入口会
-强制单 CUDA 设备、禁止 CPU offload，并在保存后独立 reload/merge。
+强制单 CUDA 设备、禁止 CPU offload，并在保存后独立 reload。整模导出必须使用
+BF16 基座 merge；完成门会读取 `merge_report.json` 的 `export_gate`，拒绝残留
+BitsAndBytes 量化配置、INT8/UINT8 tensor 或非有限值的伪 merged。
 
 ## 启动命令
+
+### 可选加速依赖
+
+Qwen3.5 的完整 FLA 快路径需要 `flash-linear-attention` 和 `causal-conv1d`。本地
+Windows 已安装 `flash-linear-attention==0.5.2`，但当前 Python 3.12 / Torch 2.11
+没有已核验的 `causal-conv1d` wheel，不强行源码编译。下一次 AutoDL Linux 实例可在
+正式训练前安装两项：
+
+```bash
+python -m pip install "flash-linear-attention==0.5.2" "causal-conv1d==1.7.0"
+```
+
+安装成功不等于训练一定加速。必须用同一冻结样本、相同序列长度和相同训练参数各跑
+一个短 A/B，比较 `tokens/s`、wall time、峰值显存和输出有限性；更快且数值门禁通过
+才保留。依赖编译或导入失败时，不允许在计费实例上无限调试，应回退当前已验证路径。
 
 先在同一终端执行一次 dry-run：
 
@@ -64,8 +82,10 @@ bash /root/spark-pen/autodl/run_once.sh --dry-run
 bash /root/spark-pen/autodl/run_once.sh --execute
 ```
 
-默认训练参数为 2 epoch / 56 steps / learning rate `1e-4`，每 28 steps 保存一次
-中间 adapter；完整输出写入：
+默认训练参数为 batch 1、2 epoch / 56 steps / learning rate `1e-4`，每 28 steps
+保存一次中间 adapter。首轮 batch 1 的峰值 reserved 已达 30.672/32.760 GiB，因此
+不能把 batch 2 设为下一轮默认值；只有独立短探针证明不 OOM 且吞吐确有提升时才可
+显式设置 `SPARKPEN_BATCH_SIZE=2`。完整输出写入：
 
 ```text
 /root/autodl-tmp/unsloth/outputs/autodl-<时间戳>/
@@ -77,15 +97,36 @@ bash /root/spark-pen/autodl/run_once.sh --execute
 m0.json
 prelaunch/dry_run.json
 sft/training_report.json
+sft/merge_report.json
 sft/checkpoints/adapter/
 sft/checkpoints/merged/
-sft/eval/baseline_generations.jsonl
-sft/eval/sft_generations.jsonl
-offline-comparison/comparison.json
-paired-review/review_manifest.json
-paired-review/private_label_map.json
 ```
+
+只有设置 `SPARKPEN_RUN_MODEL_EVAL=1` 时，才额外产生
+`baseline_generations.jsonl`、`sft_generations.jsonl`、离线比较和盲评包。默认云端
+运行结束后，应先确认 `training_report.status=PASS`、`merge_report.status=PASS` 和
+`merge_report.export_gate.status=PASS`，再备份 adapter、merged 与报告。
 
 `comparison.json` 中的 hard validator failure 是实验结果，不会被误报成基础设施
 失败；文学、事实、限知和停止边界仍需按盲评包人工复核。不要在训练中途更新
 镜像、替换模型或改写冻结物；完成后先备份输出，再按 AutoDL 控制台关机。
+
+## 首轮 adapter 的部署归因
+
+首轮 27 条训练已经完成时，不要再次调用 `run_once.sh` 重训。设置最终 adapter 后，
+使用独立入口：
+
+```bash
+export SPARKPEN_ADAPTER=/root/autodl-tmp/unsloth/outputs/<首轮-run>/sft/checkpoints/adapter
+bash /root/spark-pen/autodl/diagnose_adapter_once.sh --dry-run
+bash /root/spark-pen/autodl/diagnose_adapter_once.sh --execute
+```
+
+该入口只生成冻结 dev 的一条已成功题和一条问号循环题；先在 HF INT8+adapter 路径
+生成短诊断。任一哨兵在 4,096 token 上限触顶时，入口写出
+`hf-gate-decision.json` 并正常提前结束，不再浪费时间执行 BF16 merge 和约 10GB 的
+Q8 转换。只有两题均自然终止时，才用 BF16 基座合并 adapter，转换为整模 `Q8_0`
+并扫描 GGUF 非有限值。
+它不训练、不生成 baseline、不读取 blind、不删除 BF16 中间产物，也不自动关机。
+同步 `sparkpen-final-q8_0.gguf`、`SHA256SUMS`、HF 评测报告、`merge_report.json` 和两份
+finite 报告后，再由控制台关机并在本地对 true merged GGUF 重跑完整 8 条 dev。

@@ -846,3 +846,302 @@ Astra读完历史六份待审输出，形成`b0-six-output-diagnostic-review-202
 - 证据：本机真实 HF checkpoint prelaunch `READY`（27 条数据审计 PASS、16 条评测隔离 PASS）；不依赖 SparkArc 服务的核心测试 `71 passed`；bash 语法、Python 编译、入口 dry-run 和 v2 冻结门禁均通过。未加载权重、未训练、未连接 AutoDL。
 - 研究判断：当前已达到“可以开机执行”的工程资格，但 v2 仍不是文学 accepted，训练收益和主观质量必须由运行后 `comparison.json` 与匿名盲评决定；不得因机器门通过预先宣称 SparkPen 有效。
 - 后续动作与停止条件：用户把 HF checkpoint 和 v2 冻结文件放到 AutoDL 数据盘后，先执行 `bash autodl/run_once.sh --dry-run`，看到 `v2 冻结门禁 PASS`、`27 train / 16 eval`、`56 steps` 才执行 `--execute`。M0 硬件/依赖/首 batch、SFT 非有限值/OOM、保存重载合并失败或输入哈希漂移时立即停止并保留 run；硬格式失败和文学盲评分歧不在云端现场改数据。
+
+## 2026-09-14：首轮云端探索性 SFT 完成及评测成本边界
+
+- 执行角色：Astra 负责资源与评测决策，正式 runner 执行确定性训练。
+- 触发事件：用户授权在 AutoDL 32 GiB vGPU 上运行首轮 27 条候选，并要求按真实
+  显存与计费效率重新划分本地/云端职责。
+- 输入与证据：训练报告和两个 adapter 已下载到
+  `D:\unsloth-workspace\runs\autodl-20260914-train-only-b1\`；最终 adapter
+  SHA256 为 `3a4df738a1af93186e7455a419c1074b225810244757cd6d239a3123938fd774`，
+  step-28 adapter SHA256 为
+  `8bd7624ef2412b7f951088e448ffa274572a3446acd6ff7da822384647b5d585`，
+  均与远端逐字一致。
+- 已验证事实：单张云端 GPU 为 `NVIDIA GeForce RTX 4080 SUPER`，物理显存
+  32,760 MiB。batch 1、16,384 context 的训练完成 56/56 steps；训练本体
+  543.93 秒、558,972 tokens、1,027.65 tokens/s，单批全程最大
+  `peak_allocated=27,288,907,776` bytes（25.415 GiB），
+  `peak_reserved=32,933,675,008` bytes（30.672 GiB）。adapter reload 为 PASS，
+  耗时 102.43 秒；merge 为 PASS，耗时 125.08 秒；完整 runner 为 881.25 秒。
+- 产物体积：单个 `adapter_model.safetensors` 为 173,188,512 bytes（约
+  165.2 MiB），连 tokenizer 与配置约 185 MiB。两个 checkpoint 和报告本次约
+  370 MiB，实际 SCP 用时约 21 秒。仅为推理或本地合并时不需要下载约
+  10–12 GiB 的 merged；继续训练时才另取约 84.5 MiB 的 optimizer state。
+- 评测成本判断：当前冻结 dev prompt 为 11,734–20,341 tokens，blind prompt
+  为 15,586–23,388 tokens，每题另允许最多 6,144 个生成 token。此前错误复用
+  16K 上限的云端 baseline 在第三题前失败，前两题已累计约 23 分钟；因此不能
+  预设当前 Transformers + BitsAndBytes INT8 的 8 题完整评测低于 10 分钟。
+- 决策：baseline 使用本地同模型、同模板、同解码配置完整生成一次并冻结；不在
+  每次云训练前重复。下一次云训练结束后，先以共享权重 batch 2 运行最终
+  checkpoint 的 8 题 dev，并记录模型加载显存、单请求/整轮峰值、wall time 与
+  tokens/s。若该轮不超过 10 分钟，允许继续在云端评测候选；超过阈值则只下载
+  adapter，关闭云端并转本地。两个独立 Python 进程会重复模型权重，不作为所谓
+  “双线程”方案。`test_blind` 不用于 checkpoint 选择。
+- 工程影响：`formal_sft_runner.py` 已补充训练峰值对应 batch，以及单请求生成的
+  allocated/reserved 峰值记录。batch 2 的独立 checkpoint 评测入口仍需在下次
+  开云前完成和本地 dry-run，不在本轮已关机实例上临时调试。
+- 停止与后续：两个 adapter 与报告下载并校验后执行 `shutdown -h now`，SSH 已
+  关闭；平台计费状态以 AutoDL 控制台为准。当前不启动云端或本地长生成，先完成
+  评测入口、基线冻结与本地可复现准备。
+
+## 2026-09-14：从零到首次上云阶段复盘
+
+角色：Astra 负责研究方向、文学质量与阶段门；Luna 负责确定性工程、审计和长时间
+执行；AGY 负责文学种子与正文创作；用户负责资源授权和产品目标。
+
+### 阶段目标与最终落点
+
+本阶段始于 2026-08-22。最初问题并不是“能否让 loss 下降”，而是要把一个通用
+9B 基座变成 SparkArc Scriptwriter harness 的专属模型层：一次只生成一个
+`story_unit`，能消费真实项目上下文，遵守小说/ARC 格式，理解目标篇幅，并在工具
+模式下正确建章、保存和返回真实回执。文学能力、协议遵循和长度控制是并列目标，
+但必须用不同证据判定，不能用格式通过替代文学质量，也不能用单个漂亮样本替代
+训练收益。
+
+截至本记录，本阶段已经完成首轮 27 条探索性 INT8 LoRA SFT 和 adapter 重载，
+证明“数据能够进入训练、32 GiB 单卡能够完成训练生命周期、adapter 能够独立恢复”。
+当时报告为 PASS 的 INT8 基座 merge 后续被证实是伪整模，不能作为部署证据；冻结
+dev 的三臂对照也只证明协议学习阳性，未证明完整性、长度和文学质量收益。因此
+**尚不能声称 SparkPen 已经有效**。这一边界是本阶段最重要的科研纪律。
+
+### 关键路径与转折
+
+1. **先定义产品单元，而不是先找数据。** 完整小说/剧本被明确拆成项目、
+   `story_group` 和 `story_unit`；训练答案只对应一个单元。由此否定“一次输出整本”
+   和“把整部长篇直接切块 SFT”的早期直觉。
+2. **从量化名词争论转向真实生命周期。** Q4/Q8/FP8 的讨论最终落到可测配方：
+   9B 使用 HF Transformers + BitsAndBytes INT8 基座、BF16 计算、LoRA；GGUF Q8/Q4
+   留作部署。通过前向、反向、参数更新、保存、独立重载和合并逐项实测，取代仅按
+   权重位宽估算显存。
+3. **从手写相似 prompt 转向真实 harness 真相源。** Scriptwriter 的 system/user、
+   项目上下文、PreWrite、工具 reference、`tool_rules`、解析器、正文计数和 StoryMemory
+   被纳入同一协议。由真实构建器渲染训练输入，机器装配保存回执，文学 Agent 不再
+   伪造运行态字段。
+4. **从“作者自报质量”转向四段式数据生产。** 建立“委任/oracle → 文学创作 →
+   机器装配 → 零信任审计”。`actual`、validator、回执、provenance 和 judge 结果
+   不允许由作者模型填写。硬门通过只产生候选，不自动产生 `accepted`。
+5. **从短中长平均分配转向中长单元主线。** 结合 B0 和长输出研究，把
+   1,800–4,000 可见正文字符作为当前常规章节探索区间；600/800 只保留为停止能力
+   护栏。长度奖励必须与重复、格式和事实边界联动，避免靠注水拿分。
+6. **从逐篇出版级审查转向分层质量门。** 格式不可解析、严重欠写、多单元、明显
+   因果/视角崩坏才拒收；轻微措辞和节奏问题记录为 flag。Astra 只在抽样和关键门
+   介入，Luna 不用细碎文学配额限制 AGY 的创作。
+7. **从大批量承诺回到最小可归因实验。** 原计划的 200/600/1,200 学习曲线没有被
+   当成立即配额。先用 27 条冻结候选取得一个可加载 checkpoint，再用独立 dev 判断
+   是否值得扩量；没有方向一致收益时先归因，不继续堆数据或进入 RL。
+8. **从云端全包转向本地/云端职责分离。** 本地完成数据生产、审计、冻结、baseline
+   和入口调试；付费 32 GiB 云端只做本地无法高效完成的训练，并在产物落盘后立即
+   下载 adapter 和关机。此前把长 baseline 放在云端造成空耗，已明确列为反例。
+
+### 已验证的成果
+
+- P1 真实运行态通过：Director 与 Auto-Write 均走真实 PreWrite、建章、保存、物理
+  文件和 StoryMemory，失败后的合法重试也纳入审计。
+- 数据工程通过：32 条 W200 候选完成批产；基于文学/事实复核冻结 27 条训练子集，
+  `data_audit` 和真实 tokenizer/context preflight 为 27/27 PASS，完整序列
+  8,114–13,434 tokens，无静默截断，prompt 全 mask，assistant target 与 EOS 受监督。
+- 本机资格通过：9B INT8 LoRA 的最小前向、反向、更新、adapter 保存和独立重载均有
+  实测证据；历史 INT8 merge 只证明能够序列化，后续被导出门判定无效。长序列资格
+  测试还暴露并区分了标准 gradient checkpointing 与 Unsloth smart gradient offload。
+- 云端训练与 adapter 生命周期通过：单张 32,760 MiB GPU 完成 56 steps，训练峰值 allocated
+  25.415 GiB、reserved 30.672 GiB；训练 543.93 秒，558,972 tokens，平均
+  1,027.65 tokens/s；adapter reload PASS。历史 `merge_report.status=PASS` 已被证明
+  仍含 BitsAndBytes INT8/UINT8 tensor，不再算作整模导出通过。
+- 产物可移交：step-28 与 step-56 adapter 已下载并逐文件校验，单个完整 checkpoint
+  约 185 MiB；本地已有同一 HF 基座时无需下载 10–12 GiB merged。
+
+### 最大时间消耗与踩坑
+
+1. **契约对齐过晚。** 作者输入、真实 system、训练 mask、审计器和运行工具规则曾
+   各自成立但彼此不闭合，引发重复修订。下一项目应先用 2–4 条样本贯穿全部接口，
+   再扩批。
+2. **把机器硬门和文学门混在一起。** 逐篇高强度审美返修令吞吐趋近于零，也让
+   执行 Agent 可能过度限制文学 Agent。下一项目必须先批量硬审计，再隐藏来源抽样
+   文学评审；系统性错误停批，局部失败隔离。
+3. **来源与责任记录不足。** 部分历史 `messages` 只能证明装配结果，不能证明是
+   teacher 原始请求；某些修订虽成功但缺少完整 capture。下一项目从第一条开始保存
+   原始委任、作者请求/响应、机器装配、哈希和拒收原因。
+4. **外部文学服务不稳定。** AGY 曾受地区限制、网络中断和路径权限影响。有效做法是
+   每批先做低成本探针、有限重试、单项目落盘、断点恢复；切换节点无效时请求用户，
+   不让同一错误无限消耗时间。
+5. **Windows 与 Linux 后端差异被低估。** 本地训练的 WDDM 共享显存、分页和可用
+   kernel 与 AutoDL Linux 不同；“都为 Ada 显卡”不代表依赖可直接等价。训练资格
+   与推理速度必须分别在目标环境测，不能只按零售卡型号推断。
+6. **云端先跑 baseline 是资源分配错误。** 冻结 baseline 只需在模型、任务、模板、
+   量化后端和解码参数不变时本地生成一次。云端应直接训练并评测新 checkpoint；
+   baseline 不应在每轮付费实例重复。
+7. **上下文上限和 batch 不能凭保守直觉设置。** 16K 训练上下文来自训练样本最大
+   13.4K 的证据；64K 是独立评测 prompt+generation 的容量上限。二者不是同一个
+   参数。batch 应通过真实峰值逐级试探，reserved 接近物理上限时停止，而不是把
+   梯度累积误当成降低单样本显存的方法。
+
+### 下一个后训练项目的最短可复用流程
+
+1. 冻结任务单元、成功定义、不可泄漏的 dev/test 和未训练基线身份。
+2. 用 2–4 条样本打通真实 prompt → teacher → 装配 → tokenizer/mask → 单步训练 →
+   保存/重载 → 同题评测；任何契约漂移先在这里解决。
+3. 将硬门、文学门、事实门分开：机器全量审计，研究模型抽样，人工只看盲评核心集。
+4. 生产 20–40 条最小有效候选，小 SFT 先回答“方向是否可测”；没有效果先查数据
+   梯度、任务覆盖和解码，不直接扩大到数百条。
+5. 本地冻结数据、baseline 和云端入口；云端开机后只运行预检、训练、checkpoint
+   评测、产物同步和关机，不现场设计实验。
+6. SFT 在独立 dev 上饱和后才讨论 DPO/RL；奖励必须由已校准的确定性指标和独立
+   质量评估组成，test blind 永不参与选 checkpoint 或补数据。
+
+### 当前交接门
+
+下一步只回答一个问题：同一冻结 dev、同一 HF INT8 后端、同一模板与 greedy 解码
+下，最终 adapter 相比未训练基座是否在格式、目标篇幅和隐藏身份文学质量上出现
+方向一致的改善。先看 dev；只有候选选择冻结后才触碰 blind。若确定性指标和文学
+盲评都没有改善，本轮 27 条训练应记为有效的负结果，回到数据覆盖/监督目标归因，
+而不是用更多训练或 RL 掩盖问题。
+
+## 2026-09-14：首轮 dev 完成、GGUF 转换事故与 merge 假阳性
+
+角色：Astra 负责实验有效性、文学诊断与阶段决策；本轮未调用 AGY，未启动 AutoDL，
+冻结 blind 未读取或生成。
+
+### 触发事件与输入证据
+
+首轮 27 条云端 INT8 LoRA 已产生 step-28 与 step-56 adapter，需要在本地冻结 dev
+上回答“是否存在可归因价值”。基座为本地 Qwopus v3 GGUF `Q8_0`，三组均使用
+llama.cpp 64K context、`-ngl 99 -fa on -np 1 --jinja --reasoning-format none`，
+greedy 解码与 12,288 token 上限。完整输入 hash、adapter hash、逐题数据和无效目录
+见 `research/first-sft-dev-evaluation-20260914.md`。
+
+### 已验证事实
+
+- baseline 为 `hard_pass=3/8, complete=7/8, length_fit_30=4/8, usable=1/8,
+  truncated=1/8`；总生成 26,215 tokens，416.500 秒。
+- clean step-28 为 `0/8, 1/8, 0/8, 0/8, 7/8`；除第一题外均出现问号循环并
+  触及 12,288 token，总生成 88,751 tokens，1,548.388 秒。
+- clean final 为 `6/8, 5/8, 2/8, 2/8, 3/8`；剧本严格 ARC 为 4/4，但两题
+  明显欠写、一题高重复触顶；两个小说项目中一个完整但普遍欠写，另一个两题循环。
+- 默认 lazy 转换的两个 LoRA GGUF 各有 36 个 `Inf`，但 llama-server 仍能加载。
+  原始 safetensors 全部有限；使用 `--no-lazy` 后 GGUF 的 22,831,104 个浮点 storage
+  值全部有限。旧 `sft-final-dev`/`sft-step28-dev` 结果因此作废。
+- 新增 `validate_gguf_finite.py` 在真实 clean final 上 PASS，并在真实旧 final 上稳定
+  报告 36 个非有限值；单元测试覆盖有限值与 NaN/Inf。
+- 已知身份的完整样本诊断没有发现方向一致的文学胜出：SFT 修复 ARC 的同时，仍出现
+  尸体位置冲突、原句对白重复、信息结论先行和模板化表达。该诊断不是正式盲评。
+- 现有 `merge_only` 在 INT8 基座上 merge 后，输出仍含 356 个 INT8 与 356 个 UINT8
+  tensor，配置保留 bitsandbytes；llama.cpp 拒绝转换。因此历史 merge PASS 是假
+  阳性，adapter 保存/重载仍有效，但普通 HF merged 证据作废。
+- 本机 `flash-linear-attention==0.5.2` 可被 Transformers 发现；缺少
+  `causal-conv1d` 时 Qwen3.5 仍提示完整 fast path 不可用。Windows 当前没有与
+  Python 3.12/Torch 2.11 组合相匹配的已核验 wheel，不强行源码安装。
+
+### 研究判断与动作
+
+本轮判为“协议学习阳性、完整性/长度/文学/部署归因未通过”。不能用 `hard_pass 3→6`
+包装整体成功，也不能用 loss 选择 checkpoint。step-28 淘汰；最终 checkpoint 只保留
+为协议阳性诊断产物。冻结 blind、200 条扩产、DPO/RL 和 27B 继续锁定。
+
+工程上新增四项门禁：评测汇总分离 `hard_pass/complete/length_fit_30/usable`；LoRA
+转 GGUF 强制 `--no-lazy`；转换后扫描 GGUF 浮点 storage；真正 merged 导出必须以
+BF16 基座加载 adapter，并拒绝量化配置、INT8/UINT8 tensor 与非有限值。Windows 与
+正式 runner 手册已同步。
+
+### 影响文件、下一动作与停止条件
+
+影响文件：`benchmark/independent_eval/run_eval.py`、
+`benchmark/independent_eval/validate_gguf_finite.py`、对应三份测试、
+`sft-data-gen/p3_training_smoke.py`、`windows.md`、
+`sft-data-gen/formal_sft_runner_guide.zh-CN.md`、`HANDOFF.md` 和本日志。
+
+下一次 AutoDL 开机先做最终 HF adapter 的一好一坏短诊断，再执行 BF16 merge、整模
+GGUF 转换与 finite gate；下载后在本地对 true merged GGUF 重跑同一 dev。若 HF 与
+true merged 同样循环，才把故障归到训练并设计第二轮受控小 SFT；若它们正常，则修
+独立 LoRA GGUF 部署链。任何一侧尚未归因前，不新增训练数据或训练步数。
+
+### 加速依赖决策
+
+本地已安装 `flash-linear-attention==0.5.2`，Transformers 能发现该包；但 Qwen3.5 的
+完整快路径还依赖 `causal-conv1d`。当前 Windows / Python 3.12 / Torch 2.11 没有已
+核验 wheel，源码编译的时间和 ABI 风险高于本地试验收益，因此不继续强装。下一次
+AutoDL Linux 启动后允许在训练前安装 `flash-linear-attention==0.5.2` 与
+`causal-conv1d==1.7.0`，但只通过“同一样本、同一配方”的短 A/B 决定是否保留：
+同时记录 wall time、tokens/s、峰值显存、loss/梯度有限性。仅导入成功不能作为提速
+证据；编译或导入失败时立即回退已验证训练路径，不能让付费实例长期消耗在依赖调试。
+
+### 2026-09-14 开云前门禁复核发现精度开关放反
+
+在把下一次部署归因改成可执行脚本时，逐行检查 `reload_only` 与 `merge_only` 的真实
+调用，发现上一轮未完成修改把 `load_in_16bit=True` 放在了 reload，而 merge 仍沿用
+默认 INT8。这意味着文档虽已写成“BF16 merge”，代码实际上仍会复现假整模；原有
+测试只覆盖导出后拒绝量化残留，没有覆盖两个入口传给加载器的精度参数。
+
+修正后，reload 明确 `load_in_16bit=False`，保持训练同源的 INT8 基座 + adapter；
+merge 明确 `load_in_16bit=True`，以 BF16 基座加载同一 adapter 后再合并。新增 AST
+回归锁定两个布尔参数，并把 AutoDL 完成门抽成可单测模块：只有训练报告、adapter、
+merged 目录和 `merge_report.export_gate` 同时通过，且量化配置、INT8/UINT8 tensor、
+非有限值均为零时，才允许报告完成。这个问题说明“检查器正确”不能替代“调用路径
+确实进入检查器预期的数据精度”；后续所有精度切换都必须同时测入口参数和产物 dtype。
+
+同时新增 `autodl/diagnose_adapter_once.sh`，把下一次付费实例的动作冻结为：两题 HF
+adapter 诊断 → BF16 merge → BF16 GGUF finite gate → Q8_0 量化 → Q8 GGUF finite
+gate。入口默认 dry-run，不训练、不跑 baseline、不读取 blind、不自动关机。
+
+时间效率复核后将该入口改为条件决策树：两道 HF 哨兵中任一道在 4,096 token 上限
+触顶，即判定训练产物路径已复现稳定终止问题，保存诊断后提前结束；不再无条件执行
+BF16 merge、GGUF 转换和约 10GB 产物传输。只有两题均自然终止时，才支付后续部署
+归因成本。该调整优先获得能改变下一步的证据，避免为了流程完整而运行不会改变决策
+的昂贵步骤。
+
+## 2026-09-14：首轮训练收益与消融资格判定
+
+角色：Astra（证据解释与下一阶段决策）。本节点只解释已经冻结的 dev 结果，没有
+重新生成、训练、读取 blind 或启动付费资源。
+
+### 问题
+
+首轮最终 checkpoint 相比 baseline 是否已经证明训练有效；严格 ARC 从 `0/4` 到
+`4/4` 为什么能够视为协议学习；现有 step-28、step-56 和 baseline 是否已经足以
+开展或宣称消融实验。
+
+### 输入与证据
+
+- baseline：`hard_pass=3/8`、`complete=7/8`、`length_fit_30=4/8`、`usable=1/8`、
+  `truncated=1/8`。
+- clean final：`hard_pass=6/8`、`complete=5/8`、`length_fit_30=2/8`、
+  `usable=2/8`、`truncated=3/8`；四道剧本题严格 ARC 为 `4/4`。
+- clean step-28：`usable=0/8`、`truncated=7/8`，多数输出出现问号循环。
+- 三臂使用同一冻结 dev、同一 prompt 与解码配置；clean LoRA GGUF 已通过有限值门。
+  尚缺 HF adapter 与 true BF16 merged Q8_0 的同题对照。
+
+### 判断
+
+1. **存在训练效果，但只在专有协议维度形成阳性证据。** 四道剧本题严格 ARC 从
+   `0/4` 同向提升到 `4/4`，变化与训练监督中的 SparkArc ARC schema 直接对应。在
+   输入、基座、后端和解码冻结且 clean 产物有限的条件下，这是比笼统 hard pass 更
+   具体的协议学习信号。由于只有四题且部署路径归因尚未闭合，表述必须限定为“强阳性
+   信号”，不能写成统计学充分证明。
+2. **整体写作产品价值尚未通过。** 最终模型虽然修复 ARC，却同时降低自然终止率和
+   长度命中率并增加截断；文学诊断也未方向一致胜出。因此不能用 `hard_pass 3→6`
+   或 `usable 1→2` 宣称整体训练成功，更不能进入正式发布或 200 条扩产。
+3. **当前可立即做部署路径消融。** 固定最终 adapter 和相同 dev，依次比较
+   HF INT8+adapter、clean LoRA GGUF、BF16 merged、merged Q8_0。该实验隔离的是
+   adapter 运行、LoRA 转换、整模 merge 和 Q8 量化路径，不重新训练。
+4. **step-28 与 step-56 不是严格消融。** 它们是训练剂量不同的 checkpoint 学习
+   曲线，而且表现非单调；只能用于暴露训练不稳定性，不能回答某类数据或某项监督的
+   独立贡献。
+5. **数据成分消融尚不具备。** 当前只有一份 27 条混合数据，没有等 token、等步数、
+   等超参数的独立训练臂。不能事后把当前 checkpoint 包装成“协议/长度/文学”消融。
+
+### 下一阶段顺序
+
+1. 先完成部署路径消融，判断问号循环和终止退化是否存在于原始 HF adapter。
+2. 若 HF adapter 与 true merged 同样失败，将问题归入训练/数据配方；若只有 LoRA
+   GGUF 失败，先修转换或挂载链，不重训。
+3. 只有确认属于训练问题后，才预注册第二轮小规模数据消融：至少隔离“协议监督”与
+   “长度/终止监督”，并保持训练 token、步数、随机种子、基座和评测完全一致。
+4. 第二轮小消融必须同时守住 ARC、完整终止、长度、重复和文学抽评；只有方向一致
+   改善才允许扩到 200 条。部署归因前继续冻结 blind、扩产、DPO/RL 和 27B。
+
+### 可复用经验
+
+“模型学会一个显眼格式”与“模型整体更好用”是两个结论。后训练评估必须把协议、
+完整性、长度、重复和文学质量分列，任何单项上升都不能覆盖其他关键指标退化。同时，
+checkpoint 对比只有在单一变量受控时才叫消融；训练步数不同的两个 checkpoint 只是
+学习曲线，不能替代独立数据臂。

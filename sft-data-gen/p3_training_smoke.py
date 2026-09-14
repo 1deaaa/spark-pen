@@ -624,17 +624,23 @@ def gradient_checkpointing_runtime(torch: Any) -> dict[str, Any]:
     }
 
 
-def load_model(model_dir: Path, max_seq_length: int) -> tuple[Any, Any, dict[str, Any]]:
+def load_model(
+    model_dir: Path,
+    max_seq_length: int,
+    *,
+    load_in_16bit: bool = False,
+) -> tuple[Any, Any, dict[str, Any]]:
     import torch
     from unsloth import FastVisionModel
 
+    load_in_8bit = not load_in_16bit
     model, processor = FastVisionModel.from_pretrained(
         model_name=str(model_dir),
         max_seq_length=max_seq_length,
         dtype=torch.bfloat16,
-        load_in_8bit=True,
+        load_in_8bit=load_in_8bit,
         load_in_4bit=False,
-        load_in_16bit=False,
+        load_in_16bit=load_in_16bit,
         full_finetuning=False,
         device_map={"": 0},
         trust_remote_code=False,
@@ -658,9 +664,9 @@ def load_model(model_dir: Path, max_seq_length: int) -> tuple[Any, Any, dict[str
         "tokenizer_class": type(processor.tokenizer).__name__,
         "device_map": device_map,
         "bad_devices": bad_devices,
-        "load_in_8bit": True,
+        "load_in_8bit": load_in_8bit,
         "load_in_4bit": False,
-        "load_in_16bit": False,
+        "load_in_16bit": load_in_16bit,
         "text_only": False,
         "compute_dtype": "bfloat16",
         "first_parameter_device": str(next(model.parameters()).device),
@@ -670,6 +676,47 @@ def load_model(model_dir: Path, max_seq_length: int) -> tuple[Any, Any, dict[str
         "gradient_checkpointing": gradient_checkpointing_runtime(torch),
     }
     return model, processor, details
+
+
+def verify_exportable_merged_checkpoint(merged_dir: Path) -> dict[str, Any]:
+    """拒绝仍带 BitsAndBytes 量化状态、无法作为普通 HF 整模导出的假 merged。"""
+
+    from safetensors import safe_open
+
+    config_path = merged_dir / "config.json"
+    if not config_path.is_file():
+        raise RuntimeError(f"merged checkpoint 缺少 config.json：{merged_dir}")
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    quantization = config.get("quantization_config")
+    dtype_counts: dict[str, int] = {}
+    nonfinite_values = 0
+    tensor_count = 0
+    for shard in sorted(merged_dir.glob("*.safetensors")):
+        with safe_open(shard, framework="pt", device="cpu") as handle:
+            for name in handle.keys():
+                tensor = handle.get_tensor(name)
+                dtype = str(tensor.dtype)
+                dtype_counts[dtype] = dtype_counts.get(dtype, 0) + 1
+                tensor_count += 1
+                if tensor.is_floating_point():
+                    nonfinite_values += int((~tensor.isfinite()).sum().item())
+    if tensor_count == 0:
+        raise RuntimeError(f"merged checkpoint 没有 safetensors 权重：{merged_dir}")
+    quantized_tensor_count = sum(
+        count for dtype, count in dtype_counts.items() if dtype in {"torch.int8", "torch.uint8"}
+    )
+    report = {
+        "status": "PASS",
+        "tensor_count": tensor_count,
+        "dtype_counts": dict(sorted(dtype_counts.items())),
+        "quantization_config_present": quantization is not None,
+        "quantized_tensor_count": quantized_tensor_count,
+        "nonfinite_values": nonfinite_values,
+    }
+    if quantization is not None or quantized_tensor_count or nonfinite_values:
+        report["status"] = "FAIL"
+        raise RuntimeError(f"merged checkpoint 不是可导出的普通有限浮点整模：{report}")
+    return report
 
 
 def inject_lora(model: Any, max_seq_length: int, *, seed: int = 3407) -> tuple[Any, dict[str, Any]]:
@@ -1217,7 +1264,11 @@ def reload_only(args: argparse.Namespace) -> int:
         import torch
         from peft import PeftModel
 
-        model, processor, load_details = load_model(Path(args.model), args.max_seq_length)
+        model, processor, load_details = load_model(
+            Path(args.model),
+            args.max_seq_length,
+            load_in_16bit=False,
+        )
         model = PeftModel.from_pretrained(model, str(args.adapter), is_trainable=False, local_files_only=True)
         tokenizer = processor.tokenizer
         prompt_messages = minimal_probe_messages(label_recipe=args.label_recipe)[:-1]
@@ -1251,7 +1302,13 @@ def merge_only(args: argparse.Namespace) -> int:
     try:
         from peft import PeftModel
 
-        model, processor, load_details = load_model(Path(args.model), args.max_seq_length)
+        # INT8 层内 merge 会保存 SCB/量化元数据，不能作为普通 HF 整模。
+        # 32 GiB 云端导出必须重新加载 BF16 基座，再合并同一个 adapter。
+        model, processor, load_details = load_model(
+            Path(args.model),
+            args.max_seq_length,
+            load_in_16bit=True,
+        )
         model = PeftModel.from_pretrained(model, str(args.adapter), is_trainable=False, local_files_only=True)
         merged = model.merge_and_unload()
         sanitize_config_object(merged.config)
@@ -1259,7 +1316,15 @@ def merge_only(args: argparse.Namespace) -> int:
         merged_dir.mkdir(parents=True, exist_ok=True)
         merged.save_pretrained(str(merged_dir), safe_serialization=True, max_shard_size="2GB")
         processor.save_pretrained(str(merged_dir))
-        report.update({"status": "PASS", "load": load_details, "merged_path": str(merged_dir)})
+        export_gate = verify_exportable_merged_checkpoint(merged_dir)
+        report.update(
+            {
+                "status": "PASS",
+                "load": load_details,
+                "merged_path": str(merged_dir),
+                "export_gate": export_gate,
+            }
+        )
         write_json(run_dir / "merge_report.json", report)
         return 0
     except Exception as exc:

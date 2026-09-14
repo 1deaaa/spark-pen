@@ -81,6 +81,12 @@ bash sft-data-gen/launch_sft.sh \
   LoRA 注入前后的评测原始生成，不含文学评分；
 - `artifacts.json` / `training_report.json`：生命周期门、峰值显存、吞吐和 hash。
 
+`merge-only` 与训练加载精度不同：训练和 adapter 评测使用 BitsAndBytes INT8 基座，
+真正导出普通 HF merged checkpoint 时必须重新以 BF16 基座加载 adapter 后合并。禁止
+在 `Linear8bitLt` 上 merge 后把仍含 INT8/UINT8 tensor 与 `quantization_config` 的目录
+标为成功整模。保存后 runner 会扫描配置、tensor dtype 和非有限值；门禁通过后才可
+转 GGUF。该 BF16 merge 需要 32 GiB 云端执行，本机 16 GiB 不作为资格要求。
+
 `--resume-adapter` 可从已保存 adapter 继续创建新的正式 run；如需恢复优化器状态，
 同时传入对应的 `--resume-state`。恢复不会覆盖旧 run。
 
@@ -92,3 +98,13 @@ bash sft-data-gen/launch_sft.sh \
 
 本次实现的 dry-run 不会触碰权重；真实训练、AutoDL 连接、模型下载和文学盲评均不
 在本地验证范围内。
+
+## LoRA GGUF 评测前门禁
+
+HF adapter 转为 llama.cpp LoRA GGUF 时，Qwen3.5 必须使用
+`convert_lora_to_gguf.py --no-lazy`。默认 lazy 转换曾在本项目产生可加载但含
+`Inf` 的 adapter，使完整 dev 结果失效。转换后必须运行
+`benchmark/independent_eval/validate_gguf_finite.py`；只有退出码 `0` 且
+`status=PASS` 的 GGUF 才能进入 checkpoint 对比。原始 HF adapter 的有限值扫描不能
+替代转换后扫描，llama-server 成功加载也不能替代该门禁。Windows 完整命令见
+`windows.md` §8。
