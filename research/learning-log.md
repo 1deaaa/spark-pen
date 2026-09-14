@@ -1145,3 +1145,58 @@ BF16 merge、GGUF 转换和约 10GB 产物传输。只有两题均自然终止�
 完整性、长度、重复和文学质量分列，任何单项上升都不能覆盖其他关键指标退化。同时，
 checkpoint 对比只有在单一变量受控时才叫消融；训练步数不同的两个 checkpoint 只是
 学习曲线，不能替代独立数据臂。
+
+## 2026-09-14：从“流程完整”转向“结果优先”的关键转折
+
+角色：用户明确产品与成本优先级；Astra 负责流程审计、阶段门重构和工程验收。
+
+### 触发事件
+
+首轮小 SFT 已经产生协议阳性信号，但一天级数据生产、逐篇文学审阅、云端 baseline、
+无条件完整评测和提前展开终局实验使时间/费用效率明显偏低。用户用“先完成 30% 级跃迁，
+再做 5% 级精修”说明目标，同时明确不能把这一原则极端化为放弃质量：低成本、低耗时、
+不阻塞主链的预防性校验仍应保留。
+
+### 输入和证据
+
+- baseline/final 的 8 题 dev 表明严格 ARC `0/4 -> 4/4`，但自然完成 `7/8 -> 5/8`、
+  长度命中 `4/8 -> 2/8`、触顶 `1/8 -> 3/8`；
+- lazy LoRA GGUF 曾含 36 个 `Inf`，历史 INT8 merge 含 356 INT8 与 356 UINT8 tensor；
+- 首轮训练本体仅约 9 分钟，而契约返修、逐篇文学审核、重复 baseline 和转换归因消耗了
+  更大比例的日历时间；
+- 现有本地 16GB 环境能够运行 HF INT8 adapter 推理，BF16 merge 才需要 32GB 云端。
+
+### 决定
+
+1. 把门禁按决策价值分成 L0--L3。L0 数据泄漏、parser、mask/EOS、零截断、finite、
+   adapter 身份、真 merge 和真实回执始终全量阻塞；不会改变当前决定的精修后置。
+2. 当前先在本地跑已知循环题 1,024-token 哨兵；只有自然 EOS 才跑正对照 3,072-token
+   哨兵。任一失败即停止云端部署归因，直接进入训练/数据配方修复。
+3. 只有两题通过才开 AutoDL。云端核对本地决定、模型和 adapter 指纹后，用 BF16 基座
+   merge，并由 llama.cpp 直接 `q8_0 --no-lazy`；不重复 baseline、不重训、不生成额外
+   BF16 GGUF。
+4. true merged Q8 仍先两题、再 8 题。首个候选需同时守住 ARC、自然终止、长度、
+   usable 和文学快评，不能把单项协议增益包装成整体成功。
+5. 暂停无目标 200/600/1,200、来源三臂、四格超参、三种子、360 对语义校准、完整
+   2x2、DPO/RL 和 27B。它们保留为候选通过后的论文/发布证据。
+6. 文学生产改为 AGY 批量创作、机器硬门全量、Astra 分层抽样和异常审查。单篇轻微
+   审美问题不返工；跨样本系统性崩坏才停批。
+
+### 工程落点
+
+- 新增 `research/results-first-workflow-audit-20260914.md`；
+- 重写 `execution-plan.md` 与 `workflows.md`，将当前入口收敛为结果阶梯；
+- 新增 `benchmark/independent_eval/adapter_diagnostic_gate.py`、
+  `diagnose_hf_adapter.ps1` 及其测试；
+- 将 `autodl/diagnose_adapter_once.sh` 改为只有本地决定通过后才做云端 merge/Q8；
+- 同步 `AGENTS.md`、`review_decision.md`、`sft-data-gen/agents.md`、`HANDOFF.md` 和
+  AutoDL 手册。
+
+### 可复用经验与停止条件
+
+早期每项工作都应先问：失败会不会使本轮证据失效，或者结果会不会改变下一步？如果两者
+都不会，就不应阻塞首个结果。速度优化本身也要受硬门约束；删除 mask、finite 或数据
+隔离不是提效，而是在更快地产生无法使用的证据。
+
+下一节点只运行本地 A1。A1 未得到 `PROCEED_CLOUD_MERGE` 时不启动 AutoDL；得到后才
+允许 A2。冻结 blind、扩产、DPO/RL 和 27B 保持关闭。

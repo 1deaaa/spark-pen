@@ -8,6 +8,7 @@ SparkPen 是面向 SparkArc Scriptwriter harness 的专属模型层项目。当�
 
 - [AGENTS.md](AGENTS.md)：所有 Agent 必须遵守的项目协议。
 - [HANDOFF.md](HANDOFF.md)：动态进度、依赖关系、耗时/人工成本和下一工作包的唯一真相源。
+- [execution-plan.md](execution-plan.md)：当前结果优先任务顺序、阶段门和分支决定。
 - [sft-data-gen/agents.md](sft-data-gen/agents.md)：数据合成 Agent 工作契约（文学与工具轨迹数据合成指令 v4）。
 - [sft-data-gen/production-guide.md](sft-data-gen/production-guide.md)：逐步合成手册（每步输入、输出、真实工具轨迹和具体样例）。
 - [workflows.md](workflows.md)：训练、评测和迭代执行流程。
@@ -16,6 +17,7 @@ SparkPen 是面向 SparkArc Scriptwriter harness 的专属模型层项目。当�
 - [research/README.md](research/README.md)：总体研究方案。
 - [research/sources.md](research/sources.md)：研究来源台账。
 - [research/length-benchmark.md](research/length-benchmark.md)：篇幅控制基准。
+- [research/results-first-workflow-audit-20260914.md](research/results-first-workflow-audit-20260914.md)：从首轮试验复盘出的效率原则和新关键路径。
 - [research/human-grounded-vs-synthetic-literary-data.md](research/human-grounded-vs-synthetic-literary-data.md)：`S200/HV200/HG200`、真人原文、结构蒸馏与参考注入式 RL 路线。
 
 模型权重、训练数据、缓存和运行产物不进入 Git。
