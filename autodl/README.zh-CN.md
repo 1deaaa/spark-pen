@@ -113,20 +113,33 @@ sft/checkpoints/merged/
 
 ## 首轮 adapter 的部署归因
 
-首轮 27 条训练已经完成时，不要再次调用 `run_once.sh` 重训。设置最终 adapter 后，
-使用独立入口：
+首轮 27 条训练已经完成时，不要再次调用 `run_once.sh` 重训，也不要先开 AutoDL。先在
+Windows 本地用 HF INT8 + final adapter 做两题 fail-fast 诊断：
+
+```powershell
+& .\benchmark\independent_eval\diagnose_hf_adapter.ps1
+& .\benchmark\independent_eval\diagnose_hf_adapter.ps1 -Execute
+```
+
+脚本先运行已知循环题 `dev_real_07_l1800`（1,024 新 token）。只有它自然 EOS 才运行
+正对照 `dev_real_01_l1200`（3,072 新 token）。任一题触顶或无可靠 EOS 时，本地证据
+已经足以把故障归入训练产物路径；不要开启 AutoDL，也不要生成或传输 10GB 级整模。
+
+只有本地产生的 `02-positive-control-decision.json` 状态为 `PROCEED_CLOUD_MERGE` 时，
+才把它与同一个 final adapter 同步到云端并使用独立入口：
 
 ```bash
 export SPARKPEN_ADAPTER=/root/autodl-tmp/unsloth/outputs/<首轮-run>/sft/checkpoints/adapter
+export SPARKPEN_LOCAL_DIAG_DECISION=/root/autodl-tmp/unsloth/inputs/02-positive-control-decision.json
 bash /root/spark-pen/autodl/diagnose_adapter_once.sh --dry-run
 bash /root/spark-pen/autodl/diagnose_adapter_once.sh --execute
 ```
 
-该入口只生成冻结 dev 的一条已成功题和一条问号循环题；先在 HF INT8+adapter 路径
-生成短诊断。任一哨兵在 4,096 token 上限触顶时，入口写出
-`hf-gate-decision.json` 并正常提前结束，不再浪费时间执行 BF16 merge 和约 10GB 的
-Q8 转换。只有两题均自然终止时，才用 BF16 基座合并 adapter，转换为整模 `Q8_0`
-并扫描 GGUF 非有限值。
-它不训练、不生成 baseline、不读取 blind、不删除 BF16 中间产物，也不自动关机。
-同步 `sparkpen-final-q8_0.gguf`、`SHA256SUMS`、HF 评测报告、`merge_report.json` 和两份
-finite 报告后，再由控制台关机并在本地对 true merged GGUF 重跑完整 8 条 dev。
+云端入口先核对决定文件中的模型身份和 adapter tree hash，再用 BF16 基座 merge，拒绝
+量化配置、INT8/UINT8 tensor 和非有限值。随后由 llama.cpp 转换器直接输出
+`Q8_0 --no-lazy`，避免额外写一个 BF16 GGUF；最终 Q8 仍必须通过 finite gate。
+
+它不训练、不生成 baseline、不重跑 HF 哨兵、不读取 blind、不删除 merged 目录，也不
+自动关机。同步 `sparkpen-final-q8_0.gguf`、`SHA256SUMS`、`merge_report.json`、
+`q8-gguf-finite.json` 和本地决定后，再由控制台关机并在本地先跑两题、通过后才跑完整
+8 条 dev。

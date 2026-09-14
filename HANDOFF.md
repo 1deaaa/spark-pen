@@ -1,5 +1,27 @@
 # SparkPen 全局进度与执行队列
 
+## 2026-09-14 当前执行入口：结果优先工作流已冻结
+
+- 当前唯一入口是本地 HF final adapter 两题诊断，不是重新造数据、重跑训练或开启
+  AutoDL。先跑 `dev_real_07_l1800`（最多 1,024 新 token）；只有自然 EOS 才跑
+  `dev_real_01_l1200`（最多 3,072 新 token）。入口为
+  `benchmark/independent_eval/diagnose_hf_adapter.ps1`。
+- 任一题触顶或无可靠 EOS，即说明终止故障在 HF INT8 + adapter 路径已经存在；不开云、
+  不做 BF16 merge/Q8 转换，转入第二轮单错误桶小 SFT。两题都自然结束才允许 AutoDL
+  部署归因。
+- 云端入口 `autodl/diagnose_adapter_once.sh` 已改为只接受本地
+  `PROCEED_CLOUD_MERGE` 决定文件，核对模型/adapter 指纹后执行 BF16 merge、export gate、
+  直接 `q8_0 --no-lazy` 和最终 finite gate；不重跑 baseline、HF 哨兵或训练。
+- true merged Q8 下载后仍先两题，再跑完整 8 条 dev。第一产品价值门为：严格 ARC 4/4、
+  自然完成至少 7/8、触顶至多 1/8、长度 +/-30% 至少 4/8、usable 至少 3/8，且四对
+  隐藏身份文学快评无明确净退化。该门只授权扩证据，不能直接写成统计学证明。
+- 无目标 200/600/1,200 扩产、来源三臂、四格超参、三种子、360 对语义校准、完整 2x2、
+  Q4、DPO/RL 和 27B 已全部后置。低成本灾难门没有删除：split/blind、parser、单元边界、
+  工具/回执、mask/EOS、零截断、finite、adapter 身份和真 merge 始终阻塞。
+- 研究依据：`research/results-first-workflow-audit-20260914.md`；任务顺序：
+  `execution-plan.md`；确定性命令与分支：`workflows.md`。新会话只需先读本文件顶部、
+  `AGENTS.md` 和 `execution-plan.md`，历史节点按需读取。
+
 ## 2026-09-14 当前状态：首轮 27 条 SFT 的 dev 评测完成，协议阳性但整体未过门
 
 - 有效三臂冻结 dev 已完成：baseline `usable=1/8`、clean step-28 `0/8`、clean
@@ -13,10 +35,10 @@
   INT8/UINT8 tensor 和量化配置，不能转换为普通 GGUF。adapter 保存和独立重载仍
   有效；merge 证据作废。runner 已改为 BF16 基座 merge，并在保存后检查量化残留、
   dtype 与非有限值；该步骤留到 32 GiB 云端执行。
-- 冻结 `blind` 未触碰。当前禁止进入 200 条扩产、DPO/RL 或 27B。下一次 AutoDL
-  开机先做最终 HF adapter 两题短诊断；若任一题触及 4,096 token 上限就提前停止，
-  不做 merge。只有 HF 两题均自然结束时，才执行真正 BF16 merged 导出和 merged
-  Q8_0 转换，下载后在本地跑同一 dev，排除独立 LoRA GGUF 部署混杂因素。完整报告见
+- 冻结 `blind` 未触碰。当前禁止进入无目标 200 条扩产、DPO/RL 或 27B。原计划在
+  AutoDL 先跑两题已被顶部 results-first 决定取代：HF adapter 哨兵改在本地依次使用
+  1,024/3,072 token；两题通过才开云执行真正 BF16 merged 导出和直接 Q8_0 转换。
+  下载后在本地跑同一 dev，排除独立 LoRA GGUF 部署混杂因素。完整历史报告见
   `research/first-sft-dev-evaluation-20260914.md`。
 
 ### 当前收益与消融边界
