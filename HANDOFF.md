@@ -1,5 +1,25 @@
 # SparkPen 全局进度与执行队列
 
+## 2026-09-15 最新节点：R2-380 runner 并发回归通过，候选仍冻结
+
+- R2-380 当前有 64 条 candidate、16 个项目；`data_audit=64/64 PASS`、context preflight
+  `64/64 PASS`，仍为 `candidate_not_accepted`，`accepted_written=false`，
+  `training_authorization=false`。本节点没有启动真实 AGY 扩产、训练或 AutoDL。
+- 已定位 runner 的并发误报根因：共享 workspace 快照只排除当前候选目录，把其他并发 worker 在
+  `workspace/candidates` 的正常落盘当成越界新增。`run-agy-data-gen.ps1` 现在支持多个排除根，
+  将标准 candidates 输出树作为并发管理区排除；自己的候选目录仍由精确白名单和最终文件门独立检查，
+  workspace 其他位置继续走快照保护。
+- 新增三路独立 PowerShell worker 的 fake-AGY 回归：3/3 成功、0/3 失败，AGY 延迟窗口实际重叠；
+  每路 effective commission、input-view、Scriptwriter source/view、audit capture 和 candidate
+  目录均只含自身样本，manifest 的 run/path 标识均唯一。Pester 全套为 14/14 PASS。
+- 使用 `D:\APP\conda\envs\llm\python.exe` 并临时设置 `PYTHONPATH=benchmark`，真实事件审计、
+  原始候选审计和数据审计回归共 35 passed。
+- 当前真实 harness 仍只有 7 个独立 capture（4 PASS、3 REJECT），14 条切片 trace 不能代替 12 条
+  独立训练轨迹。后续计划口径为 64 条 R2 candidate + 12 条独立 capture + 32 条 B1（24 条新样本
+  + 8 条 verbatim replay）= 108 条；4 个全新项目/16 条中长正文和缺少的独立 capture 尚未生成。
+- 在 Astra/阶段负责人完成人工与专业语义终验前，不得把任何 candidate 写入 `accepted`，不得发放
+  training authorization；真实 AGY、训练和 AutoDL 继续按现有停止条件执行。
+
 ## 2026-09-15 当前执行入口：B1 adapter 过机器门，下一步只做匹配后端部署验证
 
 - B1 已在 32GB AutoDL 完成：32 条、64 steps、2 epoch、INT8 LoRA、BF16 compute、
@@ -177,7 +197,7 @@
 - 历史P3生命周期和B0数据是可复用工程证据，不等于新配方或新数据已通过。新配方仍须完整token/mask/EOS与训练入口检查，独立评测任务仍须隔离。
 - 无需等待用户说“继续”来完成已授权的本地工程与数据步骤；真正涉及用户付费资源、无法恢复的外部服务障碍或新授权时再请求用户。
 
-> 更新日期：2026-09-11（R2 文学修订、P3 本机工程资格与 W200 v3 试批终验结果已记录；本文件记录本轮最终交接状态）  
+> 更新日期：2026-09-15（顶部最新节点记录 R2-380 runner 并发回归与候选冻结状态；历史节点按时间顺序保留）  
 > 本文件是**动态状态、阶段门禁与任务顺序的唯一真相源**；长期约束以 `AGENTS.md` 为准，具体执行细节以 `workflows.md` 和 `sft-data-gen/agents.md` 为准。
 
 ## 1. 一句话状态
