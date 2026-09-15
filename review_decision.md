@@ -1,5 +1,24 @@
 # R1 旗舰研究复核决策
 
+## 2026-09-15 R3/组合验收：有条件放行 96 条中期 SFT 工程准备
+
+1. R3 已用临时 `gemini-3.7-flash-high` 单路串行补齐 4 个新项目、16 条中长 Story Unit；
+   parser gate 4/4、raw audit 16/16 PASS。临时回退没有修改 SparkArc 主工程或永久模型配置。
+2. 组合数据为 R2 中长 48 + R3 中长 16 + B1 32 = 96 条。R2 的 16 条短控制隔离；组合
+   data audit 96/96、context deterministic/structure 96/96，最大 12,954 tokens，去重和
+   项目泄漏均 PASS。
+3. 12 条 RuntimeCapture 已满足不同项目、不同保存目标和闭环 PASS，但尚未转换为训练消息；
+   因而当前是 96 条 SFT + 12 条证据，不是 108 条 SFT。
+4. Astra 分层阅读 R3 的 8/16，并核对全部 16 条首尾。样本达到中期训练底线，未见整批文学
+   崩坏；但伪精确专业参数、说明书化、煽情模板和个别现实性疑问仍存在。本轮不能声称通用
+   文学能力提升。
+
+决定：放行 96 条用于下一轮中期小 SFT，以最快回答相对 B1 的增量价值。先构建独立 runner、
+冻结训练参数并在本地 dry-run；runner 通过前不启动 AutoDL。训练后仍只使用公开 dev 和
+匹配部署后端做工程晋级，blind、DPO/RL、27B 和正式大规模训练继续后置。
+
+完整评审见 `research/r3-gemini37-literary-gate-20260915.md`。
+
 ## 2026-09-15 B1 验收：机器门通过，放行同后端 Q8 验证
 
 1. B1 训练闭环有效：32 条、64 steps、2 epoch 的 INT8 LoRA 训练 `PASS`，final adapter
