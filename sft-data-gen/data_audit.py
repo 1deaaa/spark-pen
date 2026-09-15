@@ -53,6 +53,24 @@ _CONTROL_TOKEN_RE = re.compile(
 LABEL_RECIPES = ("legacy", "final_only_v1")
 
 
+def _canonical_project_speakers(record: dict) -> set[str]:
+    """从真实 Scriptwriter 上下文追踪中读取项目角色正式名。"""
+    trace = ((record.get("assembly") or {}).get("context_trace") or {})
+    chr_map = trace.get("canonical_chr_map")
+    if isinstance(chr_map, dict):
+        names = {
+            str(value.get("name") if isinstance(value, dict) else value).strip()
+            for value in chr_map.values()
+        }
+        return {name for name in names if name}
+    # 旧记录没有上下文追踪时保留兼容；该字段在旧配方中代表可用说话人。
+    return {
+        str(name).strip()
+        for name in ((record.get("oracle") or {}).get("allowed_speakers") or [])
+        if str(name).strip()
+    }
+
+
 def validate_label_recipe(label_recipe: str) -> str:
     """只接受调用方显式选择的配方，不使用记录内的自报字段分流。"""
     normalized = str(label_recipe or "").strip()
@@ -365,7 +383,9 @@ def audit_record(
             titles = _SCENE_TITLE_RE.findall(submission)
             if len(titles) != 1:
                 fails.append(f"scene_titles_{len(titles)}")
-            allowed = {"旁白", "?"} | set((record.get("oracle") or {}).get("allowed_speakers", []))
+            # ARC 创作层使用角色正式名；合法性以完整项目 chr_map 为准。
+            # 大纲 scene.characters 是当前单元的语义指导，不是运行时语法白名单。
+            allowed = {"旁白", "?"} | _canonical_project_speakers(record)
             for marker in _SPEAKER_RE.findall(submission):
                 if marker not in allowed:
                     fails.append(f"illegal_speaker:{marker}")

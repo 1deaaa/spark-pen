@@ -38,6 +38,7 @@ DEFAULT_EPOCHS = 2
 DEFAULT_STEPS = 56
 DEFAULT_CHECKPOINT_EVERY = 28
 DEFAULT_EVAL_MAX_NEW_TOKENS = 6144
+EVAL_ATTENTION_BACKENDS = ("auto", "efficient-expanded-gqa")
 
 
 def utc_now() -> str:
@@ -232,6 +233,108 @@ def set_seed(seed: int, torch: Any | None = None) -> None:
             torch.cuda.manual_seed_all(seed)
 
 
+def install_eval_attention_backend(name: str, torch: Any) -> dict[str, Any]:
+    """按显式请求安装只影响当前评测进程的长上下文 SDPA 路由。"""
+
+    state: dict[str, Any] = {
+        "requested": name,
+        "installed": False,
+        "engaged_prefill_calls": 0,
+        "deferred_calls": 0,
+        "note": "auto 使用 Transformers/Unsloth 默认注意力路由。",
+    }
+    if name == "auto":
+        return state
+    if name != "efficient-expanded-gqa":
+        raise ValueError(f"未知评测注意力后端：{name}")
+    if not torch.cuda.is_available():
+        raise RuntimeError("efficient-expanded-gqa 只允许在 CUDA 评测进程中使用")
+
+    from torch.nn.attention import SDPBackend, sdpa_kernel
+    from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
+
+    original = ALL_ATTENTION_FUNCTIONS["sdpa"]
+
+    def efficient_expanded_gqa(
+        module: Any,
+        query: Any,
+        key: Any,
+        value: Any,
+        attention_mask: Any,
+        dropout: float = 0.0,
+        scaling: float | None = None,
+        is_causal: bool | None = None,
+        **kwargs: Any,
+    ) -> tuple[Any, None]:
+        q_heads = int(query.shape[1]) if query.ndim == 4 else 0
+        kv_heads = int(key.shape[1]) if key.ndim == 4 else 0
+        is_prefill = query.ndim == 4 and int(query.shape[2]) > 1 and query.shape[2] == key.shape[2]
+        can_expand = (
+            is_prefill
+            and query.is_cuda
+            and attention_mask is None
+            and q_heads > kv_heads > 0
+            and q_heads % kv_heads == 0
+            and query.dtype in (torch.float16, torch.bfloat16)
+        )
+        if not can_expand:
+            state["deferred_calls"] += 1
+            return original(
+                module,
+                query,
+                key,
+                value,
+                attention_mask,
+                dropout=dropout,
+                scaling=scaling,
+                is_causal=is_causal,
+                **kwargs,
+            )
+
+        repeats = q_heads // kv_heads
+        key = key.repeat_interleave(repeats, dim=1)
+        value = value.repeat_interleave(repeats, dim=1)
+        causal = is_causal if is_causal is not None else getattr(module, "is_causal", True)
+        causal = bool(query.shape[2] > 1 and causal)
+        active_dropout = float(dropout) if getattr(module, "training", False) else 0.0
+        with sdpa_kernel(SDPBackend.EFFICIENT_ATTENTION):
+            output = torch.nn.functional.scaled_dot_product_attention(
+                query,
+                key,
+                value,
+                attn_mask=None,
+                dropout_p=active_dropout,
+                scale=scaling,
+                is_causal=causal,
+                enable_gqa=False,
+            )
+        state["engaged_prefill_calls"] += 1
+        state["last_engaged"] = {
+            "module": type(module).__name__,
+            "query_heads": q_heads,
+            "kv_heads": kv_heads,
+            "query_tokens": int(query.shape[2]),
+            "key_tokens": int(key.shape[2]),
+            "head_dim": int(query.shape[3]),
+            "dtype": str(query.dtype),
+        }
+        return output.transpose(1, 2).contiguous(), None
+
+    efficient_expanded_gqa._sparkpen_eval_only = True
+    ALL_ATTENTION_FUNCTIONS["sdpa"] = efficient_expanded_gqa
+    state.update(
+        {
+            "installed": True,
+            "original": f"{original.__module__}.{getattr(original, '__name__', type(original).__name__)}",
+            "note": (
+                "仅对无显式 mask 的 CUDA GQA prefill 展开 KV heads 并强制 memory-efficient SDPA；"
+                "逐 token decode 与其他注意力调用沿用原路由。"
+            ),
+        }
+    )
+    return state
+
+
 def _copy_input(source: Path, run_dir: Path, name: str) -> Path:
     target = run_dir / "data" / name
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -274,6 +377,7 @@ def build_config(args: argparse.Namespace) -> dict[str, Any]:
         "optimizer": "bitsandbytes.optim.AdamW8bit",
         "gradient_checkpointing": "standard",
         "truncation": "forbidden",
+        "merge_after_training": not bool(args.skip_merge),
         "execute": bool(args.execute),
     }
 
@@ -658,6 +762,31 @@ def train_examples(
     }
 
 
+def assistant_generation_prefix(tokenizer: Any, messages: list[dict[str, Any]]) -> str:
+    """返回 generation prompt 已写入的 assistant 内容前缀。
+
+    当前 runner 只支持已由 checkpoint 门确认的 Qwen3.5/Qwopus 模板。该模板会把
+    ``<think>\n`` 放入 prompt；模型生成的 token 从思考正文开始。离线评分需要完整
+    assistant 消息，因此必须把这段前缀补回，但不能把角色控制 token 混入正文。
+    """
+
+    rendered = tokenizer.apply_chat_template(
+        messages,
+        tokenize=False,
+        add_generation_prompt=True,
+    )
+    if not isinstance(rendered, str):
+        raise RuntimeError("chat template 的文本渲染结果不是字符串")
+    marker = "<|im_start|>assistant\n"
+    marker_index = rendered.rfind(marker)
+    if marker_index < 0:
+        raise RuntimeError("Qwen3.5 generation prompt 缺少 assistant 起始标记")
+    prefix = rendered[marker_index + len(marker) :]
+    if "<|im_start|>" in prefix or "<|im_end|>" in prefix:
+        raise RuntimeError("generation prompt 的 assistant 内容前缀含消息控制标记")
+    return prefix
+
+
 def generate_eval(
     model: Any,
     tokenizer: Any,
@@ -690,6 +819,7 @@ def generate_eval(
         task_id = str(row.get("task_id") or row.get("id"))
         messages = row["messages"]
         prompt_messages = messages[:-1] if messages and messages[-1].get("role") == "assistant" else messages
+        assistant_prefix = assistant_generation_prefix(tokenizer, prompt_messages)
         prompt_ids = p3.tokenizer_ids(tokenizer, prompt_messages, add_generation_prompt=True)
         if len(prompt_ids) > args.eval_max_seq_length:
             raise ValueError(f"评测 {task_id} prompt 超过 eval_max_seq_length，拒绝截断")
@@ -735,7 +865,11 @@ def generate_eval(
         prompt_plus_completion_tokens = len(prompt_ids) + len(generated_ids)
         if prompt_plus_completion_tokens > args.eval_max_seq_length:
             raise RuntimeError(f"评测 {task_id} prompt+generation 超过 eval_max_seq_length")
-        content = tokenizer.decode(generated_ids, skip_special_tokens=True)
+        raw_continuation = tokenizer.decode(generated_ids, skip_special_tokens=True)
+        # generate() 只返回 generation prompt 之后的 token。Qwopus 模板把
+        # ``<think>\n`` 放在 generation prompt 内；若不补回，保存结果会只有
+        # ``</think>``，与 llama.cpp/OpenAI 风格的完整 assistant content 不同。
+        content = assistant_prefix + raw_continuation
         result = {
             "task_id": task_id,
             "prompt_tokens": len(prompt_ids),
@@ -751,11 +885,18 @@ def generate_eval(
             "finish_reason_source": finish_reason_source,
             "finish_reason": finish_reason,
             "generated_chars": len(content),
+            "raw_continuation_chars": len(raw_continuation),
+            "assistant_prefix": assistant_prefix,
             "memory": memory,
             "content": content,
+            "raw_continuation": raw_continuation,
         }
         append_jsonl(output_path, result)
-        results.append({key: value for key, value in result.items() if key != "content"})
+        results.append({
+            key: value
+            for key, value in result.items()
+            if key not in {"content", "raw_continuation"}
+        })
         request_observation = {
             "task_id": task_id,
             "prompt_tokens": len(prompt_ids),
@@ -833,6 +974,7 @@ def run_evaluate(args: argparse.Namespace) -> int:
         "run_dir": str(run_dir),
         "eval_max_seq_length": int(args.eval_max_seq_length),
         "eval_max_new_tokens": int(args.eval_max_new_tokens),
+        "eval_attention_backend": args.eval_attention_backend,
         "seed": int(args.seed),
         "load_in_8bit": True,
         "load_in_4bit": False,
@@ -888,6 +1030,8 @@ def run_evaluate(args: argparse.Namespace) -> int:
                 torch.cuda.synchronize()
             report["memory_after_adapter_load"] = p3.cuda_memory(torch)
 
+        report["attention_backend"] = install_eval_attention_backend(args.eval_attention_backend, torch)
+
         report["generation"] = generate_eval(
             model,
             processor.tokenizer,
@@ -897,6 +1041,11 @@ def run_evaluate(args: argparse.Namespace) -> int:
             torch,
             output_name=f"{args.run_role}_generations.jsonl",
         )
+        if (
+            args.eval_attention_backend == "efficient-expanded-gqa"
+            and report["attention_backend"]["engaged_prefill_calls"] <= 0
+        ):
+            raise RuntimeError("请求了 efficient-expanded-gqa，但评测中没有命中任何 GQA prefill")
         report["status"] = "PASS"
     except Exception as exc:
         report["error"] = p3.exception_record(exc)
@@ -1066,22 +1215,30 @@ def run_execute(args: argparse.Namespace) -> int:
             args.max_seq_length,
             label_recipe=LABEL_RECIPE,
         )
-        merge_result = p3.run_child(
-            "--merge-only",
-            model_dir,
-            run_dir / "checkpoints" / "adapter",
-            run_dir,
-            args.max_seq_length,
-            label_recipe=LABEL_RECIPE,
-        )
+        if args.skip_merge:
+            merge_result = {
+                "status": "SKIPPED",
+                "reason": "本轮先用 adapter 独立评测；达到晋级门后再支付 BF16 merge/Q8 成本。",
+            }
+        else:
+            merge_result = p3.run_child(
+                "--merge-only",
+                model_dir,
+                run_dir / "checkpoints" / "adapter",
+                run_dir,
+                args.max_seq_length,
+                label_recipe=LABEL_RECIPE,
+            )
         report["reload"] = reload_result
         report["merge"] = merge_result
         report["artifacts"] = {
             "adapter_tree_sha256": sha256_tree(run_dir / "checkpoints" / "adapter"),
             "merged_tree_sha256": sha256_tree(run_dir / "checkpoints" / "merged") if (run_dir / "checkpoints" / "merged").is_dir() else None,
         }
-        if reload_result["status"] != "PASS" or merge_result["status"] != "PASS":
-            raise RuntimeError("adapter 独立重载/生成或合并失败")
+        if reload_result["status"] != "PASS":
+            raise RuntimeError("adapter 独立重载/生成失败")
+        if not args.skip_merge and merge_result["status"] != "PASS":
+            raise RuntimeError("BF16 merge 失败")
         report["status"] = "PASS"
     except Exception as exc:  # 保留完整证据后再返回失败
         report["error"] = p3.exception_record(exc)
@@ -1129,6 +1286,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         current.add_argument("--label-recipe", choices=(LABEL_RECIPE,), default=LABEL_RECIPE)
         current.add_argument("--resume-adapter", type=Path, default=None)
         current.add_argument("--resume-state", type=Path, default=None)
+        current.add_argument(
+            "--skip-merge",
+            action="store_true",
+            help="训练后仍独立重载 adapter，但暂不导出 BF16 merged 整模",
+        )
         current.add_argument("--allow-existing", action="store_true")
         current.add_argument("--run-data-audit", action="store_true", default=True)
         current.add_argument("--execute", action="store_true", help="仅 launch 支持；没有此旗标永远只做 dry-run")
@@ -1140,6 +1302,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     evaluate.add_argument("--run-role", choices=("baseline", "sft"), required=True)
     evaluate.add_argument("--eval-max-seq-length", type=int, default=65536)
     evaluate.add_argument("--eval-max-new-tokens", type=int, default=DEFAULT_EVAL_MAX_NEW_TOKENS)
+    evaluate.add_argument("--eval-attention-backend", choices=EVAL_ATTENTION_BACKENDS, default="auto")
     evaluate.add_argument("--seed", type=int, default=3407)
     evaluate.add_argument("--allow-existing", action="store_true")
     evaluate.add_argument("--execute", action="store_true", help="必须显式提供，防止误加载模型")

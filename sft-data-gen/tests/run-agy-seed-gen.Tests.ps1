@@ -67,7 +67,7 @@ if (Test-Path -LiteralPath `$counterPath) { `$count = [int](Get-Content -Raw -Li
 `$count++
 Set-Content -LiteralPath `$counterPath -Value `$count -Encoding ASCII
 $copyBlock
-`$init = [ordered]@{ event = 'init'; conversation_id = 'test-seed-conversation'; init = [ordered]@{ model = 'gemini-3.7-flash-high' } }
+`$init = [ordered]@{ event = 'init'; conversation_id = 'test-seed-conversation'; init = [ordered]@{ model = 'gemini-3.8-flash-high' } }
 `$result = [ordered]@{ event = 'result'; result = [ordered]@{ status = '$resultStatus' } }
 `$init | ConvertTo-Json -Compress
 `$result | ConvertTo-Json -Compress

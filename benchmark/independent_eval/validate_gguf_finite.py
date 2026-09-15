@@ -1,10 +1,11 @@
-"""检查 GGUF 中可直接解释的浮点 tensor 是否含 NaN/Inf。"""
+"""检查 GGUF 的浮点有限性与已知架构结构完整性。"""
 
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any, Iterable
@@ -53,7 +54,7 @@ def scan_float_tensors(tensors: Iterable[Any]) -> dict[str, Any]:
             )
 
     return {
-        "status": "PASS" if nonfinite_value_count == 0 else "FAIL",
+        "finite_status": "PASS" if nonfinite_value_count == 0 else "FAIL",
         "tensor_count": tensor_count,
         "float_tensor_count": float_tensor_count,
         "float_value_count": float_value_count,
@@ -61,6 +62,60 @@ def scan_float_tensors(tensors: Iterable[Any]) -> dict[str, Any]:
         "nonfinite_tensors": nonfinite_tensors,
         "tensor_types": dict(sorted(tensor_types.items())),
         "scope": "直接扫描 F16/F32 等浮点 storage；量化 tensor 仅统计类型，不反量化",
+    }
+
+
+def validate_qwen35_structure(
+    architecture: str | None,
+    block_count: int | None,
+    tensor_names: Iterable[str],
+) -> dict[str, Any]:
+    """校验 llama.cpp 对 Qwen3.5 主干层和末尾 MTP 层的最低结构要求。"""
+
+    if architecture != "qwen35":
+        return {"status": "NOT_APPLICABLE", "architecture": architecture}
+
+    names = set(tensor_names)
+    layer_indices = sorted(
+        {
+            int(match.group(1))
+            for name in names
+            if (match := re.match(r"^blk\.(\d+)\.", name))
+        }
+    )
+    required_mtp_suffixes = (
+        "nextn.eh_proj.weight",
+        "nextn.enorm.weight",
+        "nextn.hnorm.weight",
+        "nextn.shared_head_norm.weight",
+    )
+    expected_indices = list(range(block_count or 0))
+    mtp_index = (block_count - 1) if block_count else None
+    missing_mtp = (
+        [f"blk.{mtp_index}.{suffix}" for suffix in required_mtp_suffixes]
+        if mtp_index is not None
+        else list(required_mtp_suffixes)
+    )
+    missing_mtp = [name for name in missing_mtp if name not in names]
+    errors: list[str] = []
+    if not block_count or block_count < 2:
+        errors.append("qwen35.block_count 缺失或无效")
+    elif layer_indices != expected_indices:
+        errors.append(
+            f"block 索引与 block_count 不一致：期望 {expected_indices[0]}..{expected_indices[-1]}，"
+            f"实际 {layer_indices[0] if layer_indices else 'none'}..{layer_indices[-1] if layer_indices else 'none'}"
+        )
+    if missing_mtp:
+        errors.append(f"末尾 MTP 层缺少 {len(missing_mtp)} 个必需张量")
+
+    return {
+        "status": "FAIL" if errors else "PASS",
+        "architecture": architecture,
+        "block_count": block_count,
+        "layer_indices": layer_indices,
+        "mtp_layer_index": mtp_index,
+        "missing_mtp_tensors": missing_mtp,
+        "errors": errors,
     }
 
 
@@ -89,11 +144,29 @@ def main() -> int:
     except ImportError as exc:
         raise SystemExit(f"无法从 {gguf_python_path} 导入 GGUFReader：{exc}") from exc
 
+    reader = GGUFReader(model)
+    architecture_field = reader.get_field("general.architecture")
+    architecture = architecture_field.contents() if architecture_field else None
+    block_field = reader.get_field("qwen35.block_count")
+    block_count = int(block_field.contents()) if block_field else None
+    finite = scan_float_tensors(reader.tensors)
+    structure = validate_qwen35_structure(
+        architecture,
+        block_count,
+        (str(tensor.name) for tensor in reader.tensors),
+    )
+    status = (
+        "PASS"
+        if finite["finite_status"] == "PASS" and structure["status"] != "FAIL"
+        else "FAIL"
+    )
     report = {
-        "schema_version": "sparkpen-gguf-finite-gate-v1",
+        "schema_version": "sparkpen-gguf-integrity-gate-v2",
         "model": str(model),
         "model_sha256": sha256_file(model),
-        **scan_float_tensors(GGUFReader(model).tensors),
+        "status": status,
+        **finite,
+        "structure": structure,
     }
     payload = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
     if args.output:

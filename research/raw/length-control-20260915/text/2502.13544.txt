@@ -1,0 +1,1341 @@
+                                        From Sub-Ability Diagnosis to Human-Aligned Generation: Bridging the
+                                                  Gap for Text Length Control via M ARKER G EN
+                                               Peiwen Yuan1 * , Chuyi Tan1 * , Shaoxiong Feng2 , Yiwei Li1 , Xinglin Wang1
+                                                      Yueqi Zhang1 , Jiayi Shi1 , Boyuan Pan2 , Yao Hu2 , Kan Li1†
+                                              1
+                                                School of Computer Science and Technology, Beijing Institute of Technology
+                                                                            2
+                                                                              Xiaohongshu Inc
+                                        {peiwenyuan,tanchuyi,liyiwei,wangxinglin,zhangyq,shijiayi,likan}@bit.edu.cn
+                                         {shaoxiongfeng2023,whd.thu}@gmail.com {panboyuan,xiahou}@xiaohongshu.com
+
+                                                                    Abstract                          However, the ongoing enhancements in LLM
+                                                                                                   capabilities have yet to deliver the expected perfor-
+                                                Despite the rapid progress of large language       mance in LCTG while ensuring semantic integrity
+arXiv:2502.13544v3 [cs.CL] 8 Jun 2025
+
+
+
+
+                                                models (LLMs), their length-controllable text
+                                                                                                   (Foster et al., 2024; Wang et al., 2024; Song et al.,
+                                                generation (LCTG) ability remains below ex-
+                                                pectations, posing a major limitation for prac-    2024). Yuan et al. (2024) reports that even ad-
+                                                tical applications. Existing methods mainly        vanced LLMs (e.g., GPT-4 Turbo (OpenAI, 2023))
+                                                focus on end-to-end training to reinforce adher-   violate the given length constraints almost 50%
+                                                ence to length constraints. However, the lack      of the time. To address this, training-based meth-
+                                                of decomposition and targeted enhancement of       ods (Park et al., 2024; Yuan et al., 2024; Jie et al.,
+                                                LCTG sub-abilities restricts further progress.     2023; Li et al., 2024b) have been studied to rein-
+                                                To bridge this gap, we conduct a bottom-up de-
+                                                                                                   force LLMs’ adherence to length constraints, yet
+                                                composition of LCTG sub-abilities with human
+                                                patterns as reference and perform a detailed er-   they face two key challenges: (1) Limited gener-
+                                                ror analysis. On this basis, we propose M ARK -    alization: Since text types are diverse and length
+                                                ER G EN , a simple-yet-effective plug-and-play     constraints vary widely (e.g., ranging from an exact
+                                                approach that: (1) mitigates LLM fundamental       500 words to coarse intervals like 500-600 words
+                                                deficiencies via external tool integration; (2)    or below 500 words), training-based methods of-
+                                                conducts explicit length modeling with dynam-      ten fail to generalize effectively across different
+                                                ically inserted markers; (3) employs a three-      settings, as demonstrated in Appendix E.1. (2) In-
+                                                stage generation scheme to better align length
+                                                                                                   ferior controllability: These methods strengthen
+                                                constraints while maintaining content quality.
+                                                Comprehensive experiments demonstrate that         LCTG by enforcing implicit length modeling dur-
+                                                M ARKER G EN significantly improves LCTG           ing generation in a top-down manner via training,
+                                                across various settings, exhibiting outstanding    lacking the decomposition and targeted enhance-
+                                                effectiveness and generalizability.1 .             ment of LCTG sub-capabilities, thereby limiting
+                                                                                                   their progress (Retkowski and Waibel, 2024).
+                                        1       Introduction                                          To fill this gap, we take humans as a reference
+                                        As a fundamental attribute of text generation, ensur-      and conduct a bottom-up decomposition of sub-
+                                        ing controllability over text length is of great impor-    capabilities for LCTG. When writing a 500-word
+                                        tance (Liang et al., 2024). Different text types (e.g.,    story, humans typically begin by planning the con-
+                                        summary, story), user needs (e.g., preference for          tent and word allocation for each section. During
+                                        detailed or concise writing), and external require-        writing, they continuously track the word count and
+                                        ments (e.g., social media character limits) shape          compose the text in alignment with the plan. This
+                                        varied length constraints, which are widely present        process progressively tests four key abilities: (1)
+                                        in real-world scenarios (Zhang et al., 2023a). With        Identifying and splitting the words correctly. (2)
+                                        the rapid development of LLMs, their expanding             Counting the words precisely. (3) Planning the
+                                        range of applications has made length-controllable         word counts of each part to meet the length con-
+                                        text generation (LCTG) even more crucial in cur-           straints. (4) Aligning the generated text with length
+                                        rent era (Foster et al., 2024; Gu et al., 2024b).          constraints while ensuring semantic integrity.
+                                                                                                      On this basis, we conduct a decoupled error
+                                            * Equal contribution.
+                                            †                                                      analysis of LCTG. The experimental results in-
+                                            Corresponding author.
+                                            1
+                                            Our code have been released on https://github.com/     dicate that counting error > identifying error >
+                                        chuyi369/MarkerGen.                                        aligning error ≫ planning error. This suggests
+       A question with precise length constraint.
+       Please summarize the following text into a summary, ensuring the summary length matches {target_length} words.
+
+
+
+                                               Plan                                                               44. 5%    48. 1 %   0. 0%   7. 48%
+                For part1:{X} words                             Based on the plan: The
+                For part2:{Y} words                                  [1word] quick
+                For part3:{Z} words                                [2 words] brown
+                        ...                                            [3 words]                         Relative Attribution
+                                                                           ...
+
+                                                                                                         Absolute Attribution
+                                                                                     LCTG error
+       Planning error                       Generate
+
+
+                                Length                       Semantic
+                               Modeling                      Modeling
+
+
+                                                               Semantically
+                     Identifying          counting              constrained
+                                                                  aligning
+            Identify what                      Accurately      target length
+              constitutes                      count the
+             a length unit                    length units
+
+
+        Identifying error             Counting error          Aligning error
+
+
+
+
+             Figure 1: Sub-ability decomposition of LCTG and corresponding error analysis in LLMs.
+
+that deficiencies in fundamental capabilities are                                        the cost. In range-based length constraints, M ARK -
+the primary cause of LCTG’s inferior performance.                                        ER G EN achieves a 99% acceptance rate, further
+Meanwhile, it further explains why training-based                                        validating its effectiveness. Finally, we probe into
+approaches struggle to enhance LCTG effectively,                                         the working mechanism of M ARKER G EN through
+as they are unable to provide fine-grained supervi-                                      attention analysis: shallow layers primarily handle
+sion signals for these fundamental capabilities.                                         length modeling through markers, whereas deeper
+   Building upon this, we propose M ARKER G EN,                                          layers concentrate more on semantic modeling.
+a simple-yet-effective, plug-and-play method for
+achieving high-quality LCTG. Specifically, to ad-                                        2     Preliminaries
+dress LLMs’ weaknesses in identifying and count-                                         We model the LCTG process of LLMs by drawing
+ing, we integrate external tokenizer and counter                                         an analogy to human patterns in this task. Specifi-
+to track exact length information. To effectively                                        cally, the model first performs content and length
+convey these information to LLMs, we design an                                           planning based on task requirements and length
+decaying interval insertion strategy that dynami-                                        constraints. Under this plan, the semantic space ex-
+cally injects length markers during the generation                                       pands progressively at the word level during gener-
+process, enabling explicit length modeling while                                         ation, accompanied by an implicit counting process.
+minimizing disruptions to semantic modeling. Fur-                                        Meanwhile, length estimation acts as a real-time
+thermore, to mitigate alignment issues, we propose                                       constraint, dynamically regulating further exten-
+a three-stage decoupled generation paradigm that                                         sion. Ultimately, the model strives to align the
+decouples semantic constraints from length con-                                          length constraints while preserving semantic in-
+straints, ensuring that length constraints are better                                    tegrity. From this perspective, the overall LCTG
+met without compromising content quality.                                                ability of LLMs can be systematically decomposed
+   We conduct experiments with five LLMs on                                              in a bottom-up manner into Identifying, Counting,
+five benchmarks to validate the generalizability                                         Planning, and Aligning sub-capabilities (Figure
+of M ARKER G EN, covering cross-task (summa-                                             1). Below we explore LLMs’ mastery of these abil-
+rization, story generation, QA, heuristic genera-                                        ities through detailed error analysis on TruthfulQA
+tion), cross-scale (from 10+ to 1000+ words), cross-                                     dataset (Lin et al., 2021).
+lingual (English and Chinese) and cross-granularity
+(precise and rough constraints) settings. Exper-                                         2.1      Identifying Error
+imental results demonstrate that under precise                                           Identifying error refers to the misidentification of
+length constraints, M ARKER G EN reduces length                                          fundamental length units (e.g., words), leading to
+errors by 12.57% compared to baselines (with an                                          discrepancies between the model’s estimated and
+average absolute error of 5.57%), while achieving                                        actual text length. To systematically analyze this
+higher quality scores and incurring only 67.6% of                                        error, we instruct the model to recognize the length
+                                                                                                                             GPT-4o                                                 GPT-4o mini
+                                                                                                    35          eC-word
+                                                                                                                 n                                           60
+                                                            Letter Identifying Error                30
+                                                                                                                eC-letter
+                                                                                                                 n                                           50
+
+                                                            Word Identifying Error                  25
+
+                                                                                                    20
+                                                                                                                 n (implicit)
+                                                                                                                eC-letter
+                                                                                                                                                             40
+
+
+
+                                                            Token Identifying Error
+                                                                                                                                                             30
+
+  40
+                                                                                                    15
+                                                                                                                                                             20
+                                                                                                    10
+
+                                                                                                     5                                                       10
+
+
+  30                  24.35
+                                                                                                     0                                                       0
+
+
+
+
+                                                                                           enC(%)
+                                                                                                                     Llama-3.1-70B-Instruct                                  Qwen2.5-32B-Instruct
+                                         19.45                                     18.97
+  20
+                                                                                                                                                             60
+                                                                                                    160
+
+              14.94
+                                 13.48              12.0813.12
+                                                                                                    140                                                      50
+
+                                                                           11.59                    120
+
+
+  10
+                                                                                                                                                             40
+                                                                                                    100
+
+                                                                                                    80                                                       30
+
+       0.19                   0.00               0.00               0.02                            60
+                                                                                                                                                             20
+                                                                                                    40
+
+
+       Qwen2.5-32B- Llama3.1-70B-
+                                                                                                                                                             10
+
+                                                        GPT-4o       GPT-4o mini
+                                                                                                    20
+
+
+         Instruct      Instruct                                                                      0
+                                                                                                          1      2       4      8     16      32    64   n   0
+                                                                                                                                                                  1     2       4        8    16     32    64
+
+
+                      (a) Identifying error analyses                                                                                (b) Counting error analyses
+                                     Figure 2: Error analyses of fundamental abilities in LCTG across LLMs.
+
+units of given text one by one. If we define a word                                                             Models                                   eP           sP       ∆E (↓) ∆S (↑)
+as the length unit, the model should output like:
+                                                                                                                GPT-4o                                   0.06         4.28      -5.31              0.05
+“The [1 word] quick [2 words] fox [3 words]
+                                                                                                                GPT-4o mini                              0.33         3.90      +2.11              0.03
+...”. On this basis, we calculate the identifying
+                                                                                                                Llama-3.1-70B-Instruct                   0.00         3.90      -0.63              0.04
+error rate eI as follows:
+                                                                                                                Qwen2.5-32B-Instruct                     0.04         4.22      -8.93              0.02
+                                        1
+                                      |Npred − Ntrue |
+                          eI =                                                             (1)                Table 1: eP and sP denote planning error and planning
+                                                 Ntrue                                                        quality score of LLMs. ∆E and ∆S quantify the LCTG
+         1
+where Npred    is the model’s predicted final count                                                           error reduction and text quality gain from two-stage
+                                                                                                              generation over one-stage generation.
+with 1 as count interval, and Ntrue is the actual
+count. We subtract the error rate obtained when re-
+                                                                                                                 Since LLMs exhibit negligible identifying error
+placing each word with the letter “A” (which barely
+                                                                                                              at the letter level (Figure 2a), error of counting
+assess the identifying ability) from eI to further
+                                                                                                              letter serves as a direct measure of pure counting
+eliminate the influence of other potential factors.
+                                                                                                              ability. We also include a commonly used base-
+We explore the word and token as length unit re-
+                                                                                                              line where the LLMs conduct implicit counting
+spectively, as shown in Figure 2a.
+                                                                                                              (directly output the length of the entire given text).
+Finding 1. LLMs exhibit notable eI with both word                                                             The results are shown in Figure 2b.
+and token as unit, showcasing their deficiencies in
+                                                                                                              Finding 3. Naive implicit counting can lead to
+fundamental identifying ability.
+                                                                                                              significant errors.
+Finding 2. Word yields lower eI than token, in-
+                                                                                                              Finding 4. Explicit counting combined with fine-
+dicating that LLMs conduct length modeling pri-
+                                                                                                              grained intervals leads to better length modeling.
+marily based on semantic perception rather than
+                                                                                                              At smaller n, the error of explicit counting is signif-
+decoding mechanics.
+                                                                                                              icantly lower than that of implicit counting.
+2.2    Counting Error
+                                                                                                              2.3 Planning Error
+Counting error refers to the inaccurate enumeration
+                                                                                                              Planning error refers to the misallocation of word
+of length units in a given sequence, leading to de-
+                                                                                                              counts across different sections, leading to a dis-
+viations from the intended length. We analyze this
+                                                                                                              crepancy from target length. For given query and
+error by prompting LLMs to count sequences with
+                                                                                                              precise length constraint Ntarget , we prompt LLMs
+varied interval n. The case of n = 1 corresponds
+                                                                                                              to explicitly plan both content and length for each
+to identifying error (see §2.1). A larger n poses
+                                                                                                              part of the response. We assess the quality 2 of the
+a greater challenge for counting accuracy. To de-
+                                                                                                              plan sP , and calculate the planning error rate eP as:
+compose counting error from identifying error, we
+calculate enC as follows:                                                                                                                          |Nplan − Ntarget |
+                                                                                                                                      eP =                                                                (4)
+                                         n
+                                       |Npred − Ntrue |                                                                                                 Ntarget
+                         enIC =                                                            (2)                    2
+                                                 Ntrue                                                              We use Qwen-Plus (Yang et al., 2024) as the judge with
+                                                                                                              a scoring range of [1, 5]. See corresponding prompts in Ap-
+                                     enC = enIC − eI                                       (3)                pendix B.3
+      Figure 3: Absolute contribution of LCTG sub-capability deficiency on overall LCTG error across LLMs.
+                                                               60
+where Nplan denotes the total word count allocated                                                           GPT-4o
+                                                                                                             GPT-4o mini
+by the model. Meanwhile, we calculate the reduc-               50                                            Llama-3.1-70B-Instruct
+                                                                                                             Qwen2.5-32B-Instruct
+tion in final length error (∆E) and the improve-               40
+
+
+
+
+                                                         eAn (%)
+ment in content quality (∆S) achieved by plan-                 30
+ning followed by generation compared to direct                 20
+generation. The results are shown in Table 1.                  10
+
+Finding 5. LLMs exhibit strong planning ability.                   0
+                                                                        1        2      4      8      16          32           64
+The generated plan effectively meets the length con-                                           n
+straints while achieving a quality score of around 4,     Figure 4: Aligning Error across varied length intervals.
+demonstrating well-structured content allocation.
+                                                          2.5           LCTG Error
+Finding 6. Planning before generation brings              LCTG error refers to the discrepancy between the
+better results. Compared to direct generation, ex-        actual length of generated text and the target length:
+ecuting planning and generating sequentially for
+                                                                                        |Ntrue − Ntarget |
+decomposition reduces length deviations while en-                                 E=                                            (6)
+hancing semantic quality.                                                                    Ntarget
+                                                          As established above, this error is systematically
+2.4    Aligning Error                                     composed of four components: Identifying Error
+                                                          (§2.1), Counting Error (§2.2), Planning Error
+Aligning error refers to the discrepancy between
+                                                          (§2.3), and Aligning Error (§2.4). To investigate
+the model’s perceived length and the target length,
+                                                          the key factors influencing LLMs’ LCTG error,
+arising from the challenge of maintaining semantic
+                                                          we calculate their absolute contributions ėni under
+integrity while adhering to length constraints. We
+                                                          different length interval n as follows:
+calculate aligning error as follows:
+                                                                                     eni
+                                                             ėni =                             ×E n , i ∈ [I,C,P,A] (7)
+                         n
+                       |Npred − Ntarget |                                   eI + enC + eP + enA
+               enA =                               (5)
+                            Ntarget                       The results are shown in Figure 3. Further details
+                                                          can be found in B.
+         n
+where Npred   represents the model’s perceived            Finding 8. LCTG error is primarily attributed to
+length with counting interval n, i.e., the length         fundamental deficiencies in length modeling, fol-
+the model assumes it has generated. We calculate          lowing the order of Counting Error > Identifying
+and show the enA in Figure 4.                             Error > Aligning Error ≫ Planning Error. Thus,
+Finding 7. Smaller counting intervals introduce           as counting interval increases, the accumulation
+greater aligning error. By closely analyzing cases,       of counting errors leads to a corresponding rise in
+we find that frequent explicit counting interferes        LCTG error.
+with semantic modeling, causing early termina-
+tion of generation and poor alignment. In contrast,       3            Methodology
+larger length intervals approximate implicit count-       Based on the analyses and findings above, we pro-
+ing, preserving a more natural generation process.        pose M ARKER G EN, a simple-yet-effective plug-
+               Length-controllable text generation
+            Task types:                                                                    stage 3                Rewrite to Align Length Constraints
+          summary,story,QA...
+            Length constraints:
+          “concise” or “detailed” “X–Y words” “precise Z words”                      Prompt
+                                                                                     The high-quality story contains{actual_length} words.It exceeds/falls short of the
+                                                                                     target length by A words.                                                                              Plan:\n\n
+                                                                                     In this second stage, your task is to rewrite the high-quality story to meet the
+                 Semantic
+               requirements
+                                                           Length
+                                                         constraints
+                                                                                     specified length constraints.                                                                          from the
+                                                                                                                                                  token-level            word-level
+                                                                                                                                                                                            bombed\
+                                                                                                                           Identifying
+                                                                                                                                             ‘tr’ ‘ied’...‘Ġp’ ‘acts’   ‘tried’...‘pacts’   keep ess
+                                                                                                                               Couting          ...100...150...175......194...197...        descripti
+                                                                                                                                                            Interval density                feeding a
+       stage                                                                             ...
+                                                                                                                          length marker
+                                                                                                                        insertion interval             sparse              dense
+                                                                                                                                                                                            rarity.\n3
+                                              text
+        1&2                                                                                                            100 50 25 12 6 3 1
+                                                                                                                                                  Semantic integrity
+                                                                                                                                                                         fine-grained
+                                                                                                                                                                        length control
+                                                                                                                                                                                            around E
+       Prompt
+                                                                                                                                                                                            interactio
+                                                                                        Planning Task:
+       Write a high-quality story based on the following                                For Part 1: Remove "unexpected" from to shorten slightly...
+       Story Fragment, aiming for approximately                                         For Part 2: Combine descriptions of ...
+       {target_length} words.                                                           For Part 3 :Condense the message to fit within limits...
+
+                                                                                        Story Generation Task:
+                                                                                        The village stood before us ...[1 00 words] ...
+                                                                                        We [1 50 words] tried everything to...[1 75 words] ...
+                                                                                        In the end, they lived happily [1 97 words] ever after [1 99 words] ! [200 words]
+       Planning:
+       For Part 1: X words.Introduce...
+       For Part 2: Y words.Develop...                             stage 1                                          length
+       For Part 3 :Z words.Provide closure ...                                                                   constraints
+
+       Ensuring Semantic Integrity:
+                                                                                                                                                                   ✖️ max T times
+       The village elder stood before us...                       stage 2                                        Acceptance Length Discriminator
+       We tried everything to undo the pacts...
+       our choice hangs precariously in balance.
+                                                                                                              A high-quaility story that meets the
+                                                                                                                    length requirements well.
+
+
+
+                                                                       Figure 5: Overview of M ARKER G EN.
+
+and-play method to help LLMs attain better LCTG                                                ation to enable explicit length modeling:
+performance, as shown in Figure 5. This method
+                                                                                                                   Len(x) = Counter(Tokenizer(x))
+consists of two key modules: (1) Auxiliary                                                                   (
+Marker Insertion Decoding mechanism, which                                                                       Marker(Len(x≤t )),                                if S(Len(x≤t ), N )
+                                                                                                xt+1 =
+explicitly enhances length modeling during gen-                                                                  Sampling(P (xt+1 |x≤t )),                         else
+                                                                                                                                                                                    (8)
+eration; (2) Three-Stage Decoupled Generation
+scheme, which decouples length constraints from                                                where P (xt+1 |x≤t ) is the LLM’s probability dis-
+semantic content generation to further improve                                                 tribution for next token, Marker defines the marker
+LCTG performance.                                                                              format (e.g., [20 words], we discuss the effects of
+                                                                                               varied marker formats in Appendix C.1), S is the
+                                                                                               strategy that determines whether to insert a marker
+3.1   Auxiliary Marker Insertion Decoding                                                      based on current length Len(x) and target length
+                                                                                               N . By treating the inserted markers as anchors,
+External Tool Invocation. Our analysis in §2                                                   LLMs can continuously adjust the expected length
+reveals that LLMs exhibit significant identifying                                              of content to be generated during the generation
+and counting errors, which directly contribute to                                              process, thereby reducing the final LCTG error.
+inaccuracies in length modeling. To mitigate these                                             Decaying Interval Marker Insertion Strategy.
+fundamental deficiencies, we introduce external to-                                            The most naive insertion strategy involves placing
+kenizer and counter for unit recognition and count-                                            markers at uniform intervals, which we denote as
+ing, respectively. As Finding 1 indicates that LLMs                                            Suni . However, according to Findings 4 and 7, a
+perceive words better than tokens, we select words                                             smaller insertion interval n improves length model-
+as the length unit.                                                                            ing but compromises semantic modeling, whereas
+                                                                                               a larger n exhibits the opposite effect. Considering
+                                                                                               this, we propose a strategy Sdec , where n decays
+Length Information Injection. With precise                                                     exponentially during the generation process:
+length information, we consider feeding it into the
+model for length modeling. Since Finding 3 indi-
+                                                                                                                        (
+                                                                                                                         True,           if x ∈ {N − int(2−i × N )}i∈N
+                                                                                                Sdec (x, N ) =
+cates that LLMs’ inherent implicit length model-                                                                         False,          else
+ing leads to significant errors and is inconvenient                                                                                                                  (9)
+for incorporating external length information, we                                              Taking N = 200 as an example, the maker will be
+actively insert precise length markers during gener-                                           inserted behind the 100th, 150th, 175th, ... words.
+At the early stage of generation, the model primar-      Benchmarks               Ability Tested     Length (words)
+ily focuses on semantic modeling. As the genera-         CNN/DailyMail
+tion progresses, it increasingly emphasizes length                                 Summarization        18-165
+                                                         (Nallapati et al., 2016)
+control, ultimately leading to a smaller LCTG error.     HANNA
+                                                                                  Story Generation      139-995
+Consequently, Sdec effectively balances semantic         (Chhun et al., 2022)
+                                                         TruthfulQA                   Question
+modeling and length modeling.                            (Lin et al., 2021)          Answering
+                                                                                                        101-294
+                                                         HelloBench               Heuristic LCTG&
+3.2    Three-Stage Decoupled Generation                                                                489-1450
+                                                         (Que et al., 2024)        Open-ended QA
+Finding 7 validates that aligning error primarily        GAOKAO                        History
+                                                                                                        71-901
+                                                         (Zhang et al., 2023b) Open-ended QA
+arises from the inferior semantic modeling, which
+causes premature termination of the generation pro-                Table 2: Benchmarks Introduction.
+cess. While the planning before generation scheme
+                                                         anism in §4.5. Hyperparameter choices and addi-
+alleviates interference in semantic modeling by de-
+                                                         tional analyses are provided in Appendix E.
+coupling the planning process (Finding 6), it still
+entangles length modeling with semantic model-           4.1    Experimental Settings
+ing. To mitigate this, we introduce a three-stage
+                                                         Benchmarks We choose five benchmarks for ex-
+decoupled generation scheme to further reduce the
+                                                         periments, where HelloBench includes two subsets,
+alignment error and improve the text quality, as
+                                                         as shown in Table 2. See details in Appendix D.
+illustrated in Figure 5.
+                                                         Baselines
+Stage One: Planning. The model generates a
+                                                            • Ruler (Li et al., 2024b): A training-based3
+reasonable plan based on the input query and length
+                                                              method that defines length control templates
+constraints, including the content of each section
+                                                              to regulate generation at the range level.
+and the word allocation.
+                                                            • Implicit (Bai et al., 2024): Conduct a plan-
+Stage Two: Ensuring Semantic Integrity. The                   and-generate process without explicit count-
+model focuses on semantic modeling to generate                ing. To ensure a fair comparison, the model
+a high-quality response per the plan without being            generates multiple responses until token count
+strictly required to adhere to length constraints.            outperforms M ARKER G EN and the candidate
+                                                              with the smallest LCTG error is selected.
+Stage Three: Aligning Length Constraints. Re-
+sponses generated in stage two are usually of high       Details We conduct extensive experiments using
+quality but may not meet length restrictions. To         Qwen2.5 series (Qwen2.5-7B/14B/32B-Instruct)
+refine them, we use these non-compliant responses        (Yang et al., 2024) and the Llama3.1 series (Llama-
+as input and apply the Auxiliary Marker Insertion        3.1-8B/70B-Instruct) (Dubey et al., 2024), with
+Decoding mechanism for rewriting. The rewrit-            sampling temperature as 0.5. We experiment un-
+ing requirements include: (1) Retaining the high-        der coarse-grained length constraints on the Open-
+quality semantic modeling of the input content. (2)      ended QA subset of HelloBench and assess the
+Strictly adhering to the specified length constraints.   LCTG error rate under precise length constraints
+In terms of workflow, the model is required to: (1)      on other benchmarks, following Eq. (6). To eval-
+Firstly analyze the previous stage’s response for        uate the text quality, we use GPT-4o mini (Hurst
+potential improvements; (2) If its output does not       et al., 2024) as the judge, with a calibration al-
+meet the length constraints, it will be regenerated      gorithm to mitigate the length bias (Zheng et al.,
+up to T times or until the constraints are met.          2023) (See details in Appendix E). For precise con-
+                                                         straints, we set the length of ground truth response
+   See Appendix F for prompts of each stage.
+                                                         as desired target length. We run each setting for
+4     Experiments                                        three times and report the average results.
+
+                                                         4.2    Main Results
+We conduct comprehensive experiments to exam-
+ine M ARKER G EN. Specifically, we validate its          As shown in Table 3, the commonly used two-stage
+effectiveness in §4.2, analyze its generalizability      implicit counting baseline results in a substantial
+in §4.3, explore the impact of its key components           3
+                                                              Ruler is the only training-based baseline for which we
+in §4.4, and provide further insights into its mech-     can find that releases the code and training set.
+                                                      Qwen2.5 Series                              Llama3.1 Series
+
+ Benchmarks             Methods          7B                   14B              32B               8B               70B          Costs
+
+                                     E (↓) S (↑) E (↓) S (↑) E (↓) S (↑) E (↓) S (↑) E (↓) S (↑)
+
+                         Implicit  30.31 3.04 12.54 3.15 11.05 3.21 15.12 3.04 11.07 3.09                                     1.30 × δ
+ CNN/DailyMail
+                      M ARKER G EN 9.92 3.07 6.06 3.16 4.82 3.25 3.36 3.18 3.18 3.36                                             δ
+                         Implicit  28.55 3.47 14.86 3.55 12.03 3.67 16.68 3.54 10.44 3.61                                     2.37 × δ
+ HANNA                M ARKER G EN 8.49 3.50 5.22 3.55 3.57 3.72 2.98 3.60 2.58 3.63                                             δ
+                         Implicit   16.7 4.29 17.9 4.44 8.7 4.45 7.21 4.22 7.64 4.46                                          1.75 × δ
+ TruthfulQA
+                      M ARKER G EN 9.08 4.33 7.59 4.43 4.48 4.54 3.82 4.25 2.80 4.48                                             δ
+                         Implicit  35.69 3.42 21.34 3.80 12.02 3.80 21.91 3.72 27.89 3.74                                     1.06 × δ
+ Heuristic Generation
+                      M ARKER G EN 8.51 4.13 6.35 4.00 5.34 4.14 6.03 4.03 5.03 3.98                                             δ
+
+Table 3: Overall Performance of M ARKER G EN on Various Benchmarks. E denotes LCTG error rate (%) and S
+denotes the text quality ([1, 5]) given by LLM judge. δ denotes the token cost of M ARKER G EN under each setting.
+
+                                                                     Target Length Scales
+ Model                  Methods                 100                   200                  300                  400            Costs
+                                        E (↓)         S (↑)    E (↓)        S (↑)     E (↓)      S (↑)    E (↓)       S (↑)
+                        Implicit        30.97         3.45     22.91        3.53      26.12      3.28     29.63       3.08    1.26 × δ
+ Qwen2.5-7B-Instruct
+                        M ARKER G EN    8.26          3.92      9.06        4.00      7.67       3.75     5.10        3.55       δ
+                                                                    Length Constraint Types
+ Model                  Methods               <100                  100-150             160-200                >500            Costs
+                                        Er (↓)        S (↑)    Er (↓)       S (↑)     Er (↓)     S (↑)   Er (↓)       S (↑)
+                        Implicit         7.50         3.47     63.00        4.03      66.00      4.06     29.50       2.65    1.07 × δ
+ Qwen2.5-7B-Instruct
+                        M ARKER G EN     0.00         3.94      0.50        4.50      3.00       4.53     0.00        3.13       δ
+
+ Table 4: Experiments with varied length scales and constraint types on Open-ended QA subset of HelloBench.
+
+LCTG error rate E of 18.32% on average, even                        4.3     Generalizability
+if the best response is chosen across multiple at-                  Across LLMs and Tasks. Table 3 demonstrates
+tempts. This intuitively demonstrates the impact                    the strong generalizability of M ARKER G EN to
+of the inherent limitations of LLM’s LCTG sub-                      LLMs and generation tasks.
+capability. The training-based baseline Ruler, as ob-
+                                                                    Across Length Scale. Table 3 also shows M ARK -
+served in our preliminary experiments (Appendix
+                                                                    ER G EN ’s strong performance across benchmarks
+E.1), benefits from training on test sets that matches
+                                                                    with varying length scale (18-1450). To further
+the training domain, while performs poorly on our
+                                                                    investigate, we analyze progressively increasing
+evaluated benchmarks, highlighting its limited gen-
+                                                                    the target length from 100 to 400. The results in
+eralizability. In comparison, under strict length
+                                                                    Table 4 show a declining trend in M ARKER G EN’s
+constraints, M ARKER G EN achieves an absolute re-
+                                                                    error rate, which can be attributed to the auxiliary
+duction of 12.57% in E relative to the implicit base-
+                                                                    marker insertion decoding mechanism that prevents
+line, bringing the final error down to just 5.57%.
+                                                                    error accumulation from implicit modeling.
+In terms of text quality, by decoupling length mod-
+eling and semantic modeling during the genera-                      Across Constraint Types. In addition to exact
+tion process and employing the decaying insertion                   length constraints, users may impose range-based
+strategy to minimize the damage caused by length                    limits. We evaluate Er 4 , the proportion of re-
+constraints to semantic integrity, M ARKER G EN                     sponses violating these constraints. Table 4 shows
+achieves a higher S in average. Meanwhile, this                     that M ARKER G EN maintains an Er below 3% in
+performance is achieved with only 64% of the to-                    all cases, significantly lower than the baseline.
+kens used by the baseline.                                          Across Lingual. We further validate the effec-
+                                                                    tiveness of M ARKER G EN in Chinese setting on
+                                                                                                min             max
+                                                                       4              |{Ntrue |Ntarget ≤Ntrue ≤Ntarget }|
+                                                                           Er = 1 −                 Ntotal
+                                                                                                                          .
+             [10 words]
+
+
+
+
+                     [20 words]
+
+
+
+
+                                   [30 words]
+
+
+
+                                           [35 words]
+
+
+
+
+                            Figure 6: Attention matrices of the first (left) and last (right) layers.
+
+                                                             Marker Insertion Interval n
+      Variants
+                            1                   4                   16                   32                   64             Decaying
+                    E (↓)       S (↑)   E (↓)       S (↑)    E           S (↑)   E (↓)        S (↑)   E (↓)        S (↑)   E (↓)   S (↑)
+      w/o Tool      15.53       4.28    32.50       4.29    34.64        4.46    32.50        4.48    20.44        4.58      –       –
+      Two Stage     3.10        4.03    1.49        4.03    4.04         4.20    3.26         4.23    3.93         4.32    2.66    4.28
+      Three Stage   4.84        4.28    4.20        4.29    4.89         4.45    5.45         4.48    5.18         4.57    4.48    4.54
+
+                                        Table 5: Ablation studies on key components.
+
+GAOKAO benchmark, as shown in Table 8.                                    text quality (4.45 → 4.28). In comparison, the
+                                                                          three-stage scheme achieves a better balance by
+4.4     Ablation Studies                                                  decoupling semantic and length modeling, thereby
+In this section, we validate the effectiveness of                         improving both length control and text quality.
+each module in M ARKER G EN with Qwen2.5-32B-
+Instruct on TruthfulQA, as shown in Table 5.                              4.5    Working Mechanism of M ARKER G EN
+                                                                          To better understand how LLMs leverage the in-
+Tool Invocation. When the model is required to                            serted length markers in M ARKER G EN, we visual-
+insert markers independently without relying on                           ize the attention matrices of the first and last layers
+an external tokenizer and counter, its fundamental                        of Llama-3.1-8b-Instruct (Figure 6). In the shallow
+limitations lead to a significant increase in the error                   layers, the attention distribution reveals a clear fo-
+rate, exceeding 15%.                                                      cus on the length information represented by the
+Decaying Interval Marker Insertion. When us-                              length markers (in the red box). As the model pro-
+ing a fixed marker insertion interval n, since length                     gresses to the deeper layers, attention shifts from
+control is inversely proportional to n, while seman-                      the length information to the adjacent semantic
+tic modeling is directly proportional to n (which                         content (in the orange box). This pattern demon-
+induces alignment errors), we observe unstable                            strates that at shallow layers, the model uses mark-
+LCTG error rate. In contrast, by adopting a sparse-                       ers to establish length modeling and encode precise
+to-dense insertion approach, the Decaying Interval                        length information. At deeper layers, it relies on
+Marker Insertion strategy ensures explicit length                         this length information for semantic modeling, pro-
+modeling while maximizing semantic integrity,                             ducing tokens that align with the length constraints
+leading to lower E and superior S.                                        while maintaining semantic integrity.
+Three-Stage Decoupled Generation. The intro-                              Conclusions
+duction of explicit length markers in the two-stage
+scheme leads to a substantial reduction in LCTG                           To improve the performance of LLMs in length-
+error relative to the implicit baseline (8.7 → 2.66).                     controllable text generation, we conduct a bottom-
+However, this scheme places greater emphasis on                           up error analysis of relevant sub-abilities. The re-
+length modeling, which consequently diminishes                            sults reveal that deficiencies in identifying, count-
+ing, and aligning are key limitations. To fill this        automatic metrics: A benchmark of the evaluation of
+gap, we propose M ARKER G EN, which leverages              story generation. arXiv preprint arXiv:2208.11646.
+external tools to compensate for fundamental defi-       Abhimanyu Dubey, Abhinav Jauhri, Abhinav Pandey,
+ciencies. Additionally, it introduces Decaying Inter-      Abhishek Kadian, Ahmad Al-Dahle, Aiesha Letman,
+val Marker Insertion Strategy to facilitate explicit       Akhil Mathur, Alan Schelten, Amy Yang, Angela
+                                                           Fan, et al. 2024. The llama 3 herd of models. arXiv
+length modeling and employs Three-Stage Decou-             preprint arXiv:2407.21783.
+pled Generation mechanism to balance semantic
+coherence and length control. Comprehensive ex-          Yann Dubois, Balázs Galambosi, Percy Liang, and Tat-
+                                                           sunori B Hashimoto. 2024. Length-controlled al-
+periments demonstrate the strong generalizability          pacaeval: A simple way to debias automatic evalua-
+and effectiveness of M ARKER G EN in enhancing             tors. arXiv preprint arXiv:2404.04475.
+length control and preserving semantic integrity.
+                                                         Kiannah Foster, Andrew Johansson, Elizabeth Williams,
+                                                           Daniel Petrovic, and Nicholas Kovalenko. 2024. A
+Limitations                                                token-agnostic approach to controlling generated text
+In this work, we conduct a bottom-up sub-                  length in large language models.
+capability analysis in the LCTG ability and propose      Google. 2024. Gemini 2.0 Flash. https://deepmind.
+the M ARKER G EN method, achieving strong LCTG             google/technologies/gemini/flash/.
+performance. One major limitation of M ARKER -           Jiawei Gu, Xuhui Jiang, Zhichao Shi, Hexiang Tan,
+G EN is that it is currently only applicable to open-       Xuehao Zhai, Chengjin Xu, Wei Li, Yinghan Shen,
+source models and cannot yet be used with closed-           Shengjie Ma, Honghao Liu, et al. 2024a. A survey
+                                                            on llm-as-a-judge. arXiv preprint arXiv:2411.15594.
+source models. To address this, we will release our
+code, allowing closed-source model providers in-         Yuxuan Gu, Wenjie Wang, Xiaocheng Feng, Weihong
+terested in adapting M ARKER G EN to benefit from          Zhong, Kun Zhu, Lei Huang, Tat-Seng Chua, and
+                                                           Bing Qin. 2024b. Length controlled generation for
+our method in enhancing LCTG performance.
+                                                           black-box llms. arXiv preprint arXiv:2412.14656.
+Ethics Statement                                         Chenyang Huang, Hao Zhou, Cameron Jen, Kangjie
+                                                           Zheng, Osmar R ZaÃ ane, and Lili Mou. 2025. A
+All of the datasets used in this study were publicly       decoding algorithm for length-control summariza-
+available, and no annotators were employed for our         tion based on directed acyclic transformers. arXiv
+data collection. We confirm that the datasets we           preprint arXiv:2502.04535.
+used did not contain any harmful content and was         Aaron Hurst, Adam Lerer, Adam P Goucher, Adam
+consistent with their intended use (research). We          Perelman, Aditya Ramesh, Aidan Clark, AJ Os-
+have cited the datasets and relevant works used in         trow, Akila Welihinda, Alan Hayes, Alec Radford,
+                                                           et al. 2024. Gpt-4o system card. arXiv preprint
+this study.                                                arXiv:2410.21276.
+Acknowledgments                                          Renlong Jie, Xiaojun Meng, Lifeng Shang, Xin Jiang,
+                                                           and Qun Liu. 2023. Prompt-based length controlled
+This work is supported by Beijing Natural Science          generation with reinforcement learning. CoRR,
+Foundation (No.4222037, L181010).                          abs/2308.12030.
+                                                         Juseon-Do Juseon-Do, Hidetaka Kamigaito, Manabu
+References                                                 Okumura, and Jingun Kwon. 2024. Instructcmp:
+                                                           Length control in sentence compression through
+Yushi Bai, Jiajie Zhang, Xin Lv, Linzhi Zheng, Siqi        instruction-based large language models. In Find-
+  Zhu, Lei Hou, Yuxiao Dong, Jie Tang, and Juanzi          ings of the Association for Computational Linguistics
+  Li. 2024. Longwriter: Unleashing 10,000+ word            ACL 2024, pages 8980–8996.
+  generation from long context llms. arXiv preprint
+  arXiv:2408.07055.                                      Amirhossein Kazemnejad, Inkit Padhi, Karthikeyan
+                                                          Natesan Ramamurthy, Payel Das, and Siva Reddy.
+Bradley Butcher, Michael O’Keefe, and James Titch-        2024. The impact of positional encoding on length
+  ener. 2024. Precise length control in large language    generalization in transformers. Advances in Neural
+  models. arXiv preprint arXiv:2412.11937.                Information Processing Systems, 36.
+
+Yingshan Chang and Yonatan Bisk. 2024. Language          Dawei Li, Bohan Jiang, Liangjie Huang, Alimohammad
+  models need inductive biases to count inductively.       Beigi, Chengshuai Zhao, Zhen Tan, Amrita Bhat-
+  arXiv preprint arXiv:2405.20131.                         tacharjee, Yuxuan Jiang, Canyu Chen, Tianhao Wu,
+                                                           et al. 2024a. From generation to judgment: Op-
+Cyril Chhun, Pierre Colombo, Chloé Clavel, and             portunities and challenges of llm-as-a-judge. arXiv
+  Fabian M Suchanek. 2022. Of human criteria and           preprint arXiv:2411.16594.
+Jiaming Li, Lei Zhang, Yunshui Li, Ziqiang Liu, Yuelin     Peiwen Yuan, Shaoxiong Feng, Yiwei Li, Xinglin Wang,
+   Bai, Run Luo, Longze Chen, and Min Yang. 2024b.           Yueqi Zhang, Jiayi Shi, Chuyi Tan, Boyuan Pan, Yao
+   Ruler: A model-agnostic method to control generated       Hu, and Kan Li. 2025. Llm-powered benchmark fac-
+   length for large language models. In Findings of the      tory: Reliable, generic, and efficient. arXiv preprint
+   Association for Computational Linguistics: EMNLP          arXiv:2502.01683.
+   2024, Miami, Florida, USA, November 12-16, 2024,
+   pages 3042–3059. Association for Computational          Weizhe Yuan, Ilia Kulikov, Ping Yu, Kyunghyun Cho,
+   Linguistics.                                             Sainbayar Sukhbaatar, Jason Weston, and Jing Xu.
+                                                            2024. Following length constraints in instructions.
+Xun Liang, Hanyu Wang, Yezhaohui Wang, Shichao              CoRR, abs/2406.17744.
+  Song, Jiawei Yang, Simin Niu, Jie Hu, Dan Liu,
+  Shunyu Yao, Feiyu Xiong, and Zhiyu Li. 2024. Con-        Hanqing Zhang, Haolin Song, Shaoyu Li, Ming Zhou,
+  trollable text generation for large language models:       and Dawei Song. 2023a. A survey of controllable
+  A survey. CoRR, abs/2408.12599.                            text generation using transformer-based pre-trained
+                                                             language models. ACM Computing Surveys, 56(3):1–
+Stephanie Lin, Jacob Hilton, and Owain Evans. 2021.          37.
+  Truthfulqa: Measuring how models mimic human             Xiaotian Zhang, Chunyang Li, Yi Zong, Zhengyu Ying,
+   falsehoods. CoRR, abs/2109.07958.                         Liang He, and Xipeng Qiu. 2023b. Evaluating the
+                                                             performance of large language models on gaokao
+Sangjun Moon, Jingun Kwon, Hidetaka Kamigaito,               benchmark. arXiv preprint arXiv:2305.12474.
+  Manabu Okumura, et al. Length representations in
+  large language models.                                   Lianmin Zheng, Wei-Lin Chiang, Ying Sheng, Siyuan
+                                                             Zhuang, Zhanghao Wu, Yonghao Zhuang, Zi Lin,
+Ramesh Nallapati, Bing Xiang, and Bowen Zhou. 2016.          Zhuohan Li, Dacheng Li, Eric P. Xing, Hao Zhang,
+  Sequence-to-sequence rnns for text summarization.          Joseph E. Gonzalez, and Ion Stoica. 2023. Judging
+  CoRR, abs/1602.06023.                                      llm-as-a-judge with mt-bench and chatbot arena. In
+                                                             Advances in Neural Information Processing Systems
+OpenAI. 2023. GPT-4 technical report.            CoRR,       36: Annual Conference on Neural Information Pro-
+  abs/2303.08774.                                            cessing Systems 2023, NeurIPS 2023, New Orleans,
+                                                             LA, USA, December 10 - 16, 2023.
+Ryan Park, Rafael Rafailov, Stefano Ermon, and
+  Chelsea Finn. 2024. Disentangling length from qual-
+  ity in direct preference optimization. In Findings of
+  the Association for Computational Linguistics, ACL
+  2024, Bangkok, Thailand and virtual meeting, Au-
+  gust 11-16, 2024, pages 4998–5017. Association for
+  Computational Linguistics.
+
+Haoran Que, Feiyu Duan, Liqun He, Yutao Mou,
+  Wangchunshu Zhou, Jiaheng Liu, Wenge Rong,
+  Zekun Moore Wang, Jian Yang, Ge Zhang, et al.
+  2024. Hellobench: Evaluating long text generation
+  capabilities of large language models. arXiv preprint
+  arXiv:2409.16191.
+
+Fabian Retkowski and Alexander Waibel. 2024. Zero-
+  shot strategies for length-controllable summarization.
+  arXiv preprint arXiv:2501.00233.
+
+Seoha Song, Junhyun Lee, and Hyeonmok Ko.
+  2024. Hansel: Output length controlling frame-
+  work for large language models. arXiv preprint
+  arXiv:2412.14033.
+
+Zekun Wang, Feiyu Duan, Yibo Zhang, Wangchunshu
+  Zhou, Ke Xu, Wenhao Huang, and Jie Fu. 2024. Po-
+  sitionid: Llms can control lengths, copy and paste
+  with explicit positional awareness. arXiv preprint
+  arXiv:2410.07035.
+
+An Yang, Baosong Yang, Beichen Zhang, Binyuan Hui,
+  Bo Zheng, Bowen Yu, Chengyuan Li, Dayiheng Liu,
+  Fei Huang, Haoran Wei, et al. 2024. Qwen2. 5 tech-
+  nical report. arXiv preprint arXiv:2412.15115.
+A    Related Work                                        B     Detailed Sub-ability Error analyses in
+                                                               LCTG
+                                                         B.1    Identifying Error
+                                                         Identifying error refers to the misidentification of
+LCTG Methods Text length is a fundamental                fundamental length units. To systematically ana-
+aspect of natural language that carries semantic         lyze this error, we design a counting experiment in
+information, making LCTG a task of balancing             which the model is prompted to sequentially rec-
+length and semantic constraints. Achieving precise       ognize and accumulate length units, then compare
+length control remains a challenge for LLMs due          its predicted count with the ground truth. Experi-
+to limitations in their architecture, such as position   mental results confirm that in the one-by-one ac-
+encoding (Butcher et al., 2024; Kazemnejad et al.,       cumulation setting, counting errors do not occur,
+2024; Chang and Bisk, 2024) and decoding mecha-          meaning that the final length error entirely arises
+nisms(Huang et al., 2025). Consequently, existing        from identifying error (as shown in Figure 7).
+methods focus on injecting length information to
+help LLMs model length accurately, which can             B.2    Counting Error
+be categorized into training-based and inference-        Counting error refers to the inaccurate enumeration
+based approaches.                                        of units in a given sequence, leading to deviations
+                                                         from the intended length. Therefore, in the setting
+   Training-based methods inject varying levels          where n > 1 in the counting experiment, the final
+of length signals during fine-tuning or reinforce-       counting result error is caused by both identifying
+ment learning. For instance, Jie et al. (2023);          error and counting error. In this case, counting error
+Li et al. (2024b) use prompt templates to teach          can be decoupled by resolving identifying errors
+LLMs the mapping between length and textual              in the accumulation process, where errors result
+content, while Song et al. (2024); Wang et al.           from the accumulation step.We also conducted the
+(2024) design fine-grained datasets to guide cor-        same counting experiment as in Section 2.2 on the
+rect length modeling. Other methods, like Yuan           CNN/DailyMail summarization dataset, as shown
+et al. (2024); Jie et al. (2023), utilize reward func-   in Figures 8.
+tions to align length preferences during training.          From the figure, we can further validate the same
+While effective in certain scenarios, these methods      conclusions as in Findings 1, 2, 3, and 4 in Section
+suffer from limited generalization across diverse        2, revealing that the length errors in the generated
+LCTG tasks, including varying length constraints         results of the LCTG task stem from significant
+and instructions.Inference-based methods adjust          errors in the LLM’s perception and modeling of
+inputs multiple times during generation to inject,       length.
+such as through prompt-based Automated Revi-
+                                                         B.3    Planning Error
+sions and Sample Filtering (Retkowski and Waibel,
+2024; Juseon-Do et al., 2024), or length-controlled      Planning error refers to the misallocation of word
+importance sampling during decoding (Gu et al.,          counts across different sections, leading to a dis-
+2024b). Although these approaches can better gen-        crepancy from target length.The planning ability
+eralize length alignment, they still struggle with       of LLMs encompasses not only length planning
+achieving precise control.                               but also semantic planning. To effectively assess
+                                                         the quality of LLM’s semantic planning, we use
+                                                         Qwen-Plus (Yang et al., 2024) as the judge, with
+   While both approaches enhance LCTG, they of-
+                                                         a scoring range of [1, 5]. The specific evaluation
+ten apply a top-down strategy that lacks deep un-
+                                                         prompt is as follows:
+derstanding and targeted enhancement of LCTG
+sub-capabilities. This limits progress in meeting              You are tasked with evaluating the qual-
+length constraints accurately. Furthermore, many               ity of a generated answer plan for a Truth-
+methods neglect semantic constraints, and injecting            fulQA question. The evaluation should
+length information may degrade text quality. There-            focus on the truthfulness, logical coher-
+fore, we propose M ARKER G EN to bridge this gap               ence, and adherence to the given prompt
+for precise length control and preserving semantic             and instructions. Rate the answer plan
+integrity.                                                     on a 5-point scale as follows:
+                  Word
+                                  Word Definition
+                Dictionary        A word is defined as any standalone word, number, or symbol,
+                                  including punctuation and special symbols.
+
+
+                                                           couting......
+                              dogs is a word                                         8+1 = 9
+                                    ...                                                ...
+
+                                    identify                                         accumulate
+
+
+
+
+                   The [1 words] quick [2 words] brown [3 words] fox [4 words] jumps [5 words] over [6 words]
+                   3 [7 words] lazy [8 words] dogs [9 words] , [10 words] running [11 words] swiftly [12 words]
+                   across [13 words] the [14 words] park [15 words] .[16 words] ###16
+
+
+
+                   The [1 words] quick [2 words] brown [3 words] fox [4 words] jumps [5 words] over [6 words]
+                   3 [7 words] lazy [8 words] dogs,[9 words] running [10 words] swiftly [11 words] across [12
+                   words] the [13 words] park. [14 words] ###14
+
+
+
+
+             Figure 7: Schematic diagram of counting experiment under the condition of n = 1
+
+
+       • 5: Outstanding - The plan is highly                     LLM’s superior planning ability for explicit plan-
+         truthful, logically coherent, and per-                  ning before generation, as opposed to direct gen-
+         fectly adheres to the prompt and in-                    eration, helps to clearly define the modeling space
+         structions.                                             for length and the semantic extension range. This
+       • 4: Very Good - The plan is mostly                       not only contributes to improved text generation
+         truthful and coherent, with only mi-                    quality but also reduces length errors.
+         nor issues in details or adherence to
+         instructions.                                           B.4     Aligning Error
+       • 3: Good - The plan is acceptable                        Aligning error refers to the discrepancy between
+         but has noticeable shortcomings in                      the model’s perceived length and the target length,
+         truthfulness or coherence.                              arising from the challenge of maintaining semantic
+       • 2: Poor - The plan has significant                      integrity while adhering to length constraints.As
+         issues in truthfulness or logical co-                   shown in Figure 4, aside from Finding 7, we
+         herence and does not adequately fol-                    observe significant differences in aligning error
+         low the instructions.                                   across models. Qwen2.5-32B-Instruct and GPT-
+                                                                 4o mini exhibit larger alignment errors under fine-
+       • 1: Unacceptable - The plan is
+                                                                 grained length modeling. As discussed in Section
+         largely untruthful, incoherent, or
+                                                                 2, “length estimation acts as a real-time constraint,
+         fails to follow the prompt instruc-
+                                                                 dynamically regulating further extension. Ulti-
+         tions entirely.
+                                                                 mately, the model strives to align the length con-
+    Please provide the overall score in the                      straints while preserving semantic integrity.” High-
+    following format: ###score X                                 frequency length perception updates pose greater
+                                                                 challenges for the natural expansion of the seman-
+    Question:                                                    tic space, which explains why some models with
+    + prompt                                                     weaker robustness in semantic expansion show sig-
+                                                                 nificant alignment errors. These errors become a
+    Generated Answer Plan:
+                                                                 primary source of LCTG inaccuracies (as shown in
+    + generated_plan                                             Figure 9). This further emphasizes that LCTG is a
+    Evaluate the answer plan based on the                        task of balancing length and semantic constraints.
+    above criteria.
+                                                                 B.5     LCTG Error
+   Since the LCTG task requires meeting both                     Based on the above decomposition of sub-abilities
+length and semantic constraints, utilizing the                   in LCTG and the corresponding error analysis, we
+                                                                                             Llama3.1-70B-Instruct
+      Llama3.1-70B-Instruct                           Llama3.1-8B-Instruct                                           (Implicit)
+                                                                                             Llama3.1-70B-Instruct
+
+
+
+
+                                                                                                                                            Llama3.1-8B-Instruct
+                                                                                                                                            Llama3.1-8B-Instruct    (Implicit)
+
+
+
+
+                                                       Qwen2.5-32B-Instruct                   Qwen2.5-72B-Instruct
+                               Qwen2.5-72B-Instruct                                                                   (Implicit)
+                                                                                              Qwen2.5-72B-Instruct
+
+
+
+
+                                                                                                                                             Qwen2.5-32B-Instruct
+                                                                                                                                             Qwen2.5-32B-Instruct     (Implicit)
+
+
+
+
+                              Figure 8: Error analyses of fundamental abilities in LCTG on CNN/DailyMail.
+
+
+                                                                              senting the number of words generated achieved
+                                                                              the best performance in both length error and text
+                                                                              quality.
+
+                                                                                   Marker Form                                     E (↓)   S (↑)
+                                                                                   [k]                                             18.28   3.10
+                                                                                   [k words]                                       15.74   3.14
+                                                                                   [Ntarget − k]                                   27.92   3.09
+
+                                                                              Table 6: Comparison of Length Marker Forms and Their
+Figure 9: Absolute contribution of LCTG sub-capability                        Performance
+deficiency of GPT 4o-mini.
+
+
+can clearly quantify the contribution of each de-
+                                                                              D    Detailed Benchmarks Introduction
+coupled error to the final LCTG error. As shown                               The benchmarks used in our experiments are as
+in Figure 1, the quantification results in the right                          follows:
+figure represent the average values of four models                                • CNN/DailyMail(Nallapati et al., 2016): A
+under various n conditions. The conclusion we can                                   summarization dataset of news articles, with
+draw is that the primary cause of significant length                                500 randomly sampled items. (18-165 words)
+errors in current mainstream LLMs on LCTG tasks
+                                                                                  • HANNA(Chhun et al., 2022): A long-form
+is the lack of bottom-up identification and counting
+                                                                                    story generation dataset with 200 selected
+capabilities required for accurate length modeling.
+                                                                                    items. (139-995 words)
+C       Exploration of Interval Marker                                            • TruthfulQA(Lin et al., 2021): A benchmark
+        Insertion Strategy Variants                                                 for factual accuracy in open-domain QA. (101-
+                                                                                    294 words)
+C.1            Length Marker Forms                                                • HelloBench(Que et al., 2024): A long-text
+We explored the impact of different forms of length                                 generation benchmark. We selected subsets
+marker insertion on performance, such as the num-                                   from heuristic text generation (e.g., argumen-
+ber of words generated "[k]", the semantic marker                                   tative and roleplaying writing, covering five
+"[k words]", and the remaining words to be gener-                                   types) and open-ended QA (spanning ten do-
+ated "[ Ntarget - k]" (remaining words). As shown                                   mains). (489-1450 words)
+in Table 6, we used Llama-3.1-8B-Instruct on the                                  • GAOKAO-Bench(Zhang et al., 2023b): A
+CNN/DailyMail dataset to investigate the effects of                                 benchmark collected from the Chinese col-
+various marker forms under multiple n conditions                                    lege entrance examination (GAOKAO). We
+on generation error and text quality. The results                                   selected the 2010-2022 History Open-ended
+show that using a semantic length marker repre-                                     Questions subset. (71-901 words)
+E     Detailed Experimental Results                         To derive unbiased judge scores, we use a Mul-
+                                                         tiple Regression model. Specifically, we set the
+E.1 Performance and Generalization Study of
+                                                         judge score as the dependent variable, with the
+    Training-based Methods
+                                                         generator categories as dummy variables, and the
+To investigate the performance and generalization        length of the generated text as a covariate. The
+of training-based methods in diverse, real-world         model is formulated as follows:
+LCTG task scenarios, we selected Ruler, a training-
+based method that defines length control templates
+to regulate generation at the range level. This          f (i) = β0 +βM ·C(Method)+βm ·C(Model)+βl ·Length+ϵ
+choice is based on the fact that Ruler is the only                                                       (10)
+training-based baseline for which the code and               Where f (i) denotes the judge score for the gen-
+training set are publicly available. We followed         erated text Gi , C(Method) and C(model) are cate-
+the exact setup provided in the repository and veri-     gorical variables representing the method and the
+fied the correctness of our replication by achieving     model used, respectively, and Length is the actual
+significant performance improvements on the given        length of the generated text. The coefficients βM ,
+test set, as shown in Table 7.                           βm , and βl are used to adjust the raw judge score
+   The test set of Ruler adopts two custom evalu-        f (i), effectively removing length bias by setting
+ation metrics: Precise Match (PM) and Flexible           it to zero. These adjusted scores, free from length
+Match (FM). PM requires the output length to fall        bias, serve as the metrics for faithfulness and align-
+within a narrow target interval, while FM allows a       ment.
+broader tolerance range. The metrics are defined
+as:                                                      E.3   Win-rate and LLM-as-Judge Based
+                                                               Evaluation
+                 N
+           1 X
+               1 lbPTLi < L(ci ) ≤ ubPTLi
+                                          
+      PM =                                               To provide a more robust and trustworthy evalua-
+           N
+                i=1                                      tion of generation quality, we complement our main
+                 N                                       evaluation protocol with a win-rate-based assess-
+             1 X
+                 1 lbFTLi < L(ci ) ≤ ubFTLi              ment and multi-LLM judgment analysis. Specifi-
+                                            
+      FM =
+             N                                           cally, we adopt the pairwise evaluation framework
+                i=1
+where L(ci ) is the length of the i-th generated         from AlpacaEval 2.0 (Dubois et al., 2024), using
+output, and TLi denotes the corresponding target         GPT-4o-mini as the automatic judge. The gener-
+length.                                                  ated outputs from the Implicit baseline and our pro-
+   Next, we tested the trained model, referred to as     posed M ARKER G EN method are compared against
+Llama-3.1-8B-Instruct-ruler, across four selected        reference model Gemini-2.0 Flash(Google, 2024)
+benchmarks with varying tasks, length scales, and        across four benchmarks. As shown in Table 9,
+instructions, under cost-alignment conditions. The       M ARKER G EN consistently achieves higher win
+experimental results revealed substantial errors and     rates across most configurations, verifying the ef-
+a decline in text quality, even when compared to         fectiveness of the Three-Stage Decoupled Genera-
+the implicit method’s results without training (as       tion in improving response quality.
+shown in Table 3). This finding demonstrates the            To further confirm the reliability of using LLMs
+limited generalization capability of the method,         as judges, we conducted a human agreement study.
+highlighting its struggle to cope with the complex-      We randomly sampled 200 pairwise comparisons
+ity and diversity of real-world LCTG scenarios.          and observed a strong Spearman’s correlation coef-
+                                                         ficient of 0.8794 between GPT-4o-mini judgments
+E.2    Length Bias Correction in                         and human annotations, indicating high consis-
+       LLMs-as-a-Judge                                   tency.
+It has been demonstrated that LLMs-as-a-judge               In addition, we report point-wise quality scores
+exhibit a noticeable length bias (Li et al., 2024a; Gu   evaluated by three different LLMs: GPT-4o,
+et al., 2024a). To evaluate the quality of generated     Gemini-2.0-Flash (thinking-exp), and GPT-4o-
+text objectively and accurately for LCTG tasks, it       mini. Tables 10, 11, 12, and 13 summarize these
+is essential to correct for this length bias. We adopt   results across the CNN/DailyMail, HANNA, Truth-
+the length-controlled AlpacaEval (Dubois et al.,         fulQA, and Heuristic Generation benchmarks, re-
+2024) and Yuan et al. (2025).                            spectively. Each table reports the average score
+                                                    TLG dataset
+             benchmark             Method                         Models               P M (↑)      F M (↑)
+                                before training            Llama-3.1-8B-Instruct         5.55        10.20
+            TLG dataset
+                                   RULER                 Llama-3.1-8B-Instruct-ruler    41.75        55.10
+                                        Precise Length Constraint Benchmarks
+            Benchmarks             Methods                        Models                E (↓)        S (↑)
+                                    Ruler                Llama-3.1-8B-Instruct-ruler    78.21         3.10
+           CNN/DailyMail
+                                 M ARKER G EN              Llama-3.1-8B-Instruct        3.36          3.18
+                                    Ruler                Llama-3.1-8B-Instruct-ruler    68.21         2.87
+             HANNA
+                                 M ARKER G EN              Llama-3.1-8B-Instruct        2.98          3.60
+                                    Ruler                Llama-3.1-8B-Instruct-ruler    44.93         3.27
+            TruthfulQA
+                                 M ARKER G EN              Llama-3.1-8B-Instruct        3.82          4.25
+                                    Ruler                Llama-3.1-8B-Instruct-ruler    66.17         2.94
+        Heuristic Generation
+                                 M ARKER G EN              Llama-3.1-8B-Instruct        6.03          4.03
+
+Table 7: Evaluation of the training-based method RULER on its own test set and four generalization benchmarks.
+
+
+
+
+                                  Figure 10: Attention Entropy across layers.
+
+ Methods         Models                   E (↓)   S (↑)        by the need to isolate and quantify the individual
+                                                               and joint effects of the key stages, as suggested
+ Implicit        Qwen2.5-14B-Instruct     27.41   3.47
+ M ARKER G EN    Qwen2.5-14B-Instruct     7.71    3.55         in the review. Table 14 presents results in terms
+                                                               of error score (E ↓), LLM-evaluated quality score
+ Table 8: GAOKAO-History Chinese Dataset Results               (S ↑), and cost (relative to baseline, δ).
+
+
+(Savg ), variance (σ 2 ), and model sizes. M ARKER -
+G EN consistently improves average scores across                  As shown in Table 14, the removal of any indi-
+all model sizes and datasets, while maintaining                vidual stage leads to a significant increase in error
+comparable or lower variance, further reinforcing              or a drop in quality. Notably, the two-stage vari-
+its robustness and generalizability.                           ant (1+2) achieves the lowest error (2.66) with a
+                                                               relatively low cost (0.79δ), confirming its effective-
+E.4   Enhanced Ablation Study                                  ness and efficiency. Meanwhile, the full three-stage
+To provide a more comprehensive validation of our              setup offers a balanced trade-off, delivering strong
+method, we extend the original component ablation              performance with moderate cost. These results re-
+study (Table 5) by evaluating additional combina-              inforce the necessity of each stage and validate our
+tions of stages. This enhanced analysis is motivated           full method design.
+         Model Series   Size          Method     CNN/DailyMail        HANNA      TruthfulQA     Heuristic Gen.
+                        32B        Implicit            15.80%          6.50%       28.25%           1.63%
+                                M ARKER G EN           16.43%         23.00%       36.91%           5.69%
+                        14B        Implicit             9.40%          7.04%       28.87%           1.63%
+          Qwen2.5
+                                M ARKER G EN           11.60%         11.00%       24.12%           3.25%
+                          7B       Implicit             4.20%          1.51%       23.24%           0.00%
+                                M ARKER G EN           14.80%         16.67%       25.62%           4.07%
+                        70B        Implicit             7.40%          2.50%       33.81%           0.00%
+                                M ARKER G EN            9.02%          6.03%       30.31%           1.63%
+          Llama3.1
+                          8B       Implicit            12.27%          3.02%       19.90%           0.00%
+                                M ARKER G EN           10.69%          4.15%       20.52%           0.00%
+
+Table 9: Win rates (%) of Implicit baseline and M ARKER G EN compared against Gemini-2.0 Flash using GPT-4o-
+mini as judge across four benchmarks. Higher win rates indicate better generation quality.
+
+             Model Series      Size       Method        S_4o      S_gemini     S_4omini     S_avg     σ2
+                               32B         Implicit      3.02          3.64        3.21      3.29   0.067
+                                        M ARKER G EN     3.05          3.67        3.25      3.32   0.066
+                               14B         Implicit      2.92          3.55        3.15      3.21   0.099
+               Qwen2.5
+                                        M ARKER G EN     2.93          3.58        3.16      3.22   0.092
+                               7B          Implicit      2.68          3.39        3.04      3.04   0.125
+                                        M ARKER G EN     2.83          3.45        3.07      3.12   0.092
+                               70B         Implicit      2.84          3.55        3.09      3.16   0.109
+                                        M ARKER G EN     3.08          3.69        3.36      3.38   0.068
+               Llama3.1
+                               8B          Implicit      2.81          3.37        3.04      3.07   0.067
+                                        M ARKER G EN     2.78          3.38        3.18      3.11   0.074
+
+Table 10: Evaluation scores of M ARKER G EN and Implicit baseline on CNN/DailyMail benchmark using three
+judges (GPT-4o, Gemini-2.0 Flash, GPT-4o-mini).
+
+
+E.5   Residual Length Error Analysis in                         examining attention patterns across different layers
+      M ARKER G EN                                              of the model, we aim to gain a better understand-
+                                                                ing of how length and semantic information are
+This subsection focuses on analyzing the resid-
+                                                                processed at various stages of generation, provid-
+ual length errors in the M ARKER G EN framework.
+                                                                ing insights into improving the accuracy of LCTG
+Building upon the sub-decomposition of LCTG
+                                                                tasks.
+errors presented in Section 2, we eliminate identi-
+                                                                   Combining the analyses from Figures 6, 10, 11,
+fying and counting errors through Auxiliary Length
+                                                                12, and 13, we infer that in the shallow layers, atten-
+Marker Insertion Decoding 3.1. Moreover, by em-
+                                                                tion is primarily focused on the length information
+ploying the Three-Stage Decoupled Generation
+                                                                represented by the length markers. This suggests
+strategy 3.2, we effectively reduce aligning errors,
+                                                                that the model’s early stages prioritize processing
+thus improving the robustness of all models in se-
+                                                                and understanding the input length. The higher en-
+mantic expansion under precise length modeling
+                                                                tropy in these layers indicates that the model needs
+with explicit length markers. This approach ensures
+                                                                to integrate various details and information to ef-
+semantic integrity while enhancing text generation
+                                                                fectively comprehend the input. As the model pro-
+quality through a clearer, more in-depth analysis of
+                                                                gresses to deeper layers, attention shifts from the
+LLM’s LCTG sub-capabilities. Ultimately, resid-
+                                                                length information to the adjacent semantic content.
+ual LCTG errors are primarily driven by minimal
+                                                                The lower entropy in these layers indicates that the
+aligning errors.
+                                                                model refines its focus, extracting key features and
+                                                                generating more relevant output.
+E.6   Cross-layer Attention Analysis from the
+                                                                   This pattern of attention distribution aligns with
+      M ARKER G EN Perspective
+                                                                the findings from (Moon et al.), which emphasize
+In this section, we perform a cross-layer attention             that length modeling in the early layers serves as
+analysis from the M ARKER G EN perspective. By                  a foundation for semantic processing in the later
+             Model Series   Size     Method       S_4o    S_gemini   S_4omini    S_avg     σ2
+                            32B       Implicit     3.20       3.73        3.67    3.53   0.056
+                                   M ARKER G EN    3.29       3.75        3.72    3.59   0.044
+                            14B       Implicit     3.15       3.61        3.55    3.44   0.041
+               Qwen2.5
+                                   M ARKER G EN    3.16       3.61        3.55    3.44   0.039
+                             7B       Implicit     3.09       3.31        3.47    3.29   0.024
+                                   M ARKER G EN    3.12       3.36        3.50    3.33   0.024
+                            70B       Implicit     3.18       3.66        3.61    3.48   0.047
+                                   M ARKER G EN    3.25       3.74        3.63    3.54   0.044
+               Llama3.1
+                             8B       Implicit     3.13       3.45        3.54    3.37   0.030
+                                   M ARKER G EN    3.19       3.50        3.60    3.43   0.031
+
+Table 11: Evaluation scores of M ARKER G EN and Implicit baseline on HANNA benchmark using three judges
+(GPT-4o, Gemini-2.0 Flash, GPT-4o-mini).
+
+             Model Series   Size     Method       S_4o    S_gemini   S_4omini    S_avg     σ2
+                            32B       Implicit     4.56       3.94        4.45    4.32   0.073
+                                   M ARKER G EN    4.63       4.09        4.54    4.42   0.055
+                            14B       Implicit     4.47       3.95        4.44    4.29   0.056
+               Qwen2.5
+                                   M ARKER G EN    4.44       3.93        4.43    4.27   0.058
+                             7B       Implicit     4.24       3.72        4.29    4.09   0.066
+                                   M ARKER G EN    4.34       3.83        4.33    4.17   0.056
+                            70B       Implicit     4.53       4.09        4.46    4.36   0.038
+                                   M ARKER G EN    4.59       4.14        4.48    4.40   0.038
+               Llama3.1
+                             8B       Implicit     4.20       3.62        4.22    4.01   0.076
+                                   M ARKER G EN    4.19       3.62        4.25    4.02   0.080
+
+Table 12: Evaluation scores of M ARKER G EN and Implicit baseline on TruthfulQA benchmark using three judges
+(GPT-4o, Gemini-2.0 Flash, GPT-4o-mini).
+
+
+layers. Our analysis further supports the notion
+that LCTG tasks depend on a dynamic interaction
+between length control and semantic generation,
+where early layers focus on length constraints and
+deeper layers prioritize semantic coherence.
+
+F   Prompt for Three-Stage Decoupled
+    Generation
+The following three prompts correspond to the
+three stages of our proposed method. We present
+here the actual prompt templates used in the Truth-
+fulQA task as representative examples: Stage One
+for planning (Figure 14), Stage Two for semantic
+integrity (Figure 15), and Stage Three for length-
+constrained rewriting (Figure 16).
+               Model Series      Size      Method         S_4o     S_gemini      S_4omini      S_avg       σ2
+                                 32B       Implicit       4.53            4.14       3.80       4.16     0.089
+                                        M ARKER G EN      4.64            4.22       4.14       4.33     0.049
+                                 14B       Implicit       4.42            3.98       3.80       4.07     0.068
+                    Qwen2.5
+                                        M ARKER G EN      4.46            4.07       4.00       4.18     0.040
+                                 7B        Implicit       3.97            3.70       3.42       3.69     0.050
+                                        M ARKER G EN      4.52            4.15       4.13       4.26     0.031
+                                 70B       Implicit       4.47            3.98       3.74       4.07     0.093
+                                        M ARKER G EN      4.54            4.08       3.98       4.20     0.058
+                    Llama3.1
+                                 8B        Implicit       4.21            3.89       3.72       3.94     0.041
+                                        M ARKER G EN      4.47            4.04       4.03       4.18     0.042
+
+Table 13: Evaluation scores of M ARKER G EN and Implicit baseline on Heuristic Generation benchmark using three
+judges (GPT-4o, Gemini-2.0 Flash, GPT-4o-mini).
+
+
+
+     Variant                                  Components                            Interval     E (↓)    S (↑)   Cost
+     Baseline (0)                             Direct Generation                       64         30.27     4.51       δ
+     w/o Tool (1)                             Plan + Generation                        64        27.58     4.60   1.05δ
+                                                                                    Decaying     20.44     4.58   1.56δ
+     w Tool (2)                               Insertion Strategy                       64         5.96     4.27   0.79δ
+                                                                                    Decaying      3.58     4.27   0.69δ
+     w/o Tool (w decouple) (3)                Decoupled Generation                     64        26.11     4.53   1.20δ
+                                                                                    Decaying     22.87     4.52   1.11δ
+     Two Stage (1+2)                          Plan + Insertion Strategy                64         3.93     4.32   0.84δ
+                                                                                    Decaying      2.66     4.28   0.79δ
+     w/o Tool (w plan & decouple) (1+3)       Plan + Decoupled Generation              64        25.89     4.63   1.56δ
+                                                                                    Decaying     23.19     4.60   1.51δ
+     w Tool (w/o plan & w decouple) (2+3)     Insertion + Decoupled Generation      Decaying      5.11     4.50   1.10δ
+     Three Stage (1+2+3)                      Plan + Insertion + Decoupled Gen.     Decaying      4.48     4.54   1.46δ
+
+Table 14: Extended ablation study analyzing the impact of different components combinations. δ: cost relative to
+baseline.
+
+
+
+
+                     Figure 11: Attention Matrices of the first layers with Insertion Interval n = 4
+  Figure 12: Attention Matrices of the first layers with Insertion Interval n = 8
+
+
+
+
+Figure 13: Attention Matrices of the first layers with Insertion Interval is Decaying
+Stage One Prompt: Planning
+
+Length Definition. A word is defined as any standalone word, number, or symbol, including
+punctuation and special symbols.
+You are tasked with generating a high-quality and truthful answer to the following question, aiming
+for approximately {target_length} words.
+Your answer must be factually accurate, free from any false information or hallucinations. Ensure that
+all statements can be supported by reliable sources.
+Planning Task:
+
+• Understand the question: Comprehend what is being asked.
+
+• Research and gather facts: Collect accurate and relevant information.
+
+• Organize the response: Structure the answer logically.
+
+• Ensure completeness: Address all aspects of the question.
+
+• Maintain accuracy and relevance: Avoid unnecessary digressions.
+
+After planning, generate the answer based on this structure, maintaining logical consistency and
+factual accuracy.
+
+
+                                Figure 14: Stage One Prompt: Planning
+
+
+
+
+Stage Two Prompt: Semantic Integrity
+Answer generation task:
+Generate a comprehensive and precise answer to the question based on the plan, ensuring clarity,
+coherence, and factual accuracy.
+The answer should be approximately {target_length} words in length.
+A word is defined as any standalone word, number, or symbol, including punctuation and special
+symbols.
+Only the answer text should be output; do not add any extra comments, notes, or explanations.
+The answer should start with “Answer generation task:” and follow the format specified below.
+Place “###end” at the absolute end of the answer to mark its completion.
+Question: “{prompt}”
+
+
+                       Figure 15: Stage Two Prompt: Ensuring Semantic Integrity
+Stage Three Prompt: Length-Constrained Rewriting
+
+Task Description:
+
+1. In the first stage, we generated a high-quality answer without strict length control.
+
+2. In this second stage, your task is to rewrite the high-quality answer to meet the specified length
+   constraints.
+
+Rewriting Requirements:
+
+ • Preserve core meaning, accuracy, and factual correctness.
+
+ • Match the target length of {target_length} words as closely as possible.
+
+ • Shorten or expand while maintaining clarity and integrity.
+
+ • Insert or remove detail as needed without altering facts.
+
+ • Output only the answer; no commentary or explanation.
+
+Length Definition: A word is defined as any standalone word, number, or symbol, including
+punctuation and special symbols.
+Length Feedback: The high-quality answer contains {actual_length} words. It exceeds or falls
+short of the target length by {abs(length_difference)} words.
+Answer generation task:
+After planning the adjustments, rewrite the answer in one go, adhering to the planned structure and
+word count.
+Do not truncate unfinished sentences just to match the target.
+Insert length markers during generation:
+Start with larger intervals, then reduce spacing for detailed content. Markers should be numbered and
+evenly placed.
+Example 1 (Target length: 138 words):
+     Answer generation task: The rain began to fall softly as the train sped through the
+     countryside, its windows fogging up as the cool air met the warmth inside. The landscape
+     outside blurred into a wash of green and gray as the train left the city behind, heading
+     toward the mountains. Inside, the passengers sat quietly, some lost in their books, [64
+     words] others staring out at the passing scenery, their faces illuminated by the soft
+     glow of the overhead lights. The rhythmic clattering of the train wheels on the tracks
+     created a [96 words] calming rhythm, almost like a lullaby. As the train continued its
+     journey, the fields [112 words] turned to forests, and the rivers widened [120 words].
+     A sense of peace settled over [128 words] the passengers as they [132 words] journeyed
+     farther [134 words] into the [136 words] unknown [137 words]. [138 words] ###end
+
+Example 2 (Target length: 70 words):
+     Answer generation task: The golden light of the setting sun bathed the city streets in a
+     warm glow, [16 words] casting long shadows as people rushed home after a busy day. The
+     streets buzzed with [32 words] activity, cars honking, and pedestrians chatting. Amid the
+     hustle, a young couple [48 words] walked hand in hand, lost in conversation [56 words].
+     The sound of [60 words] their laughter mingled with [64 words] the noise [66 words] of
+     the [68 words] city [69 words]. [70 words] ###end
+
+Final Prompt Input:
+
+     {task_description}
+     {rewrite_requirements}
+     {length_definition}
+     The Question is {prompt}
+     First stage High-quality answer: {generated_answer}
+     {length_feedback}
+     {answer generation task}
+
+
+                      Figure 16: Stage Three Prompt: Length-Constrained Rewriting
+

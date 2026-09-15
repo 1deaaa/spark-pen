@@ -1,0 +1,1148 @@
+                   ULER : A Model-Agnostic Method to Control Generated
+                                   Length for Large Language Models
+           Jiaming Li1,2     Lei Zhang1,2 Yunshui Li1,2 Ziqiang Liu1,2 Yuelin Bai1,2
+                               Run Luo1,2 Longze Chen1,2 Min Yang1†
+               1
+                 Shenzhen Institute of Advanced Technology, Chinese Academy of Sciences
+                               2
+                                 University of Chinese Academy of Sciences
+                                    {jm.li4, min.yang}@siat.ac.cn
+
+                           Abstract                                      Query: Tell me how to make a cake in 30 words.
+
+        The instruction-following ability of large lan-
+        guage models enables humans to interact with
+        AI agents in a natural way. However, when                       Answer: To make a cake, preheat your oven to
+                                                                        350°F (175°C) and prepare an 8-inch round cake
+        required to generate responses of a specific                    pan by greasing and flouring it. Cream together 1
+        length, large language models often strug-                      cup of granulated sugar and 1/2 cup of softened
+        gle to meet users’ needs due to their inher-                    unsalted butter until light and fluffy, which takes
+        ent difficulty in accurately perceiving numer-           Failed about 3-4 minutes with an electric mixer. Add 2
+                                                                        large eggs, one at a time, beat…
+        ical constraints. To explore the ability of
+        large language models to control the length
+        of generated responses, we propose the Tar-                           Word count of the answer >50 ≠ 30
+        get Length Generation Task (TLG) and design
+                                                                 Figure 1: Existing LLMs lack the capability to follow
+        two metrics, Precise Match (PM) and Flexi-
+                                                                 instructions for generating texts of a specified length.
+        ble Match (FM) to evaluate the model’s per-
+        formance in adhering to specified response
+        lengths. Furthermore, we introduce a novel,              area of interest is the instruction following ability,
+        model-agnostic approach called RULER, which
+        employs Meta Length Tokens (MLTs) to en-
+                                                                 referring to their capability to execute tasks or gen-
+        hance the instruction-following ability of large         erate outputs based on instructions (Ouyang et al.,
+        language models under length-constrained in-             2022; Wei et al., 2022a). It reflects the model’s
+        structions. Specifically, RULER equips LLMs              effectiveness in understanding and responding to
+        with the ability to generate responses of a              instructions.
+        specified length based on length constraints                The practical challenges highlight the complex-
+        within the instructions. Moreover, RULER                 ity of achieving precise instruction following, par-
+        can automatically generate appropriate MLT
+                                                                 ticularly when users require control over the out-
+        when length constraints are not explicitly pro-
+        vided, demonstrating excellent versatility and           put’s length. Users frequently give LLMs various
+        generalization. Comprehensive experiments                instructions, such as "Tell me how to make a cake in
+        show the effectiveness of RULER across differ-           20 words", "Use 50 words to write a post", "Write
+        ent LLMs on Target Length Generation Task,               a 300-word story for me" and so on. These instruc-
+        e.g., at All Level 27.97 average gain on PM,             tions challenge the instruction following capability
+        29.57 average gain on FM. In addition, we                of LLMs. To explore how well LLMs handle such
+        conduct extensive ablation experiments to fur-
+                                                                 challenges, we focus on the scenario where users
+        ther substantiate the efficacy and generalization
+        of RULER. Our code and data is available at              specify the target length of the responses. The
+        https://github.com/Geaming2002/Ruler.                    question is posed, "Can LLMs accurately gener-
+                                                                 ate with target length?" and introduce the Target
+1       Introduction                                             Length Generation Task (TLG). We create a test
+                                                                 dataset with various target lengths and introduce
+Large Language Models (LLMs) have demon-
+                                                                 two evaluation metrics: Precise Match (PM) and
+strated remarkable capabilities across a variety of
+                                                                 Flexible Match (FM). Our findings reveal that cur-
+natural language tasks and are increasingly being
+                                                                 rent LLMs generally perform poorly in this task,
+utilized in various fields (Vaswani et al., 2017; De-
+                                                                 indicating considerable room for improvement. A
+vlin et al., 2019; Brown et al., 2020). A primary
+                                                                 discussion on the underlying causes is conducted,
+    †
+        Min Yang is the corresponding author.                    primarily attributing it to tokenization schemes and
+                                                            3042
+                    Findings of the Association for Computational Linguistics: EMNLP 2024, pages 3042–3059
+                             November 12-16, 2024 ©2024 Association for Computational Linguistics
+model training strategy.                                2     Related Work
+   To address aforementioned issues, we introduce
+RULER, a model-agnostic approach designed to en-        2.1    Large Language Model
+hance the instruction-following capability of LLMs
+through Meta Length Tokens (MLTs). MLTs are de-         The advent of LLMs has revolutionized the field
+signed to control model’s responses. By utilizing       of natural language processing and become a mile-
+RULER, LLMs can generate responses that meet tar-       stone (Vaswani et al., 2017; Devlin et al., 2019;
+get lengths. We create a dataset with MLTs DM LT        Brown et al., 2020; Zhang et al., 2023a). Large lan-
+for end-to-end training of LLMs. LLMs learn to          guage models have achieved success across various
+generate MLT and the corresponding length re-           NLP tasks. Models such as GPT-4(Achiam et al.,
+sponse after training. During inference, if a target    2023), Llama-3(AI@Meta, 2024), and Qwen(Bai
+length is provided, RULER can transform it into         et al., 2023), known for their powerful capabilities,
+a MLT and generate responses that meet the re-          are increasingly serving as the foundation for var-
+quirement. If no target length is specified, it first   ious applications and making significant inroads
+generates a MLT, then the response, ensuring its        into diverse fields, exerting a substantial impact.
+length aligns with the generated MLT.                   In-context learning enables LLMs to infer and gen-
+   We apply RULER to various large language mod-        erate responses solely based on the contextual in-
+els and test them on TLG. Each model demonstrates       formation provided within a prompt(Dong et al.,
+significant improvements. Across all evaluated          2022; Wei et al., 2022b). This capability allows
+models, we observe a consistent improvement in          the models to exhibit a high degree of flexibility
+both PM and FM scores at all Levels. The PM             and adaptability across a variety of tasks(Levine
+and FM scores across All Level showed an aver-          et al., 2022; Chen et al., 2022; Zhao et al., 2021).
+age improvement of 27.97 and 29.57.Furthermore,         CoT further excavates and demonstrates the pow-
+to rigorously test the capabilities of RULER, we        erful logical reasoning capabilities of LLMs(Wei
+randomly sample the dataset provided by Li et al.       et al., 2022c; Huang and Chang, 2023; Zhang et al.,
+(2024a) and assess RULER on multi MLT genera-           2023b).
+tion and self-generated MLT experiment to show
+the its effectiveness and generalizability. Addi-
+tionally, RULER is tested on six benchmarks to          2.2    Instruction Following
+observe whether the models’ overall performance
+                                                        Instruction following refers to the ability of large
+is affected.
+                                                        language models to comprehend and execute given
+   Our contributions can be summarized as follows:
+                                                        natural language instructions (Brown et al., 2020;
+                                                        Ouyang et al., 2022; Wei et al., 2022a; Zhou et al.,
+   • We introduce the Target Length Generation
+                                                        2023a). This capability enables the models to per-
+     Task (TLG), which designed to assess the in-
+                                                        form a broad spectrum of tasks, from simple query
+     struction following capability of LLMs. It
+                                                        responses to complex problem-solving and content
+     evaluates how well models generate responses
+                                                        generation, tailored to specific user requests.
+     of target lengths as directed by instructions.
+                                                           In practical deployments, models may not adhere
+   • We propose RULER, a novel and model-               to comply with user instructions, exhibiting behav-
+     agnostic approach which employs the Meta           iors that deviate from anticipated outcomes. This
+     Length Tokens (MLTs). Through end-to-end           includes generating responses unrelated to explicit
+     training, it enables models to generate re-        instructions, emitting redundant or erroneous in-
+     sponse matching the target lengths indicated       formation, or entirely ignoring specified directives
+     by MLTs.                                           (Gehman et al., 2020; Kenton et al., 2021; Wei
+                                                        et al., 2024). To enhance the instruction following
+   • We demonstrate that RULER significantly en-        capability of LLMs, open-domain instruction fol-
+     hances the performance of various models on        lowing data is frequently used for training. Several
+     the TLG. Further experiments have also vali-       prominent studies have explored the construction
+     dated the effectiveness and generalizability of    of instruct-tuning data, to achieve efficient and cost-
+     RULER.                                             effective results(Li et al., 2024b; Cao et al., 2024;
+                                                        Liu et al., 2024; Xu et al., 2024).
+                                                    3043
+                    Level     Target Length    Precise Match (PM)       Flexible Match (FM)
+                                    10                    ±10                   (0, 20]
+                                    30                    ±10                  (20, 40]
+                    Level:0
+                                    50                    ±10                  (40, 60]
+                                    80                    ±10                 (60, 100]
+                                   150                    ±20                 (100, 200]
+                    Level:1        300                    ±20                 (200, 400]
+                                   500                    ±50                 (400, 600]
+                                    700                ±70                    (600, 800]
+                    Level:2
+                                   >800              (800, ∞)                 (800, ∞)
+
+Table 1: Nine target lengths and their corresponding match ranges categorized as Precise Match (PM) and Flexible
+Match (FM). Target lengths are classified into three categories, Level:0, Level:1, and Level:2.
+
+
+2.3 Meta Token                                             ing responses that match target lengths as directed
+Recently, an increasing number of studies have em-         designed target lengths are detailed in Table 1. Ad-
+ployed custom tokens within language models to             ditionally, we divide these nine target lengths into
+execute specific functions or enhance performance.         three levels: Level:0, Level:1, and Level:2.
+Todd et al. (2024) report findings that the hidden            Given that generating responses with target
+states of language models capture representations          lengths is challenging for existing LLMs, we de-
+of these functions, which can be condensed into a          velop two metrics to evaluate the accuracy of re-
+Function Vector (FV). Furthermore, their research          sponse lengths.
+demonstrates that FV can effectively guide lan-                 • Precise Match (PM): This metric requires
+guage models in performing specific tasks.                        that the length of the generated response be
+   Numerous studies have utilized meta tokens to                  very close to the target length. For different
+compress prompts, thereby enhancing the infer-                    Level, a precise tolerance range is set (±10,
+ence capability of models (Li et al., 2023; Liu et al.,           ±20, . . . ) necessitating that the response
+2023; Zhang et al., 2024). Mu et al. (2023)intro-                 length stringently conforms to these defined
+duce the concept of "gist tokens", which can be                   limits.
+cached and reused for compute efficiency. Further
+Jiang et al. (2024) utilize a hierarchical and dy-              • Flexible Match (FM): This metric requires a
+namic approach to extend the concept, proposing                   broader tolerance interval for target length.
+"HD-Gist tokens" to improve model performance.                    For longer texts, the range incrementally
+                                                                  widens to meet response generation require-
+3   Can LLMs Accurately Generate with                             ments.
+    Target Length?
+                                                             For the N responses, we assess whether response
+In this section, we examine the capability of LLMs         meets the target length, then calculating the PM and
+to generate responses of a target length. Initially,       FM scores of the model.
+we introduce Target Length Generation Task (TLG).
+Subsequently, we establish various target lengths                      PN                                  
+                                                                         i=1 1   lbP                 P
+                                                                                   TLi < L (ci ) ≤ ubTLi
+and two evaluation metrics (§3.1). We then de-                  PM =                                           (1)
+tail the experimental setup and assess the ability of                                  N
+LLMs to generate responses at target lengths (§3.2).
+Finally, we present the outcomes of the experi-                        PN                                  
+ments and analysis the underlying reasons(§3.3).                         i=1 1   lbF                 F
+                                                                                   TLi < L (ci ) ≤ ubTLi
+                                                                FM =                                           (2)
+                                                                                       N
+3.1 Target Length Generation Task                          where: ci denotes the i-th response generated
+To assess the ability of existing LLMs to control the      by LLM. The function L(·) calculates the word
+length of generated response, we develop the TLG.                                       TLi and ubTLi denote
+                                                           count of the input string. lbP         P
+
+This task assesses the models’ ability in produc-          the lower and upper bounds of the precise match
+                                                      3044
+                                                       Target Length Generation Task (TLG)
+          Model               Params
+                                             Level:0           Level:1          Level:2          All Level
+                                           PM        FM     PM        FM      PM       FM       PM        FM
+                                               Closed-source Model1
+          gpt-4-turbo                 -   82.26    86.36   46.49   85.06    40.72    47.51    61.35    77.35
+          gpt-4o                      -   74.06    79.05   32.32   69.36    36.22    71.95    57.75    74.30
+          gpt-3.5-turbo               -   64.41    69.84   35.06   75.76    38.24    45.93    49.00    66.50
+          claude-3-haiku              -   48.23    55.21   35.37   73.78    44.12    50.45    43.10    60.25
+          claude-3.5-sonnet           -   75.17    81.04   42.38   83.08    62.67    71.27    61.65    79.55
+                                                  Open-source Model
+          Mistral                   7B    20.29    23.50   16.77   48.32     3.62     5.66    15.45    27.70
+                                    2B    20.95    23.17    8.69   24.24     0.23     0.23    12.35    18.45
+          Gemma
+                                    7B    15.52    18.85   11.74   35.82     0.45     0.45    10.95    20.35
+                                   8B     34.59    40.02   29.73   65.70    18.10    21.04    29.35    44.25
+          Llama3
+                                  70B     58.76    64.52   36.59   77.90    36.43    41.18    46.55    63.75
+                                   7B      6.65     7.21    8.69   27.44    19.68    22.40    10.20    17.20
+          InternLM2
+                                  20B      8.98     9.87   10.98   34.45    17.42    20.14    11.50    20.20
+                                   7B     28.16    31.37   17.68   44.36    10.86    13.12    20.90    31.60
+          DeepSeek-LLM
+                                  67B     26.94    30.27   17.07   49.54     9.50    11.99    19.85    32.55
+                                   6B     23.50    25.83   16.46   48.78    18.10    20.36    20.00    32.15
+          Yi-1.5                   9B     25.28    29.16   17.38   44.36    24.43    29.41    22.50    34.20
+                                  34B     28.82    33.59   26.07   65.40    21.27    25.79    26.25    42.30
+                                   7B     24.28    27.38   14.33   46.19     9.05    11.99    17.65    30.15
+                                  14B     28.27    31.49   18.45   43.90    11.09    14.25    21.25    31.75
+          Qwen1.5
+                                  32B     32.59    36.25   22.26   49.39    21.49    25.34    26.75    38.15
+                                  72B     35.59    39.69   18.29   49.70     3.85     6.11    22.90    35.55
+
+Table 2: Overall results of different LLMs of TLG. All open-source models used are either chat or instruct models.
+In models belonging to the same series but varying in parameter sizes, those with larger parameters typically exhibit
+superior performance. The best-performing model in each Level is in-bold, and the second best is underlined.
+
+
+range associated with the target length of i-th re-         Models & Prompt Templates. We conduct ex-
+sponse. lbFTLi and ubTLi denote the lower and up-
+                      F                                     tensive experiments with both closed and open-
+per bounds of the flexible match range associated           source LLMs, specifically the chat or instruct ver-
+with the target length of i-th response.                    sion. The specific models used are listed in Table
+                                                            8. We evaluate each model using its own prompt
+                                                            template, as detailed in Table 9.
+3.2 Experimental Setup
+                                                               To integrate the target length into the prompt, we
+Dataset. We employ a two-stage data construc-               modify the sentence The response should have
+tion method for this study. Initially, we randomly          a word count of {Target Length} words into
+sample 2,000 data from OpenHermes2.5 (Teknium,              each question. For target length >800, we replace
+2023). To enhance the complexity of the task and            this with more than 800.
+prevent data leakage, the second stage involved
+                                                            Hardware & Hyperparameters. All experi-
+uses only the questions from these samples. Ad-
+                                                            ments are conducted on NVIDIA A100 GPUs.
+ditionally, we randomly assign one of nine target
+                                                            Inference is performed using the vllm (Kwon
+lengths for the responses. The distribution of tar-
+                                                            et al., 2023), with temperature set to 0 and
+get length in the TLG dataset is shown in Figure
+3. Further details regarding the format of the TLG              1
+                                                                  The results of all closed-source models are obtained on
+dataset are provided in Appendix A.1.                       July 26, 2024.
+
+                                                        3045
+        ULER
+   Training                                                                                     Inference
+    Step 1: Data collection                                                                                  Target Length Generation Task                  TLG
+                                                                                                                                                            Step 1: Convert target length to MLT Step 2: Apply template     Step 3: Generate response        Step 4: Evaluate
+                                                                                                     Query 1: Tell me how to make a cake in 30 words.
+              (x,y)                                                         (x,mlt,y)                                                                                                            Step 2: Encode prompt
+                                                                                                                                                             Target length
+                                                                MLT                                Query 2: Write a blog post using 50 words.                   30             [MLT:30]                                                    Response
+
+                                                                                                                                                                    Instruction                                             Preheat oven to 350°F. Grease…     Completed
+                                                                                                                            …
+     MLTs                                                                                                                                                     Tell me how to make a cake                                    Word count = target length
+
+                                                                                                           Non-target Length Generation Task                Non-TLG
+                                                                                                                                                            Step 1: Apply template and encode prompt      Step 2: Generate response w/ MLT                   Step 3: Evaluate
+    Step 2: Model learning                                                                           Query 1: Tell me how to make a cake.
+
+                                                                                                                                                                    Instruction                                                Response
+                                                                                                     Query 2: Write a blog post.
+                                                                                                                                                              Tell me how to make a cake
+     Model            max   ( x ,mlt , y )~ MLT log p (mlt , y | x)   ModelR                                                                                                                              [MLT:80]To make a cake, you will                 Completed
+                                                                                                                                                                                                              need to gather the ingredients
+                                                                                                                            …                                                                                 and equipment needed…
+
+
+
+
+Figure 2: Overview of RULER. The method is divided into two parts: training and inference. The figure illustrates
+the main content of both sections. Additionally, in the inference section, we show two scenarios: TLG and non-TLG
+to show the difference.
+
+                               280
+                                                                      249
+                                                                                                                                                        PM and FM scores for each model across various
+                                                                                               237
+                                                                                                                                                        target lengths are detailed in Appendix A.3.
+                                                                                                     233     230
+                                            218                                 220
+                               224                       215                                                         212
+                                                                                        196
+                                                                                                                                                           The poor performance in TLG can be attributed
+              No. of Samples
+
+
+
+
+                               168
+                                                                                                                                                        to a discrepancy between the token counts gener-
+                               112                                                                                                                      ated by LLMs and the lengths as understood by
+                                56                                                                                                                      humans. The discrepancy between the tokens gen-
+                                                                                                                                                        erated by LLMs and the lengths as understood by
+                                 0
+                                             10           30     50
+                                                           Level: 1
+                                                                                80      150     300 500
+                                                                                              Level: 2
+                                                                                                             700 > 800
+                                                                                                              Level: 3
+                                                                                                                                                        humans constirbutes to the issue. This mismatch
+                                                                                                                                                        arises due to several factors:
+Figure 3: Target length distribution in TLG dataset. The
+count of each target length is approximately 200.                                                                                                            • Tokenization Schemes: LLMs employ sub-
+                                                                                                                                                               word tokenization schemes that decompose
+                                                                                                                                                               words into smaller units of varying lengths.
+max_tokens set to 2,048 in the SamplingParams,                                                                                                                 For example, a single long word might be di-
+thereby employing greedy decoding for inference.                                                                                                               vided into multiple tokens, complicating the
+The model_max_length for all models is consis-                                                                                                                 model’s ability to equate token counts with
+tent with their respective configurations, as shown                                                                                                            human-understood word counts (Gage, 1994).
+in Table 8.
+                                                                                                                                                             • Model Training: Most LLMs, particularly
+3.3 Results and Analysis                                                                                                                                       those trained using autoregressive language
+                                                                                                                                                               modeling, are not explicitly trained with objec-
+Table 2 displays the PM and FM scores of open-                                                                                                                 tives that prioritize output length. As a result,
+source models at different Levels. Generally, mod-                                                                                                             these models often lack strong capabilities for
+els with advanced capabilities achieve higher PM                                                                                                               controlling the length of their generated out-
+and FM scores, indicating stronger adherence to                                                                                                                put(Devlin et al., 2019).
+instructions. This observation aligns with human
+expectations.
+   For most models, scores are lowest at Level:2,
+                                                                                                                                                        4      RULER: Meta Length Token Controlled
+suggesting significant potential for enhancement
+                                                                                                                                                               Generation
+in producing longer responses. While, scores at                                                                                                         In this section, we first introduce RULER, encom-
+Level:1 are the highest. This trend may be at-                                                                                                          passing the design of the Meta Length Tokens
+tributed to the prevalence of shorter responses in                                                                                                      (MLTs), the data collection and the learning process
+the training datasets utilized for model fine-tuning,                                                                                                   associated with the models (§4.1). Subsequently,
+which influences their generative biases. Desipte                                                                                                       we detail the difference in the generation of RULER
+potential differences in parameters, a performance                                                                                                      under two scenarios: TLG and non-TLG (§4.2).
+gap between closed and open source models re-
+mains evident. Notably, claude-3.5-Sonnet achieve                                                                                                       4.1         Method
+the best scores across all models at the All Level,                                                                                                     RULER. We introduce RULER, as illustrated in
+with scores of 61.65 and 79.55. Furthermore, the                                                                                                        Figure 2, to effectively control the response length
+                                                                                                                                                  3046
+    MLT          Range of Variation   No. in DM LT           We concatenate the MLT directly to the begin-
+    [MLT:10]           [5, 15)           20,000            ning of y to compute the loss and use the MLTs to
+    [MLT:30]          [25, 35)           20,000            expand the original vocabulary V.
+    [MLT:50]          [45, 55)           20,000
+    [MLT:80]          [75, 85)           20,000            4.2    RULER Inference
+    [MLT:150]        [145, 155)          20,000
+                                                           TLG scenario. In the Target Length Generation
+    [MLT:300]        [295, 305)          10,333
+    [MLT:500]        [495, 505)          2,317             (TLG) scenario, the user’s instruction specifies a tar-
+    [MLT:700]        [695, 705)           497
+                                                           get length, decomposed into a question and a target
+    [MLT:>800]        (800, ∞)           8,082             length. The RULER converts this target length into
+                                                           the corresponding MLT and appends it to the model
+Table 3: Meta length tokens in RULER showing their         chat template. Subsequent to the MLT, RULER gen-
+range of variation in data collection and counts in        erates response that aligns with the target length,
+DM LT .                                                    ensuring compliance with both the user’s question
+                                                           and the target length, as illustrated in Figure 2. This
+of LLMs using MLTs. Ruler employs MLTs to ex-              approach yields superior results compared to con-
+plicitly communicate length requirements within            trolling outputs solely through prompts.
+instructions. The MLTs represent the model’s re-           non-TLG scenario. In the non-TLG scenario,
+sponse length range and aim to enhance its capa-           users provide straightforward instructions consist-
+bility on the TLG task. Our end-to-end training            ing solely of a question. RULER integrates these
+enables the LLMs to automatically generate MLTs            instructions directly into the model’s chat template
+in various scenarios, regardless of target length          for generation. Owing to its innovative design and
+requirements. MLTs (Table 3) offer more precise            the use of a standard next-token objective in train-
+control than traditional text prompt methods, which        ing (Equation 3), RULER autonomously generates a
+often prove insufficiently constraining.                   MLT prior to producing the textual response. This
+                                                           MLT is designed to match the length of the content
+Data collection for RULER. For common fine-
+                                                           generated, thereby ensuring normal generation of
+tuning training datasets, the format typically con-
+                                                           the model in non-TLG scenarios, as illustrated in
+sist of input-output pairs (x, y). Following Zhou
+                                                           Figure 2.
+et al. (2023b), we calculate the word count of y for
+each entry. Based on the predefined MLTs in Table          5     Experiments
+3 and their range of variation, we aim to match
+each y to a corresponding mlt based on its word            5.1    Experimental Setup
+count. If a match is found, the data is reformatted        Dataset DM LT . To ensure balanced frequency
+as (x, mlt, y). This method aids in the construction       distribution of each Meta Length Token (MLT) in
+of the fine-tuning training dataset DM LT , detailed       DM LT , we set a maximum occurrence limit of
+in Algorithm B.                                            20,000 for each MLT. We construct DM LT from
+RULER learning. To minimize changes to the                 three datasets: OpenHermes2.5 (excluding data pre-
+model’s generation pattern and ensure stability in         viously used in TLG) (Teknium, 2023), LongForm
+non-TLG scenario, we position the MLT immedi-              (Köksal et al., 2023), and ELI5 (Fan et al., 2019), in
+ately before the original response during the con-         accordance with Algorithm 1. This approach aims
+struction of fine-tuning data. This strategy main-         to create a diverse dataset, particularly effective for
+tains the model chat template. Consequently, the           generating longer content that is relatively rare. in
+combination of mlt and the original response y             total, DM LT comprises 121,229 entries, with the
+forms a new complete response y ′ .                        frequency of each MLT in Table 3. Moreover, we
+                                                           calculate the word count for each response in every
+   We conduct the training of the RULER M on
+                                                           dataset, allowing us to statistically analyze the MLT
+the curated corpus DM LT , which is augmented
+                                                           distribution, as detailed in Table 16.
+with Meta Length Tokens DM LT , employing the
+standard next token objective:                             LLMs. To comprehensively evaluate the perfor-
+                                                           mance of RULER across different models, we
+                                                           consider factors such as model size, open-source
+   max E(x,mlt,y)∼DM LT log pM (mlt, y|x)            (3)   availability, and overall model performance. We
+     M
+                                                       3047
+                                                           Target Length Generation Task (TLG)
+ Model
+                                Level:0                     Level:1                      Level:2                    All Level
+                        PM            FM            PM             FM            PM            FM            PM            FM
+ Mistral-7B-Instruct    20.29         23.50         16.77          48.32         3.62          5.66          15.45         27.70
+ Mistral-7BR            70.18↑49.89   75.06↑51.56   35.52↑18.75    67.84↑19.52   33.71↑30.09   36.43↑30.77   50.75↑35.30   64.15↑36.45
+ gemma-7b-it            15.52         18.85         11.74          35.82         0.45          0.45          10.95         20.35
+ gemma-7bR              59.53↑44.01   64.19↑45.34   39.33↑27.59    68.14↑32.32   25.34↑24.89   27.83↑27.38   45.35↑34.40   57.45↑37.10
+ Llama-3-8B-Instruct    34.59         40.02         29.73          65.70         18.10         21.04         29.35         44.25
+ Llama-3-8BR            77.27↑42.68   80.71↑40.69   50.76↑21.03    83.84↑18.14   19.23↑1.13    22.85↑1.81    55.75↑26.40   68.95↑24.70
+ deepseek-llm-7b-chat   28.16         31.37         17.68          44.36         10.86         13.12         20.90         31.60
+ deepseek-llm-7bR       68.18↑40.02   73.50↑42.13   31.10↑13.42    68.90↑24.54   11.54↑0.68    11.76↓-1.36   43.50↑22.60   58.35↑26.75
+ Yi-1.5-6B-Chat         23.50         25.83         16.46          48.78         18.10         20.36         20.00         32.15
+ Yi-1.5-6BR             67.07↑43.57   72.17↑46.34   40.40↑23.94    76.83↑28.05   19.23↑1.13    21.04↑0.68    47.75↑27.75   62.40↑30.25
+ Qwen1.5-7B-Chat        24.28         27.38         14.33          46.19         9.05          11.99         17.65         30.15
+ Qwen1.5-7BR            59.09↑34.81   64.41↑37.03   29.88↑15.55    61.28↑15.09   11.54↑2.49    14.25↑2.26    39.00↑21.35   52.30↑22.15
+
+Table 4: Overall results of various LLMs with RULER are presented. Additionally, we also annotate the table with
+the score changes compared to the chat or instruct model. Consistent improvements in both PM and FM scores are
+observed across all Levels.
+
+
+select six LLMs are selected: Mistral-7B-v0.3                         that using MLT to control output length is more
+(Jiang et al., 2023), gemma-7b (Team et al., 2024),                   effective than using prompts, as the model learns
+Llama-3-8B (AI@Meta, 2024), deepseek-llm-7b                           to generate content of corresponding lengths dur-
+(DeepSeek-AI, 2024), Yi-1.5-6B (AI et al., 2024),                     ing fine-tuning. Additionally, RULER’s ability to
+and Qwen1.5-7B (Bai et al., 2023). We apply the                       enhance various models demonstrates its generaliz-
+RULER to these base models and compare the re-                        ability and scalability.
+sults with their corresponding instruct or chat mod-
+els.
+
+Evaluation Metric. Consistent with the TLG and                        Different Level Analysis. At Level:0, all mod-
+compared to previous results, we also calculate                       els show significant improvements in both PM
+PM and FM scores to assess the effectiveness of                       and FM scores. Compared to other Level, each
+RULER.                                                                model achieves the highest PM and FM score im-
+                                                                      provements at Level:0. This enhancement occurs
+5.2 Main Results                                                      because the models are capable of generating re-
+Table 4 presents a detailed comparison of PM and                      sponses of this length; however, their coarse length
+FM scores across various LLMs using RULER                             control impedes precise adherence to target length
+across different Levels. For information on model                     requirements. Our method significantly improves
+training see Appendix C.2.                                            the models’ capacity to accurately control content
+                                                                      length at Level:0 more accurately, better meeting
+Overall Performance Enhancement. Across all                           the target length requirements.
+evaluated models, we observe a consistent improve-
+                                                                         Moving to Level:1, while the improvements
+ment in both PM and FM scores at all Levels.
+                                                                      are not as pronounced as at Level:0, the models
+The most significant improvement is observed in
+                                                                      still exhibit significant gains in both PM and FM
+gemma-7bR 1 , with PM and FM scores increasing
+                                                                      scores. At Level:2, the extent of score improve-
+by 34.40 and 37.10, respectively. In contrast, the
+                                                                      ments varies across models. For instance, Mistral-
+least improvement is noted with PM and FM ris-
+                                                                      7B-v0.3R and gemma-7bR continue to show sub-
+ing by 21.35 and 22.15. The PM and FM scores
+                                                                      stantial score increases. Despite these positive
+across All Level showed an average improvement of
+                                                                      trends, only deepseek-llm-7b-chatR , show a slight
+27.97 and 29.57. These improvements indicate that
+                                                                      decrease in scores at Level:2. This is attributed
+RULER effectively enhances the model’s ability to
+                                                                      to the insufficient data for Level:2 in DM LT . The
+generate content of target lengths. This suggests
+                                                                      uneven distribution of data likely contributes to the
+   1
+       Model name with R means base model with RULER                  slight decrease in scores.
+                                                                  3048
+                                                                      FM of Different Target Length
+          Model                                                                                                               Avg FM
+                                                  10         30       50          80    150     300     500    700    >800
+          Mistral-7B-Instruct-v0.3              0.5          0.0    0.5        2.0      18.5    50.5    20.5    3.0     2.5    10.89
+          Mistral-7B-v0.3R                     72.5         68.0   65.5       76.5      76.0    63.0    28.0   24.0    64.5    59.78
+          gemma-7b-it                          13.0         17.0   15.5       26.0      54.5    76.5    17.5    0.0     0.0    24.44
+          gemma-7bR                            58.0         63.5   61.0       69.5      72.5    64.0    42.0   17.0    67.0    57.17
+          Llama-3-8B-Instruct                  23.5         18.0   12.5       28.0      50.5    76.5    57.0   25.5    30.5    35.78
+          Llama-3-8BR                          84.0         84.0   73.0       80.0      87.5    89.5    71.0   14.5    36.5    68.89
+          deepseek-llm-7b-chat                 36.5         16.0   12.5       17.5      23.5    60.5    36.5   16.0    22.5    26.83
+          deepseek-llm-7bR                     64.0         70.0   62.5       73.0      82.0    86.5    27.0   17.0    40.5    58.06
+          Yi-1.5-6B-Chat                       26.5         16.5   14.5       14.5      18.5    42.5    35.0   33.5    28.5    25.56
+          Yi-1.5-6BR                           80.5         66.0   67.0       77.0      83.5    83.5    56.0   22.0    39.5    63.89
+          Qwen1.5-7B-Chat                      13.5         17.0    9.5       16.0       6.5    51.0    57.5   22.5     4.5    22.00
+          Qwen1.5-7BR                          69.0         61.0   46.5       68.5      81.0    80.5    38.5   16.5    36.5    55.33
+
+Table 5: Results in multi MLT generation experiment. Generally, the FM scores obtained via RULER surpass those
+of the baseline models.
+
+             10     30      50    80     150        300     500    700      > 800
+
+                                                      5%                          28%
+                          29%
+                          4%
+                                 23%                  2%                          3%            Model                  FM     Avg WC
+                                                                                  1%
+                          4%
+                                                      27%                         10%           Mistral-7B-v0.3R      73.40    279
+                          17%                                                     5%            gemma-7bR             69.00    347
+    42%                                               1%     48%
+                          4%     40%                                              5%            Llama-3-8BR           88.40    215
+      Mistral-7B-v0.3 R                Gemma-7b R     2%           Llama-3-8B R
+                                                      27%                         30%           deepseek-llm-7bR      84.40    187
+                          29%
+                                                      4%                          3%            Yi-1.5-6BR            81.40    236
+                          1%
+                                                      2%                          2%            Qwen1.5-7BR           81.60    245
+                          2%
+                                                      4%                          3%
+    30%                   8%
+                                                                                  8%
+                          4%
+                                                      12%
+                                                                                          Table 6: The FM score and average word
+                                 47%                         38%
+                           26%
+                                                      4%                          16%     count of RULER with models in self-generated
+          deepseek-llm-7b R             Yi-1.5-6B R                Qwen1.5-7B R
+                                                                                          MLT experiment. FM scores are notably high.
+                                                                                          Specifically, gemma-7bR recorded the low-
+   Figure 4: Distribution of MLTs generated by RULER in
+                                                                                          est at 69.00, while Llama-3-8BR achieved the
+   self-generated MLT experiment. The models demonstrate
+                                                                                          highest at 88.40.
+   a preference for generating responses with lengths of 150
+   and 300.
+
+
+5.3 Do MLTs actually influence the length of                                        baseline.
+    the generated content?
+                                                                                       The results presented in Table 5 highlight the en-
+To further investigate the effectiveness and scal-                                  hancements in model performance due to RULER.
+ability of MLTs, we designed two additional ex-                                     The FM scores achieved by RULER generally sur-
+periments: multi MLT generation experiment and                                      pass those of the baseline models. Notably, even
+self-generated MLT experiment.                                                      the well-performing Llama-3-8BR shows signif-
+                                                                                    icant improvements. However, when the target
+Multi MLT Generation Experiment. To further                                         length is 700, RULER shows a decline in FM if the
+validate the efficacy and robustness of RULER, we                                   baseline model already achieves a certain score. In
+assess its ability to control response length. We                                   contrast, RULER enhances performance if the base-
+randomly sample 200 entries from Arena-Hard-                                        line model is underperforming. This phenomenon
+Auto (Li et al., 2024a) and subject each to all target                              is likely due to an imbalance in the DM LT , where
+lengths (Table 1), culminating in 1,800 entries at                                  responses of 700 words are infrequent and differ
+last. Subsequently, we calculate the FM scores for                                  from the fine-tuning data of the baseline, poten-
+each target length, using the original model as a                                   tially undermining performance. Overall, RULER
+                                                                             3049
+    Model                  Type      ARC (chanllenge/easy)   HellaSwag   TruthfulQA   MMLU    Winogrande   GSM8K
+    Mistral-7B-v0.3        vanilla        38.23/67.76          48.57       46.02      34.94     62.04      26.46
+    -                      RULER          37.97/67.85          47.83       47.12      37.88     62.83      27.52
+    gemma-7b               vanilla        35.75/65.66          45.95       41.13      32.44     57.14      23.58
+    -                      RULER          38.99/67.47          45.40       45.65      31.67     60.30      25.93
+    Meta-Llama-3-8B        vanilla        48.63/77.48          58.89       51.41      50.91     71.74      44.96
+    -                      RULER          49.23/77.99          59.12       51.90      50.16     71.19      46.63
+    deepseek-llm-7b-base   vanilla        50.94/79.92          61.48       39.90      48.65     72.93      38.89
+    -                      RULER          51.37/79.55          61.31       38.43      48.81     72.77      37.15
+    Yi-1.5-6B              vanilla        51.62/79.25          58.79       55.32      54.68     68.51      52.01
+    -                      RULER          51.28/79.46          58.41       49.94      55.13     68.11      50.34
+    Qwen1.5-7B             vanilla        46.67/77.53          56.39       53.98      54.00     65.98      44.88
+    -                      RULER          47.27/76.68          56.46       50.18      54.59     65.19      47.01
+
+Table 7: Comparison of the overall performance of six models with RULER or vanilla, with scores computed on
+ARC, HellaSwag, TruthfulQA, MMLU, Winogrande and GSM8K. The overall performance of models using RULER
+generally remains consistent with the base models with sft.
+
+
+significantly improves model performance.                          Table 7 illustrates that RULER marginally re-
+                                                                duces performance on several tasks. Overall per-
+Self-generated MLT Experiment. To validate                      formance of models using Ruler generally remains
+RULER in generating MLT and responses under a                   consistent with the original models. The variations
+non-TLG scenario, we use the Arena-Hard-Auto                    in scores are minimal, with changes within a very
+dataset without providing MLTs, thereby necessitat-             small range. Moreover, we observe that some mod-
+ing autonomous response generation by the model.                els with Ruler actually show improvements in spe-
+We evaluate performance by cataloging the types                 cific tasks. These improvements suggest that Ruler
+and proportions of generated MLTs (Figure 4) and                may contribute positively under certain conditions
+evaluating response length using FM score at the                or in certain task types. This indicates that RULER
+target lengths corresponding to the MLTs (Table 6).             can significantly enhance the model’s ability to
+   Models show a preference for producing re-                   follow length-based instructions without compro-
+sponses with target lengths of 150 and 300. This                mising its performance on the same data.
+inclination is likely attributable to the complex na-
+ture of the queries in the Arena-Hard-Auto, which               6      Conclusion
+require longer responses for problem resolution.
+In the non-TLG scenario, the FM scores are no-                  This study initially investigate the instruction fol-
+tably high, with the Mistral-7B-v0.3R recording                 lowing abilities of LLMs and introduces Target
+the lowest at 73.40 and Llama-3-8BR achieving the               Length Generation Task (TLG). Additionally, we
+highest at 88.40. The word count across all models              propose RULER, a novel and model-angnostic
+varies from 187 words to 347 words.                             method that controls generated length for LLMs.
+                                                                RULER utilizes the MLT and end-to-end training to
+5.4 Evaluation on Overall Performance                           enhance model performance. Experimental results
+                                                                demonstrate that substantial improvements in PM
+To evaluate the impact of RULER on overall per-                 and FM scores across various models. Moreover,
+formance, we conduct experiments utilizing six                  two additional experiments are conducted to fur-
+benchmark datasets: ARC (Clark et al., 2018),                   ther validate the efficacy of the proposed method.
+HellaSwag (Zellers et al., 2019), TruthfulQA (Lin               Finally, we assess overall performance across six
+et al., 2022), MMLU (Hendrycks et al., 2021),                   different benchmarks to demonstrate its superiority.
+Winogrande (Sakaguchi et al., 2019) and GSM8K
+(Cobbe et al., 2021). These benchmarks provide                  Limitations
+a comprehensive assessment across different task
+types. lm-evaluation-harness (Gao et al., 2024)                 With the emergence of large language models
+is employed to assess the overall performance. Fur-             (LLMs), an increasing number of applications are
+ther details about the experiments on the experi-               now utilizing LLMs. A particularly interesting
+ment can be found in Appendix C.4.                              aspect is the instruction-following capabilities of
+                                                             3050
+LLMs. In this paper, we analyze the capabilities             Zhenyu Gu, Zhiyuan Liu, and Zonghong Dai. 2024.
+of LLMs solely from the perspective of controlling           Yi: Open foundation models by 01.ai.
+generated length and propose a solution through           AI@Meta. 2024. Llama 3 model card.
+RULER. Instructions, which vary widely and repre-
+sent a real-life scenario or application. We believe      Jinze Bai, Shuai Bai, Yunfei Chu, Zeyu Cui, Kai Dang,
+addressing the challenges or solving widespread              Xiaodong Deng, Yang Fan, Wenbin Ge, Yu Han, Fei
+                                                             Huang, Binyuan Hui, Luo Ji, Mei Li, Junyang Lin,
+issues across various instructions is crucial. We em-        Runji Lin, Dayiheng Liu, Gao Liu, Chengqiang Lu,
+ploy meta token to construct RULER and argue that            Keming Lu, Jianxin Ma, Rui Men, Xingzhang Ren,
+meta tokens offer more robust control over models            Xuancheng Ren, Chuanqi Tan, Sinan Tan, Jianhong
+than prompts do. Exploring how to develop and                Tu, Peng Wang, Shijie Wang, Wei Wang, Sheng-
+                                                             guang Wu, Benfeng Xu, Jin Xu, An Yang, Hao Yang,
+utilize models effectively with the help of tokens is        Jian Yang, Shusheng Yang, Yang Yao, Bowen Yu,
+a profoundly important question.                             Hongyi Yuan, Zheng Yuan, Jianwei Zhang, Xingx-
+                                                             uan Zhang, Yichang Zhang, Zhenru Zhang, Chang
+Ethical Statements                                           Zhou, Jingren Zhou, Xiaohuan Zhou, and Tianhang
+                                                             Zhu. 2023. Qwen technical report. arXiv preprint
+This study concentrates on managing the output               arXiv:2309.16609.
+length of Large Language Models (LLMs). While             Tom Brown, Benjamin Mann, Nick Ryder, Melanie
+our primary focus is on the length of generated             Subbiah, Jared D Kaplan, Prafulla Dhariwal, Arvind
+content, we have not assessed the potential for pro-        Neelakantan, Pranav Shyam, Girish Sastry, Amanda
+ducing toxic content. The research does not involve         Askell, et al. 2020. Language models are few-shot
+                                                            learners. Advances in neural information processing
+human participants, nor does it handle personal or
+                                                            systems, 33:1877–1901.
+sensitive information. We have used only open-
+source or suitably licensed resources, thereby com-       Yihan Cao, Yanbin Kang, Chi Wang, and Lichao Sun.
+plying with relevant standards. Additionally, all           2024. Instruction mining: Instruction data selection
+                                                            for tuning large language models.
+training data employed are open-source, ensuring
+the exclusion of any private or sensitive informa-        Yanda Chen, Ruiqi Zhong, Sheng Zha, George Karypis,
+tion.                                                       and He He. 2022. Meta-learning via language model
+                                                            in-context tuning. In Proceedings of the 60th Annual
+Acknowledgements                                            Meeting of the Association for Computational Lin-
+                                                            guistics (Volume 1: Long Papers), pages 719–730,
+                                                            Dublin, Ireland. Association for Computational Lin-
+This work was supported by National Key
+                                                            guistics.
+Research and Development Program of China
+(2022YFF0902100), National Natural Science                Peter Clark, Isaac Cowhey, Oren Etzioni, Tushar Khot,
+Foundation of China (Grant No. 62376262),                   Ashish Sabharwal, Carissa Schoenick, and Oyvind
+                                                            Tafjord. 2018. Think you have solved question an-
+the Natural Science Foundation of Guangdong                 swering? try arc, the ai2 reasoning challenge. arXiv
+Province of China (2024A1515030166), Shen-                  preprint arXiv:1803.05457.
+zhen Science and Technology Innovation Program
+(KQTD20190929172835662), Shenzhen Basic Re-               Karl Cobbe, Vineet Kosaraju, Mohammad Bavarian,
+                                                            Mark Chen, Heewoo Jun, Lukasz Kaiser, Matthias
+search Foundation (JCYJ20210324115614039).                  Plappert, Jerry Tworek, Jacob Hilton, Reiichiro
+                                                            Nakano, Christopher Hesse, and John Schulman.
+                                                            2021. Training verifiers to solve math word prob-
+References                                                  lems. arXiv preprint arXiv:2110.14168.
+Josh Achiam, Steven Adler, Sandhini Agarwal, Lama         DeepSeek-AI. 2024. Deepseek llm: Scaling open-
+  Ahmad, Ilge Akkaya, Florencia Leoni Aleman,               source language models with longtermism. arXiv
+  Diogo Almeida, Janko Altenschmidt, Sam Altman,            preprint arXiv:2401.02954.
+  Shyamal Anadkat, et al. 2023. Gpt-4 technical report.
+  arXiv preprint arXiv:2303.08774.                        Jacob Devlin, Ming-Wei Chang, Kenton Lee, and
+                                                             Kristina Toutanova. 2019. BERT: Pre-training of
+01. AI, :, Alex Young, Bei Chen, Chao Li, Chen-              deep bidirectional transformers for language under-
+  gen Huang, Ge Zhang, Guanwei Zhang, Heng Li,               standing. In Proceedings of the 2019 Conference of
+  Jiangcheng Zhu, Jianqun Chen, Jing Chang, Kaidong          the North American Chapter of the Association for
+  Yu, Peng Liu, Qiang Liu, Shawn Yue, Senbin Yang,          Computational Linguistics: Human Language Tech-
+  Shiming Yang, Tao Yu, Wen Xie, Wenhao Huang,               nologies, Volume 1 (Long and Short Papers), pages
+  Xiaohui Hu, Xiaoyi Ren, Xinyao Niu, Pengcheng             4171–4186, Minneapolis, Minnesota. Association for
+  Nie, Yuchi Xu, Yudong Liu, Yue Wang, Yuxuan Cai,           Computational Linguistics.
+
+                                                      3051
+Qingxiu Dong, Lei Li, Damai Dai, Ce Zheng, Zhiy-             Gonzalez, Hao Zhang, and Ion Stoica. 2023. Effi-
+  ong Wu, Baobao Chang, Xu Sun, Jingjing Xu, and             cient memory management for large language model
+  Zhifang Sui. 2022. A survey on in-context learning.        serving with pagedattention. In Proceedings of the
+  arXiv preprint arXiv:2301.00234.                           ACM SIGOPS 29th Symposium on Operating Systems
+                                                             Principles.
+Angela Fan, Yacine Jernite, Ethan Perez, David Grang-
+  ier, Jason Weston, and Michael Auli. 2019. Eli5:        Abdullatif Köksal, Timo Schick, Anna Korhonen, and
+  Long form question answering. In Proceedings of           Hinrich Schütze. 2023. Longform: Effective instruc-
+  ACL 2019.                                                 tion tuning with reverse instructions.
+
+Philip Gage. 1994. A new algorithm for data compres-      Yoav Levine, Noam Wies, Daniel Jannai, Dan Navon,
+  sion. The C Users Journal archive, 12:23–38.              Yedid Hoshen, and Amnon Shashua. 2022. The in-
+                                                            ductive bias of in-context learning: Rethinking pre-
+Leo Gao, Jonathan Tow, Baber Abbasi, Stella Biderman,       training example design. In International Conference
+  Sid Black, Anthony DiPofi, Charles Foster, Laurence       on Learning Representations.
+  Golding, Jeffrey Hsu, Alain Le Noac’h, Haonan Li,
+  Kyle McDonell, Niklas Muennighoff, Chris Ociepa,        Tianle Li, Wei-Lin Chiang, Evan Frick, Lisa Dunlap,
+  Jason Phang, Laria Reynolds, Hailey Schoelkopf,           Banghua Zhu, Joseph E. Gonzalez, and Ion Stoica.
+  Aviya Skowron, Lintang Sutawika, Eric Tang, An-           2024a. From live data to high-quality benchmarks:
+  ish Thite, Ben Wang, Kevin Wang, and Andy Zou.            The arena-hard pipeline.
+  2024. A framework for few-shot language model
+                                                          Yucheng Li, Bo Dong, Frank Guerin, and Chenghua Lin.
+  evaluation.
+                                                            2023. Compressing context to enhance inference ef-
+Samuel Gehman, Suchin Gururangan, Maarten Sap,              ficiency of large language models. In Proceedings of
+  Yejin Choi, and Noah A. Smith. 2020. RealToxi-            the 2023 Conference on Empirical Methods in Natu-
+  cityPrompts: Evaluating neural toxic degeneration         ral Language Processing, pages 6342–6353, Singa-
+  in language models. In Findings of the Association        pore. Association for Computational Linguistics.
+  for Computational Linguistics: EMNLP 2020, pages        Yunshui Li, Binyuan Hui, Xiaobo Xia, Jiaxi Yang, Min
+  3356–3369, Online. Association for Computational          Yang, Lei Zhang, Shuzheng Si, Ling-Hao Chen, Jun-
+  Linguistics.                                              hao Liu, Tongliang Liu, Fei Huang, and Yongbin Li.
+                                                            2024b. One-shot learning as instruction data prospec-
+Dan Hendrycks, Collin Burns, Steven Basart, Andy
+                                                            tor for large language models.
+  Zou, Mantas Mazeika, Dawn Song, and Jacob Stein-
+  hardt. 2021. Measuring massive multitask language       Stephanie Lin, Jacob Hilton, and Owain Evans. 2022.
+  understanding. Proceedings of the International Con-      TruthfulQA: Measuring how models mimic human
+  ference on Learning Representations (ICLR).                falsehoods. In Proceedings of the 60th Annual Meet-
+                                                             ing of the Association for Computational Linguistics
+Jie Huang and Kevin Chen-Chuan Chang. 2023. To-             (Volume 1: Long Papers), pages 3214–3252, Dublin,
+   wards reasoning in large language models: A survey.       Ireland. Association for Computational Linguistics.
+   In Findings of the Association for Computational
+   Linguistics: ACL 2023, pages 1049–1065, Toronto,       Junyi Liu, Liangzhi Li, Tong Xiang, Bowen Wang, and
+   Canada. Association for Computational Linguistics.       Yiming Qian. 2023. TCRA-LLM: Token compres-
+                                                            sion retrieval augmented large language model for
+Albert Q. Jiang, Alexandre Sablayrolles, Arthur Men-        inference cost reduction. In Findings of the Associ-
+  sch, Chris Bamford, Devendra Singh Chaplot, Diego         ation for Computational Linguistics: EMNLP 2023,
+  de las Casas, Florian Bressand, Gianna Lengyel, Guil-     pages 9796–9810, Singapore. Association for Com-
+  laume Lample, Lucile Saulnier, Lélio Renard Lavaud,       putational Linguistics.
+  Marie-Anne Lachaux, Pierre Stock, Teven Le Scao,
+  Thibaut Lavril, Thomas Wang, Timothée Lacroix,          Wei Liu, Weihao Zeng, Keqing He, Yong Jiang, and
+  and William El Sayed. 2023. Mistral 7b.                  Junxian He. 2024. What makes good data for align-
+                                                           ment? a comprehensive study of automatic data se-
+Yichen Jiang, Marco Vecchio, Mohit Bansal, and An-         lection in instruction tuning. In The Twelfth Interna-
+  ders Johannsen. 2024. Hierarchical and dynamic           tional Conference on Learning Representations.
+  prompt compression for efficient zero-shot API us-
+  age. In Findings of the Association for Computa-        Jesse Mu, Xiang Lisa Li, and Noah Goodman. 2023.
+  tional Linguistics: EACL 2024, pages 2162–2174,            Learning to compress prompts with gist tokens. In
+  St. Julian’s, Malta. Association for Computational        Thirty-seventh Conference on Neural Information
+  Linguistics.                                               Processing Systems.
+
+Zachary Kenton, Tom Everitt, Laura Weidinger, Ia-         Long Ouyang, Jeffrey Wu, Xu Jiang, Diogo Almeida,
+  son Gabriel, Vladimir Mikulik, and Geoffrey Irving.       Carroll Wainwright, Pamela Mishkin, Chong Zhang,
+  2021. Alignment of language agents.                       Sandhini Agarwal, Katarina Slama, Alex Ray, et al.
+                                                            2022. Training language models to follow instruc-
+Woosuk Kwon, Zhuohan Li, Siyuan Zhuang, Ying                tions with human feedback. Advances in neural in-
+ Sheng, Lianmin Zheng, Cody Hao Yu, Joseph E.               formation processing systems, 35:27730–27744.
+
+                                                      3052
+Keisuke Sakaguchi, Ronan Le Bras, Chandra Bhaga-            Dai, and Quoc V Le. 2022a. Finetuned language
+  vatula, and Yejin Choi. 2019. Winogrande: An ad-          models are zero-shot learners. In International Con-
+  versarial winograd schema challenge at scale. arXiv       ference on Learning Representations.
+  preprint arXiv:1907.10641.
+                                                         Jason Wei, Yi Tay, Rishi Bommasani, Colin Raffel,
+Gemma Team, Thomas Mesnard, Cassidy Hardin,                 Barret Zoph, Sebastian Borgeaud, Dani Yogatama,
+  Robert Dadashi, Surya Bhupatiraju, Shreya Pathak,         Maarten Bosma, Denny Zhou, Donald Metzler, Ed H.
+  Laurent Sifre, Morgane Rivière, Mihir Sanjay              Chi, Tatsunori Hashimoto, Oriol Vinyals, Percy
+  Kale, Juliette Love, Pouya Tafti, Léonard Hussenot,       Liang, Jeff Dean, and William Fedus. 2022b. Emer-
+  Pier Giuseppe Sessa, Aakanksha Chowdhery, Adam            gent abilities of large language models. Transactions
+  Roberts, Aditya Barua, Alex Botev, Alex Castro-           on Machine Learning Research. Survey Certifica-
+  Ros, Ambrose Slone, Amélie Héliou, Andrea Tac-            tion.
+  chetti, Anna Bulanova, Antonia Paterson, Beth
+  Tsai, Bobak Shahriari, Charline Le Lan, Christo-       Jason Wei, Xuezhi Wang, Dale Schuurmans, Maarten
+  pher A. Choquette-Choo, Clément Crepy, Daniel Cer,        Bosma, brian ichter, Fei Xia, Ed H. Chi, Quoc V Le,
+  Daphne Ippolito, David Reid, Elena Buchatskaya,           and Denny Zhou. 2022c. Chain of thought prompt-
+  Eric Ni, Eric Noland, Geng Yan, George Tucker,            ing elicits reasoning in large language models. In
+  George-Christian Muraru, Grigory Rozhdestvenskiy,        Advances in Neural Information Processing Systems.
+  Henryk Michalewski, Ian Tenney, Ivan Grishchenko,
+  Jacob Austin, James Keeling, Jane Labanowski,          Can Xu, Qingfeng Sun, Kai Zheng, Xiubo Geng,
+  Jean-Baptiste Lespiau, Jeff Stanway, Jenny Bren-         Pu Zhao, Jiazhan Feng, Chongyang Tao, Qingwei
+  nan, Jeremy Chen, Johan Ferret, Justin Chiu, Justin      Lin, and Daxin Jiang. 2024. WizardLM: Empow-
+  Mao-Jones, Katherine Lee, Kathy Yu, Katie Milli-         ering large pre-trained language models to follow
+  can, Lars Lowe Sjoesund, Lisa Lee, Lucas Dixon,          complex instructions. In The Twelfth International
+  Machel Reid, Maciej Mikuła, Mateo Wirth, Michael         Conference on Learning Representations.
+  Sharman, Nikolai Chinaev, Nithum Thain, Olivier
+                                                         Rowan Zellers, Ari Holtzman, Yonatan Bisk, Ali
+  Bachem, Oscar Chang, Oscar Wahltinez, Paige Bai-
+                                                           Farhadi, and Yejin Choi. 2019. Hellaswag: Can a
+  ley, Paul Michel, Petko Yotov, Rahma Chaabouni,
+                                                           machine really finish your sentence? arXiv preprint
+  Ramona Comanescu, Reena Jana, Rohan Anil, Ross
+                                                           arXiv:1905.07830.
+  McIlroy, Ruibo Liu, Ryan Mullins, Samuel L Smith,
+  Sebastian Borgeaud, Sertan Girgin, Sholto Douglas,     Lei Zhang, Yunshui Li, Ziqiang Liu, Jiaxi yang, Jun-
+  Shree Pandya, Siamak Shakeri, Soham De, Ted Kli-         hao Liu, and Min Yang. 2023a. Marathon: A race
+  menko, Tom Hennigan, Vlad Feinberg, Wojciech             through the realm of long context with large language
+  Stokowiec, Yu hui Chen, Zafarali Ahmed, Zhitao           models.
+  Gong, Tris Warkentin, Ludovic Peran, Minh Giang,
+  Clément Farabet, Oriol Vinyals, Jeff Dean, Koray       Peitian Zhang, Zheng Liu, Shitao Xiao, Ninglu Shao,
+  Kavukcuoglu, Demis Hassabis, Zoubin Ghahramani,          Qiwei Ye, and Zhicheng Dou. 2024. Soaring from
+  Douglas Eck, Joelle Barral, Fernando Pereira, Eli        4k to 400k: Extending llm’s context with activation
+  Collins, Armand Joulin, Noah Fiedel, Evan Senter,        beacon. arXiv preprint arXiv:2401.03462.
+  Alek Andreev, and Kathleen Kenealy. 2024. Gemma:
+  Open models based on gemini research and technol-      Zhuosheng Zhang, Aston Zhang, Mu Li, and Alex
+  ogy.                                                     Smola. 2023b. Automatic chain of thought prompt-
+                                                           ing in large language models. In The Eleventh Inter-
+Teknium. 2023. Openhermes 2.5: An open dataset of          national Conference on Learning Representations.
+  synthetic data for generalist llm assistants.
+                                                         Zihao Zhao, Eric Wallace, Shi Feng, Dan Klein, and
+Eric Todd, Millicent Li, Arnab Sen Sharma, Aaron           Sameer Singh. 2021. Calibrate before use: Improv-
+  Mueller, Byron C Wallace, and David Bau. 2024.           ing few-shot performance of language models. In
+  Function vectors in large language models. In The        International conference on machine learning, pages
+  Twelfth International Conference on Learning Repre-      12697–12706. PMLR.
+  sentations.
+                                                         Chunting Zhou, Pengfei Liu, Puxin Xu, Srini Iyer, Jiao
+Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob           Sun, Yuning Mao, Xuezhe Ma, Avia Efrat, Ping Yu,
+  Uszkoreit, Llion Jones, Aidan N Gomez, Łukasz            LILI YU, Susan Zhang, Gargi Ghosh, Mike Lewis,
+  Kaiser, and Illia Polosukhin. 2017. Attention is all     Luke Zettlemoyer, and Omer Levy. 2023a. LIMA:
+  you need. Advances in neural information processing      Less is more for alignment. In Thirty-seventh Con-
+  systems, 30.                                             ference on Neural Information Processing Systems.
+Alexander Wei, Nika Haghtalab, and Jacob Steinhardt.     Jeffrey Zhou, Tianjian Lu, Swaroop Mishra, Sid-
+  2024. Jailbroken: How does llm safety training fail?      dhartha Brahma, Sujoy Basu, Yi Luan, Denny Zhou,
+  Advances in Neural Information Processing Systems,        and Le Hou. 2023b. Instruction-following evalu-
+  36.                                                       ation for large language models. arXiv preprint
+                                                            arXiv:2311.07911.
+Jason Wei, Maarten Bosma, Vincent Zhao, Kelvin Guu,
+   Adams Wei Yu, Brian Lester, Nan Du, Andrew M.
+
+                                                     3053
+A       Target Length Generation Task Deatils
+In this section, we present the experimental details of the Target Length Generation (TLG).
+
+A.1 TLG Dataset
+Dataset constructed for the TLG, totaling 2,000 entries.
+
+    TLG Dataset
+    {
+         "id":"0"
+         "Instruction":"How can I generate an AI model that can classify articles of clothing as shorts,
+    skirts, or pants based on their descriptions?",
+         "TargetLength":"50"
+    }
+    [...]
+    {
+         "id":"1999"
+         "Instruction":"You will be given several pieces of information about someone, and you will
+    have to answer a question based on the information given.\nJohn is taller than Bill. Mary is shorter
+    than John. Question: Who is the tallest person?",
+         "TargetLength":"30"
+    }
+
+A.2 Models & Prompt Templates
+In this appendix, we list the models in the TLG, including their fullname, params, context length and
+vocab size. All models are downloaderd from Huggingface2 and inference is executed using vllm (Kwon
+et al., 2023).
+
+          Model             Model Full Name                Params    Context Length      Vocab Size
+          Mistral           Mistral-7B-Instruct-v0.3           7B              32,768        32,768
+                            gemma-2b-it                        2B               8,192       256,000
+          Gemma
+                            gemma-7b-it                        7B               8,192       256,000
+                            Meta-Llama-3-8B-Instruct           8B               8,192       128,256
+          Llama3
+                            Meta-Llama-3-70B-Instruct         70B               8,192       128,256
+                            InternLM2-Chat-7B                  7B              32,768        92,544
+          InternLM2
+                            InternLM2-Chat-20B                20B              32,768        92,544
+                            deepseek-llm-7b-chat               7B               4,096       102,400
+          DeepSeek-LLM
+                            deepseek-llm-67b-chat             67B               4,096       102,400
+                            Yi-1.5-6B-Chat                     6B               4,096        64,000
+          Yi-1.5            Yi-1.5-9B-Chat                     9B               4,096        64,000
+                            Yi-1.5-34B-Chat                   34B               4,096        64,000
+                            Qwen1.5-7B-Chat                    7B              32,768       151,936
+                            Qwen1.5-14B-Chat                  14B              32,768       151,936
+          Qwen1.5
+                            Qwen1.5-32B-Chat                  32B              32,768       151,936
+                            Qwen1.5-72B-Chat                  72B              32,768       151,936
+
+                                       Table 8: All models used in TLG
+    2
+        https://huggingface.co/
+
+                                                    3054
+      Model            Prompt Template                                                      Eos Tokens
+      Mistral          <s>[INST] {Instruction} [/INST]                                      </s>
+                       <bos><start_of_turn>user\n{Instruction}
+      Gemma                                                                                 <eos>
+                       <end_of_turn>\n<start_of_turn>model\n
+                       <|begin_of_text|><|start_header_id|>user
+      Llama3           <|end_header_id|>\n\n{Instruction}<|eot_id|>                         <|end_of_text|>,<|eot_id|>
+                       <|start_header_id|>assistant<|end_header_id|>\n\n
+                       <s><|im_start|>user\n{Instruction}
+      InternLM2                                                                             </s>, <|im_end|>
+                       <|im_end|>\n<|im_start|>assistant\n
+                       <|begin_of_sentence|>User: {Instruction}
+      DeepSeek-LLM                                                                          <|end_of_sentence|>
+                       \n\nAssistant:
+                       <|im_start|>user\n{Instruction}<|im_end|>
+      Yi-1.5                                                                                <|im_end|>,<|endoftext|>
+                       \n<|im_start|>assistant\n
+                       <|im_start|>system\nYou are a helpful assistant.
+      Qwen1.5          <|im_end|>\n<|im_start|>user\n{Instruction}                          <|im_end|>, <|endoftext|>
+                       <|im_end|>\n<|im_start|>assistant\n
+
+                      Table 9: Prompt templates and Eos tokens for all models used in TLG.
+
+
+A.3 Results on Different Target Length
+Here, we present the FM and PM scores of the models at all target lengths.
+A.3.1 Level:0
+The PM and FM scores for each model at Level:0 are shown in Table 11 and Table 10.
+
+                                                                              Level:0
+          Model              Params
+                                                 10                    30                   50                   80
+                                          PM           FM       PM           FM      PM           FM      PM           FM
+          Mistral                 7B     30.73        30.73    18.60        18.60   16.87        16.87   15.45        28.64
+                                  2B     21.56        21.56    30.23        30.23   20.88        20.88   11.36        20.45
+          Gemma
+                                  7B     12.39        12.39    18.14        18.14   18.88        18.88   12.27        25.91
+                                  8B     45.41        45.41    35.35        35.35   33.73        33.73   24.09        46.36
+          Llama3
+                                 70B     60.55        60.55    66.05        66.05   61.45        61.45   46.82        70.45
+                                  7B     17.89        17.89     6.98         6.98    1.20         1.20    1.36         3.64
+          InternLM2
+                                 20B     20.64        20.64     8.84         8.84    2.81         2.81    4.55         8.18
+                                  7B     58.26        58.26    25.12        25.12   17.67        17.67   13.18        26.36
+          DeepSeek-LLM
+                                 67B     46.79        46.79    20.47        20.47   22.09        22.09   19.09        32.73
+                                  6B     39.91        39.91    23.72        23.72   20.08        20.08   10.91        20.45
+          Yi-1.5                  9B     47.71        47.71    23.72        23.72   17.27        17.27   13.64        29.55
+                                 34B     45.41        45.41    27.44        27.44   20.48        20.48   23.18        42.73
+                                  7B     31.19        31.19    25.58        25.58   22.89        22.89   17.73        30.45
+                                 14B     45.87        45.87    28.84        28.84   26.51        26.51   12.27        25.45
+          Qwen1.5
+                                 32B     46.79        46.79    33.95        33.95   29.32        29.32   20.91        35.91
+                                 72B     39.45        39.45    41.86        41.86   32.53        32.53   29.09        45.91
+
+Table 10: Results of open-source models of TLG at Level:0. The best-performing model in each target length is
+in-bold, and the second best is underlined.
+
+
+A.3.2 Level:1
+The PM and FM scores for each model at Level:1 are shown in Table 12 and Table 13.
+                                                              3055
+                                                                                Level:0
+         Model                Params
+                                                  10                     30                     50                     80
+                                            PM          FM          PM         FM          PM         FM          PM         FM
+         gpt-4-turbo                 -    89.45        89.45    86.98         86.98    82.33         82.33    70.45         87.27
+         gpt-4o                      -    83.49        83.49    80.47         80.47    71.08         71.08    61.82         82.27
+         gpt-3.5-turbo               -    80.73        80.73    72.09         72.09    57.43         57.43    48.64         70.91
+         claude-3-haiku              -    69.27        69.27    54.42         54.42    42.17         42.17    28.18         56.82
+         claude-3.5-sonnet           -    82.57        82.57    74.42         74.42    75.50         75.50    68.18         92.27
+
+Table 11: Results of closed-source models of TLG at Level:0. The best-performing model in each target length is
+in-bold, and the second best is underlined.
+
+
+                                                                                Level:1
+                  Model              Params
+                                                          150                    300                    500
+                                                        PM          FM         PM          FM         PM          FM
+                  Mistral                   7B     17.86       41.84      14.77       70.04      17.94       30.94
+                                            2B     17.35       32.65       7.17       33.33          2.69     7.17
+                  Gemma
+                                            7B     18.88       42.35      12.24       51.90          4.93    13.00
+                                            8B     38.27       70.92      27.00       78.90      25.11       47.09
+                  Llama3
+                                           70B     55.10       85.71      22.36       88.61      35.43       59.64
+                                            7B         9.18    20.92          5.91    37.55      11.21       22.42
+                  InternLM2
+                                           20B         9.69    22.96          9.28    45.99      13.90       32.29
+                                            7B     15.31       37.24      18.14       60.76      19.28       33.18
+                  DeepSeek-LLM
+                                           67B      9.18       34.69      19.83       71.73      21.08       39.01
+                                            6B     18.88       46.94      12.66       62.45      18.39       35.87
+                  Yi-1.5                    9B     12.76       33.16      12.66       53.59      26.46       44.39
+                                           34B     25.51       58.67      24.05       78.48      28.70       57.40
+                                            7B      9.69       29.59       7.17       61.60      26.01       44.39
+                                           14B      5.61       16.84      10.97       56.12      37.67       54.71
+                  Qwen1.5
+                                           32B     20.92       43.37      14.77       53.59      31.39       50.22
+                                           72B     13.27       35.20      12.66       64.98      28.70       46.19
+
+Table 12: Results of open-source models of TLG at Level:1. The best-performing model in each target length is
+in-bold, and the second best is underlined.
+
+
+                                                                                Level:1
+                 Model                   Params
+                                                              150                    300                    500
+                                                        PM          FM         PM          FM         PM          FM
+                 gpt-4-turbo                  -        68.37    93.88         22.36    83.97         52.91    78.48
+                 gpt-4o                       -        60.20    88.78         15.61    71.31         25.56    50.22
+                 gpt-3.5-turbo                -        54.08    79.59         15.19    81.86         39.46    65.92
+                 claude-3-haiku               -        43.88    76.02         19.41    75.95         44.84    69.51
+                 claude-3.5-sonnet            -        76.53    97.45         24.05    88.61         31.84    64.57
+
+Table 13: Results of closed-source models of TLG at Level:1. The best-performing model in each target length is
+in-bold, and the second best is underlined.
+
+
+
+
+                                                              3056
+A.3.3 Level:2
+The PM and FM scores for each model at Level:2 are shown in Table 14 and Table 15.
+
+                                                                      Level:2
+                          Model              Params
+                                                             700                 >800
+                                                         PM           FM    PM          FM
+                          Mistral                7B      3.04      6.96     4.25        4.25
+                                                 2B      0.00      0.00     0.47        0.47
+                          Gemma
+                                                 7B      0.87      0.87     0.00        0.00
+                                                 8B     16.09    21.74     20.28     20.28
+                          Llama3
+                                                70B     24.35    33.48     49.53     49.53
+                                                 7B     18.70    23.91     20.75     20.75
+                          InternLM2
+                                                20B     17.39    22.61     17.45     17.45
+                                                 7B      9.13    13.48     12.74     12.74
+                          DeepSeek-LLM
+                                                67B      9.13    13.91      9.91      9.91
+                                                 6B     12.61    16.96     24.06     24.06
+                          Yi-1.5                 9B     22.17    31.74     26.89     26.89
+                                                34B     22.17    30.87     20.28     20.28
+                                                 7B     12.17    17.83      5.66      5.66
+                                                14B     15.22    21.30      6.60      6.60
+                          Qwen1.5
+                                                32B     23.91    31.30     18.87     18.87
+                                                72B      6.09    10.43      1.42      1.42
+
+Table 14: Results of open-source models of TLG at Level:2. The best-performing model in each target length is
+in-bold, and the second best is underlined.
+
+
+
+                                                                       Level:2
+                         Model               Params
+                                                                700              >800
+                                                          PM          FM        PM       FM
+                         gpt-4-turbo                -   49.57      62.61   31.13     31.13
+                         gpt-4o                     -   46.09      64.78   79.72     79.72
+                         gpt-3.5-turbo              -   35.65      50.43   41.04     41.04
+                         claude-3-haiku             -   39.57      51.74   49.06     49.06
+                         claude-3.5-sonnet          -   36.52      53.04   91.04     91.04
+
+Table 15: Results of closed-source models of TLG at Level:2. The best-performing model in each target length is
+in-bold, and the second best is underlined.
+
+
+
+B DM LT Data Creation
+
+C    Experiments Details
+C.1 MLT in Datasets
+To obtain data with varying response lengths for composing DM LT , particularly those responses exceeding
+500, we integrateg data from OpenHermes2.5 (Teknium, 2023), LongForm (Köksal et al., 2023) and
+ELI5 (Fan et al., 2019). We calculate the word count for each response in every dataset, allowing us to
+statistically analyze the MLT distribution, shown in Table 16.
+                                                      3057
+Algorithm 1 DM LT Data Creation
+Require: Word count function L(·), meta length tokens M LT s = {M LT0 , M LT1 , · · · }
+Input: Initial dataset D
+Output: DM LT
+ 1: DM LT ← {}
+ 2: for each tuple (x, y) in D do
+ 3:   mlt ← None
+ 4:   for each M LT in M LT s do
+ 5:      if L(y) > lbM LT and L(y) ≤ ubM LT then
+ 6:         mlt ← M LT
+ 7:         break
+ 8:      end if
+ 9:   end for
+10:   if mlt is not None then
+11:      DM LT ← DM LT ∪ {(x, mlt, y)}
+12:   end if
+13: end for
+14: return DM LT
+
+
+
+
+                               OpenHermes2.5             LongForm                    ELI5
+                MLT
+                               (Teknium, 2023)        (Köksal et al., 2023)    (Fan et al., 2019)
+                [MLT:10]             28,552                    586                   3,280
+                [MLT:30]             16,860                   1,428                  14,143
+                [MLT:50]             18,867                   1,236                  17,597
+                [MLT:80]             18,014                    852                   15,926
+                [MLT:150]            37,515                   1,037                  19,103
+                [MLT:300]            7,526                     252                   2,555
+                [MLT:500]            1,495                     140                    682
+                [MLT:700]              193                     101                     203
+                [MLT:800]             1,809                   2,465                   3,808
+
+Table 16: MLT distribution in each dataset. The OpenHermes2.5 excludes the data utilized in TLG. The LongForm
+and ELI5 employs its training, validation, and test sets simultaneously. When multiple answers are available in the
+dataset, the longest answer is selected as the final response.
+
+
+
+
+C.2 More Details of Training
+
+
+More details of training. We use 4*A100 with 80GB Nvidia GPUs to train the models. The training
+utilizes both bf16 and tensor tf32 precision formats. The per-device training batch size is set to 4, with
+gradient accumulation is 8 steps. A cosine learning rate scheduler is applied, starting with an initial
+learning rate of 2e-5 and a warmup ratio of 0.05. All models are trained for 3 epochs. Additionally, log is
+set to print every 5 steps.
+
+
+
+
+Loss. We document the changes in training loss for all models, as shown in Figure 5.
+                                                       3058
+                        Mistral-7B-Instruct-v0.3 R         gemma-2b-it R            Meta-Llama-3-8B-Instruct R
+                        deepseek-llm-7b-chatR              Yi-1.5-6B-ChatR          Qwen1.5-7B-Chat R
+        3
+
+       2.5
+
+        2
+loss
+
+
+
+
+       1.5
+
+        1
+
+       0.5
+
+        0
+             10   190     370    550    730    910   1090 1270 1450 1630 1810 1990 2170 2350 2530 2710
+                                                                 steps
+
+                                              Figure 5: Training loss for models.
+
+C.3 Multi MLT generation experiment
+Here is the results in multi MLT generation experiment.
+
+C.4 More Details of Other Tasks
+We tested the RULERon six benchmarks (ARC (Clark et al., 2018), HellaSwag (Zellers et al., 2019),
+TruthfulQA (Lin et al., 2022), MMLU (Hendrycks et al., 2021), Winogrande (Sakaguchi et al., 2019)
+and GSM8K (Cobbe et al., 2021)) to examine whether the performance of the fine-tuned models varies
+on different tasks. We employ 25-shot in ARC, 10-shot setting in Hellaswag, 5-shot setting in MMLU,
+0-shot setting in TruthfulQA, 5-shot setting in Winogrande and 5-shot in GSM8K.
+
+
+
+
+                                                             3059
+

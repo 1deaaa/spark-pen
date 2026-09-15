@@ -719,6 +719,63 @@ def verify_exportable_merged_checkpoint(merged_dir: Path) -> dict[str, Any]:
     return report
 
 
+def preserve_frozen_mtp_tensors(source_model_dir: Path, merged_dir: Path) -> dict[str, Any]:
+    """补回 Transformers 未实例化但 llama.cpp Qwen3.5 运行时必需的冻结 MTP 张量。"""
+
+    from safetensors import safe_open
+    from safetensors.torch import save_file
+
+    source_index_path = source_model_dir / "model.safetensors.index.json"
+    merged_index_path = merged_dir / "model.safetensors.index.json"
+    if not source_index_path.is_file() or not merged_index_path.is_file():
+        raise RuntimeError("Qwen3.5 MTP 保留要求 source/merged 都提供 model.safetensors.index.json")
+    source_index = json.loads(source_index_path.read_text(encoding="utf-8"))
+    merged_index = json.loads(merged_index_path.read_text(encoding="utf-8"))
+    source_map = source_index.get("weight_map") or {}
+    merged_map = merged_index.get("weight_map") or {}
+    mtp_names = sorted(name for name in source_map if name.startswith("mtp."))
+    if not mtp_names:
+        raise RuntimeError(f"源模型不含 mtp.* 张量：{source_model_dir}")
+    collisions = sorted(set(mtp_names) & set(merged_map))
+    if collisions:
+        raise RuntimeError(f"merged 已含 MTP，拒绝静默覆盖：{collisions[:4]}")
+
+    tensors: dict[str, Any] = {}
+    by_shard: dict[str, list[str]] = {}
+    for name in mtp_names:
+        by_shard.setdefault(str(source_map[name]), []).append(name)
+    for shard_name, names in sorted(by_shard.items()):
+        shard = source_model_dir / shard_name
+        if not shard.is_file():
+            raise RuntimeError(f"MTP 源分片不存在：{shard}")
+        with safe_open(shard, framework="pt", device="cpu") as handle:
+            for name in names:
+                tensors[name] = handle.get_tensor(name)
+
+    mtp_shard_name = "model-mtp.safetensors"
+    mtp_shard = merged_dir / mtp_shard_name
+    save_file(tensors, mtp_shard)
+    for name in mtp_names:
+        merged_map[name] = mtp_shard_name
+    merged_index["weight_map"] = dict(sorted(merged_map.items()))
+    metadata = merged_index.setdefault("metadata", {})
+    added_bytes = sum(tensor.numel() * tensor.element_size() for tensor in tensors.values())
+    metadata["total_size"] = int(metadata.get("total_size") or 0) + added_bytes
+    merged_index_path.write_text(
+        json.dumps(merged_index, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    return {
+        "status": "PASS",
+        "tensor_count": len(mtp_names),
+        "added_bytes": added_bytes,
+        "shard": mtp_shard_name,
+        "tensor_names": mtp_names,
+        "source_index_sha256": sha256_file(source_index_path),
+        "shard_sha256": sha256_file(mtp_shard),
+    }
+
+
 def inject_lora(model: Any, max_seq_length: int, *, seed: int = 3407) -> tuple[Any, dict[str, Any]]:
     import torch
     from unsloth import FastVisionModel
@@ -1315,6 +1372,7 @@ def merge_only(args: argparse.Namespace) -> int:
         merged_dir = run_dir / "checkpoints" / "merged"
         merged_dir.mkdir(parents=True, exist_ok=True)
         merged.save_pretrained(str(merged_dir), safe_serialization=True, max_shard_size="2GB")
+        mtp_preservation = preserve_frozen_mtp_tensors(Path(args.model), merged_dir)
         processor.save_pretrained(str(merged_dir))
         export_gate = verify_exportable_merged_checkpoint(merged_dir)
         report.update(
@@ -1322,6 +1380,7 @@ def merge_only(args: argparse.Namespace) -> int:
                 "status": "PASS",
                 "load": load_details,
                 "merged_path": str(merged_dir),
+                "mtp_preservation": mtp_preservation,
                 "export_gate": export_gate,
             }
         )

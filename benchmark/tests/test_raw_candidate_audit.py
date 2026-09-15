@@ -49,6 +49,13 @@ def _final_only_candidate(chars: int, body: str = "") -> str:
     )
 
 
+def _script_candidate(body: str) -> str:
+    return (
+        "<conception>当前单元只完成一次状态变化。</conception>\n\n"
+        "# 当前场景\n\n" + body
+    )
+
+
 def test_valid_candidate_passes(tmp_path: Path) -> None:
     candidate_dir = tmp_path / "candidates"
     candidate_dir.mkdir()
@@ -310,3 +317,28 @@ def test_missing_candidate_is_rejected(tmp_path: Path) -> None:
 
     assert verdict["verdict"] == "REJECT"
     assert verdict["reasons"] == ["candidate_missing"]
+
+
+def test_script_rejects_parenthetical_action_and_unknown_project_speaker(tmp_path: Path) -> None:
+    candidate_dir = tmp_path / "candidates"
+    candidate_dir.mkdir()
+    commissions = tmp_path / "commissions.jsonl"
+    row = {"id": "case_001", "mode": "script", "target_chars": 20}
+    commissions.write_text(json.dumps(row, ensure_ascii=False) + "\n", encoding="utf-8")
+    (candidate_dir / "case_001.arc").write_text(
+        _script_candidate("[甲]\n（抬头）不能再等。\n\n[陌生人]\n现在出发。"),
+        encoding="utf-8",
+    )
+
+    verdict = RAW_AUDIT.audit_directory(
+        candidate_dir,
+        commissions,
+        min_chars=1,
+        window=1.0,
+        label_recipe="final_only_v1",
+        allowed_speakers={"甲", "乙"},
+    )[0]
+
+    assert verdict["verdict"] == "REJECT"
+    assert "parenthetical_action" in verdict["reasons"]
+    assert "illegal_speaker:陌生人" in verdict["reasons"]

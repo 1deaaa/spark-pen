@@ -1,0 +1,13 @@
+{
+  "schema_version": "sparkpen-b1-project-config-v1",
+  "batch_id": "sparkpen_b1_20260914",
+  "project_seed_id": "b1_train_script_profession_001",
+  "workspace_mode": "script",
+  "category": "现实职业",
+  "story_unit_count": 4,
+  "target_chars": [1200, 1800, 2600, 3600],
+  "seed_prompt": "prompts/w200_v3_seed.md",
+  "data_prompt": "prompts/b1_length_stop_v1.md",
+  "author_entry": "v3",
+  "label_recipe": "final_only_v1"
+}

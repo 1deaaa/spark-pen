@@ -56,7 +56,10 @@ def _sha256_tree(path: Path) -> str:
     if not path.is_dir():
         raise FileNotFoundError(f"adapter 目录不存在：{path}")
     digest = hashlib.sha256()
-    files = sorted(item for item in path.rglob("*") if item.is_file())
+    files = sorted(
+        (item for item in path.rglob("*") if item.is_file()),
+        key=lambda item: item.relative_to(path).as_posix(),
+    )
     if not files:
         raise ValueError(f"adapter 目录为空：{path}")
     for item in files:

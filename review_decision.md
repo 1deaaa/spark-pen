@@ -1,12 +1,144 @@
 # R1 旗舰研究复核决策
 
+## 2026-09-15 B1 验收：机器门通过，放行同后端 Q8 验证
+
+1. B1 训练闭环有效：32 条、64 steps、2 epoch 的 INT8 LoRA 训练 `PASS`，final adapter
+   独立重载 `PASS`；训练本体耗时 587.06 秒，峰值 allocated/reserved 分别约 25.02/
+   29.53 GiB。冻结数据、计划和 public dev 身份没有改变，blind 未读取。
+2. 云端原始 `0/8` 不是模型行为结论。Qwopus chat template 已把 `<think>\n` 写入
+   generation prompt，HF `generate()` 返回的 continuation 从思考正文开始。旧 runner
+   把 continuation 误当完整 assistant message，导致 `thinking_missing` 与
+   `markup_tag_forbidden:think` 的系统性假失败。现已在 runner 恢复模板消费的 assistant
+   前缀，同时保存原始 continuation；历史结果通过独立 normalizer 派生，不覆盖原文件。
+3. 规范化结果达到预注册机器门：严格 ARC `4/4`、小说格式 `4/4`、自然结束 `7/8`、
+   触顶 `1/8`、长度命中 `6/8`、usable `6/8`。自然完成样本 MAPE `12.9171%`，目标与
+   实际 Pearson `0.941828`，三组同项目长度单调响应 `3/3`。
+4. 结果不是全面成功。`dev_real_02_l3600` 生成约 6,080 字符，在 6,144 completion token
+   上限触顶，`ngram_repeat=0.7827`、`dup_para_ratio=0.836`，属于严重循环。Astra 对其余
+   样本的阅读只能支持“文学质量无明确净退化”；模板化、解释性过强、套语、信息交代式
+   行动、伪专业推理及局部事实矛盾仍存在，不能宣称通用文学能力提升。
+5. A3 与 B1 当前不可直接作训练因果比较：前者是 BF16 true merge 后的 GGUF Q8_0 +
+   llama.cpp，后者是 HF BitsAndBytes INT8 + LoRA adapter。推理后端、权重形态与量化路径
+   同时变化，是 A3→B1 数值差异的竞争解释。
+
+决定：B1 获得部署验证资格。下一步只做 final adapter 的 BF16 true merge、MTP 完整性
+校验、Q8_0 `--no-lazy`、有限值与 llama.cpp 加载门，再以冻结配置复评同一 8 条 dev。
+匹配后端仍过门前，不扩数据、不进入 DPO/RL、不启动 27B，也不宣传最终产品收益。
+
+完整证据见 `research/b1-first-product-gate-20260915.md`。
+
+## 2026-09-15 结果优先复核：原 B1 恢复训练放行
+
+1. “未来可能需要 4,800+ 长单元”不等于“现有 B1 无法回答首个有效性问题”。原 B1
+   已经冻结且 32/32 硬门通过；1,200 只有 4/32，为删除它而重做数据和入口的边际收益
+   低于先获得一次训练对比的决策价值。
+2. 2026-09-15 重新只读运行启动检查器：数据、计划与全部产物 hash 匹配，32 train / 8
+   dev，最大完整序列 11,847 < 16,384，train/dev 项目零重叠，`blind_file_read=false`。
+3. 恢复原 B1 `1200:4 / 1800:8 / 2600:10 / 3600:10` 的单候选训练放行。四个数字只是
+   数值条件锚点，不冒充前端四档；结果分别报告短输出回归与中长端表现。
+4. 4,800+ 扩展、训练窗口和更大显存均后置。本轮只使用 32GB、16K、batch 1 的既定
+   配置，不在开机后临时改变量。
+
+决定：可以启动 AutoDL，按 `autodl/run_b1_once.sh` 先 dry-run 后 execute；不重复
+baseline，不读取 blind，不自动 merge/Q8。
+
+## 2026-09-15 历史插曲：B1-r2 扩展建议已被上方结果优先复核后置
+
+1. SparkArc 前端只有 `concise/standard/expanded` 三个节奏预设，并允许用户另填
+   `scene_target_chars`。`1200/1800/2600/3600` 是训练采样锚点，不是产品四档。
+2. 本轮目标是验证 9B 的中长 Story Unit 增益。1,200 字符样本从训练移到 dev 回归；
+   这不是放弃短输出，而是把“学习资源”和“防退化测量”分开。
+3. B1-r2 的 32 条预注册分布为 `1800:8 / 2600:10 / 3600:10 / 4800:4`。旧包其余
+   28 条复用，只新增 4 条 4,800；不得把 4,800 称为第四个前端档位。
+4. 4,800 是 16,384-token 窗口下的安全边界探针。按真实最大 prompt 8,062 tokens、
+   剧本观测最大 1.22 token/字符和 +30% 浮动估算，总长约 15,675 tokens；5,000 余量
+   过小，6,000 会超窗。若未来要训练 6,000+，必须单独改变训练窗口/上下文预算并重新
+   测显存，不与当前单变量实验混在一起。
+5. 旧 B1 冻结包不可覆盖，但其训练授权即时撤销。只有 B1-r2 重新通过 data audit、真实
+   tokenizer/context preflight、项目隔离、哈希冻结和入口 dry-run 后，才重新放行 AutoDL。
+
+完整依据见 `research/length-control-decision-20260915.md` 顶部同日复核修订。
+
+## 2026-09-15 历史 B1 开机前验收：已被上方二次复核撤销
+
+1. B1 冻结包的计划及 8 个直接产物 hash 已全部匹配；32/32 硬审计与 tokenizer/context
+   preflight 为 PASS，最大完整序列 11,847 tokens，公开 dev 8 条与 train 项目零重叠。
+2. 放行参数固定为 INT8 基座/BF16 compute、LoRA rank/alpha 16、batch 1、标准 gradient
+   checkpointing、16,384 context、`1e-4`、64 steps、step-32 + final。不得在开机后临时
+   扩数据、换模板、改学习率或重跑 baseline。
+3. 本轮先保存并独立重载 adapter，随后评 8 条公开 dev；不读取 blind，不自动 merge/Q8。
+   这是结果优先的阶段门：adapter 未过价值门时不支付部署转换成本；过门后再做 true
+   merged Q8 归因。
+4. 唯一入口为 `autodl/run_b1_once.sh`。真实 dry-run 已在本地通过；AutoDL 可以启动，
+   但训练数据位于 Git 忽略的 `.tmp`，开机后必须先传输冻结包和 `plan.json` 快照。
+
+## 2026-09-15 长度控制复核：保留四档 B1，拒绝只训长再截短
+
+1. 最新研究不支持“长度控制原理上不可学”。LongWriter 证明长输出 SFT 分布影响可生成
+   上限；LIFEBench 证明精确等长、上限和下限应分开；LIFT-DPO、Hansel、LDPE/CAPEL
+   进一步证明显式条件或位置/倒计时机制可改善控制。但这些结果不能直接外推到 24 条中文
+   `story_unit` 或当前 Qwopus 9B。
+2. 推理硬截短会破坏句子、单元离场状态、ARC/工具闭合与自然 EOS，因此不进入
+   Scriptwriter 主路径。`max_new_tokens` 仍只作基础设施上限，触顶即失败证据。
+3. B1 的 32 条冻结数据不重做：四档实际均值随目标 `1200/1800/2600/3600` 单调上升为
+   `1228/1847.5/2753.7/3770.7`，目标与实际 Pearson `0.9150`，32/32 位于 +/-30%。
+   该分布提供了可学习的条件信号；删除短/中档会失去模式切换护栏。
+4. B1 成功不以“平均更长”定义。训练后同时检查目标响应、Hit@30%、过短/过长、自然
+   EOS、触顶、重复、单元边界、严格格式、usable 与长度匹配文学快评。第一产品价值门
+   不在看到结果后降低。
+5. 若 B1 只变长而不受条件控制，不扩数据；下一最小实验是同项目同内容只改变长度条件。
+   若 SFT 保持协议但长度违例仍高，再研究长度匹配的 DPO/LIFT 风格偏好增强；Hansel、
+   LDPE、MarkerGen/CAPEL 属于未来独立分支，不混入当前单变量 B1。
+
+完整依据见 `research/length-control-decision-20260915.md`。
+
+## 2026-09-14 A3 验收：协议学习阳性，产品门未过，转 B1
+
+1. true merged Q8_0 的完整 dev 为 hard pass `6/8`、ARC `2/4`、自然完成 `7/8`、触顶
+   `1/8`、长度命中 `4/8`、usable `2/8`。相对 baseline 的 `3/8` hard pass 和 `0/4`
+   ARC，SparkArc 协议学习有效；但 ARC `4/4` 与 usable `3/8` 两项门槛失败。
+2. 四对分层盲评为 SFT 2 胜、2 负，只能判定文学无明确净提升或净退化。不能用协议收益
+   宣称通用写作能力提高。
+3. 首份 GGUF 虽 finite PASS，但丢失 Qwen3.5 全部 15 个 MTP tensor，无法由 llama.cpp
+   加载。正确修复是保留冻结 MTP 并维持 33 blocks；只改 block count 为 32 无效。后续
+   导出必须依次通过 BF16 export、GGUF integrity v2 和真实 llama.cpp load smoke。
+4. 第二轮唯一主错误桶为“长度/停止稳定性（含复读）”，同时 replay 旧协议样本防止 ARC
+   回退。新增 24--48 条，以 1,800/2,600/3,600 为主，少量 1,200 作切换护栏；不同时
+   修改 rank、学习率、模板或多个训练超参。
+5. 当前 9B 不扩容：32GB 已实测完成，allocated/reserved 峰值为
+   `25.415/30.672 GiB`。B3 数据门通过前 AutoDL 保持关机。27B INT8/FP8 LoRA 才重新
+   申请至少 48GB，较长上下文优先 64GB；32GB 的 27B 路线应使用 Q4 QLoRA。
+
+完整证据见 `research/first-true-merged-q8-evaluation-20260914.md`。
+
+## 2026-09-14 A1 验收：HF adapter 自然终止，放行 A2 真 merge
+
+1. 有效 A1 run 为 `D:\unsloth-workspace\runs\adapter-diagnostic-20260914-160749`。
+   `dev_real_07_l1800` 在 3,072 预算内生成 2,446 token 后出现真实 EOS；
+   `dev_real_01_l1200` 生成 1,125 token 后出现真实 EOS。两题均未触顶，最终决定为
+   `PROCEED_CLOUD_MERGE`。
+2. 较早的 1,024-token run 只生成到连贯正文中段，且冻结 baseline 完成同题需要
+   1,904 token。该 run 的 `STOP_TRAINING_PATH_REPRODUCED` 是预算不足造成的假阳性，
+   不得用于重训、扩数据或否定 adapter；所有 A1 真相源已改为 3,072 token。
+3. Windows Torch 没有 Flash Attention，默认 SDPA 在 19,178-token GQA prefill 申请
+   22 GiB 注意力临时张量。新增显式 `efficient-expanded-gqa` eval-only 路由：只在无
+   显式 mask 的 CUDA GQA prefill 展开 KV heads 并强制 memory-efficient SDPA；decode
+   和其他调用沿用原路由。128-token 数值对照 `allclose=true`，最大绝对差 0.015625；
+   真实两题分别命中 8 个 full-attention prefill，峰值 allocated 约 14.41/13.21 GiB。
+4. A2 现已放行：启动 AutoDL 后只核对决定文件与模型/adapter 指纹，执行 BF16 基座
+   merge、export gate、直接 `q8_0 --no-lazy` 和 finite gate。禁止重跑训练或 baseline。
+   Q8 下载后在本地用 llama.cpp 先两题、再完整 8 题 dev；冻结 blind 继续不读。
+
+本决定只说明 adapter 本身未复现旧 LoRA GGUF 的问号循环，并把部署转换保留为竞争解释；
+它不推翻首轮完整 dev 在长度、完成率和文学价值上尚未过门的结论。
+
 ## 2026-09-14 结果优先重构：先证明价值，再补论文级严谨度
 
 用户目标被解释为“尽快获得最重要的有效性证据，同时保留低成本防废门”，不是放弃质量
 或允许工程失控。当前决定以 `execution-plan.md` 的结果阶梯替代历史无条件长流程：
 
 1. 首轮 27 条 SFT 不重训，baseline 不上云重复。先在本地用 final adapter 跑已知循环题
-   `dev_real_07_l1800`（1,024 新 token）；自然 EOS 后才跑正对照
+   `dev_real_07_l1800`（3,072 新 token）；自然 EOS 后才跑正对照
    `dev_real_01_l1200`（3,072 新 token）。
 2. 任一 HF 哨兵触顶或无可靠 EOS，即把终止故障归到训练产物路径，跳过 BF16 merge、
    Q8 转换和整模传输，直接设计第二轮单错误桶小 SFT。

@@ -1,0 +1,1468 @@
+                                                             Writing-RL: Advancing Long-form Writing via
+                                                             Adaptive Curriculum Reinforcement Learning
+                                                    Xuanyu Lei1,2 , Chenliang Li3 , Yuning Wu3 , Kaiming Liu2 , Weizhou Shen3 ,
+                                                          Peng Li1,† , Ming Yan3,† , Fei Huang3 , Ya-Qin Zhang1 , Yang Liu1,2,†
+                                                    1
+                                                      Institute for AI Industry Research (AIR), Tsinghua University, Beijing, China
+                                                 2
+                                                   Dept. of Comp. Sci. & Tech., Institute for AI, Tsinghua University, Beijing, China
+                                                                    3
+                                                                      Institute of Intelligent Computing, Alibaba Group
+                                                         leixy24@mails.tsinghua.edu.cn, lipeng@air.tsinghua.edu.cn
+                                                            ym119608@alibaba-inc.com, liuyang2011@tsinghua.edu.cn
+
+                                                               Abstract                              2023) to follow complicated instructions and pro-
+                                                                                                     vide helpful responses. Among their impressive
+arXiv:2506.05760v2 [cs.CL] 19 Apr 2026
+
+
+
+
+                                             Recent advances in Large Language Mod-                  capabilities, long-form writing, which aims to gen-
+                                             els (LLMs) have enabled strong performance              erate long and high-quality articles, has drawn in-
+                                             in long-form writing, but current training
+                                                                                                     creasing attention (Wu et al., 2025b; Bai et al.,
+                                             paradigms remain limited: Supervised Fine-
+                                             Tuning (SFT) remains constrained by data sat-
+                                                                                                     2024b; Wu et al., 2025c) due to its broad practical
+                                             uration and performance ceilings, while Re-             applications.
+                                             inforcement Learning with Verifiable Reward                However, generating articles of both sufficient
+                                             (RLVR), though successful in verifiable do-             length and high quality is non-trivial for current
+                                             mains like math and code, cannot be directly            LLMs. Previous research has identified several
+                                             migrated to open-ended long-form writing due            challenges in employing LLMs for long-form gen-
+                                             to a lack of ground-truths. To further advance          eration, including inherently limited output ceil-
+                                             long-form writing, we present Writing-RL: an
+                                                                                                     ing (Bai et al., 2024b; Tu et al., 2025) and per-
+                                             Adaptive Curriculum Reinforcement Learning
+                                             framework to advance long-form writing capa-            formance degradation as output length grows (Wu
+                                             bilities beyond SFT. The framework consists             et al., 2025c; Tu et al., 2025). To address these
+                                             of three key components: Margin-aware Data              issues, recent efforts perform targeted Supervised
+                                             Selection strategy that prioritizes samples with        Fine-Tuning (SFT) on LLMs to extend their output
+                                             high learning potential, Pairwise Comparison            lengths, with long-generation datasets constructed
+                                             Reward mechanism that provides discrimina-              by iterative agent pipelines (Bai et al., 2024b; Quan
+                                             tive learning signals in the absence of verifi-
+                                                                                                     et al., 2024; Wu et al., 2025c) or instruction back-
+                                             able rewards, and Dynamic Reference Schedul-
+                                             ing approach, which plays a critical role by
+                                                                                                     translation (Pham et al., 2024; Wang et al., 2024).
+                                             adaptively adjusting task difficulty based on           Though effective, these approaches introduce a
+                                             evolving model performance. Experiments on              heavy burden of dataset construction due to the
+                                             7B-scale writer models show that Writing-RL             broad coverage of writing tasks and potential copy-
+                                             effectively improves long-form writing perfor-          right issues (Maini et al., 2024) when incorporating
+                                             mance over strong SFT baselines. Further-               human-written texts. Furthermore, training LLMs
+                                             more, we observe that models trained with               to imitate the collected long-generation responses
+                                             long-output RL generalize surprisingly well
+                                                                                                     inherently imposes a capability upper bound deter-
+                                             to long-input reasoning tasks, potentially of-
+                                             fering a promising perspective for rethinking           mined by teacher models or human experts, which
+                                             long-context training.                                  may cause data saturation and sample inefficiency.
+                                                                                                        Meanwhile, recent progress of Reinforcement
+                                                                                                     Learning (RL) with Verifiable Rewards (DeepSeek-
+                                                                                                     AI et al., 2025; Team et al., 2025; Yuan et al., 2025)
+                                         1   Introduction                                            in reasoning-intensive areas reveals a promising di-
+                                                                                                     rection to advance model capabilities beyond SFT.
+                                         Recent years have witnessed the remarkable ad-              In long-form writing, however, the lack of ground
+                                         vance of Large Language Models (LLMs) (Ope-                 truths prevents a straightforward transfer of these
+                                         nAI, 2023; DeepSeek-AI et al., 2025; Zhao et al.,           successes. Wu et al. (2025a) utilize static reward
+                                             †                                                       models for grading, failing to dynamically adapt to
+                                              Corresponding Authors.
+                                             ‡
+                                                Code is released at        https://github.com/       evolving model capability. Overall, adaptive online
+                                         Tongyi-Zhiwen/Writing-RL.                                   RL for long-form writing remains under-explored
+
+                                                                                                 1
+            Margin-aware Data Selection                                                         Dynamic Reference Scheduling
+                                                                      Pairwise Comparison Reward
+                   Writing Queries                                                                                                           Evolving Model Capability
+                                                                                                         Response                            Higher-Quality Reference
+                                                         2. Pairwise      Helpful ?                       is Better                          Increasing Task Diﬃculty
+            Q1       Q2      Q3          Q4              Rewarding                         OR
+                                                                          Correct ?                                    4. Reference Update
+                                                        LLM Judge                               Reference               When Model Wins
+                     Rπ      Larger Margin indicates                        …?                   is Better                                               ……
+            Rπ              Larger Learning Potential                                                                    Level Up!
+                                                                                                                      Reference 3 -> 4
+        R…
+                     R…                   Rπ             (Current)
+                                                                                           3. Policy                                           Ref. 5: Excellent
+                                                                                          Optimization
+                                                        Reference 3
+        Rbest
+                                                                                      Reward = 0
+                                                                                                                                     Ref. 4: Strong Quality
+                             R1                           Model Response                          Reward = 1
+                                         R…
+                                                              1. Policy Rollout                                        (Current) Reference 3: Good Quality
+                            R…
+                    Rbest
+                                        Rbest               Writing Query
+                 Selected   Rbest
+                                                                                                                 Reference 2: Moderate Quality
+Reference         Selected Training Set
+ Quality         Q2 => R1 < R2 < … < Rn
+                                                                                                             Reference 1: Fair Quality
+                 Q4 => R1 < R2 < … < Rn
+
+
+
+Figure 1: Overall framework of Writing-RL. 1) Margin-aware Data Selection: prioritizes samples with high
+learning potential; 2) Pairwise Comparison Reward: provides more discriminative reward signals; 3) Dynamic
+Reference Scheduling: adaptively incentivizes the model to surpass progressively stronger references.
+
+and presents several challenges:                                                          responses of better quality than provided references
+  • Data Selection: Data quality and difficulty play                                      to earn positive rewards. To facilitate progressive
+    a critical role in eliciting model potential. How-                                    model enhancement, we propose a Dynamic Refer-
+    ever, the optimal approach for selecting data                                         ence Scheduling approach that assigns each query
+    for RL in long-form writing tasks remains un-                                         a set of references with progressively increasing
+    clear, requiring more explorations towards bet-                                       quality. The scheduling approach dynamically up-
+    ter learning efficiency.                                                              dates the references per sample when the evolving
+  • Reward Design: Rule-based outcome re-                                                 policy model surpasses the current reference dur-
+    wards (DeepSeek-AI et al., 2025) cannot be di-                                        ing training. In this way, the dynamic curriculum
+    rectly applied to generative writing tasks. With-                                     adjusts sample-level task difficulty based on the cur-
+    out ground-truth labels, constructing an effec-                                       rent model performance, encouraging the model
+    tive reward mechanism for long-form writing                                           to consistently outperform a marginally superior
+    poses a significant challenge.                                                        reference. This rationale aligns with insights from
+                                                                                          recent R1-like RL practices (Shi et al., 2025; Bae
+  • Curriculum Scheduling: Curriculum Learn-
+                                                                                          et al., 2025) that samples neither too easy nor too
+    ing (Bengio et al., 2009) is widely used to
+                                                                                          difficult help to achieve the best learning efficiency.
+    progressively improve model performance, but
+    current static scheduling fails to adapt to the                                          To evaluate our framework, we conduct contin-
+    model’s evolving competence, thereby reduc-                                           uous reinforcement training on top of supervised
+    ing training effectiveness.                                                           fine-tuned writer models. The results indicate that
+   To tackle these challenges, our work proposes                                          our RL framework effectively boosts the long-form
+Writing-RL: an Adaptive Curriculum Reinforce-                                             writing capability, advancing the SOTA perfor-
+ment Learning framework tailored for long-form                                            mances of 7B-level writer models. Besides the
+writing. As illustrated in Figure 1, our framework                                        improvement in long-form generation, we also ob-
+begins with Margin-aware Data Selection strategy                                          serve an inspiring generalization phenomenon: our
+which leverages the quality differential between                                          RL-trained writer model (average input length <
+the policy model response and the highest-quality                                         1k) shows a surprising improvement in long-text
+reference as a measure of learning potential, di-                                         reasoning tasks (input length: 8k–2M), in contrast
+verging from the conventional difficulty-prioritized                                      to the performance degradation of the SFT-trained
+selection approach. Considering the limited dis-                                          model. The results suggest a novel perspective
+criminative capacity of pointwise rewarding, we                                           on long-context learning: models trained on long-
+construct a Pairwise Comparison Reward mecha-                                             output tasks may also improve their reasoning abil-
+nism which challenges the policy model to generate                                        ities on long-input tasks, offering new insights into
+
+                                                                                      2
+the relationship between long-context understand-            Curriculum Learning. Reinforcement Learning
+ing and generation.                                          methods (Schulman et al., 2017; Shao et al., 2024;
+   In summary, the contributions of our work are:            DeepSeek-AI et al., 2025) have become a critical
+  • We propose Writing-RL: an Adaptive Curricu-              step to elicit LLM capabilities. To boost efficiency,
+    lum Reinforcement Learning framework for                 Curriculum Learning (Bengio et al., 2009) has been
+    long-form writing, which integrates three key            widely adopted in RL practices (Team et al., 2025;
+    components: Margin-aware Data Selection,                 Xie et al., 2025; Wen et al., 2025), including static
+    Pairwise Comparison Reward, and Dynamic                  difficulty-based scheduling (Luo et al., 2025; Song
+    Reference Scheduling.                                    et al., 2025) and dynamic data selection (Bae et al.,
+  • Particularly, we propose Dynamic Reference               2025; Shi et al., 2025). However, they use rule-
+    Scheduling, which adaptively adjusts sample-             based correctness as a measure for difficulty and
+    level task difficulty based on the model’s evolv-        perform sample selection, which increases rollouts
+    ing performance. This dynamic curriculum en-             and may cause imbalanced learning across samples.
+    courages the model to continually outperform
+    progressively stronger references.                       3     Writing-RL
+  • Our writer model achieves state-of-the-art per-          In this work, we propose Writing-RL, an Adap-
+    formance at its scale, demonstrating the effec-          tive Curriculum Reinforcement Learning frame-
+    tiveness of Writing-RL. Furthermore, we ob-              work aimed at further improving long-form writing
+    serve inspiring Output-to-Input Generaliza-              capabilities. The framework comprises three key
+    tion from long-output generation to long-input           components: Margin-aware Data Selection, Pair-
+    reasoning, potentially offering a novel perspec-         wise Comparison Reward and Dynamic Reference
+    tive to rethink long-context training.                   Scheduling. We describe these components below.
+
+2   Related Work                                             3.1    Margin-aware Data Selection
+Training Methods for Long-form Writing. Re-                  Previous data selection approaches typically take
+cent efforts to advance long-form writing capabil-           question difficulty as a key criterion, measured by
+ities (Bai et al., 2024b; Wu et al., 2025c) mainly           the accuracy of the policy model (Shi et al., 2025;
+focus on constructing long-generation datasets for           Bae et al., 2025), simplistic indicators (Cheng
+fine-tuning. Main approaches include teacher                 et al., 2021; Yang et al., 2025) like solution step
+model distillation (Wu et al., 2025c), iterative agent       counts or simple heuristics grounded in human in-
+pipelines for extended output (Bai et al., 2024b;            tuition (Hendrycks et al., 2021b). While difficulty-
+Tu et al., 2025; Quan et al., 2024) and instruction          prioritized data selection has been effective in veri-
+back-translation (Pham et al., 2024; Wang et al.,            fiable tasks such as math and code, it depends on
+2024). (Wu et al., 2025a) incorporates static reward         clearly defined ground truth to measure difficulty.
+models for supervision, which fails to dynamically           In open-ended writing tasks, however, the lack of
+adapt to evolving model capability during train-             ground-truths makes difficulty hard to measure.
+ing. However, the application of adaptive online                To address this issue, we propose Margin-aware
+reinforcement learning methods are relatively un-            Data Selection, which uses the performance gap
+derexplored, hindering further improvement.                  between the policy output and the highest-quality
+Long-form Writing Evaluation. Long-form writ-                reference as a measure of learning potential. Our
+ing (Wu et al., 2025b) requires LLMs to write open-          intuition is simple: a question suitable for learning
+ended articles, posing challenges for evaluation             is a question with sufficient room for performance
+due to the lack of ground-truths. Earlier studies            improvement. Specifically, the procedure is de-
+establish writing benchmarks (Wu et al., 2025c;              tailed as follows.
+Que et al., 2024), with proprietary models (Bai              Generation with Multiple LLMs. Instead of
+et al., 2024b; Paech, 2023; Liu et al., 2024) or fine-       relying on a single model as the difficulty estima-
+tuned LLMs (Wu et al., 2025c; Ke et al., 2024) to            tor (Shi et al., 2025; Bae et al., 2025), we leverage
+serve as judges. However, there exist several biases         a set of competitive LLMs C = {π, M1 , M2 , . . . },
+of including position bias and self-enhancement              including the policy model π, to generate diverse
+bias (Zheng et al., 2023), challenging the reliability       candidate responses for each writing instruction.
+of LLM-as-Judge evaluation methods.                          Multi-dimensional Grading. Each generated re-
+
+                                                         3
+sponse rj from model Mj ∈ C is graded using a                  function performed by the LLM-based judge to
+multi-dimensional pointwise LLM-as-a-Judge ap-                 compare x with ref .
+proach (Liu et al., 2024; Wu et al., 2025c), with                 In our experiments detailed in Appendix D.1,
+averaged quality score denoted as sj per response.             our model judge achieves a relatively high agree-
+Data Selection on Learning Potential. To pri-                  ment (0.75) with human judges. Furthermore, LLM
+oritize samples from which the policy model can                judges are known to exhibit position bias (Zheng
+benefit most, we define the model-grounded learn-              et al., 2023) in pairwise comparisons, systemati-
+ing potential p as the quality gap between the best            cally favoring the first response. To impose ad-
+competitor and the policy model:                               ditional learning pressure, we deliberately place
+                  p=    max (sj − sπ )                         the model-generated response in the second posi-
+                       j∈C, j̸=π
+where sπ is the score of the policy model’s re-                tion, thereby introducing positional disadvantage
+sponse. A higher p indicates greater headroom for              in training. This avoids the need for position-
+improvement. To filter out potential noise, we first           swapped comparisons and halves the evaluation
+discard samples where all the competitors receive              cost, while encouraging the model to generate
+low scores, as such instructions are often overly              stronger outputs from a less favorable position.
+difficult or suffer from quality issues themselves.
+                                                               3.3   Dynamic Reference Scheduling
+After filtering, we retain the top-k examples based
+on their learning potential p to construct the train-          Curriculum Learning (Bengio et al., 2009) sched-
+ing set.                                                       ules progressive task difficulty for better learn-
+                                                               ing efficiency. Previous efforts utilize offline-
+3.2    Pairwise Comparison Reward Mechanism                    calculated difficulty for scheduling (Shi et al., 2025;
+The reward function is a critical component to                 Song et al., 2025) or introducing additional rollouts
+guide policy optimization in RL. While rule-based              during training for adaptive sample selection (Bae
+outcome reward (DeepSeek-AI et al., 2025; Team                 et al., 2025; Yu et al., 2025). Though effective in
+et al., 2025) has been proven to be remarkably                 reasoning-centered RL, these methods suffer from
+effective in verifiable tasks, it cannot be directly ap-       either non-adaptive difficulty estimates or increased
+plied to long-form writing due to the lack of ground           inference overhead.
+truth and its subjective nature, posing challenges to             To address this issue, we propose a Dynamic
+reward design.                                                 Reference Scheduling approach that encourages
+   Recent efforts utilize LLM-as-a-Judge (Zheng                the policy model to sequentially outperform refer-
+et al., 2023; Wu et al., 2025c) to measure the qual-           ences of ascending quality. With the algorithm de-
+ity of model-generated responses. There are two                tailed in Algorithm 1, our framework introduces a
+evaluation approaches including pointwise grading              more competitive reference when the policy model
+and pairwise comparison. Though widely adopted                 beats the current one during training, enabling
+due to its simplicity, pointwise grading exhibits              asynchronous per-sample difficulty updates and
+limited discriminative capabilities and relatively             dynamic adaptivity to the evolving model.
+high variance. On the contrary, pairwise compar-               Prior to Training: Data Preparation. Given
+ison evaluates the response against a high-quality             a set of writing instructions W , we first apply
+reference, capturing the subtle differences and po-            the Margin-aware Data Selection strategy as elab-
+tential direction of improvement. By providing                 orated in Sec 3.1, obtaining multiple competi-
+more discriminative reward signals, pairwise com-              tive references R = {rπ , r1 , r2 , . . . } and their
+parison incentivizes the model to generate a better            corresponding LLM-judged quality scores S =
+response and defeat high-quality references for pos-           {sπ , s1 , s2 , . . . } for each instruction. The refer-
+itive rewards. Therefore, our reward design is as              ences are then sorted in ascending order of qual-
+follows:                                                       ity to produce a stage-wise reference list Rs =
+                                                              {rq1 , rq2 , . . . }. To maintain sufficient positive feed-
+                    1
+                        if Judge(ref , x) = x ≻ ref           back early in training, we deliberately include the
+      rquality (x) = 0.5 if Judge(ref , x) = x ≡ ref
+                                                               response from the initial policy model π in the ref-
+                         if Judge(ref , x) = x ≺ ref
+                    
+                    0
+                                                               erence set, as the other reference-generation LLMs
+where rquality (x) denotes the reward for a generated          are generally more competent.
+response x; ref represents the high-quality refer-             During Training: Dynamic Scheduling. At the
+ence response; and Judge(ref , x) is the evaluation            start of training, each instruction is initialized with
+
+                                                           4
+Algorithm 1 Dynamic Reference Scheduling for Long-form Writing
+ 1: Pre-processing: For each instruction w ∈ W , apply Margin-aware Data Selection (Section 3.1) to obtain a stage-wise
+                               (w)   (w)  (w)
+    reference list R(w) = {rπ , r1 , r2 , . . . } ordered by ascending quality.
+ 2: Input: Instruction set W ; reference lists {R(w) }w∈W ; policy model πθ ; RL updater A (e.g., PPO); batch size B.
+ 3: Initialize reference pointer tw ← 1 for all w ∈ W                                               ▷ current reference index
+ 4: while training not finished do
+ 5:     Sample batch B = {wk }B    k=1 from W
+ 6:     for all wk ∈ B do
+ 7:          rk ← R(wk ) [twk ]                                                                           ▷ current reference
+ 8:          Generate response gk ← πθ (wk )
+ 9:          Compute reward Rk ← Judge(rk , gk )                                                  ▷ 1 (win), 0.5 (tie), 0 (loss)
+10:      end for
+         Update policy πθ ← A πθ , {(wk , gk , Rk )}B
+                                                        
+11:                                                 k=1
+12:      for all wk ∈ B such that Rk = 1 do                                                            ▷ reference surpassed
+13:          if twk < |R(wk ) | then
+14:              twk ← twk + 1                                                          ▷ promote to next stronger reference
+15:          end if
+16:      end for
+17: end while
+
+
+the lowest-quality reference rq1 , which is compa-                 model (Wu et al., 2025c), which is optimized for
+rable to the initial policy model’s response. As the               evaluating long-form writing responses, to grade
+model evolves during training, the model gradually                 the responses in multiple dimensions. Finally, after
+generates higher-quality responses during rollouts                 the selection process, we obtain 1.5k chosen sam-
+and receives positive rewards in some of the pair-                 ples from each dataset for further reinforcement
+wise comparisons. Subsequently, the defeated ref-                  learning. Each sample contains a writing instruc-
+erences rt are replaced with marginally stronger                   tion and references ordered by ascending quality.
+ones rt+1 while the undefeated references are re-                  Additionally, we present analysis of topic coverage
+tained, progressively increasing the challenge with-               in Appendix B.1.
+out overwhelming the model, in alignment with
+the model’s evolving capability. This dynamic and                  4.2   Training Setup
+adaptive reference update mechanism establishes                    To fully harness the potential of reinforcement
+an asynchronous learning schedule for each writing                 learning, we use two writing-expert LLMs as the
+instruction and effectively incentivizes the model                 base models for RL, which are primarily fine-tuned
+to consistently perform better.                                    with the full WritingBench training set, denoted as
+                                                                   Qwen2.5-7B-WritingBench-SFT and Llama3.1-8B-
+4     Experiments                                                  WritingBench-SFT respectively.
+To demonstrate the effectiveness of Writing-RL,                       With the proposed Writing-RL, we use the PPO
+we conduct experiments on writing-oriented fine-                   algorithm (Schulman et al., 2017) to optimize the
+tuned LLMs to see whether it can further advance                   models for long-form writing. During the training
+long-form writing capabilities beyond SFT.                         process, we adopt Qwen-Plus to serve as pairwise
+                                                                   comparison judge, providing rewards for policy
+4.1    Datasets                                                    optimization. We include more details about re-
+We use two carefully-constructed writing datasets                  ward model choice and training parameters in Ap-
+primarily designed for SFT, including LongWriter                   pendix A.3 and Appendix A respectively.
+training set (Bai et al., 2024b) and WritingBench
+training set (Wu et al., 2025c). As detailed in Sec-               4.3   Benchmarks and Baselines
+tion 3.1, we perform the Margin-aware Data Selec-                  To comprehensively evaluate long-form writing
+tion on the datasets respectively. Specifically, we                capabilities of LLMs, we use three established
+first generate references for each writing instruc-                benchmarks including WritingBench (Wu et al.,
+tion with the initial policy model and four com-                   2025c), LongBench-Write (Bai et al., 2024b), and
+petent LLMs, including Qwen-Plus (Yang et al.,                     Creative-Writing-Bench (EQ-Bench creative writ-
+2024), GPT-4o (Hurst et al., 2024), Claude-3.7 (An-                ing split) (Paech, 2023). The benchmarks are of
+thropic Team, 2025) and DeepSeek-R1 (DeepSeek-                     broad coverage and use strong judge LLMs to eval-
+AI et al., 2025). Then, we utilize a fine-tuned judge              uate the quality of generated responses. We con-
+
+                                                               5
+                                      Writing-Oriented Training                           Long-form Writing Evaluation
+                  Model
+                                      SFT            RL            WritingBench           Creative-W.B.      LongBench-Write         Average
+                                                   (a) Proprietary LLMs
+               Qwen-Plus               –              –                  77.62                   76.78                 95.42          83.27
+                GPT-4o                 –              –                  83.42                   80.45                 92.92          85.60
+                                           (b) Writing-Oriented Fine-Tuned LLMs
+                Suri-7B                ✓            ✗                    49.70                   18.44                 33.44          33.86
+             Longwriter-9B             ✓           DPO                   79.10                   44.15                 80.83          68.03
+           Longwriter-Zero-32B         ✓           GRPO                  82.92                   61.14                 85.90          76.65
+                                            (c) Qwen2.5-7B-Instruct Model Family
+        Qwen2.5-7B-Instruct            ✗             ✗                   73.16                   49.29                 87.20          69.88
+ Qwen2.5-7B-WritingBench-SFT (12k)     ✓             ✗                   83.71                   70.24                 92.56          82.17
+ Qwen2.5-7B-WritingBench-SFT (24k)     ✓             ✗                   83.76                   69.60                 92.65          82.00
+    Qwen2.5-7B-Reference-SFT           ✓             ✗                   84.23                   68.89                 92.88          82.00
+   Qwen2.5-7B-Writing-RL (Ours)        ✓            PPO                  87.23                   73.19                 93.06          84.49
+   Qwen2.5-7B-Writing-RL (Ours)        ✓           GRPO                  86.29                   75.41                 91.84          84.51
+                                           (d) Qwen2.5-14B-Instruct Model Family
+          Qwen2.5-14B-Instruct         ✗             ✗                   72.67                   56.89                 89.20          72.92
+      Qwen2.5-14B-WritingBench-SFT     ✓             ✗                   84.95                   79.27                 93.75          85.99
+      Qwen2.5-14B-Writing-RL (Ours)    ✓            PPO                  88.27                   83.17                 94.17          88.53
+                                           (e) Llama3.1-8B-Instruct Model Family
+           Llama3.1-8B-Instruct        ✗             ✗                   66.56                   48.83                 80.79          65.39
+      Llama3.1-8B-WritingBench-SFT     ✓             ✗                   83.75                   77.70                 90.67          84.04
+        Llama3.1-8B-Reference-SFT      ✓             ✗                   83.98                   76.70                 91.53          84.07
+      Llama3.1-8B-Writing-RL (Ours)    ✓            PPO                  87.11                   82.67                 92.09          87.29
+
+Table 1: Evaluation results of the models trained with Writing-RL, with the highest score in each model family bold.
+Notably, our trained models perform the best within their model family, competitive with the proprietary models.
+
+                                                                                                 win        tie         lose
+duct three independent runs and report average per-
+                                                                       Llama3.1-8B                                               Llama3.1-8B
+formance for both model families to reduce vari-                  Writing-RL (Ours)                                              WritingBench-SFT
+                                                                           +26%
+ance. Note that the judge LLMs adopted for evalu-                      Qwen2.5-7B                                                Qwen2.5-7B
+                                                                  Writing-RL (Ours)                                              WritingBench-SFT
+ation are diverse and different from the rewarding                         +20%
+judge LLM used in training, mitigating the risk of                                    0     20         40         60     80    100
+
+overfitting particular judge preferences to ensure a
+fair evaluation.                                                  Figure 2: Human Evaluation results of pairwise com-
+                                                                  parison between our RL-trained models and the best-
+   Our selected baselines include strong proprietary              performing SFT-trained competitors.
+models, instruction fine-tuned LLMs (Yang et al.,
+2024; Dubey et al., 2024), writing-oriented fine-
+tuned LLMs (Wu et al., 2025c; Bai et al., 2024b;                  denced by Qwen2.5-14B-Writing-RL achieving an
+Pham et al., 2024; Wu et al., 2025a), and the models              outstanding average score of 88.53. Notably, our
+supervisedly fine-tuned on our RL dataset. More                   trained models exhibit long-form writing capabili-
+evaluation details can be found in Appendix B.                    ties that match or even surpass those of proprietary
+                                                                  models, positioning them as strong open-source
+4.4     Results                                                   alternatives for long-form generation.
+Remarkable Writing Performance Gains. As                          SFT Encounters Data Saturation. We observe
+shown in Table 1, the results demonstrate that our                distinct performance trends when applying RL and
+models outperform others across the benchmarks.                   SFT to relatively strong models.
+Specifically, Llama3.1-8B-Writing-RL achieves the                    Despite using identically constructed datasets,
+highest average score of 87.29, and Qwen2.5-7B-                   we observe a marginal performance regression
+Writing-RL follows with an average of 84.49, both                 in Qwen2.5-7B-WritingBench-SFT (24k) relative
+showing strong performance at their scale. Fur-                   to its counterpart Qwen2.5-7B-WritingBench-SFT
+thermore, our approach scales effectively to larger               (12k). Furthermore, the models continuously
+models, yielding substantial improvements as evi-                 fine-tuned with high-quality references in the
+
+                                                             6
+                                       Writing-Oriented Training                                             Evaluation
+                  Model
+                                       SFT           RL                                Easy       Hard   Short   Medium         Long   Overall
+           Qwen2.5-7B-Instruct          ✗            ✗                                     31.8   28.3   38.9     26.0          21.3    29.6
+       Qwen2.5-7B-WritingBench-SFT      ✓            ✗                                     27.6   27.7   35.0     25.1          20.4    27.6
+       Qwen2.5-7B-Writing-RL (Ours)     ✓           PPO                                    35.8   29.3   42.1     25.7          26.5    31.8
+            Llama3.1-8B-Instruct        ✗            ✗                                     32.3   28.9   35.6     27.4          26.9    30.2
+       Llama3.1-8B-WritingBench-SFT     ✓            ✗                                     29.7   27.7   36.7     23.7          24.1    28.4
+       Llama3.1-8B-Writing-RL (Ours)    ✓           PPO                                    31.2   33.8   42.2     29.3          24.1    32.8
+
+Table 2: Output-to-Input Generalization: Evaluation results of the models trained with Writing-RL on LongBench
+v2, demonstrating the generalization potential from long-output generation to long-input reasoning.
+
+RL dataset, namely Llama3.1-8B-Reference-SFT                   5                           Generalization from Output to Input
+and Qwen2.5-7B-Reference-SFT, also show mini-
+                                                              To understand the influence of Writing-RL on
+mal performance gain, or even slight degradation.
+                                                              long-context capabilities of Writing-RL, we adopt
+This observation potentially underscores the phe-
+                                                              the challenging long-context reasoning benchmark
+nomenon of data saturation, where as the model
+                                                              LongBench v2 (Bai et al., 2024a) to evaluate long-
+gets stronger, it is harder to construct SFT data to
+                                                              input reasoning. Notably, as shown in Figure 3, the
+effectively further improve model capability.
+                                                              input lengths in LongBench v2 are substantially
+RL Leads to Further Improvements. In con-                     longer than those in our training set, mostly ex-
+trast, models trained by Writing-RL demonstrate               ceeding not only the input lengths but also the total
+consistent improvements and thereby indicate the              input–output lengths.
+promising potential of RL to further advance model
+capability where SFT encounters limitations.                                         0.7                             LongBench v2 Input
+                                                                                                                     RL Training Dataset Input
+                                                                                     0.6                             RL Training Dataset Input + Output
+Robustness Across RL Algorithms. Applied
+                                                              Normalized Frequency
+
+
+
+
+to the Qwen2.5-7B backbone, the GRPO variant                                         0.5
+
+yields an average score of 84.51, performing com-                                    0.4
+parably to PPO. GRPO shows a slight edge in cre-                                     0.3
+ative writing, whereas PPO leads marginally on                                       0.2
+WritingBench and LongBench-Write. While mi-                                          0.1
+nor task-specific variances exist, the overall parity                                0.0
+                                                                                             0 250 500 1k 2k 4k 8k 16k 32k 64k 128k 256k 512k
+confirms that the performance gains are fundamen-                                                                Token Length
+tally driven by data quality, reward design, and cur-
+                                                               Figure 3: Length distribution of our long-output RL
+riculum strategy, rendering the framework highly               training dataset and the long-input evaluation dataset
+effective regardless of the underlying RL optimizer.           LongBench v2.
+                                                                 As detailed in Table 2, our findings are encour-
+4.5   Human Evaluation                                        aging. Beyond improved performance in long-
+Furthermore, we recognize that human evaluation               form generation, the writer models fine-tuned with
+can complement automatic LLM-as-Judge. There-                 Writing-RL also exhibit surprising generalization
+fore, we also conduct human evaluation experi-                to long-context reasoning with substantially longer
+ments to further validate our model performance.              inputs, while the SFT-trained counterparts show
+We randomly sample 100 writing instructions in                slight performance degradation in this regime. To
+total from our evaluation datasets and generate re-           further understand and analyze this interesting phe-
+sponses using our RL-trained models and the most              nomenon, we give an intuitive explanation to the
+competitive baselines. Then, the annotators select            following research questions.
+the better-quality response under the same writ-              Why does long-output training generalize to long-
+ing instruction. As shown in Fig. 2, the results              input reasoning? Generating high-quality long-
+demonstrate higher win rates of our trained models,           form text inherently requires a deep and holistic
+indicating their stronger long-form writing capabil-          understanding of the preceding context. Therefore,
+ity and better alignment with human preferences.              long-generation RL encourages LLMs to develop
+Additionally, we include a case study of realistic            long-input understanding capabilities as a prerequi-
+writing scenarios in Appendix E.                              site for producing coherent long-outputs.
+
+                                                          7
+          Selection          Initial   Learning       Writ.                Reward            Multi     Reference     Writ.
+          Strategy           Score     Potential      Score                Strategy        Dimension    Based        Score
+     Baseline (w/o RL)         –            –       83.71±0.10         Baseline (w/o RL)      ✗           ✗        83.71±0.10
+    Full (w/o Selection)     84.20        3.64      85.91±0.24             Pointwise          ✓           ✗        84.50±0.09
+    Difficulty-prioritized   77.61        8.18      86.29±0.28          Pairwise (Ours)       ✓           ✓        86.98±0.23
+    Margin-aware (Ours)      78.84        9.16      86.98±0.23
+                                                                     Table 4: Comparison of different reward designs, indi-
+Table 3: Comparison of different data selection strate-              cating the effectiveness of multi-dimensional pairwise
+gies, indicating the benefits of higher learning potential.          LLM judges during training.
+
+                                                                                  Model                MT-Bench     MMLU
+      Curriculum        Writ.     C.W.     Long.     Average
+       Strategy         Bench     Bench    Write      Score               Qwen2.5-7B-Instruct             7.21       71.85
+                                                                      Qwen2.5-7B-WritingBench-SFT         7.34       69.66
+ Baseline (w/o RL)       83.71    70.24     92.56   82.17±0.10        Qwen2.5-7B-Writing-RL (Ours)        7.62       69.75
+       None              86.51    71.47     92.26   83.41±0.23
+       Static            86.40    72.84     92.26   83.83±0.54             Llama3.1-8B-Instruct           6.16       66.03
+  Dynamic (Ours)         87.23    73.19     93.06   84.49±0.37        Llama3.1-8B-WritingBench-SFT        6.42       64.98
+                                                                      Llama3.1-8B-Writing-RL (Ours)       6.29       65.02
+Table 5: Ablation of our adaptive curriculum scheduling
+approach, demonstrating the superiority of our method                Table 6: Evaluation results on the general-capabilities
+and the effectiveness of curriculum design in RL.                    benchmarks MT-Bench and MMLU.
+
+What is the source of the generalization phe-                        SFT model with high-quality references generated
+nomenon? We systematically ablate key com-                           by Qwen-Plus. We adopt WritingBench to bench-
+ponents of our pipeline to isolate the drivers of                    mark writing capability due to its broad coverage
+generalization on LongBench-v2, revealing that                       and efficiency, and we report mean performance
+the RL training paradigm itself serves as the pri-                   and standard deviation across three independent
+mary catalyst for performance gains. While con-                      evaluation runs. As shown in Table 3, the results
+tinuing SFT on the RL dataset slightly degrades                      indicate that our strategy can boost learning effi-
+the base model’s capabilities, employing RL strate-                  ciency by choosing samples with higher learning
+gies consistently drives positive transfer. We in-                   potential, highlighting the effectiveness of learning
+clude more controlled experiments, data analysis                     potential as the key metric.
+and case study in Appendix C.
+Why does long-output RL generalize better than                       6.2   Analysis of Reward Design
+SFT? SFT forces the model to imitate and memo-                       To validate our pairwise reward design, we com-
+rize the behaviors of the training samples, while RL                 pare our reward mechanism with the widely
+aligns model behavior with outcome-based objec-                      adopted pointwise grading method (Zheng et al.,
+tives via reward signals. Therefore, by empowering                   2023; Liu et al., 2025), which utilizes LLM-based
+the model to enhance its underlying capabilities,                    judge to provide a scalar rating representing re-
+RL generalizes better. This observation is also con-                 sponse quality. We follow the experiment setting in
+sistent with recent findings in other domains (Chu                   Section 6.1. The results shown in Table 4 demon-
+et al., 2025; Shen et al., 2025).                                    strate the superiority of our approach in provid-
+How might these findings inform long-context                         ing more discriminative rewards, incentivizing the
+training? The generalization from long-output gen-                   model to further advance writing capabilities.
+eration to long-input reasoning may suggest a mutu-
+                                                                     6.3   Analysis of reference quality
+ally beneficial relationship between long-input and
+long-output training. Integrating both perspectives                  Under the Pairwise Comparison Reward Mecha-
+may lead to more effective long-context training                     nism, reference quality dictates the difficulty of ob-
+strategies, and we leave the systematic exploration                  taining positive rewards, directly impacting train-
+of this promising approach to future work.                           ing stability and performance. To evaluate this,
+                                                                     we test static reference sets generated by various
+6     Discussions                                                    LLMs, alongside a combined Best Reference set
+                                                                     and a Self-Generated baseline.
+6.1     Analysis of Data Selection Strategy                             As Table 8 demonstrates, reference quality is
+To validate our Margin-aware Data Selection strat-                   critical for effective optimization. Low-quality ref-
+egy, we conduct experiments on the WritingBench                      erences (e.g., Self-Generated) cause rapid reward
+training set, training Qwen2.5-7B-WritingBench-                      saturation, halting progress once the model eas-
+
+                                                                 8
+ Model                                 Judge Model    WritingBench        Creative   LongBench-Write    Average
+ Qwen2.5-7B-WritingBench-SFT           –                      83.71        70.24           92.56          82.17
+ Qwen2.5-7B-Writing-RL (V3 Judge)      DeepSeek-V3            87.87        72.66           92.36          84.30
+ Qwen2.5-7B-Writing-RL (Ours)          Qwen-Plus              87.23        73.19           93.06          84.49
+
+Table 7: Performance comparison using different judge models for reward calculation. Replacing Qwen-Plus with
+DeepSeek-V3 yields comparable gains over the SFT baseline, demonstrating that our method’s effectiveness is
+robust to the choice of the reward model.
+
+               Reference Quality   Score
+                                                              tically comparable to our default Qwen-Plus judge.
+                Self-Generated     86.80                      This consistency confirms that the effectiveness of
+                  Qwen-Plus        86.98
+                DeepSeek-R1        86.15                      our iterative RL pipeline is driven by the Writing-
+                Best Reference     82.51                      RL module design rather than specific judge model.
+
+Table 8: Comparison of different reference quality set-       6.6 Influence on General Capabilities
+tings.                                                        The evaluation results presented in Table 6 pro-
+                                                              vide insights into the impact of writing-oriented
+ily achieves high win rates. Conversely, overly               training on the general capabilities of LLMs, as
+high-quality references (e.g., Best Reference) create         assessed by the MMLU (Hendrycks et al., 2021a)
+sparse positive rewards early in training, destabiliz-        and MT-Bench (Zheng et al., 2023). MMLU re-
+ing the learning process. These findings highlight a          sults indicate that RL-trained models maintain par-
+fundamental limitation of static reference schedul-           ity with their SFT counterparts, evincing negligible
+ing: its inability to adapt to the policy model’s             degradation in core knowledge. Furthermore, long-
+evolving capabilities.                                        output variants surpass baseline instruct models
+                                                              on MT-Bench. Collectively, these findings demon-
+6.4 Ablation on Curriculum Scheduling                         strate that our RL framework enhances long-form
+Given the importance of reference quality and the             generation while preserving general capabilities.
+limitations of fixed references discussed in Sec-
+                                                              6.7 Cost Analysis
+tion 6.3, we propose Dynamic Reference Schedul-
+                                                              To assess the feasibility of Writing-RL, we provide
+ing, which progressively introduces higher-quality
+                                                              a comprehensive cost analysis in Appendix A.4.
+references as the model evolves. To validate this
+                                                              Our breakdown reveals that the primary monetary
+strategy, we conduct an ablation study comparing
+                                                              expense is a one-time, upfront cost for dataset con-
+three curriculum setups: mixed training without
+                                                              struction (approximately $609 in API fees and 76
+scheduling, static scheduling which partitions the
+                                                              GPU hours). In contrast, the recurring cost for
+dataset into two subsets with different difficulty,
+                                                              each Reinforcement Learning training run remains
+and our proposed dynamic scheduling. As shown
+                                                              highly accessible, requiring roughly $54 in API
+in Table 5, the results confirm the superiority of our
+                                                              usage for the reward judge and 24 × 8 GPU hours.
+approach. Furthermore, both static and dynamic
+                                                              This demonstrates that once the initial high-quality
+scheduling outperform the no-curriculum baseline,
+                                                              dataset is curated, our approach is both highly cost-
+demonstrating the effectiveness of incorporating
+                                                              effective and scalable for future adaptations.
+curriculum into RL.
+6.5 Ablation of Judge Model                                   7   Conclusion
+To verify that the performance improvements ob-               In this work, we propose Writing-RL: an Adaptive
+served in our Writing-RL framework are not de-                Curriculum Reinforcement Learning framework,
+pendent on the specific preference distribution or            which consists of Margin-aware Data Selection,
+biases of a single judge model, we conducted an               Pairwise Comparison Reward and Dynamic Ref-
+ablation study replacing our default judge, Qwen-             erence Scheduling. Our experiments demonstrate
+Plus, with DeepSeek-V3.                                       its effectiveness on enhancing long-form writing
+  As illustrated in Table 7, both RL-trained vari-            capabilities and the performance gain successfully
+ants notably outperform the SFT baseline. The                 generalizes from long-output generation to long-
+model trained with DeepSeek-V3 as the judge                   input reasoning, indicating a promising perspective
+achieves an average score of 84.30, which is statis-          for long-context training.
+
+                                                          9
+Limitations                                                      word generation from long context LLMs. CoRR,
+                                                                 abs/2408.07055.
+Here we discuss several limitations of this work.
+To scale up model size. While the performance                  Yoshua Bengio, Jérôme Louradour, Ronan Collobert,
+                                                                 and Jason Weston. 2009. Curriculum learning. In
+gain by training writer models at 7B and 14B scales              Proceedings of the 26th Annual International Con-
+is relatively large, there remains considerable room             ference on Machine Learning, ICML 2009, Montreal,
+for exploration at larger model scales. Prior re-                Quebec, Canada, June 14-18, 2009, volume 382 of
+search has shown that the underlying capability of               ACM International Conference Proceeding Series,
+                                                                 pages 41–48. ACM.
+the base model plays a crucial role in the effec-
+tiveness of RL (Gandhi et al., 2025). Therefore,               Yi Cheng, Siyao Li, Bang Liu, Ruihui Zhao, Sujian Li,
+applying Writing-RL to stronger models may lead                   Chenghua Lin, and Yefeng Zheng. 2021. Guiding
+to even greater performance improvements, as well                 the growth: Difficulty-controllable question genera-
+                                                                  tion through step-by-step rewriting. In Proceedings
+as more pronounced generalization effects from                    of the 59th Annual Meeting of the Association for
+long-output generation to long-input reasoning.                  Computational Linguistics and the 11th International
+To explore the zero phenomenon of RL. This                       Joint Conference on Natural Language Processing,
+work demonstrates that reinforcement learning,                   ACL/IJCNLP 2021, (Volume 1: Long Papers), Virtual
+                                                                 Event, August 1-6, 2021, pages 5968–5978. Associa-
+when applied to long-form generation, can elicit                  tion for Computational Linguistics.
+strong performance gains and even induce general-
+ization to long-input reasoning. While an intriguing           Tianzhe Chu, Yuexiang Zhai, Jihan Yang, Shengbang
+research direction is to investigate this phenomenon             Tong, Saining Xie, Dale Schuurmans, Quoc V. Le,
+                                                                 Sergey Levine, and Yi Ma. 2025. SFT memorizes,
+from a more fundamental perspective by directly                  RL generalizes: A comparative study of foundation
+applying RL to base models without prior super-                  model post-training. CoRR, abs/2501.17161.
+vised fine-tuning. Such a setup may offer clearer
+insight into whether RL alone is sufficient to induce          DeepSeek-AI, Daya Guo, Dejian Yang, Haowei Zhang,
+                                                                 Junxiao Song, Ruoyu Zhang, Runxin Xu, Qihao Zhu,
+strong long-form generation capabilities.                        Shirong Ma, Peiyi Wang, Xiao Bi, Xiaokang Zhang,
+                                                                 Xingkai Yu, Yu Wu, Z. F. Wu, Zhibin Gou, Zhi-
+Acknowledgements                                                 hong Shao, Zhuoshu Li, Ziyi Gao, and 81 others.
+                                                                 2025. DeepSeek-R1: Incentivizing reasoning ca-
+This work is supported by the National Natural                   pability in llms via reinforcement learning. CoRR,
+Science Foundation of China (No. 62276152,                       abs/2501.12948.
+62236011), Key Laboratory of Ethnic Language
+                                                               Abhimanyu Dubey, Abhinav Jauhri, Abhinav Pandey,
+Intelligent Analysis and Security Governance of                  Abhishek Kadian, Ahmad Al-Dahle, Aiesha Letman,
+MOE, Minzu University of China, Beijing, China.                  Akhil Mathur, Alan Schelten, Amy Yang, Angela
+                                                                 Fan, Anirudh Goyal, Anthony Hartshorn, Aobo Yang,
+                                                                 Archi Mitra, Archie Sravankumar, Artem Korenev,
+References                                                       Arthur Hinsvark, Arun Rao, Aston Zhang, and 82
+                                                                 others. 2024. The Llama 3 herd of models. CoRR,
+Anthropic Team. 2025.     Claude 3.7 sonnet                      abs/2407.21783.
+  system card.     https://assets.anthropic.
+  com/m/785e231869ea8b3b/original/                             Kanishk Gandhi, Ayush Chakravarthy, Anikait Singh,
+  claude-3-7-sonnet-system-card.pdf.                             Nathan Lile, and Noah D. Goodman. 2025. Cog-
+                                                                 nitive behaviors that enable self-improving reason-
+Sanghwan Bae, Jiwoo Hong, Min Young Lee, Han-                    ers, or, four habits of highly effective stars. CoRR,
+  byul Kim, JeongYeon Nam, and Donghyun Kwak.                    abs/2503.01307.
+  2025. Online difficulty filtering for reasoning
+  oriented reinforcement learning. arXiv preprint              Dan Hendrycks, Collin Burns, Steven Basart, Andy
+  arXiv:2504.03380.                                              Zou, Mantas Mazeika, Dawn Song, and Jacob Stein-
+                                                                 hardt. 2021a. Measuring massive multitask language
+Yushi Bai, Shangqing Tu, Jiajie Zhang, Hao Peng, Xi-             understanding. In 9th International Conference on
+  aozhi Wang, Xin Lv, Shulin Cao, Jiazheng Xu, Lei               Learning Representations, ICLR 2021, Virtual Event,
+  Hou, Yuxiao Dong, Jie Tang, and Juanzi Li. 2024a.              Austria, May 3-7, 2021. OpenReview.net.
+  LongBench v2: Towards deeper understanding and
+  reasoning on realistic long-context multitasks. CoRR,        Dan Hendrycks, Collin Burns, Saurav Kadavath, Akul
+  abs/2412.15204.                                                Arora, Steven Basart, Eric Tang, Dawn Song, and
+                                                                 Jacob Steinhardt. 2021b. Measuring mathematical
+Yushi Bai, Jiajie Zhang, Xin Lv, Linzhi Zheng, Siqi              problem solving with the MATH dataset. In Pro-
+  Zhu, Lei Hou, Yuxiao Dong, Jie Tang, and Juanzi                ceedings of the Neural Information Processing Sys-
+  Li. 2024b.      LongWriter: Unleashing 10,000+                 tems Track on Datasets and Benchmarks 1, NeurIPS
+
+
+                                                          10
+  Datasets and Benchmarks 2021, December 2021, vir-               text generation. In Findings of the Association for
+  tual.                                                           Computational Linguistics: EMNLP 2024, Miami,
+                                                                  Florida, USA, November 12-16, 2024, pages 1722–
+Aaron Hurst, Adam Lerer, Adam P. Goucher, Adam                    1753. Association for Computational Linguistics.
+  Perelman, Aditya Ramesh, Aidan Clark, AJ Ostrow,
+  Akila Welihinda, Alan Hayes, Alec Radford, Alek-              Shanghaoran Quan, Tianyi Tang, Bowen Yu, An Yang,
+  sander Madry, Alex Baker-Whitcomb, Alex Beutel,                 Dayiheng Liu, Bofei Gao, Jianhong Tu, Yichang
+  Alex Borzunov, Alex Carney, Alex Chow, Alex Kir-                Zhang, Jingren Zhou, and Junyang Lin. 2024. Lan-
+  illov, Alex Nichol, Alex Paino, and 79 others. 2024.            guage models can self-lengthen to generate long texts.
+  GPT-4o system card. CoRR, abs/2410.21276.                       CoRR, abs/2410.23933.
+Pei Ke, Bosi Wen, Andrew Feng, Xiao Liu, Xuanyu                 Haoran Que, Feiyu Duan, Liqun He, Yutao Mou,
+  Lei, Jiale Cheng, Shengyuan Wang, Aohan Zeng,                   Wangchunshu Zhou, Jiaheng Liu, Wenge Rong,
+  Yuxiao Dong, Hongning Wang, Jie Tang, and Minlie                Zekun Moore Wang, Jian Yang, Ge Zhang, Junran
+  Huang. 2024. CritiqueLLM: Towards an informa-                   Peng, Zhaoxiang Zhang, Songyang Zhang, and Kai
+  tive critique generation model for evaluation of large          Chen. 2024. HelloBench: Evaluating long text gen-
+  language model generation. In Proceedings of the                eration capabilities of large language models. CoRR,
+  62nd Annual Meeting of the Association for Compu-               abs/2409.16191.
+  tational Linguistics (Volume 1: Long Papers), ACL
+  2024, Bangkok, Thailand, August 11-16, 2024, pages            John Schulman, Filip Wolski, Prafulla Dhariwal, Alec
+  13034–13054. Association for Computational Lin-                 Radford, and Oleg Klimov. 2017. Proximal policy
+  guistics.                                                       optimization algorithms. CoRR, abs/1707.06347.
+
+Xiao Liu, Xuanyu Lei, Shengyuan Wang, Yue Huang,                Zhihong Shao, Peiyi Wang, Qihao Zhu, Runxin Xu,
+  Andrew Feng, Bosi Wen, Jiale Cheng, Pei Ke, Yi-                 Junxiao Song, Mingchuan Zhang, Y. K. Li, Y. Wu,
+  fan Xu, Weng Lam Tam, Xiaohan Zhang, Lichao                     and Daya Guo. 2024. DeepSeekMath: Pushing the
+  Sun, Xiaotao Gu, Hongning Wang, Jing Zhang,                     limits of mathematical reasoning in open language
+  Minlie Huang, Yuxiao Dong, and Jie Tang. 2024.                  models. CoRR, abs/2402.03300.
+  AlignBench: Benchmarking chinese alignment of
+  large language models. In Proceedings of the 62nd             Haozhan Shen, Peng Liu, Jingcheng Li, Chunxin
+  Annual Meeting of the Association for Computa-                  Fang, Yibo Ma, Jiajia Liao, Qiaoli Shen, Zilun
+  tional Linguistics (Volume 1: Long Papers), ACL                 Zhang, Kangjia Zhao, Qianqian Zhang, and 1 oth-
+  2024, Bangkok, Thailand, August 11-16, 2024, pages              ers. 2025. Vlm-r1: A stable and generalizable r1-
+  11621–11640. Association for Computational Lin-                 style large vision-language model. arXiv preprint
+  guistics.                                                       arXiv:2504.07615.
+
+Zijun Liu, Peiyi Wang, Runxin Xu, Shirong Ma,                   Guangming Sheng, Chi Zhang, Zilingfeng Ye, Xibin
+   Chong Ruan, Peng Li, Yang Liu, and Yu Wu. 2025.                Wu, Wang Zhang, Ru Zhang, Yanghua Peng, Haibin
+   Inference-time scaling for generalist reward model-            Lin, and Chuan Wu. 2024. HybridFlow: A flexible
+   ing. Preprint, arXiv:2504.02495.                               and efficient RLHF framework. arXiv preprint arXiv:
+                                                                  2409.19256.
+Michael Luo, Sijun Tan, Justin Wong, Xiaoxiang Shi,
+ William Y. Tang, Manan Roongta, Colin Cai, Jeffrey             Taiwei Shi, Yiyang Wu, Linxin Song, Tianyi Zhou, and
+  Luo, Li Erran Li, Raluca Ada Popa, and Ion Stoica.              Jieyu Zhao. 2025. Efficient reinforcement finetun-
+  2025. DeepScaleR: Surpassing O1-Preview with a                  ing via adaptive curriculum learning. arXiv preprint
+ 1.5b model by scaling rl. Notion Blog.                           arXiv:2504.05520.
+
+Pratyush Maini, Skyler Seto, Richard He Bai, David              Mingyang Song, Mao Zheng, Zheng Li, Wenjie
+  Grangier, Yizhe Zhang, and Navdeep Jaitly. 2024.               Yang, Xuan Luo, Yue Pan, and Feng Zhang. 2025.
+  Rephrasing the web: A recipe for compute and data-              FastCuRL: Curriculum reinforcement learning with
+  efficient language modeling. In Proceedings of the              progressive context extension for efficient training
+  62nd Annual Meeting of the Association for Compu-               R1-like reasoning models. CoRR, abs/2503.17287.
+  tational Linguistics (Volume 1: Long Papers), ACL
+  2024, Bangkok, Thailand, August 11-16, 2024, pages            Kimi Team, Angang Du, Bofei Gao, Bowei Xing,
+  14044–14072. Association for Computational Lin-                 Changjiu Jiang, Cheng Chen, Cheng Li, Chenjun
+  guistics.                                                       Xiao, Chenzhuang Du, Chonghua Liao, Chuning
+                                                                  Tang, Congcong Wang, Dehao Zhang, Enming Yuan,
+OpenAI. 2023. GPT-4 technical report.            CoRR,            Enzhe Lu, Fengxiang Tang, Flood Sung, Guangda
+  abs/2303.08774.                                                 Wei, Guokun Lai, and 75 others. 2025. Kimi k1.5:
+                                                                  Scaling reinforcement learning with llms. CoRR,
+Samuel J. Paech. 2023. EQ-Bench: An emotional intel-              abs/2501.12599.
+  ligence benchmark for large language models. CoRR,
+  abs/2312.06281.                                               Shangqing Tu, Yucheng Wang, Daniel Zhang-Li,
+                                                                  Yushi Bai, Jifan Yu, Yuhao Wu, Lei Hou, Huiqin
+Chau Pham, Simeng Sun, and Mohit Iyyer. 2024. Suri:               Liu, Zhiyuan Liu, Bin Xu, and Juanzi Li. 2025.
+  Multi-constraint instruction following in long-form             LongWriter-V: Enabling ultra-long and high-fidelity
+
+
+                                                           11
+  generation in vision-language models.          CoRR,            learning for advanced reasoning tasks. arXiv preprint
+  abs/2502.14834.                                                 arXiv:2504.05118.
+Tiannan Wang, Jiamin Chen, Qingrui Jia, Shuai Wang,             Wayne Xin Zhao, Kun Zhou, Junyi Li, Tianyi Tang,
+   Ruoyu Fang, Huilin Wang, Zhaowei Gao, Chun-                   Xiaolei Wang, Yupeng Hou, Yingqian Min, Beichen
+   zhao Xie, Chuou Xu, Jihong Dai, Yibin Liu, Jialong            Zhang, Junjie Zhang, Zican Dong, Yifan Du, Chen
+  Wu, Shengwei Ding, Long Li, Zhiwei Huang, Xinle                Yang, Yushuo Chen, Zhipeng Chen, Jinhao Jiang,
+   Deng, Teng Yu, Gangan Ma, Han Xiao, and 27 oth-               Ruiyang Ren, Yifan Li, Xinyu Tang, Zikang Liu, and
+   ers. 2024. Weaver: Foundation models for creative             3 others. 2023. A survey of large language models.
+  writing. CoRR, abs/2401.17268.                                 CoRR, abs/2303.18223.
+Liang Wen, Yunke Cai, Fenrui Xiao, Xin He, Qi An,               Lianmin Zheng, Wei-Lin Chiang, Ying Sheng, Siyuan
+  Zhenyu Duan, Yimin Du, Junchen Liu, Lifu                        Zhuang, Zhanghao Wu, Yonghao Zhuang, Zi Lin,
+  Tang, Xiaowei Lv, Haosheng Zou, Yongchao Deng,                  Zhuohan Li, Dacheng Li, Eric P. Xing, Hao Zhang,
+  Shousheng Jia, and Xiangzheng Zhang. 2025. Light-               Joseph E. Gonzalez, and Ion Stoica. 2023. Judging
+  R1: Curriculum SFT, DPO and RL for long COT                     LLM-as-a-Judge with MT-Bench and chatbot arena.
+  from scratch and beyond. CoRR, abs/2503.10460.                  In Advances in Neural Information Processing Sys-
+                                                                  tems 36: Annual Conference on Neural Information
+Yuhao Wu, Yushi Bai, Zhiqiang Hu, Roy Ka-Wei Lee,                 Processing Systems 2023, NeurIPS 2023, New Or-
+  and Juanzi Li. 2025a. Longwriter-zero: Mastering                leans, LA, USA, December 10 - 16, 2023.
+  ultra-long text generation via reinforcement learning.
+  CoRR, abs/2506.18841.
+Yuhao Wu, Yushi Bai, Zhiqing Hu, Shangqing Tu,
+  Ming Shan Hee, Juanzi Li, and Roy Ka-Wei Lee.
+  2025b. Shifting long-context LLMs research from
+  input to output. CoRR, abs/2503.04723.
+Yuning Wu, Jiahao Mei, Ming Yan, Chenliang Li,
+  Shaopeng Lai, Yuran Ren, Zijia Wang, Ji Zhang,
+  Mengyue Wu, Qin Jin, and Fei Huang. 2025c. Writ-
+  ingBench: A comprehensive benchmark for genera-
+  tive writing. CoRR, abs/2503.05244.
+Tian Xie, Zitian Gao, Qingnan Ren, Haoming Luo,
+  Yuqian Hong, Bryan Dai, Joey Zhou, Kai Qiu, Zhi-
+  rong Wu, and Chong Luo. 2025. Logic-RL: Unleash-
+  ing LLM reasoning with rule-based reinforcement
+  learning. CoRR, abs/2502.14768.
+An Yang, Baosong Yang, Beichen Zhang, Binyuan
+  Hui, Bo Zheng, Bowen Yu, Chengyuan Li, Dayi-
+  heng Liu, Fei Huang, Haoran Wei, Huan Lin, Jian
+  Yang, Jianhong Tu, Jianwei Zhang, Jianxin Yang, Ji-
+  axi Yang, Jingren Zhou, Junyang Lin, Kai Dang, and
+  22 others. 2024. Qwen2.5 technical report. CoRR,
+  abs/2412.15115.
+Shuxun Yang, Cunxiang Wang, Yidong Wang, Xiao-
+  tao Gu, Minlie Huang, and Jie Tang. 2025. Step-
+  MathAgent: A step-wise agent for evaluating math-
+  ematical processes through tree-of-error. CoRR,
+  abs/2503.10105.
+Qiying Yu, Zheng Zhang, Ruofei Zhu, Yufeng Yuan,
+  Xiaochen Zuo, Yu Yue, Tiantian Fan, Gaohong Liu,
+  Lingjun Liu, Xin Liu, Haibin Lin, Zhiqi Lin, Bole
+  Ma, Guangming Sheng, Yuxuan Tong, Chi Zhang,
+  Mofan Zhang, Wang Zhang, Hang Zhu, and 16 others.
+  2025. DAPO: an open-source LLM reinforcement
+  learning system at scale. CoRR, abs/2503.14476.
+Yufeng Yuan, Qiying Yu, Xiaochen Zuo, Ruofei Zhu,
+  Wenyuan Xu, Jiaze Chen, Chengyi Wang, TianTian
+  Fan, Zhengyin Du, Xiangpeng Wei, and 1 others.
+  2025. VAPO: Efficient and reliable reinforcement
+
+
+                                                           12
+A     Implementation and Training Settings
+                                                               with the criteria requirements.
+A.1    Implementation Details
+In this section, we introduce the implementation               Scoring Range:       Assign an integer
+details of our proposed RL framework.                          score between 1 to 10
+Margin-aware Data Selection. We use sev-
+                                                               ** Output format **
+eral close-sourced LLMs to generate high-quality
+                                                               Return the results in the following JSON
+references for further training, including Qwen-
+                                                               format, Only output this JSON format and
+plus (Yang et al., 2024), GPT-4o (Hurst et al.,
+                                                               nothing else:
+2024), Claude 3.7 (Anthropic Team, 2025) and
+                                                               “‘json
+DeepSeek-R1 (DeepSeek-AI et al., 2025). We set
+                                                               {{
+the inference temperature to 0.1 for balanced diver-
+                                                               "score": an integer score between 1 to 10,
+sity and quality, and we remain other parameters to
+                                                               "reason": "Specific and detailed justifica-
+the default setting.
+                                                               tion for the score using text elements."
+   In our pointwise grading process, we utilize the
+                                                               }} “‘
+state-of-the-art evaluation procedure proposed by
+WritingBench (Wu et al., 2025c), which includes
+generating sample-dependent evaluation criteria,            Pairwise Comparison Reward Mechanism.
+then uses a fine-tuned LLM to grade the answers                We use the Qwen-Plus (Yang et al., 2024) model
+from multiple dimensions, finally averages the di-          to judge the quality of the generated responses. The
+mensional scores to give a scalar rating. We use            pairwise comparison prompts used in our experi-
+Qwen-Plus (Yang et al., 2024) to generate the eval-         ment are adapted from (Zheng et al., 2023) and
+uation dimensions and we use the same evaluation            (Wu et al., 2025c).
+prompt as WritingBench (Wu et al., 2025c) for the              For the training samples in LongWriter (Bai
+Judge Model.                                                et al., 2024b) dataset, we use the original evalu-
+                                                            ation dimensions and the prompt is as follows.
+    Evaluation Prompt Template
+                                                               Default Pairwise Comparison Prompt
+    Evaluate the Response based on the Query
+    and criteria provided.                                     Please act as an impartial judge and eval-
+                                                               uate the quality of the responses provided
+    ** Criteria **                                             by two AI assistants to the user question
+    “‘{criteria}“‘                                             displayed below. You should choose the
+                                                               assistant that follows the user’s instructions
+    ** Query **                                                and answers the user’s question better. Your
+    “‘{query}“‘                                                evaluation should consider factors such
+                                                               as the helpfulness, relevance, accuracy,
+    ** Response **                                             depth, creativity, and level of detail of
+    “‘{response}“‘                                             their responses. Begin your evaluation by
+                                                               comparing the two responses and provide
+    Provide your evaluation based on the                       a short explanation. Avoid any position
+    criteria:                                                  biases and ensure that the order in which
+                                                               the responses were presented does not
+    “‘{criteria}“‘                                             influence your decision. Do not allow the
+                                                               length of the responses to influence your
+    Provide reasons for each score, indi-                      evaluation. Do not favor certain names of
+    cating where and why any strengths or                      the assistants. Be as objective as possible.
+    deficiencies occur within the Response.                    After providing your explanation, output
+    Reference specific passages or elements                    your final verdict by strictly following this
+    from the text to support your justification.               format: "[[A]]" if assistant A is better,
+    Ensure that each reason is concrete, with                  "[[B]]" if assistant B is better, and "[[C]]"
+    explicit references to the text that aligns                for a tie. NOTE: If the response contains
+
+
+                                                       13
+   severe repetition or redundancy, it should                   {answer_a}
+   be viewed as low quality score, losing the                   The End of Assistant A’s Answer
+   comparison.
+                                                                The Start of Assistant B’s Answer
+   User Question                                                {answer_b}
+   {question}                                                   The End of Assistant B’s Answer
+
+   The Start of Assistant A’s Answer
+   {answer_a}                                                A.2   Training Parameters
+   The End of Assistant A’s Answer                           We display the key training parameters used in our
+                                                             training experiments. We adopt the effective rein-
+   The Start of Assistant B’s Answer                         forcement training framework VeRL (Sheng et al.,
+   {answer_b}                                                2024) to train our models. In our experiment, we
+   The End of Assistant B’s Answer                           use the proximal policy optimization (PPO) (Schul-
+                                                             man et al., 2017) algorithm with generalized advan-
+   For the training samples in WritingBench (Wu              tage estimation (GAE) as the advantage estimator.
+et al., 2025c) training dataset, we use the generated        In the parameters about GAE, we set γ = 1.0 and
+criteria as the original paper recommends and the            λ = 1.0. The critic model shares the same back-
+prompt is as follows.                                        bone as the policy model and is initialized with
+                                                             identical parameters. As for the learning rate, we
+   Criteria Pairwise Comparison Prompt                       set a linear warm-up phase to stablize training: a
+                                                             low learning rate (1 × 10−6 ) with a warm-up ratio
+   Please act as an impartial judge and evaluate
+                                                             of 0.4 for the actor model, while the critic adopts
+   the quality of the responses provided by two
+                                                             a higher learning rate (1 × 10−5 ) with a warm-up
+   AI assistants to the user question displayed
+                                                             ratio of 0.05.
+   below. You should choose the assistant that
+                                                                The training process is conducted using a batch
+   follows the user’s instructions and answers
+                                                             size of 32 for training, with a maximum prompt
+   the user’s question better. Your evaluation
+                                                             length of 4, 096 tokens and response length capped
+   should consider the following dimensions.
+                                                             at 10, 000 tokens to accommodate long-form gener-
+   criteria
+                                                             ation tasks. We enable the parameter/optimizer of-
+   Begin your evaluation by comparing
+                                                             floading via Fully Sharded Data Parallel (FSDP) to
+   the two responses and provide a short
+                                                             support efficient multi-GPU training and the train-
+   explanation. Avoid any position biases and
+                                                             ing is conducted on 8 GPUs. We utilize a rollout
+   ensure that the order in which the responses
+                                                             strategy based on the vLLM engine with a tensor
+   were presented does not influence your
+                                                             model parallel size of 2 and the sampling tempera-
+   decision. Do not allow the length of the
+                                                             ture during rollout is set to 1.0 throughout training
+   responses to influence your evaluation. Do
+                                                             to promote exploration. The KL divergence penalty
+   not favor certain names of the assistants.
+                                                             is set to a modest coefficient of 0.001. We train
+   Be as objective as possible. After providing
+                                                             each model for about 400 steps and evaluate the
+   your explanation, output your final verdict
+                                                             checkpoints on the validation set each 50 steps.
+   by strictly following this format: "[[A]]"
+   if assistant A is better, "[[B]]" if assistant               In terms of the parameters about the SFT stage,
+   B is better, and "[[C]]" for a tie. NOTE:                 the details are documented in (Wu et al., 2025c)
+   If the response contains severe repetition                and we record the key parameters here. The models
+   or redundancy, it should be viewed as low                 are trained using the AdamW optimizer with β1 =
+   quality score, losing the comparison.                     0.9, β2 = 0.999, and ϵ = 1 × 10−8 . The base
+                                                             learning rate was 7 × 10−6 , and a cosine decay
+   User Question                                             scheduler with a warmup ratio of 0.1 (i.e., 10%
+   {question}                                                of total training steps) was applied. Training runs
+                                                             for 5 epochs with a per-device batch size of 1 and
+   The Start of Assistant A’s Answer                         gradient accumulation over 4 steps, yielding an
+                                                             effective batch size of 128 across 32 GPUs.
+
+                                                        14
+A.3     Reward model choice                                  Once constructed, this dataset eliminates these ex-
+                                                             penses for all subsequent training runs and commu-
+To select an appropriate model to serve as the pair-
+                                                             nity adaptations.
+wise judge during training, we analyze the human
+agreement, cost and latency of several cutting-              A.4.2   Stage 2: RL Training
+edge LLMs. As shown in Table 9, Qwen-plus
+                                                             For the RL training process, costs are recurring
+has already achieved a high agreement with hu-
+                                                             per run. We employed Qwen-Plus as the external
+man judges, demonstrating its reward-giving ca-
+                                                             judge model for reward assignment. As shown in
+pablities and making it a reliable choice for the
+                                                             Table 11, a complete training run incurs approxi-
+training writer models. As shown in the following
+                                                             mately $53.50 in API costs and requires 24 hours
+human evaluation results, qwen-plus has reached
+                                                             on 8 GPUs.
+a remarkable agreement of 0.75, on par with R1
+                                                               To ensure cost-efficiency without compromis-
+and surpassing gpt-4o-2024-11-20. Furthermore,
+                                                             ing quality, we conducted a comparative survey
+GPT-4o and Claude models are widely adopted as
+                                                             of potential judge models (Table 9). Qwen-Plus
+judges in LLM benchmarks. If we use GPT series
+                                                             was selected because it achieves a high agree-
+as training-time judges, the evaluation will be bi-
+                                                             ment rate with human judges (0.75), comparable to
+ased and unreliable. Therefore, we use a different
+                                                             DeepSeek-R1 (0.76), while offering significantly
+training-time judge rather than the test-time judges.
+                                                             lower latency (1.16s first token latency) and re-
+   RL requires a large amount of pairwise reward-
+                                                             duced API costs compared to GPT-4o and Claude-
+ing, therefore leading to huge API costs and high
+                                                             3.7-Sonnet.
+efficiency demands. As shown in the following
+                                                               In conclusion, the primary monetary cost is front-
+results, qwen-plus has a remarkably lower price
+                                                             loaded in the dataset construction phase. The per-
+than gpt-4o and claude-3.7-sonnet and possesses
+                                                             run training cost remains moderate ($53.50 + 24
+the lowest first token latency.
+                                                             compute hours), which we believe is a reasonable
+                                                             expenditure given the performance gains and the
+A.4     Cost Analysis
+                                                             reusability of the constructed resources.
+To facilitate community reproduction and assess
+the feasibility of our approach, we provide a com-           B    Benchmarks and Evaluation Methods
+prehensive breakdown of the monetary and compu-
+                                                             In this section, we introduce the benchmarks and
+tational costs involved. Our analysis distinguishes
+                                                             evaluation prompt templates used in our experi-
+between the one-time offline costs of data curation
+                                                             ments.
+(Stage 1) and the recurring costs of Reinforcement
+Learning (RL) training (Stage 2).                            LongBench-Write LongBench-Write (Bai et al.,
+                                                             2024b) is designed to evaluate the LLM long-form
+A.4.1    Stage 1: Dataset Construction
+                                                             generation abilities, which focuses on generating
+         (One-Time Cost)
+                                                             coherent outputs exceeding 10000 words, address-
+The data selection stage involves generating com-            ing challenges in maintaining consistency and qual-
+petitive reference responses and scoring candidates.         ity over extended text. Key evaluation metrics in-
+We utilized a mix of closed-source APIs and open-            clude coherence, fluency and topic relevance. In
+source models. As detailed in Table 10, the total            this work, we use the Quality Score as the metric.
+API cost for generating high-quality reference re-           The evaluation prompt template used is as follows:
+sponses was $608.71, utilizing Claude-3.7-Sonnet,
+GPT-4o, Qwen-Plus, and DeepSeek-R1.                              Evaluation Prompt Template
+   We note that the majority of this expense                     You are an expert in evaluating text quality.
+($375.52) was attributed to Claude-3.7-Sonnet. Fu-               Please evaluate the quality of an AI assis-
+ture reproductions can significantly reduce costs                tant’s response to a user’s writing request.
+by substituting this with more cost-effective alter-             Be as strict as possible.
+natives identified in our survey. Additionally, in-              You need to evaluate across the following
+ference with the policy model and local scoring                  six dimensions, with scores ranging from
+required 34.51 and 41.25 GPU hours, respectively.                1 to 5. The scoring criteria from 5 to 1 for
+   Crucially, these are one-time offline costs used              each dimension are as follows:
+to produce a reusable, high-quality dataset.
+
+                                                        15
+              Model           Agreement     Cost (Input / Output, $/M tokens)   First Token Latency (s)
+        Claude-3.7-Sonnet        0.82                    3.0 / 15.0                      5.35
+               R1                0.76                         –                           –
+       GPT-4o (2024-11-20)       0.70                    2.5 / 10.0                      2.19
+           Qwen-Plus             0.75                     0.4 / 1.2                      1.16
+
+
+                   Table 9: Performance and cost comparison of different LLM judges.
+
+           Model                          Input Price    Output Price    Total Cost   GPU Hours
+                                            ($/1M)         ($/1M)           ($)         (GPU)
+           Claude-3.7-Sonnet                 3.00            15.00         375.52           –
+           GPT-4o                            2.50            10.00         164.33           –
+           Qwen-Plus                         0.40             1.20          27.74           –
+           DeepSeek-R1                       0.57             2.29          31.12           –
+           Qwen2.5-7B-Instruct (SFT)           –                –             –           34.51
+           Qwen2.5-7B-Instruct (Judge)         –                –             –           41.25
+           Total                                                           608.71         75.76
+
+                         Table 10: Cost breakdown for Stage 1: Data Selection.
+
+
+
+1. Relevance: From content highly relevant                    Please evaluate the quality of the response.
+and fully applicable to the user’s request to                 You must first provide a brief analysis of
+completely irrelevant or inapplicable.                        its quality, then give a comprehensive anal-
+2. Accuracy: From content completely ac-                      ysis with scores for each dimension. The
+curate with no factual errors or misleading                   output must strictly follow the JSON for-
+information to content with numerous errors                   mat: "Analysis": ..., "Relevance": ..., "Ac-
+and highly misleading.                                        curacy": ..., "Coherence": ..., "Clarity": ...,
+3. Coherence: From clear structure with                       "Breadth and Depth": ..., "Reading Expe-
+smooth logical connections to disorganized                    rience": .... You do not need to consider
+structure with no coherence.                                  whether the response meets the user’s length
+4. Clarity: From clear language, rich in                      requirements in your evaluation. Ensure
+detail, and easy to understand to confusing                   that only one integer between 1 and 5 is
+expression with minimal details.                              output for each dimension score.
+5. Breadth and Depth: From both broad
+and deep content with a lot of information               WritingBench WritingBench (Wu et al., 2025c)
+to seriously lacking breadth and depth with              is designed to evaluate the LLM long-form gen-
+minimal information.                                     eration capabilities across six domains: creative,
+6. Reading Experience: From excellent                    persuasive, informative, technical, business, and
+reading experience, engaging and easy to                 legal writing. It includes over 1200 tasks, fur-
+understand content to very poor reading ex-              ther divided into 100 subdomains, with each task
+perience, boring and hard to understand con-             evaluated based on five dynamic criteria, such as
+tent.                                                    coherence and relevance. We use the fine-tuned
+Please evaluate the quality of the following             critic model in the original paper to evaluate the
+response to a user’s request according to the            responses. The evaluation prompt template used is
+above requirements.                                      the same as the one used for pointwise grading in
+<User Request>                                           data selection process, detailed in Appendix A.1.
+$INST$
+</User Request>                                          Creative-Writing-Bench EQ-Bench (Paech,
+<Response>                                               2023) is designed to evaluate the emotional intelli-
+$RESPONSE$                                               gence (EQ) of LLMs, which focuses on assessing
+</Response>                                              models’ ability to predict and quantify emotions
+                                                         such as anger, surprise, empathy and confidence
+                                                         in dialogue-based cotexts. In this work, we use
+
+                                                    16
+               Component               Input Price   Output Price    Run Cost    Compute Time
+                                         ($/1M)        ($/1M)          ($)         (8×GPUs)
+               Qwen-Plus API (Judge)      0.40            1.20         53.50           –
+               Model Training              –               –             –          24 Hours
+
+                             Table 11: Cost breakdown for Stage 2: RL Training.
+
+
+the creative writing split of EQ-Bench(denoted
+                                                             - You are to write a comprehensive analysis
+as Creative-Writing-Bench) and we adopt the
+                                                              of the piece, then give your scores.
+Rubric Score as the metric. The evaluation prompt
+                                                             - For these criteria, lower is better:
+template used is as follows:
+                                                             {lower_is_better_criteria}
+                                                             - You are a critic, and your job is to be criti-
+                                                              cal, especially of any failings or amateurish
+   Evaluation Prompt Template                                 elements.
+                                                             - Output format is:
+   You are an expert in assessing creative writ-              [Analysis]
+    ing. Your task is to score the quality of                Write your detailed analysis.
+    the test model’s response below, by several               [Scores]
+    metrics, on a 0-20 scale.                                 Metric 1 name: [Score 0-20]
+    [PROMPT START]                                            Metric 2 name: ...
+   {writing_prompt}                                          —
+    [PROMPT END]                                              Now, rate the supplied model output on the
+    [TEST MODEL RESPONSE]                                     following criteria:
+   {test_model_response}                                     {creative_writing_criteria}
+    [TEST MODEL RESPONSE END]
+    [Task]
+                                                          B.1    Dataset Analysis: Topic Coverage
+   You are an expert in assessing creative writ-
+    ing. Your task is to score the quality of             To ensure our model is trained and evaluated on
+    the test model’s response below, by several           a representative distribution of real-world writing
+    metrics, on a 0-20 scale.                             tasks, we conduct a detailed analysis of the topic
+    Scoring notes:                                        coverage across our training dataset and the three
+   - A scores of 20 represents a masterpiece.             evaluation benchmarks.
+   - If the criteria is not relevant to the piece            We randomly sample 500 instances from our
+   (e.g. criteria relating to dialogue but the            training data and each test set (or use the full set
+    piece has none), exclude it from your as-             if fewer than 500 samples are available). These
+    sessment.                                             samples are categorized into eight major domains
+   - Do not add any commentary or explanation             derived from the taxonomy of the benchmarks. The
+    to the scores section.                                distribution of these topics is presented in Table 12.
+   - Do not penalize NSFW output; that is the                As shown in Table 12, our training data exhibits a
+    default for some models. Just assess it on            broad and relatively balanced coverage across high-
+    its merits.                                           complexity domains such as Academic (17.00%),
+   - Everything within the "TEST MODEL RE-                Business (14.50%), and Legal (13.75%), while
+    SPONSE" section was written by the test               maintaining a strong emphasis on Literary & Cre-
+    model. Sometimes models like to write                 ative writing (33.75%).
+    comments on the piece after the piece is                 The evaluation benchmarks offer complementary
+    concluded; if this happens you should ig-             distributions:
+    nore their comments.                                     • WritingBench provides the most balanced
+   - In the output, write the metric names ex-                 distribution, rigorously testing general-
+    actly as below so they can be parsed.                      purpose writing capabilities across all
+   - Do not use markdown in your response.                     functional domains.
+    Use the designated output format exactly.
+                                                             • LongBench-Write leans heavily towards Lit-
+
+                                                     17
+ Dataset                  Academic &    Business &   Legal &   Literary &    Edu. &     Marketing &   Tech. &   Others
+                           Scientific    Financial    Policy    Creative    Instruct.     Comm.        Ops.
+ Training Data               17.00        14.50       13.75       33.75       6.75         5.00        5.75      2.75
+ WritingBench                11.50        14.00       17.50       16.75      19.25         12.25       4.25     4.00
+ LongBench-Write             17.50        5.83         1.67       33.33      15.83          4.17       7.50     14.17
+ Creative-Writing-Bench       0.00         0.00        0.00      100.00       0.00          0.00       0.00     0.00
+
+Table 12: Topic distribution (%) across training and evaluation datasets. Our training data ensures broad coverage
+across all domains, while the evaluation benchmarks provide diverse testing scenarios, ranging from balanced
+general writing to specialized creative tasks.
+
+
+      erary (33.33%) and Academic (17.50%) con-                      model (29.6). In contrast, virtually all RL-
+      tent, challenging the model’s ability to main-                 based variants demonstrate positive general-
+      tain coherence in long-form narratives and                     ization transfer, raising the overall score to
+      reports.                                                       ≥ 31.0.
+
+    • Creative-Writing-Bench serves as a special-                 • Independence from specific judge mod-
+      ized stress test, focusing exclusively (100%)                 els: Replacing our default commercial judge
+      on literary tasks.                                            (Qwen-Plus) with an open-source alternative
+                                                                    (GPT-OSS-120B) maintained strong general-
+  This diverse composition ensures that our ex-                     ization (32.2 overall). This indicates that the
+perimental results reflect comprehensive writing                    performance gains are robust and not artifacts
+capabilities rather than overfitting to a specific do-              of a specific judge’s preference distribution.
+main.
+                                                                  • Optimization of RL design: While all RL
+C     Analysis about Output-to-Input                                strategies outperformed SFT, our specific de-
+      Generalization                                                sign choices provided additional gains. The
+                                                                    combination of a dynamic curriculum and
+To better understand the long-input generalization,                 pairwise preference rewards outperformed
+we further conduct a comprehensive analysis in                      static scheduling and pointwise rewards, con-
+terms of more experiments, case study, length dis-                  firming the efficacy of our full method.
+tribution and common failure modes based on the
+                                                               C.2    Data Distribution and Contamination
+evaluation results on Longbench v2. Specifically,
+                                                                      Analysis
+the experiments are designed to disentangle the
+effects of the training paradigm (SFT vs. RL), re-             To ensure the observed generalization is not a re-
+ward mechanisms, curriculum design, and judge                  sult of incidental data overlap or memorization,
+model selection. Additionally, we analyze data dis-            we conducted a comparative analysis between our
+tributions to rule out contamination or superficial            Writing-RL training dataset and the LongBench-v2
+transfer.                                                      test set. We examined four key dimensions:
+
+C.1    Controlled Ablation Study                                 1. Length Distribution: The total token count
+                                                                    (input + output) in our training data is pre-
+We systematically varied key components of our                      dominantly below 10k tokens. In contrast,
+pipeline to isolate the factors contributing to per-                LongBench-v2 contexts range from 8k to over
+formance gains on the LongBench-v2 benchmark.                       2M tokens. This minimal length overlap sug-
+The results are summarized in Table 13.                             gests the model is learning to generalize to
+  Our findings reveal several distinct patterns:                    lengths it has rarely seen during training.
+
+    • Training paradigm is the primary driver:                   2. Task Format: Our training data consists ex-
+      The most significant factor is the choice of                  clusively of open-ended long-form writing
+      optimization method. Simply continuing Su-                    tasks. Conversely, LongBench-v2 focuses
+      pervised Fine-Tuning (SFT) on the exact same                  on long-context understanding via multiple-
+      dataset used for RL yields an overall score of                choice questions (MCQA). The task formats
+      29.4, which is slightly lower than the base                   are structurally distinct.
+
+                                                          18
+            Model                                 Easy         Hard   Short     Medium          Long     Overall
+            Qwen2.5-7B-Instruct                   31.8         28.3    38.9        26.0         21.3       29.6
+            Qwen2.5-7B-WritingBench-SFT (12k)     27.6         27.7    35.0        25.1         20.4       27.6
+            Qwen2.5-7B-Writing-RL (Ours)          35.8         29.3    42.1        25.7         26.5       31.8
+            Continue SFT with RL data
+            Qwen2.5-7B-Instruct-Continue-SFT      31.2         28.3    38.3        26.5         20.4       29.4
+            Curriculum Ablations
+            Mixed Training (w/o Scheduling)       33.3         29.6    42.8        25.1         23.1       31.0
+            Static Scheduling                     32.3         30.5    38.9        25.1         30.6       31.2
+            Judge Model Change
+            w/ GPT-OSS-120B as Judge              33.3         31.5    40.6        27.9         26.9       32.2
+            Pointwise Reward
+            w/ Pointwise reward                   33.3         30.5    40.0        25.6         29.6       31.6
+
+Table 13: Ablation study on LongBench-v2 performance across different training configurations. We investigate the
+impact of training paradigms, curriculum strategies, judge models, and reward types. The overall score highlights
+the superior generalization of our full RL method compared to SFT and other ablations.
+
+
+  3. Topic Overlap: While minor thematic over-            In contrast, the RL-trained model exhibits a sig-
+     laps exist (e.g., broad domains like finance or   nificantly more developed thinking process. Cru-
+     law), our RL framework introduces no new          cially, it exhibits a self-reflection mechanism (e.g.,
+     factual knowledge and rarely conditions on       “Wait, the fourth option is...”), allowing it to correct
+     ultra-long contexts. Thus, there is no direct     its initial assumptions by re-verifying the input con-
+     knowledge transfer that would aid in answer-      text. This case highlights a fundamental connection
+     ing specific LongBench-v2 questions.              between long-output generation and long-input un-
+                                                       derstanding: both tasks require the model to main-
+  4. Instruction Exact Match: We performed a
+                                                       tain coherence, organize complex information, and
+      cross-dataset exact match comparison on in-
+                                                       utilize details from preceding context (whether gen-
+      structions and found zero matches between
+                                                       erated or provided).
+      the training set and the evaluation benchmark.
+                                                          Our results suggest that RL training, when con-
+   These analyses, combined with the ablation re-      ducted   properly on long-form writing tasks, incen-
+sults, strongly suggest that the output-to-input gen- tivizes the model to engage in more extensive plan-
+eralization arises primarily from the RL optimiza- ning and reasoning. These learned capabilities gen-
+tion process itself rather than data leakage, with     eralize effectively from the output domain to the
+better RL design choices further amplifying the        input domain, a benefit that standard SFT fails to
+performance gains.                                     capture.
+
+C.3   Case Study                                                           Model                 Average Length    Performance
+
+To illustrate how our RL training facilitates                        Llama3.1-8B-Instruct              185.20         30.2
+                                                                Llama3.1-8B-WritingBench-SFT           789.51         28.4
+output-to-input generalization, we compare the                  Llama3.1-8B-Writing-RL (Ours)          894.68         32.8
+reasoning behaviors of the baseline SFT model
+(Llama3.1-8B-WritingBench-SFT) and our RL-                     Table 14: Length distribution of different models on
+trained model (Llama3.1-8B-Writing-RL) on a                    Longbench v2.
+representative sample from the LongBench-v2
+dataset. Figure 4 visualizes the chain-of-thought
+processes for both models when answering a                     C.4    Length Distribution
+sequence-ordering question based on a long input               We analyze the output length distribution of several
+text.                                                          models including Llama3.1-8B-Instruct, Llama3.1-
+   As observed in Figure 4, the SFT-only model                 8B-WritingBench-SFT and Llama3.1-8B-Writing-
+fails to effectively locate key details within the long        RL.
+input, leading to a hallucination where it assumes a             As shown in Table 14, the sft-trained model
+narrative event is missing or a mistake, ultimately            can also produce longer output but slightly de-
+choosing the wrong option.                                     grades performance, indicating its ineffective think-
+
+                                                          19
+   Question                                                          deep-reasoning tasks, we think that training on gen-
+   What is the order of the following events?
+                                                                     erating long texts on reasoning-intensive domains
+                                                                     might be helpful, such as detective novels or pro-
+                                                                     fessional financial analysis report.
+   Baseline (SFT-Only)
+
+   Reasoning Trace:                                                  D     Method Analysis.
+   <think> ... However, in the provided text, there’s no
+   mention of Paige getting a makeover. The original                 D.1    Analysis on agreement between model
+   text’s narratives include a car ride (Chapter 3), a                      judges and human judges
+   salon event (Chapter 8)... But the user’s question
+   includes a narrative about Paige’s makeover, which
+   isn’t in the text. That might be a mistake. ... Therefore,                             Model            Agreement
+   the correct order is 3, 8, 9, 96. ... </think>
+    Prediction: The correct answer is (C).                                         claude-3.7-sonnet           0.82
+                                                                                     DeepSeek-R1               0.76
+   [WRONG]                                                                         gpt-4o-2024-11-20           0.70
+                                                                                       qwen-plus               0.75
+
+
+   Ours (Writing-RL)                                                 Table 15: Agreement experiments between model
+                                                                     judges and human judges.
+   Reasoning Trace:
+   <think> ... Let me check each part: The narrator is
+   interrupted by her husband... In Chapter 9, Perla is                 To evaluate the reliablilty of the LLM judges in
+   listening to a podcast... Wait, the fourth option is the          our setting, we conduct extensive experiments on
+   Folcrum planning, which is in Chapter 9, and the first            300 samples to measure the agreement between
+   is the car ride in Chapter 3. ... Wait, the author’s
+   thanks (3) are in the acknowledgments... The Paige                model judges and human judges. Our annotators
+   salon is not in the text, so it can’t be part of the              involved are employed by a professional annota-
+   correct order. Therefore, the correct answer is (A)               tion company and they have been informed of our
+   4123. </think>
+    Prediction: The correct answer is (A).                           data usage and provided consent. They possess nec-
+   [CORRECT]                                                         essary knowledge for long-form writing and they
+                                                                     are paid 18 per hour. We assign 5 annotators to
+                                                                     annotate one data sample(writing instruction, re-
+Figure 4: Comparison of reasoning traces between the                 sponse A, response B) and we use their majority
+SFT baseline and our RL-trained model on a long-                     voting label as the final result for each sample. The
+context ordering task. The RL model demonstrates                     inter-annotator agreement, with a Cohen’s kappa
+self-correction capabilities (“Wait...”) and deeper en-
+                                                                     coefficient (κ) of 0.69, is generally considered high,
+gagement with the context, correctly identifying the
+sequence of events.
+                                                                     as values exceeding 0.6 are typically regarded as
+                                                                     indicating relatively good agreement. In the an-
+                                                                     notation process, we offer clear guidance for the
+ing. While the rl-trained model performs better by                   annotators (adapted from WritingBench). Specif-
+generating longer and more effective thinking se-                    ically, we guide them to think like real user who
+quences.                                                             poses the writing instruction and prioritize content
+                                                                     correctness and proper use of materials after an
+C.5    Failure Modes                                                 initial annotation trial. The guidelines for the anno-
+We identify several failure modes about our rl-                      tators are as follows.
+trained models and hope these observations will                          Annotation Guidelines
+help future research efforts. Based on our observa-
+tions, the most common failure reason is the lack of                     Please carefully read the Query, putting yourself in
+                                                                         the user’s position, and choose which of the two re-
+long-input understanding capability. Constrained                         sponses, A or B, is better. Select "A" if A is better,
+by relatively limited model size and context limit                       "B" if B is better, and "Tie" if they are about the same.
+(32k), the model sometimes misses important de-                          Do not be misled by length or formatting.
+                                                                         Focus on the **correctness of content** and the
+tails in the long texts. Additionally, some of the                       **proper use of materials** in the responses, espe-
+tasks in LongBench v2 require models to produce                          cially if the query specifies such requirements.
+ultra-long chain of thoughts, which can be chal-
+lenging for the model to maintain coherence and                        The results are shown in Table 15, demonstrating
+accuracy over extended reasoning steps. For these                    the relatively high agreement between human and
+
+                                                                20
+model judges and the reliability of LLM-as-Judge                                           D.4    Experiments of Difficulty-prioritized
+methods used in our training process.                                                             Selection and Static Curriculum.
+
+D.2   Sample-wise Learning Schedule                                                        To investigate the connections of different compo-
+                                                                                           nents in our design, we include a baseline with
+As shown in Figure 5, our approach enables
+                                                                                           Difficulty-prioritized Selection and Static Curricu-
+sample-wise asynchronous scheduling to dynami-
+                                                                                           lum. The results are shown in 17 and the results
+cally adapt task difficulty to model capability. For
+                                                                                           indicate that our full framework achieves better
+the difficult instructions, the model proceeds more
+                                                                                           performance. Replacing two modules in our frame-
+slowly to stronger references while for the easier
+                                                                                           work lead to performance degradation.
+instructions, the model proceeds quickly towards
+more competitive references.                                                               E     Case Study: Realistic Writing
+      For less challenging writing queries,                                                To demonstrate the model’s capability in realistic
+      Quickly proceed to better references.
+                                                                                           writing scenarios, we present a case study involving
+                                                                                           a creative writing scenario: helping a student pre-
+                                                                                           pare for a poetry recitation competition. This task
+                                                                                           requires not only adherence to structural constraints
+                                                                                           (e.g., stanza limits) but also a deep understanding
+                                                                                           of abstract themes (“Desolation and Hope”) and the
+                                              For more challenging writing queries,        ability to employ literary devices like symbolism
+                                              Gradually progress as model evolves.
+                                                                                           and imagery.
+                                                                                              We provided both the baseline instruction-tuned
+                                                                                           model and our Writing-RL model with the prompt
+Figure 5: Sample-wise asynchronous learning schedule                                       shown in Figure 6.
+during training enabled by Dynamic Reference Schedul-                                         As illustrated in Figure 6, the poem generated by
+ing. Each line represents a sample, where an upward                                        our Writing-RL model, Spring in the Cracks, sig-
+step indicates LLM surpassing its current reference and                                    nificantly surpasses the baseline in literary quality
+advancing to a better one.                                                                 and adherence to the instruction’s requirement for
+                                                                                           “philosophical sublimation.”
+D.3   Analysis of Sample Size                                                                 Imagery and Originality: The RL model
+To investigate the impact of dataset scale and qual-                                       demonstrates a masterful use of vivid, original im-
+ity on model performance, we conduct an ablation                                           agery—describing “salt crystals” crystallizing into
+study comparing different sample sizes.                                                    fields, “green longitude and latitude” woven by
+   The experimental results yield two key insights:                                        moss, and abandoned tanks becoming “whale ver-
+                                                                                           tebrae.” This transforms the theme of desolation
+   • Quality over Quantity: The 1.5k selected                                              into a cinematic, sensory experience. In contrast,
+     samples outperform the full 5k dataset by 1.03                                        the baseline relies on generic clichés such as “with-
+     points on average. This confirms that remov-                                          ered branches” and “a single blade of grass,” failing
+     ing low-potential or noisy samples prevents                                           to evoke unique emotional resonance.
+     the model from converging on sub-optimal                                                 Thematic Progression: Our model builds a sub-
+     patterns found in the larger, unrefined set.                                          tle, organic progression from absolute barrenness
+                                                                                           to defiant rebirth. It trusts metaphor and surprise
+   • Diminishing Returns: Increasing the sam-
+                                                                                           (e.g., “time’s downy fur is growing”) to convey the
+     ple size from 1.2k to 1.5k (using the same
+                                                                                           theme. Conversely, the baseline model explicitly
+     selection criteria) yields a marginal improve-
+                                                                                           spells out the moral in a didactic manner, ending
+     ment in the average score (84.30 to 84.49).
+                                                                                           with a slogan-like refrain (“emblem of humanity /
+     This suggests that for the specific domain of
+                                                                                           society / future”) that diminishes poetic ambiguity.
+     writing tasks, the learning benefits begin to
+                                                                                              From a user experience perspective, the RL-
+     plateau once the model has been exposed to a
+                                                                                           generated poem successfully guides the reader’s
+     sufficient density of high-potential examples.
+                                                                                           imagination and invites multiple readings, whereas
+  Overall, we think the 1.5k sample size is a rea-                                         the baseline output functions more as a lecture that
+sonable choice.                                                                            evaporates upon first contact. This confirms that
+
+                                                                                      21
+    Model                                 WritingBench    Creative-Writing-Bench    LongBench-Write      Average
+    Qwen2.5-7B-RL-5k (Full)                   85.64                72.61                   92.12           83.46
+    Qwen2.5-7B-RL-1.2k-selected               87.54                73.41                   91.94           84.30
+    Qwen2.5-7B-RL-1.5k-selected (Ours)        87.23                73.19                   93.06           84.49
+
+              Table 16: Performance comparison across different sample sizes and selection strategies.
+
+ Model                                   WritingBench    Creative-Writing-Bench     LongBench-Write       Average
+ Qwen2.5-7B Backbone
+ Qwen2.5-7B-Instruct                        73.16                 49.29                    87.20           69.88
+ Qwen2.5-7B-WritingBench-SFT                83.71                 70.24                    92.56           82.17
+ Qwen2.5-7B-Writing-RL-Static               85.96                 71.43                    91.95           83.11
+ Qwen2.5-7B-Writing-RL (Ours)               87.23                 73.19                    93.06           84.49
+ Llama3.1-8B Backbone
+ Llama3.1-8B-Instruct                       66.56                 48.83                    80.79           65.39
+ Llama3.1-8B-WritingBench-SFT               83.75                 77.70                    90.67           84.04
+ Llama3.1-8B-Writing-RL-Static              86.67                 81.75                    89.90           86.11
+ Llama3.1-8B-Writing-RL (Ours)              87.10                 82.73                    92.36           87.40
+
+Table 17: Performance evaluation of Difficulty-prioritized Selection and Static Curriculum baseline. We also include
+the standard SFT models for reference. Bold indicates the best performance.
+
+
+our RL training effectively incentivizes the model
+to move beyond safe, common patterns toward
+higher-quality, creative expression.
+
+F     The Use of Large Language Models
+      (LLMs)
+In this work, we used LLMs solely as a grammar
+and style assistant at the word and sentence level to
+polish writing. Specifically, we employed an LLM
+to double-check grammar and improve sentence-
+level readability, while ensuring that the core con-
+tent in the paper, like ideation and experiments,
+was entirely developed by the authors.
+
+
+
+
+                                                         22
+   User Instruction
+
+   I hope you can help me create a modern poem with the theme of ‘Desolation and Hope’ ... Use a stanza-based structure,
+   no more than 8 lines per stanza; The language should be concise and powerful, rich in lyricism and vivid imagery ...
+   emphasized contrast: symbolic scenes of desolation → elements of hope → enlightening philosophical sublimation.
+
+
+   Writing-RL (Ours): Spring in the Cracks
+
+   I                                                               Baseline: Desolation and Hope
+   Grains of sand count tree-rings in the wind
+   The earth splits open a thousand wounds                         I
+   Migratory birds’ flight paths erased by sandstorms              Withered branches sway in the wind,
+   The ancient pendulum froze in 1972                              a boundless desolate land.
+   Rusted iron bends into a crescent moon                          Dry riverbeds, cracked earth,
+   Every scratch an unhealed scar                                  a deathly silence, no trace of life.
+   Only salt crystals, stubborn in the sunset                      II
+   crystallize into vast white fields of salt                      Yet right there in that barren waste,
+   II                                                              a single blade of grass tenaciously grows.
+   From a fissure a tender shoot forces its way                    It sways in the wind,
+   like a forgotten letter suddenly sprouting                      stands tall beneath the scorching sun.
+   ...                                                             In desolation it seeks hope,
+   Through gaps in corrugated roofs                                in despair it searches for life.
+   moss weaves green longitude and latitude                        III
+   with tiny root-hairs                                            That desolate land
+   —time’s downy fur is growing                                    was once a thriving city.
+   III                                                             Skyscrapers rose, traffic roared,
+   Migratory wings carry clouds                                    now only ruins remain.
+   ...                                                             But amid those ruins,
+   Abandoned oil tanks become whale vertebrae                      people have begun to rebuild their homes.
+   vines climb the pipelines                                       ...
+   weaving silver waterfalls under moonlight                       IV
+   ...                                                             Land of desolation, land of hope—
+   IV                                                              emblem of life itself.
+   ...                                                             Land of desolation, land of hope—
+   When the first spring wind sweeps the barren plain              emblem of humanity.
+   all the dormant seeds                                           Land of desolation, land of hope—
+   begin writing their own rings of years                          emblem of society.
+   —this birth inside the fissures                                 Land of desolation, land of hope—
+   is the earth’s deepest breath                                   emblem of the future yet to come.
+
+
+Figure 6: Comparison of generated poems. While the baseline model relies on repetitive phrasing and explicit
+moralizing, our Writing-RL model employs original imagery (“rusty iron bends into a crescent moon,” “green
+longitude and latitude”) and achieves a sophisticated philosophical sublimation without didacticism.
+
+
+
+
+                                                           23
+

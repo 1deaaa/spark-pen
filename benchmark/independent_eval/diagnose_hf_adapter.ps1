@@ -4,9 +4,11 @@ param(
     [string]$Model = 'D:\unsloth-workspace\models\qwopus-v3',
     [string]$Adapter = 'D:\unsloth-workspace\runs\autodl-20260914-train-only-b1\adapter-final',
     [string]$OutputRoot = '',
-    [int]$LoopMaxNewTokens = 1024,
+    [int]$LoopMaxNewTokens = 3072,
     [int]$PositiveMaxNewTokens = 3072,
-    [int]$EvalMaxSeqLength = 65536
+    [int]$EvalMaxSeqLength = 65536,
+    [ValidateSet('auto', 'efficient-expanded-gqa')]
+    [string]$EvalAttentionBackend = 'efficient-expanded-gqa'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -46,7 +48,8 @@ function Invoke-Sentinel {
         '--model' $Model '--adapter' $Adapter '--eval-data' $taskFile `
         '--run-dir' $runDir '--run-role' 'sft' `
         '--eval-max-seq-length' $EvalMaxSeqLength `
-        '--eval-max-new-tokens' $MaxNewTokens '--seed' 3407
+        '--eval-max-new-tokens' $MaxNewTokens `
+        '--eval-attention-backend' $EvalAttentionBackend '--seed' 3407
     Invoke-CheckedPython $Gate 'gate' '--report' (Join-Path $runDir 'eval_report.json') `
         '--task-id' $TaskId '--phase' $Phase '--decision' $decision `
         '--model' $Model '--adapter' $Adapter
@@ -58,6 +61,7 @@ Write-Host "输出目录：$OutputRoot"
 Write-Host "1. 已知循环题 $LoopTask，最多 $LoopMaxNewTokens token"
 Write-Host "2. 仅第一题自然 EOS 后运行正对照 $PositiveTask，最多 $PositiveMaxNewTokens token"
 Write-Host '3. 本脚本不训练、不生成 baseline、不读取 blind、不连接 AutoDL'
+Write-Host "4. HF 评测注意力后端：$EvalAttentionBackend"
 
 if (-not $Execute) {
     Write-Host '[DRY-RUN] 传入 -Execute 后才加载模型和写入运行目录。'

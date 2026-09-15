@@ -28,6 +28,7 @@ from final_only_labels import (  # noqa: E402
 )
 from sparkbench.validators import (  # noqa: E402
     duplicate_paragraph_ratio,
+    find_parenthetical_actions,
     ngram_repeat_ratio,
     strip_think,
 )
@@ -40,6 +41,7 @@ _PRODUCTION_META_RE = re.compile(
     r"上一章|下一章|本文|该场景|按设定|根据指令)"
 )
 _ARC_MARKER_RE = re.compile(r"^(?:@intro|\[[^\]\r\n]+\])\s*$", re.MULTILINE)
+_SPEAKER_RE = re.compile(r"^\[([^\]\r\n]+)\]\s*$", re.MULTILINE)
 _CONTROL_TOKEN_RE = re.compile(
     r"<\|(?:im_start|im_end|endoftext|assistant|user|system|tool|"
     r"start_header_id|end_header_id|eot_id)\|>"
@@ -96,6 +98,7 @@ def audit_candidate(
     allow_over_target: bool,
     max_think_chars: int,
     label_recipe: str = "legacy",
+    allowed_speakers: set[str] | None = None,
 ) -> dict:
     """审计单个原稿，返回可写入 JSONL 的判定记录。"""
     label_recipe = validate_label_recipe(label_recipe)
@@ -146,6 +149,17 @@ def audit_candidate(
     fmt = "novel" if mode == "novel" else "arc"
     if mode == "novel" and _ARC_MARKER_RE.search(submission):
         reasons.append("arc_marker_in_novel")
+    if mode == "script":
+        if find_parenthetical_actions(submission):
+            reasons.append("parenthetical_action")
+        if allowed_speakers is not None:
+            allowed = {"旁白", "?"} | {
+                str(name).strip() for name in allowed_speakers if str(name).strip()
+            }
+            for marker in _SPEAKER_RE.findall(submission):
+                if marker not in allowed:
+                    reasons.append(f"illegal_speaker:{marker}")
+                    break
 
     measured = metrics.count_story_body_chars(submission, fmt)
     target = int(commission.get("target_chars") or 0)
@@ -201,6 +215,7 @@ def audit_directory(
     allow_over_target: bool = True,
     max_think_chars: int = 800,
     label_recipe: str = "legacy",
+    allowed_speakers: set[str] | None = None,
 ) -> list[dict]:
     """按委任 ID 审计目录；小说用 .md，剧本用 .arc。"""
     label_recipe = validate_label_recipe(label_recipe)
@@ -217,6 +232,7 @@ def audit_directory(
                 allow_over_target=allow_over_target,
                 max_think_chars=max_think_chars,
                 label_recipe=label_recipe,
+                allowed_speakers=allowed_speakers,
             )
         )
     return verdicts
@@ -231,6 +247,12 @@ def main() -> None:
     parser.add_argument("--reject-over-target", action="store_true")
     parser.add_argument("--max-think-chars", type=int, default=800)
     parser.add_argument("--label-recipe", choices=LABEL_RECIPES, default="legacy")
+    parser.add_argument(
+        "--allowed-speaker",
+        action="append",
+        default=None,
+        help="剧本模式可用的项目角色正式名；可重复传入。旁白与 ? 由审计器自动加入。",
+    )
     parser.add_argument("-o", "--out", type=Path)
     args = parser.parse_args()
 
@@ -247,6 +269,7 @@ def main() -> None:
         allow_over_target=not args.reject_over_target,
         max_think_chars=args.max_think_chars,
         label_recipe=args.label_recipe,
+        allowed_speakers=set(args.allowed_speaker) if args.allowed_speaker is not None else None,
     )
     for verdict in verdicts:
         reasons = "; ".join(verdict["reasons"])

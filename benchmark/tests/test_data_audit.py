@@ -60,6 +60,25 @@ def _final_only_record(body_chars: int = 100, target: int = 100) -> dict:
     }
 
 
+def _final_only_script_record(speaker: str) -> dict:
+    body = f"[{speaker}]\n现在出发。"
+    record = _final_only_record(body_chars=4, target=4)
+    record["workspace_mode"] = "script"
+    record["length_spec"]["actual"] = 4
+    record["messages"][2]["content"] = (
+        "<conception>当前单元只完成一次状态变化。</conception>\n\n"
+        f"# 当前场景\n\n{body}"
+    )
+    record["oracle"] = {
+        "allowed_speakers": ["甲"],
+        "expected_scene_characters": ["甲"],
+    }
+    record["assembly"] = {
+        "context_trace": {"canonical_chr_map": {"0": "甲", "1": "乙"}}
+    }
+    return record
+
+
 def test_default_window_still_rejects_over_target() -> None:
     verdict = DATA_AUDIT.audit_record(_novel_record(150), window=0.30)
     assert verdict["verdict"] == "REJECT"
@@ -187,3 +206,22 @@ def test_final_only_rejects_tools_think_and_control_tokens() -> None:
     verdict = DATA_AUDIT.audit_record(record, window=0.30, label_recipe="final_only_v1")
     assert verdict["verdict"] == "REJECT"
     assert "final_only_tools" in verdict["reasons"]
+
+
+def test_script_speaker_uses_project_chr_map_not_scene_character_list() -> None:
+    verdict = DATA_AUDIT.audit_record(
+        _final_only_script_record("乙"),
+        window=0.30,
+        label_recipe="final_only_v1",
+    )
+    assert verdict["verdict"] == "PASS", verdict["reasons"]
+
+
+def test_script_rejects_name_missing_from_project_chr_map() -> None:
+    verdict = DATA_AUDIT.audit_record(
+        _final_only_script_record("陌生人"),
+        window=0.30,
+        label_recipe="final_only_v1",
+    )
+    assert verdict["verdict"] == "REJECT"
+    assert "illegal_speaker:陌生人" in verdict["reasons"]

@@ -1,14 +1,80 @@
 # SparkPen 全局进度与执行队列
 
-## 2026-09-14 当前执行入口：结果优先工作流已冻结
+## 2026-09-15 当前执行入口：B1 adapter 过机器门，下一步只做匹配后端部署验证
 
-- 当前唯一入口是本地 HF final adapter 两题诊断，不是重新造数据、重跑训练或开启
-  AutoDL。先跑 `dev_real_07_l1800`（最多 1,024 新 token）；只有自然 EOS 才跑
-  `dev_real_01_l1200`（最多 3,072 新 token）。入口为
-  `benchmark/independent_eval/diagnose_hf_adapter.ps1`。
-- 任一题触顶或无可靠 EOS，即说明终止故障在 HF INT8 + adapter 路径已经存在；不开云、
-  不做 BF16 merge/Q8 转换，转入第二轮单错误桶小 SFT。两题都自然结束才允许 AutoDL
-  部署归因。
+- B1 已在 32GB AutoDL 完成：32 条、64 steps、2 epoch、INT8 LoRA、BF16 compute、
+  rank/alpha 16、16,384 context。训练 `PASS`，final adapter 独立重载 `PASS`；训练本体
+  587.06 秒，峰值 allocated/reserved 为 26,868,431,872 / 31,706,841,088 bytes。
+- 整轮远端墙钟约 86 分钟，其中 HF 单线程 8 题推理耗时 4,272.27 秒（71.2 分钟），
+  整个评测进程 4,359.89 秒（72.7 分钟），吞吐仅 5.71 completion tokens/s。下次云端
+  只做 merge/Q8/加载门，Q8 同步后立即关机；完整 dev 回到免费本地 llama.cpp 执行。
+- 原始 HF 结果的 `hard_pass=0/8` 是评测信封缺陷，不是模型协议失败。Qwopus chat template
+  已在 generation prompt 末尾写入 `<think>\n`，而 `generate()` 只返回其后的 token；旧评分器
+  因缺开标签而把 8 条全部误判。修复后保留 `raw_continuation` 和 `assistant_prefix`，历史
+  原始文件不覆盖。
+- 规范化机器结果：hard pass `8/8`、ARC `4/4`、小说格式 `4/4`、自然结束 `7/8`、
+  触顶 `1/8`、长度 +/-30% `6/8`、usable `6/8`、MAPE `12.9171%`、Pearson `0.941828`，
+  三组同项目长度单调响应 `3/3`。机器部分已过第一产品价值门。
+- `dev_real_02_l3600` 是明确失败：实际正文 6,080 字符，6,144 completion tokens 触顶，
+  `ngram_repeat=0.7827`、`dup_para_ratio=0.836`，存在大段循环。其余 7 条自然结束。
+- Astra 文学初审：没有明确净退化，但也没有证据证明通用文学能力提升。B1 修复了部分旧
+  复读和跨单元倾向，仍有模板化、解释性写法、套语、感官形容堆叠、伪专业推理及个别事实
+  连续性问题。
+- B1 当前评测是 HF INT8+adapter；A3 是 BF16 true merge 后的 GGUF Q8_0 + llama.cpp。
+  后端与部署量化不同，所以不能把 A3→B1 的数值提升全部归因于 B1 数据。
+- **当前唯一高价值动作：**下次开云只对 B1 final adapter 做 BF16 true merge、MTP 完整性
+  门、Q8_0 `--no-lazy` 和有限值/llama.cpp 加载门；同步 Q8 后，用冻结 baseline/A3 完全
+  相同的 llama.cpp 配置跑同一 8 条 dev。该结果仍过门后才扩 dev、人评、seed 或 80--200
+  条数据。现在不扩数据、不进 DPO/RL、不训练 27B。
+- 本轮产物已同步到 `artifacts/b1-20260915-unattended/`，远端任务 `exit_code=0`，并已执行
+  `shutdown -h now`；SSH 已拒绝连接。平台是否停止计费仍以 AutoDL 控制台为准。
+- 正式验收见 `research/b1-first-product-gate-20260915.md`；同步证据见
+  `artifacts/b1-20260915-unattended/SYNC_MANIFEST.md`。
+
+## 2026-09-15 原 B1 开机前门与执行详情
+
+- B1 已完成：24 条新长度/停止样本 + 8 条协议 replay，共 32 条；硬审计 32/32 PASS，
+  tokenizer/context preflight 32/32 PASS，完整序列 7,934--11,847 tokens，0 条超过 16K。
+- 冻结数据位于 `.tmp/b1-20260914/retries/attempt-011/b1-combined-32.jsonl`，SHA256
+  `acab25ebe4b52faa4748974f13c151be06aff75d6acb25188bef4b2efd118d5f`；冻结 manifest
+  为同目录 `sparkpen-b1-freeze-v1.json`。
+- 2026-09-15 长度研究决定保留 1200/1800/2600/3600 四个锚点作为本轮小试；
+  “不改成只训最长再推理截短”的原则继续有效。
+  当前目标是条件响应、自然 EOS、单 Story Unit 和无复读；`+/-30%` 是宽区间指标，
+  不是逐字符文学门。依据见 `research/length-control-decision-20260915.md`。
+- B1 专用入口已完成：`autodl/run_b1_once.sh`。默认 dry-run；`--execute` 才执行
+  `64 steps / 2 epoch / checkpoint 32 / batch 1 / lr 1e-4 / 16,384 context`。它不调用
+  AGY、不下载模型、不读取 blind、不重跑 baseline，也不在候选过门前支付 merge/Q8 成本。
+- 真实冻结门与 Shell dry-run 已通过：32 train / 8 public dev、train/dev 项目零重叠，
+  计划及 8 个冻结产物 hash 全部匹配，`blind_file_read=false`。计划快照必须使用
+  `.tmp/b1-20260914/plan.json`（SHA256
+  `f9b9aa4b1e9713aedbe4890bdfceda12c5e8a98e805722c08213ba26a4574331`）；
+  `sft-data-gen/b1/b1_batch.json` 是批次配置，不是这份运行计划快照。
+- 开机后先传输 B1 冻结包与计划快照，运行一次同机 dry-run；通过即执行。训练结束自动
+  校验 step-32、final adapter、独立重载和训练峰值，再用 final adapter 独立加载评 8 条
+  dev，生成 `dev-score/score.json`。只有 final 失败且需要判断过训时才评 step-32。
+
+## 2026-09-14 当前执行入口：A3 已完成，进入 B1；AutoDL 保持关机
+
+- true merged Q8_0 已完成完整 dev：hard pass `6/8`、ARC `2/4`、小说格式 `4/4`、
+  自然完成 `7/8`、长度命中 `4/8`、usable `2/8`。相对 baseline 的协议学习阳性，
+  但 ARC 与 usable 未过第一产品价值门；文学快评为 SFT 2 胜、2 负，无明确净变化。
+- 当前最大错误桶冻结为“长度/停止稳定性（含复读）”。下一步本地准备 24--48 条定向
+  样本并保留协议 replay；B3 全部门禁通过前不开 AutoDL，不扩到 200 条，不进入 DPO/RL。
+- 当前 9B 不扩容。首轮 32GB vGPU 峰值 allocated/reserved 为
+  `25.415/30.672 GiB`，batch 1 已完整跑通。27B INT8/FP8 LoRA 才重新评估：最低 48GB，
+  较长上下文实际优先 64GB。
+- 正式报告：`research/first-true-merged-q8-evaluation-20260914.md`。
+
+## 2026-09-14 已完成节点：A1 通过并执行 A2/A3
+
+- 本地 HF final adapter 两题诊断已通过：`dev_real_07_l1800` 在 2,446 token 自然 EOS，
+  `dev_real_01_l1200` 在 1,125 token 自然 EOS。有效 run 为
+  `D:\unsloth-workspace\runs\adapter-diagnostic-20260914-160749`，决定状态为
+  `PROCEED_CLOUD_MERGE`。旧 clean LoRA GGUF 的问号循环没有在 HF adapter 复现，部署
+  转换仍是当前竞争解释。
+- 1,024-token 首跑在连贯正文中段触顶；同题冻结 baseline 自然完成需要 1,904 token，
+  因此该 STOP 属于评测预算假阳性，已作废。A1 默认预算统一改为 3,072 token。
 - 云端入口 `autodl/diagnose_adapter_once.sh` 已改为只接受本地
   `PROCEED_CLOUD_MERGE` 决定文件，核对模型/adapter 指纹后执行 BF16 merge、export gate、
   直接 `q8_0 --no-lazy` 和最终 finite gate；不重跑 baseline、HF 哨兵或训练。
@@ -36,8 +102,8 @@
   有效；merge 证据作废。runner 已改为 BF16 基座 merge，并在保存后检查量化残留、
   dtype 与非有限值；该步骤留到 32 GiB 云端执行。
 - 冻结 `blind` 未触碰。当前禁止进入无目标 200 条扩产、DPO/RL 或 27B。原计划在
-  AutoDL 先跑两题已被顶部 results-first 决定取代：HF adapter 哨兵改在本地依次使用
-  1,024/3,072 token；两题通过才开云执行真正 BF16 merged 导出和直接 Q8_0 转换。
+  AutoDL 先跑两题已被顶部 results-first 决定取代：HF adapter 哨兵已在本地使用
+  3,072/3,072 token 通过；现在开云只执行真正 BF16 merged 导出和直接 Q8_0 转换。
   下载后在本地跑同一 dev，排除独立 LoRA GGUF 部署混杂因素。完整历史报告见
   `research/first-sft-dev-evaluation-20260914.md`。
 

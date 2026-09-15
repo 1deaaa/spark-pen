@@ -37,18 +37,24 @@
 |---|---|---|
 | 27 条 INT8 LoRA，2 epoch/56 steps | 训练、adapter 保存与重载闭环通过 | 不需要重跑首轮训练 |
 | baseline dev | `usable=1/8`、自然完成 `7/8`、长度命中 `4/8` | 已冻结，本地复用 |
-| final dev | 严格 ARC `4/4`，但 `usable=2/8`、自然完成 `5/8`、触顶 `3/8` | 协议阳性，整体未过门 |
+| 旧 LoRA GGUF final dev | 严格 ARC `4/4`，但 `usable=2/8`、自然完成 `5/8`、触顶 `3/8` | 已被部署路径混杂，不作为最终产品门 |
+| true merged Q8_0 dev | hard pass `6/8`、ARC `2/4`、自然完成 `7/8`、长度 `4/8`、usable `2/8` | 协议阳性，但产品门未过；进入 B1 |
 | step-28 dev | 7/8 触顶并循环 | 淘汰，不再投入 |
 | lazy LoRA GGUF | 36 个 `Inf` | 作废；所有转换强制 `--no-lazy` |
 | 历史 INT8 merge | 356 INT8 + 356 UINT8 tensor，保留量化配置 | 假 merged；不能当整模 |
 | 首轮云端峰值 | allocated 25.415 GiB，reserved 30.672/32.760 GiB | 正式 batch 默认 1 |
 
-详细证据见 `research/first-sft-dev-evaluation-20260914.md`。当前阶段不是 P1/P2 数据准备，
-而是**首轮训练后的部署路径归因**。
+详细证据见 `research/first-sft-dev-evaluation-20260914.md` 与
+`research/first-true-merged-q8-evaluation-20260914.md`。部署归因已完成，当前阶段是
+**B1 第二轮单错误桶小 SFT 数据准备**。
 
 ## 4. 当前关键路径
 
 ### A1：本地 HF adapter 两题哨兵
+
+**状态：2026-09-14 已通过。**有效 run：
+`D:\unsloth-workspace\runs\adapter-diagnostic-20260914-160749`。循环题 2,446 token、
+正对照 1,125 token，均自然 EOS；决定为 `PROCEED_CLOUD_MERGE`。当前进入 A2。
 
 目的：在免费本地环境先判断问号循环是否已存在于 HF INT8 + final adapter。这里不评判
 完整文学质量。
@@ -63,7 +69,8 @@
 
 顺序：
 
-1. `dev_real_07_l1800` 已知循环题，最多生成 1,024 token；
+1. `dev_real_07_l1800` 已知循环题，最多生成 3,072 token；该预算必须覆盖同题 baseline
+   的 1,904-token 自然完成量，禁止恢复已证明会制造假阳性的 1,024-token 上限；
 2. 只有它自然 EOS，才运行 `dev_real_01_l1200` 正对照，最多生成 3,072 token；
 3. 保存逐题原始输出、`eval_report.json`、显存和 adapter/模型指纹。
 
@@ -71,7 +78,7 @@
 
 | 结果 | 决定 | 禁止的浪费 |
 |---|---|---|
-| 任一题触顶或没有可靠 EOS | `STOP_TRAINING_PATH_REPRODUCED` / `STOP_POSITIVE_CONTROL_FAILED` | 不开云、不 merge、不传 10GB 整模 |
+| 任一题在 3,072-token 有效预算下触顶或没有可靠 EOS | `STOP_TRAINING_PATH_REPRODUCED` / `STOP_POSITIVE_CONTROL_FAILED` | 不开云、不 merge、不传 10GB 整模 |
 | 两题都自然 EOS | `PROCEED_CLOUD_MERGE` | 只允许部署归因，不重训 |
 | OOM/环境错误 | 先修本地评测入口或释放显存后重试一次 | 不把基础设施失败写成模型失败 |
 
@@ -87,6 +94,9 @@
 
 ### A2：有条件的 AutoDL BF16 merge 与 Q8_0
 
+**状态：2026-09-14 已完成。**BF16 merge 与 Q8_0 转换完成；首次导出暴露 Qwen3.5 MTP
+缺失，源头保留与 integrity v2 门已修复。
+
 只有 A1 产生 `02-positive-control-decision.json` 且状态为 `PROCEED_CLOUD_MERGE` 时执行。
 云端必须使用相同模型和 adapter；入口会比对指纹。
 
@@ -101,6 +111,9 @@
 不运行 baseline、不重训、不读取 blind、不先生成额外 BF16 GGUF。命令见 `workflows.md`。
 
 ### A3：本地 true merged Q8_0 评测
+
+**状态：2026-09-14 已完成。**两题自然 EOS 后完成 8 题 dev；hard pass `6/8`、ARC
+`2/4`、自然完成 `7/8`、长度命中 `4/8`、usable `2/8`。未过第一产品价值门。
 
 下载后仍按 fail-fast：
 
@@ -125,6 +138,9 @@
 ## 5. 第二轮小 SFT：只有 A4 指向训练问题才启用
 
 ### B1：只选一个最大错误桶
+
+**状态：原 B1 冻结包已就绪。**第二轮只处理“篇幅/停止稳定性（含复读）”，保留协议
+replay；4,800+ 扩展不作为本轮先决条件。
 
 按影响优先级选择：
 
@@ -153,6 +169,10 @@
 
 ### B3：训练前廉价门
 
+**状态：2026-09-15 再次复核通过。**B1 冻结包 32/32 data audit 与真实
+tokenizer/context preflight 为 PASS；完整序列最大 11,847 < 16,384。公开 dev 8 条
+与训练项目零重叠，冻结哈希匹配，检查器不读取 blind。
+
 以下全量通过才允许训练，通常只需数秒到数分钟：
 
 - train/dev/blind 项目零重叠；
@@ -166,13 +186,48 @@
 
 ### B4：单个候选 run
 
+**状态：2026-09-15 已完成并通过机器产品门。**训练、final adapter 保存和独立重载均
+`PASS`。规范化 HF 评测为 ARC `4/4`、小说 `4/4`、自然结束 `7/8`、长度 `6/8`、
+usable `6/8`；机器门通过，但 1 条 3,600 字符剧本题严重复读并触顶。
+
 - 基座、LoRA rank/alpha 16、batch 1、标准 gradient checkpointing 与首轮保持；
 - 先保持 `1e-4` 和相近训练 target token，除非错误分析明确指向过训；
 - checkpoint 只保留一个中点和 final；
 - 训练中监控 loss/梯度有限、有效 label、峰值显存和吞吐；
-- final 先跑两题哨兵，通过才跑 8 题 dev；中点仅在 final 失败且需要判断过训时评测。
+- final adapter 必须独立重载后跑 8 题公开 dev；中点仅在 final 失败且需要判断过训时
+  评测。8 题推理本身是本轮低成本决策证据，不再为了两题 fail-fast 重复加载一次模型。
 
 这是一轮纠错候选，不是严格数据成分消融。先判断能否得到有用模型，再支付消融成本。
+
+### B5：匹配后端部署验证（当前节点）
+
+1. 下次 AutoDL 仅加载已同步的 B1 final adapter 与同一基座，做 BF16 true merge；
+2. 强制通过 Qwen3.5 MTP 完整性门，直接转换 Q8_0 `--no-lazy`，再过有限值和真实
+   llama.cpp 加载门；
+3. 只同步 merged Q8、转换报告、模型指纹和必要日志；训练数据与 baseline 不重复上传运行；
+4. 本地使用冻结 baseline/A3 的同一 llama.cpp、chat template、greedy 参数、任务集和
+   生成预算跑 8 条 dev；
+5. 同后端仍达到第一产品价值门，才进入 C1。若 ARC/usable 回退或复读扩大，先归因转换与
+   停止稳定性，不扩到 80--200 条。
+
+当前 HF 数字只能证明 adapter 候选具备部署验证资格。A3 使用 true merged Q8_0，B1 使用
+HF INT8+adapter；匹配比较前不得将二者差异归因为训练数据改进。
+
+### B4.1 长度目标解释（2026-09-15 结果优先决定）
+
+- 产品只有三个节奏预设；训练使用的数值是连续长度条件的采样锚点，不得称为前端四档。
+- 本轮原样训练冻结 B1 的 `1200/1800/2600/3600`，分布为 `4/8/10/10`。短目标仅
+  4/32，不把撤除它当作训练前置工程；中长目标及短输出回归分开报告。
+- 4,800 的序列估算不是新数据的实测 preflight，也不能据此预先推断 32GB OOM；
+  只有本轮结果表明长端不足，才决定是否补更长训练样本及重新测窗口/显存。
+- 模型不需要逐字符精确计数；主要学习目标是对长度条件产生单调响应、完成当前单元、自然
+  EOS、不复读且不进入下一单元。
+- `+/-30%` 仍用于冻结 baseline 的公平比较；同时报告 MAPE、过短/过长和长度响应曲线，
+  不能用平均长度增长代替控制能力。
+- `max_new_tokens` 是安全上限，禁止把触顶输出截短后当成成品。若产品未来确需硬字数，
+  另开 Hansel/LDPE/LIFT/CAPEL 类分支，不在本轮同时改变生成协议。
+
+研究和本地数据证据见 `research/length-control-decision-20260915.md`。
 
 ## 6. 第一产品价值门
 
@@ -242,6 +297,13 @@ step-28/final 只是学习曲线，不能冒充上述消融。
    是当前正式默认，不因“控制台只显示约 25GB”擅自改 batch 2。
 5. 训练/merge 完成后立即做紧邻产物的廉价门、同步所需产物并关机。
 6. 不在计费实例上等文学审阅、临时设计实验、重复 baseline 或下载非当前所需的 27B。
+7. 当前 9B 不扩容：32GB 已完整跑通，峰值 allocated/reserved 为
+   `25.415/30.672 GiB`。27B INT8/FP8 LoRA 才重新申请算力，最低 48GB、较长上下文实际
+   优先 64GB；该未来路线不阻塞当前 B1。
+8. B1 实测 HF 单线程 8 题生成耗时 71.2 分钟、整个评测进程 72.7 分钟，仅 5.71
+   completion tokens/s，约占远端总墙钟 84%。后续云端只做训练、BF16 merge、Q8 转换和
+   紧邻加载门；完整 dev 使用同步后的 Q8 在本地 llama.cpp 运行，除非并发 A/B 已证明
+   云端整轮评测能在预注册时间预算内完成。
 
 Flash Linear Attention/causal-conv1d 只做一次限时 A/B：同一样本、同配置，比较 wall
 time、tokens/s、峰值和数值有限性。15 分钟内无法证明净提速就回退，不阻塞主 run。
@@ -267,7 +329,7 @@ time、tokens/s、峰值和数值有限性。15 分钟内无法证明净提速�
 执行者只需提交：
 
 ```text
-当前节点：A1/A2/A3/B1...
+当前节点：B5（后续按 C1/C2/C3...）
 输入身份：模型、adapter、数据、任务和配置指纹
 实际执行：命令、wall time、GPU/内存峰值
 硬门结果：逐项 PASS/FAIL/NOT_RUN

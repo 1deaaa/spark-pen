@@ -1,0 +1,39 @@
+{
+  "schema_version": "sparkpen-b1-batch-v1",
+  "batch_id": "sparkpen_b1_20260914",
+  "purpose": "B1 第二轮单错误桶小 SFT：长度/停止稳定性（含复读）",
+  "status": "prepared_not_executed",
+  "new_candidate_count": 24,
+  "replay_count": 8,
+  "total_count": 32,
+  "project_count": 6,
+  "one_story_unit_per_sample": true,
+  "source_kind": "synthetic_harness_native",
+  "author_entry": "v3",
+  "label_recipe": "final_only_v1",
+  "seed_prompt": "prompts/w200_v3_seed.md",
+  "data_prompt": "prompts/b1_length_stop_v1.md",
+  "project_configs": [
+    "b1/b1_train_novel_daily_001.config.json",
+    "b1/b1_train_novel_mystery_002.config.json",
+    "b1/b1_train_novel_scifi_003.config.json",
+    "b1/b1_train_script_profession_001.config.json",
+    "b1/b1_train_script_history_002.config.json",
+    "b1/b1_train_script_fantasy_003.config.json"
+  ],
+  "expected_target_distribution": {
+    "1200": 2,
+    "1800": 6,
+    "2600": 8,
+    "3600": 8
+  },
+  "expected_mode_distribution": {
+    "novel": 12,
+    "script": 12
+  },
+  "replay_source": {
+    "candidate_jsonl": ".tmp/w200-v3-prelaunch-20260913/w200_train_20260912_candidate_v2.jsonl",
+    "decision_jsonl": ".tmp/w200-v3-prelaunch-20260913/w200_train_20260912_decisions_v2.jsonl",
+    "selection_policy": "include rows with an empty flags array; one row per mode and target bucket 1200/1800/2600/3600"
+  }
+}

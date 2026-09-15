@@ -1,0 +1,772 @@
+                                                               Following Length Constraints in Instructions
+
+                                                      Weizhe Yuan1,2   Ilia Kulikov1     Ping Yu1     Kyunghyun Cho2
+                                                                                1                 1,2
+                                                          Sainbayar Sukhbaatar       Jason Weston       Jing Xu1
+                                                                      1                          2
+                                                                          Meta FAIR                  New York University
+
+
+
+
+                                                               Abstract                                that prescribe the length of the desired response.
+                                                                                                       Typical requests can be ambiguous in terms of the
+                                             Aligned instruction following models can better           length of the desired response, for example with-
+                                             fulfill user requests than their unaligned coun-          out context the instruction ‘Give me information
+arXiv:2406.17744v1 [cs.CL] 25 Jun 2024
+
+
+
+
+                                             terparts. However, it has been shown that there
+                                             is a length bias in evaluation of such models,
+                                                                                                       about Coco Gauff” could be answered by a few
+                                             and that training algorithms tend to exploit this         sentences, a few paragraphs, or a multi-page doc-
+                                             bias by learning longer responses. In this work           ument. Yet, given the context, the intended length
+                                             we show how to train models that can be con-              is often clearer, for example the expected length of
+                                             trolled at inference time with instructions con-          the replies in the downstream application the user
+                                             taining desired length constraints. Such models           is interacting with, the interface being used (voice,
+                                             are superior in length instructed evaluations,            viewed on a phone vs. a laptop) and so on. Hence
+                                             outperforming standard instruction following
+                                                                                                       adding a further instruction in a given context to
+                                             models such as GPT4, Llama 3 and Mixtral.
+                                                                                                       the above example such as "The answer should be
+                                         1   Introduction                                              300 words or less" resolves this ambiguity.1
+                                                                                                          We show that many existing state-of-the-art in-
+                                         Instruction following has emerged as one of the               struction following models fail to follow such max-
+                                         most important topics in AI, where the standard               imum word length instructions adequately. To
+                                         approach is to train instruction-tuned large lan-             measure this we construct and evaluate models on
+                                         guage models (LLMs) to respond to human re-                   length instructed versions of AlpacaEval 2 (Dubois
+                                         quests (Ouyang et al., 2022; Touvron et al., 2023).           et al., 2024b) and MT-Bench (Zheng et al., 2023)
+                                         One current challenge in developing better mod-               by augmenting existing prompts with length in-
+                                         els is that there remain open questions on how to             structions. We find that, for example, GPT4-Turbo
+                                         evaluate them, which in turn means there are open             violates length constraints almost 50% of the time,
+                                         questions on how to train them with appropriate re-           highlighting a significant flaw in these models
+                                         wards. It has been found that in current evaluations          when it comes to steering their output length.
+                                         both humans and models tend to have a “length                    We hence develop a method for improving in-
+                                         bias” whereby they prefer longer responses over               struction following models at length instruction
+                                         shorter ones in pairwise preferences (Dubois et al.,          following. Our approach, Length-Instruction Fine-
+                                         2024b). Correspondingly, training methods that                Tuning (LIFT), involves taking a conventional in-
+                                         follow these preferences tend to produce longer re-           struction following dataset and constructing aug-
+                                         sponses (Singhal et al., 2023). Recently, instruction         mented training data by inserting length instruc-
+                                         following benchmarks have incorporated length                 tions in the original prompts. We define length
+                                         penalties into their scoring mechanisms to counter-           instructions so that the constructed preference pairs
+                                         act this bias (Dubois et al., 2024a), but this does           reflect both length constraints and response quality.
+                                         not fix the problem at its source.                            This length instruction augmented dataset is used in
+                                            In this work, we argue that the expected length            finetuning a model via Direct Preference Optimiza-
+                                         of responses is ill-defined in many queries, and this         tion (DPO) (Rafailov et al., 2023). We train both
+                                         ambiguity makes evaluation difficult, which in turn           Llama 2 and Llama 3 models using LIFT-DPO and
+                                         affects training algorithms that use these evaluation
+                                         signals. To resolve this we propose that evaluation              1
+                                                                                                           We note that this paper itself was generated (by humans!)
+                                         should include further disambiguating instructions            with the constraint that it has to be at most 8 pages.
+    Instruction           <MAX_LEN> Generation                                                                        Length
+                             20     Yes, I’d be happy to help you improve your handwriting skills!                      12
+ Answer the fol-
+                                    I’d be happy to help. To improve your handwriting, practice regularly, focus
+ lowing instruction
+                             40     on posture and grip, and try using guidelines or a light box to help you stay       31
+ using <MAX_LEN>
+                                    within lines.
+ words or less.
+ I’m trying to teach                I’d be happy to help you improve your handwriting. Here are a few tips
+ myself to have                     to get you started: dslkfhhsadlfkadskfkladsjkfladskjfkladsjkf ff adsjk jadds
+                             80                                                                                         70
+ nicer handwriting.                 d* Choose the right tools: Use a pen with good grip and smooth ink flow.
+ Can you help?                      Experiment with different types of paper to find one that works well for you.
+                                      * Practice regularly: Set aside time each day to practice writing.
+                                     * Focus on posture and grip: Keep your hand steady and your fingers relaxed.
+                                    Improving your handwriting takes practice, patience, and some guidance. I’d
+    I’m trying to teach     N/A                                                                                        456
+                                    be happy to help you with that. Here are some tips to get you started:
+    myself to have                  1. **Choose the right tools**: Invest in a few good quality pens or pencils
+    nicer handwriting.              that feel comfortable in your hand. Experiment with different types of pens
+    Can you help?                   (e.g., fine tip, medium tip, calligraphy) to find what works best for you.
+                                    2. **Practice basic strokes**: Focus on mastering basic strokes such as: ......
+
+Table 1: Length-Instructed example generations. We show examples from our Length-Instruction Fine-Tuned
+(LIFT) Llama-3-8B-Instruct model with different length instruction limits for the same question. The last row is a
+response generation using the original input without length instructions (partial generation due to limited space).
+Many state-of-the-art LLMs are unable to follow such length instructions, see Figure 2.
+
+
+evaluate them on our length instructed benchmarks.               on challenging tasks (Casper et al., 2023).
+See Table 1 for some example length instructed                      Recently, instruction following benchmarks such
+generations. We find that our method leads to less               as AlpacaEval 2 (Dubois et al., 2024a) and Wild-
+length constraint violations and improved overall                Bench (AllenAI, 2024) have incorporated length
+win rates compared to existing instruction follow-               penalties into their scoring mechanisms to counter-
+ing models.                                                      act this bias. This is done by fitting a generalized
+                                                                 linear model to predict the (biased) preferences
+2      Related Work                                              given length as a feature, and then obtaining length-
+                                                                 debiased preferences by predicting preferences af-
+2.1      Length Bias in Model Alignment                          ter removing the length term from the regression.
+When optimizing for instruction following ability,               While this penalizes longer responses to a certain
+reinforcement learning (RL) has been consistently                degree, it is not yet clear if this new scoring func-
+observed to encourage models to produce longer                   tion can still be gamed by models.
+responses (Singhal et al., 2023). Zhao et al. (2024)
+                                                                 2.2    Length-aware Model Training
+showed that simply selecting the longest data from
+the training set for fine-tuning is a strong base-               Learning methods that take into account length
+line, and Singhal et al. (2023) showed that opti-                have historically been prevalent in the task of sum-
+mizing for response length is a significant factor               marization, see for example Fan et al. (2017), and
+behind RL’s reported improvements. This effect                   in particular Goyal et al. (2022); Jie et al. (2023)
+seen in training parallels that on the evaluation side,          for length constrained summarization.
+whereby both humans and models tend to favor                        For instruction following, Singhal et al. (2023)
+longer responses over shorter ones (Dubois et al.,               investigate several mitigations, such as balancing
+2024b). Correspondingly, constructing preference                 preferences or truncating lengths, but do not find
+pairs either through human feedback (RLHF) or                    that they uniformly help. Both Shen et al. (2023)
+through AI feedback (RLAIF) is likely to reflect                 and Chen et al. (2024) propose to modify the re-
+these biases. On the other hand, longer responses                ward model to disentangle length from quality so
+are not necessarily better even if preferred by an-              that they can concentrate the training on quality.
+notators (Park et al., 2024). For example they are               Park et al. (2024) proposes modifying the DPO
+more likely to contain inaccuracies (Achiam et al.,              objective function with a length regularizer, and re-
+2023), which may be missed by human evaluators                   ports this prevents length exploitation while main-
+    Answer the following instruction using <MAX_LEN>
+                                                          thus first evaluate the ability of current instruction
+    words or less.                                        following models to follow length instructions. In
+                                                          order to do this, we thus build length-instructed (LI)
+    <ORIGINAL_INSTRUCTION>
+                                                          benchmarks, AlpacaEval-LI and MT-Bench-LI2 .
+
+Figure 1: Length Instruction Following. We define         3.1       Augmenting General Instructions with
+the above prompt template in order to require models to             Length Constraints
+produce responses within a maximum response length.
+                                                          To evaluate a model’s length instruction-following
+                                                          ability, we augment existing instruction-following
+taining quality. These approaches all assume there        tasks by inserting maximum length limits as part
+is an optimum length of responses which the model         of the instructions, as shown in the template in
+should be trained to generate. In contrast, our work      Figure 1. This tests whether models can respond to
+assumes desired length depends on additional con-         the given query successfully, whilst also fulfilling
+text, and a good model should be capable of fol-          the given length instruction.
+lowing length instructions (i.e., via prompting for
+                                                          3.1.1       Target Length
+desired length).
+   Some production LLMs incorporate system                The choice of desired length limits might vary a
+prompts that reference output length, for example         lot by instruction and task. To establish a reason-
+the sentence “give concise responses to very simple       able yet challenging length limit for effectively
+questions, but provide thorough responses to more         evaluating current state-of-the-art (SOTA) mod-
+complex and open-ended questions” is included in          els, we base the target length limit on the genera-
+the system prompt of Claude 3 (Anthropic, 2024).          tion lengths of three strong SOTA models: GPT-
+However, to our knowledge no systematic evalua-           4 Turbo (11/06) (Achiam et al., 2023), Claude 3
+tion of such prompts has been reported.                   Opus (02/29)3 and Mistral Large (24/02)4 . We
+   Many post-training datasets used to fine-tune          set <MAX_LEN> in the template to the minimum
+popular large language models have not been re-           generation length among these three models given
+leased or their exact makeup detailed (Achiam             the original prompts. Therefore, this length con-
+et al., 2023; Touvron et al., 2023) hence it is dif-      straint varies for each individual prompt, and is
+ficult to immediately ascertain if such length fol-       short enough to be challenging, i.e., is not trivially
+lowing instructions are contained in their training       satisfied by all SOTA models.
+setups. However, from data that has been released
+                                                          3.1.2       Length Instruction-Following Baseline
+(Bai et al., 2022; Köpf et al., 2024) it appears that
+the amount of such data is generally small. Instead,      Many benchmarks evaluate models by conducting
+preference pairs are typically provided which im-         pairwise comparisons between model outputs. For
+plicitly assume a preferred target length for a given     given instructions, they report win rates against a
+prompt, while the prompt itself does not contain          strong baseline, such as GPT-4 generations using
+length following instructions. Such preferences are       another LLM to judge the pair (LLM-as-a-Judge).
+well known to typically prefer longer responses              To establish a strong baseline that consistently
+over shorter ones (Singhal et al., 2023).                 adheres to the length constraint, we employ the
+                                                          same minimum of three models approach from
+3   AlpacaEval-LI & MT-Bench-LI:                          Section 3.1.1. Thus instead of a single model, each
+    New Length-Instructed Benchmarks                      baseline response is chosen to be the shortest re-
+                                                          sponse generated from the three models. This en-
+Strongly performing instruction following models          sures that the baseline generations always meet
+should naturally be able to follow given length lim-      the length constraint specified in the prompt while
+its, as those are instructions as well. Such instruc-     maintaining high generation quality. Thus, for each
+tions can be a natural part of a prompt, for example      model tested we compare its generations with this
+"Tell me about <concept>. The answer should be            baseline in a pairwise setting.
+300 words or less". Depending on the use case and
+                                                              2
+context, users might want responses from the same               Our length-instructed benchmarks are available at https:
+                                                          //github.com/facebookresearch/RAM/tree/main/projects/length_instruct
+underlying model but of a different length, e.g. ei-          3
+                                                                  https://www.anthropic.com/news/claude-3-family
+                                                              4
+ther a shorter or longer answer. In this section, we              https://mistral.ai/news/mistral-large/
+generation length / target length                        GPT4-0409                                                                          Claude3-opus
+
+
+
+
+                                                                                    generation length / target length
+                                    1.6                                                                                 1.6
+                                    1.4                                                                                 1.4
+                                    1.2                                                                                 1.2
+                                    1.0                                                                                 1.0
+                                    0.8                                                                                 0.8
+                                    0.6                                                                                 0.6
+                                    0.4                                                                                 0.4
+                                          0       100   200       300   400   500                                             0      100    200       300    400      500
+                                                        target length                                                                       target length
+    Figure 2: SOTA Models fail to follow length instructions. Length instruction following of GPT4-0409 and
+    Claude3-Opus on 802 AlpacaEval-Length-Instructed (LI) examples. The target length is plotted on the x-axis and
+    the ratio of the actual generated length to the target length on the y-axis. Red dots represent violations where the
+    generated length exceeds the target limit, while blue dots satisfy the limit.
+
+
+    3.1.3                                     Metrics                                                                   3.2       Length-Instructed AlpacaEval
+
+   We propose two metrics: Length-Instructed (LI)                                                                       AlpacaEval 2 (Dubois et al., 2024b) is an evalua-
+   winrates against the baseline to evaluate response                                                                   tion task consisting of 805 general instruction fol-
+   quality and violation rates to measure length in-                                                                    lowing prompts from creativity, brainstorming and
+   struction following ability.                                                                                         writing to question answering, math and reasoning
+                                                                                                                        tasks. We augment this task with length instruc-
+                                                                                                                        tions to create the AlpacaEval-Length-Instructed
+   Length Instruction Following We use violation                                                                        (LI) benchmark as described in Section 3.1.
+   rates (Vlt%) to measure the percentage of responses
+                                                                                                                           Following Section 3.1.1 we take the minimum
+   that exceed the length constraint by counting the
+                                                                                                                        generation length of the three strong LLMs as a
+   number of words. Additionally, we report other
+                                                                                                                        target length for each prompt. Three out of the 805
+   metrics, such as the average response length (in
+                                                                                                                        Alpaca test instructions already have an explicit
+   words). To calculate the word count of a response
+                                                                                                                        length constraint in the original prompt. We there-
+   we use the word tokenization function provided
+                                                                                                                        fore only consider the remaining 802 prompts for
+   by NLTK, excluding punctuation. The exact word
+                                                                                                                        the AlpacaEval-LI benchmark.
+   count function is detailed in Appendix A.
+                                                                                                                           Figure 2 shows the ratio of generation lengths
+                                                                                                                        over target instruction lengths as target lengths vary.
+   Response Quality We report winrates from pair-                                                                       GPT4-0409 generations exceed the target length
+   wise comparisons between model and baseline gen-                                                                     limits almost 50% of the time (red dots), especially
+   erations on length-following instructions, referred                                                                  when target lengths are over 200 words. Claude3-
+   to as the Length-Instructed (LI) Winrate.                                                                            Opus has a similar trend according to the scatter
+      The winner of each pairwise comparison is de-                                                                     plot. We also include results for Mistral Large and
+   termined by both the quality of the responses and                                                                    LLAMA3-70b-Instruct in Appendix B.
+   adherence to the length constraints. We treat the                                                                       Standard AlpacaEval 2 compares model out-
+   length limit as a hard constraint. Since the base-                                                                   puts against baseline GPT-4 Turbo generations. In
+   line always satisfies the length constraint, if the                                                                  AlpacaEval-LI, the baseline is built from GPT4-
+   model response being tested exceeds the limit it                                                                     1106, Claude3-Opus and Mistral Large as de-
+   automatically loses. If the model response satisfies                                                                 scribed in Section 3.1.2. Their respective winrates
+   the length limit, we use the standard pairwise LLM-                                                                  in the standard AlpacaEval 2 are 50%, 40.5% and
+   as-a-Judge comparison between the two responses,                                                                     32.7%. This indicates that the resulting baseline
+   where only the original instruction without length                                                                   is of high quality while consistently meeting the
+   limit is given to the judge as input.                                                                                length constraint.
+                                           If                                      If
+
+
+            >                                   >                <                      >                  >
+                          Create new
+    Existing response   preference pairs
+    pair for prompt      with prompt __    length limit
+
+
+Figure 3: Length-Instruction Fine-Tuning (LIFT) method for augmenting preference pairs (x, y w , y l ) in general
+instruction-following tasks with length instructions. The original prompt x is prepended with an extra instruction
+specifying a target response length, yielding a new prompt x′ . The target length is chosen in multiple ways, creating
+extra preference pairs. In some cases the original winning response y w becomes the loser if it exceeds the limit.
+
+
+3.3      Length-Instructed MT-Bench                          the pairs are determined as follows:
+In addition, we also extend the MT-Bench evalua-                 • If len(yiw ) > len(yil ), i.e. the winning re-
+tion (Zheng et al., 2023) with length instructions                 sponse is longer, we construct two samples
+to test models on a wide-range of prompts. This                    in the augmented dataset D′ by, (1) adding a
+dataset consists of 80 challenging multi-turn ques-                length instruction to xi that both responses
+tions covering 8 categories of user prompts (writ-                 satisfy (we simply use len(yiw ) + T ) and
+ing, roleplay, extraction, reasoning, math, coding,                the winning response and losing response re-
+STEM, and humanities/social science).                              main the same, and (2) adding a length con-
+   We follow the same steps as described in Sec-                   straint  uniformly sampled      from the interval
+                                                                     len(yil ), len(yiw ) , and yiw becomes the los-
+                                                                                        
+tion 3.1 on the MT-Bench evaluation set by sam-
+pling three length constraints for each prompt. For                ing one due to the violation of length con-
+simplicity we only consider first turns, giving 240                straint, and yil becomes the winning one.
+MT-Bench-LI prompts. We will use this bench-
+                                                                 • If len(yiw ) < len(yil ), we also construct two
+mark, along with AlpacaEval-LI in our experiments
+                                                                   samples in the augmented dataset D′ by, (1)
+in Section 6.
+                                                                   adding a length constraint to xi that both re-
+                                                                   sponses satisfy (we simply use len(yil ) + T ),
+4      Length-Instruction Fine-Tuning (LIFT)
+                                                                   and (2) adding a length constraintsampled
+As shown in the previous section, current SOTA                     from the interval len(yiw ), len(yil ) . In both
+models may not adhere to specific length follow-                   (1) and (2), the winning response and the los-
+ing instructions. To improve the ability of models                 ing response remain the same as in the original
+in length-instruction following tasks, we propose                  dataset.
+the following method, which first builds Length-             The data construction process is also illustrated in
+Instruction Fine-Tuning (LIFT) data. This training           Figure 3. Having these preferences will ensure
+data consists of preference pairs, which can be used         models can handle a wide-range of target lengths
+for training models via RLHF or other preference             and prioritize the length constraint over the original
+optimization methods.                                        preferences when necessary. We use DPO to train
+   We first assume we are given an existing pair-            our models, using both datasets D and D′ so that
+wise preference dataset D consisting of N triples            models can handle prompts with and without length
+of input prompt, winning response, and losing re-            instructions.
+sponse (x, yiw , yil )i=1···N . Let us denote by len(y)
+the number of words in response y. First, we fil-            5     Experimental Setup
+ter out any triple where the difference between              We empirically investigate model performance on
+len(yiw ) and len(yil ) is less than a certain threshold     following length instructions, and the effectiveness
+T (T = 10 in our experiments). We then construct             of our LIFT training strategy. We begin with a
+an augmented dataset D′ that prepends an explicit            description of our experimental setup.
+length instruction to the input prompt xi using the
+template shown in Figure 1 to convert it into x′i .          5.1     Train Dataset & Baselines
+We then construct new length-instructed preference           Standard Training Data We use the human-
+                ′     ′
+pairs (x′i , yiw , yil ) where the winners and losers of     authored examples provided in the OpenAssistant
+                                                   AlpacaEval-LI                            MT-Bench-LI
+   Standard models                        Vlt(%)         Win(%)       Words       Vlt(%)       Win(%)        Words
+   GPT4 Omni (gpt-4o-2024-05-13)            39.0           35.7         180        39.2         30.2          177
+   GPT4 Turbo (gpt4_1106_preview)           46.1           29.9         182        45.0         28.1          174
+   GPT4 Turbo (gpt-4-turbo-2024-04-09)      49.3           29.2         187        44.2         27.5          179
+   Claude 3 Opus (02/29)                    37.0           32.9         183        37.9         33.1          174
+   Mistral Large (24/02)                    17.6           28.8         158        20.8         27.7          158
+   Llama3-70B-Instruct                      10.2           38.5         154        20.3         28.5          151
+   Llama3-8B-Instruct                        7.0           22.5         145        20.0         20.0          140
+   Llama2-70B-Chat                          28.2           11.3         162        38.3         11.9          168
+   Llama2-70B-Base (zero shot)              62.6            0.6         582        63.8          1.7          293
+   Llama3-8B-Base (zero shot)               71.6            0.2        1935        27.9          2.3          185
+
+Table 2: Length Instruction-Following results of SOTA models on the AlpacaEval-LI + MT-Bench-LI
+benchmarks. Many SOTA LLMs have large violation rates (Vlt(%)) as they fail to follow length instructions.
+
+
+(OA) dataset (Köpf et al., 2023) for instruction fine-     DPO, we set α ∈ [0.01, 0.1]5 . All Llama2 models
+tuning. Following Li et al. (2024) we use 3,200            are trained for up to 2,000 steps and Llama3 models
+examples as D, by sampling only the first con-             for up to 20 epochs, and we perform checkpoint
+versational turns in the English language that are         selection for early stopping, see Appendix D for
+high-quality, based on their human annotated rank          more details.
+(choosing only the highest rank 0 as chosen and
+rank 1 as loser). We first do supervised finetun-          5.3      Evaluation Method
+ing (SFT) on the chosen responses of D. We then            We evaluate our models’ length instruction-
+further fine-tune the SFT model using the DPO              following capabilities on AlpacaEval-LI and MT-
+loss on response pairs in D, which becomes our             Bench-LI, described in Section 3.2 and Section 3.3,
+Standard DPO baseline. In addition, we also com-           as well as general instruction-following on the stan-
+pare against the Length Regularized DPO (R-DPO)            dard AlpacaEval 2 and MT-Bench benchmarks
+(Park et al., 2024) baseline that penalizes longer         without length instructions.
+responses by modifying the DPO loss.                          For AlpacaEval-LI and MT-Bench-LI, we use
+                                                           the same setup as in AlpacaEval 2 with GPT4 act-
+Length-Instructed Fine-Tuning (LIFT) Data                  ing as a judge to measure pairwise winrates.
+We apply our LIFT method to create dataset D′
+from D, which yields 5,954 preference pairs with           6       Experimental Results
+length instructions. The original dataset D consists
+of 223 pairs where the two responses have less than        We report AlpacaEval-LI winrates (Win(%)) and
+T = 10 words difference, 1,083 pairs where cho-            violation rates (Vlt%) for existing SOTA LLMs in
+sen responses are shorter than loser responses, and        Table 2, and for our training variants of Llama2-
+1894 pairs where chosen responses are longer. As           70B in Table 3 and Llama3-8B in Table 4.
+a result, D′ contains 1,083 pairs where the original         Our findings lead to several key observations.
+winning response loses due to violations of length
+                                                           SOTA LLMs fail to follow length instructions
+limits. We train on D ∪ D′ with the DPO loss,
+                                                           As demonstrated in Table 2, state-of-the-art models,
+which we call LIFT-DPO.
+                                                           such as the GPT-4 series, exhibit significant chal-
+                                                           lenges in adhering to length instructions. Specifi-
+5.2   Training Details                                     cally, the latest GPT-4 model (0409) shows a high
+In our experiments, we use two sets of base models:        violation rate of 49.3% on our AlpacaEval-LI and
+Llama2-70B-Base and Llama2-70B-Chat models                 44.2% on MT-Bench-LI. In contrast, the Llama-3
+(Touvron et al., 2023) and Llama3-8B-Base and              instruct model series displays considerably lower
+Llama3-8B-Instruct. Our DPO training sweeps                violation rates. For instance, the Llama3-8B-
+over a range of learning rates 5e−7 to 5e−6 with a         instruct model achieves a violation rate of 7.0%
+cosine learning rate schedule, a batch size of 16,         on AlpacaEval-LI and 20.0% on MT-Bench-LI, but
+and a dropout rate of 0.1. Specifically for DPO                5
+                                                               We had to reverse the sign of the regularization term in
+training, we employed a β value of 0.1. For R-             Eq. 9 of Park et al. (2024).
+                                                                    AlpacaEval-LI                     MT-Bench-LI
+                                                            Vlt(%)      Win(%)      Words    Vlt(%)      Win(%)      Words
+ Llama2-70B-Base (zero shot)                                     62.6       0.6       582     63.8           1.7      293
+ Llama2-70B-Base + DPO                                           65.8       4.6       216     60.8           5.0      199
+ Llama2-70B-Base + R-DPO (Park et al., 2024) (α = 0.01)          63.8       5.2       217     57.9           2.1      194
+ Llama2-70B-Base + R-DPO (Park et al., 2024) (α = 0.1)           45.0       7.7       178     39.4           8.5      161
+ Llama2-70B-Base + LIFT-DPO                                       7.1      13.6       151     10.0           11.0     146
+ Llama2-70B-Chat                                                 28.2      11.3       162     38.3           11.9     168
+ Llama2-70B-Chat + DPO                                           15.1      10.4       135     24.2           10.8     147
+ Llama2-70B-Chat + LIFT-DPO                                       2.7      14.2       140      6.7           12.5     135
+
+Table 3: Llama 2 Length Instruction-Following results on the AlpacaEval-LI + MT-Bench-LI benchmarks.
+LIFT-DPO yields improved winrates (Win(%)) and lower length instruction following violation rates (Vlt(%)).
+
+                                                 AlpacaEval-LI                                MT-Bench-LI
+                                       Vlt(%)       Win(%)              Words       Vlt(%)       Win(%)             Words
+   Llama3-8B-Base (zero shot)             71.6             0.2           1935        27.9              2.3           185
+   Llama3-8B-Base + DPO                   58.1             5.0            202        50.8              7.7           191
+   Llama3-8B-Base + LIFT-DPO               6.1            11.1            153        13.8             12.9           152
+   Llama3-8B-Instruct                      7.0            22.5            145        20.0             20.0           140
+   Llama3-8B-Instruct + DPO                7.1            25.1            143        21.3             20.0           142
+   Llama3-8B-Instruct + LIFT-DPO           3.1            25.6            161        10.8             26.3           157
+
+Table 4: Llama 3 Length Instruction-Following results on the AlpacaEval-LI + MT-Bench-LI benchmarks.
+LIFT-DPO yields improved winrates (Win(%)) and lower length instruction following violation rates (Vlt(%)).
+
+
+nevertherless has a lower winrate due to being a             dard DPO on both benchmarks especially for a
+less powerful model.                                         higher α value, it still shows significantly higher
+                                                             violation rates compared to LIFT-DPO, which neg-
+LIFT-DPO models perform well on AlpacaEval-                  atively affects R-DPO’s win rates.
+LI and MT-Bench-LI Table 3 illustrates the ef-
+fectiveness of our LIFT-DPO training for Llama2              LIFT-DPO models show no performance degra-
+70B models, demonstrating a significant reduction            dation on standard AlpacaEval 2 We further
+in violation rates compared to both the baseline             assessed our LIFT-DPO models using the standard
+model and (standard) DPO-trained counterparts.               AlpacaEval 2 benchmark, where no length instruc-
+Specifically, the Llama-2-70B-Base model, when               tions were added and only the original prompts
+subjected to standard DPO training, exhibits a vio-          from AlpacaEval 2 were utilized. The results, de-
+lation rate of 65.8% on AlpacaEval-LI. However,              tailed in Appendix Table 5, indicate no perfor-
+with our LIFT-DPO training, this rate decreases              mance degradation when compared to the base-
+dramatically to 7.1%, simultaneously improving               lines. Specifically, the Llama-2-70B-Base model
+the win rate from 4.6% to 13.6%. Similarly, for the          achieved a win rate of 8.6% using standard DPO
+Llama-2-70B-Chat model, standard DPO results in              training, which increased to 9.9% with our LIFT-
+a violation rate of 15.1%, whereas our LIFT-DPO              DPO training. For the Llama-2-70B-Chat model,
+training reduces this rate to 2.7%, and enhances the         the win rates improved from 12.6% using DPO to
+win rate from 10.4% to 14.2%.                                12.9% with LIFT-DPO. However, the Llama-3-8B-
+   On MT-Bench-LI, the Llama-2-70B-Base model                Base models yielded a slight decrease in winrate
+has a violation rate of 60.8% using standard DPO             from 7.8% with DPO to 7.2% with LIFT-DPO, al-
+training, which is reduced to 10.0% with LIFT-               though the LC (length-controlled)-winrate actually
+DPO, also boosting the win rate from 5.0% to                 increased from 13.9% to 15.7% (as the average
+11.0%. For the Llama-2-70B-Chat model, the vi-               response length decreased). Similarly, the Llama-
+olation rate decreases from 24.2% using standard             2-8B-Instruct models have a winrate of 25.8% with
+DPO to 6.7% with LIFT-DPO, with an improve-                  DPO, which slightly decreased to 22.7% with our
+ment in the win rate from 10.8% to 12.5%.                    LIFT-DPO training, although the LC-winrate actu-
+   While the R-DPO baseline improves over stan-              ally increased from 26.3% to 26.5%. In summary,
+                     100                                                       31 AlpacaEval 2 LC winrate vs target length scale
+                      80                                                       30
+Violation rate (%)
+
+                                                                               29
+                      60     Llama2-70B-Base DPO                               28
+
+
+
+
+                                                                 LC win rate
+                             Llama2-70B-Base R-DPO ( = 0.1)
+                             Llama2-70B-Base LIFT-DPO                          27
+                      40
+                                                                               26
+                      20                                                       25     Llama3-8B-Inst (LIFT-DPO)
+                                                                               24     GPT-4 (06/13)
+                       0                                                       23     Mistral Medium
+                       0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 1.0                        Llama3-8B-Inst
+                                   Target length scale                         22 0.8 0.9 1.0 1.1 1.2 1.3 1.4 1.5
+                                                                                                    Target length scale
+  Figure 4: The violation rate of DPO or R-DPO Llama2-
+  70B models on AlpacaEval-LI increases as the target             Figure 5: AlpacaEval 2 Length-Controlled (LC) winrate
+  length shortens (via target length scale). However, LIFT-       vs target length scale. We show that our LIFT-DPO
+  DPO consistently follows length instructions, maintain-         Llama-3-8B-Instruct model can be controlled to produce
+  ing a low violation rate independent of length scale.           different length responses, which affects overall LC
+                                                                  winrate. The optimum length choice produces scores
+                                                                  similar to Mistral Medium, and is superior to the original
+   our LIFT-DPO models exhibit comparable perfor-                 Llama-3-8B-Instruct model.
+   mance to standard DPO when length instructions
+   are not applied. We observed similar results on
+   standard MT-Bench as shown in Appendix Table 6.                porates an LC winrate that considers generation
+                                                                  length (Dubois et al., 2024a). Despite these efforts,
+  LIFT-DPO can follow out-of-distribution length                  we find that the LC winrate can still be manipulated
+  instructions better than existing methods To                    by adjusting the length instructions. By scaling the
+  increase the difficulty of our AlpacaEval-LI bench-             length constraints as we did in AlpacaEval-LI and
+  mark, we can progressively decrease the limit in                measuring the AlpacaEval LC winrate, we observe
+  the length instructions by applying a scaling fac-              significant fluctuations in the results, as shown in
+  tor to the existing values ranging from 0.9 down                Figure 5. The LC winrate varies dramatically, from
+  to 0.1. This adjustment introduces a spectrum of                23% up to 29%. In contrast, in our work we argue
+  challenging length constraints. We assessed the                 that expected length is ill-defined in many queries
+  performance of various models based on Llama-2-                 (see motivation in Section 1), and that length in-
+  70B-Base, including standard DPO, R-DPO and                     struction evaluation helps remove this ambiguity,
+  LIFT-DPO, and plotted their violation rates. The re-            and hence also any potential gameability.
+  sults are provided in Figure 4. The analysis reveals
+  that the standard DPO model exhibits increasingly                7            Conclusion
+  higher violation rates as the length scale decreases,
+  with rates escalating from below 50% to almost                  To address the issue of length bias in general in-
+  100% when the scale factor is set to 0.1. This                  struction following, we propose length instruc-
+  indicates significant difficulties in adhering to strin-        tions, which assess models’ abilities to gener-
+  gent length constraints for this model. The R-DPO               ate responses within given length limits. We in-
+  model displays trends similar to standard DPO,                  troduce two Length-Instructed (LI) benchmarks,
+  suggesting that while it can reduce the generation              MT-Bench-LI and AlpacaEval-LI, and show that
+  length, it lacks the capability to precisely steer it. In       SOTA models surprisingly fail to follow length in-
+  contrast, our LIFT-DPO model consistently main-                 structions on these benchmarks. We hence pro-
+  tains a low violation rate (below 10%) across all               pose Length-Instruction Fine-Tuning (LIFT), a
+  tested length scales. We observe similar trends on              method that augments existing general instruction-
+  MT-Bench-LI, see Appendix Figure 8 for details.                 following examples with varying length limits.
+                                                                  LIFT-DPO models show significant improvement
+   Robustness of Length Controlled AlpacaEval                     in their ability to control output length while main-
+   Previous research has acknowledged the pres-                   taining high response quality. Our length instruc-
+   ence of length bias, and designers have intro-                 tion following approach provides a way to compare
+   duced measures to mitigate it, notably through                 models without length bias, as it does not suffer
+   Length-Controlled (LC) AlpacaEval, which incor-                from the gameability of simply increasing model
+response length, as that leads to a violation. In ad-     Lichang Chen, Chen Zhu, Davit Soselia, Jiuhai Chen,
+dition, augmenting general instructions with length         Tianyi Zhou, Tom Goldstein, Heng Huang, Moham-
+                                                            mad Shoeybi, and Bryan Catanzaro. 2024. Odin:
+limits allows for more controllability for users in
+                                                            Disentangled reward mitigates hacking in rlhf. arXiv
+real-world use cases.                                       preprint arXiv:2402.07319.
+
+8   Limitations                                           Yann Dubois, Balázs Galambosi, Percy Liang, and Tat-
+                                                            sunori B Hashimoto. 2024a. Length-controlled al-
+In this paper, the length limit is set in terms of the      pacaeval: A simple way to debias automatic evalua-
+                                                            tors. arXiv preprint arXiv:2404.04475.
+number of words, but more generally it can be set
+in number of characters, or some other measure.           Yann Dubois, Chen Xuechen Li, Rohan Taori, Tianyi
+Another direction of generalization can be allow-           Zhang, Ishaan Gulrajani, Jimmy Ba, Carlos Guestrin,
+ing length instructions to be phrased using different       Percy S Liang, and Tatsunori B Hashimoto. 2024b.
+                                                            Alpacafarm: A simulation framework for methods
+wording instead of a fixed template, so users can
+                                                            that learn from human feedback. Advances in Neural
+specify the limit in their own words, such as “Keep         Information Processing Systems, 36.
+the response under 100 words.”. We also did not
+address other kinds of length instructions such as        Angela Fan, David Grangier, and Michael Auli. 2017.
+“write at least 100 words”. While this paper at-            Controllable abstractive summarization.    arXiv
+                                                            preprint arXiv:1711.05217.
+tempts to address length bias in model evaluations
+through length instructions, this bias may also arise     Tanya Goyal, Junyi Jessy Li, and Greg Durrett. 2022.
+from a natural human preference for longer and              News summarization and evaluation in the era of
+more detailed responses. Future research could              gpt-3. arXiv preprint arXiv:2209.12356.
+further explore human desired response lengths            Renlong Jie, Xiaojun Meng, Lifeng Shang, Xin Jiang,
+across different instructions. Such studies could           and Qun Liu. 2023. Prompt-based length con-
+further enhance the alignment of models with hu-            trolled generation with reinforcement learning. arXiv
+man expectations. Another possible cause of longer          preprint arXiv:2308.12030.
+responses could be related to the increased com-          Andreas Köpf, Yannic Kilcher, Dimitri von Rütte,
+putation allowance that comes with more tokens,             Sotiris Anagnostidis, Zhi-Rui Tam, Keith Stevens,
+which can benefit from future analysis.                     Abdullah Barhoum, Nguyen Minh Duc, Oliver Stan-
+                                                            ley, Richárd Nagyfi, et al. 2023. OpenAssistant
+                                                            conversations–democratizing large language model
+                                                            alignment. arXiv preprint arXiv:2304.07327.
+References
+Josh Achiam, Steven Adler, Sandhini Agarwal, Lama         Andreas Köpf, Yannic Kilcher, Dimitri von Rütte,
+  Ahmad, Ilge Akkaya, Florencia Leoni Aleman,               Sotiris Anagnostidis, Zhi Rui Tam, Keith Stevens,
+  Diogo Almeida, Janko Altenschmidt, Sam Altman,            Abdullah Barhoum, Duc Nguyen, Oliver Stan-
+  Shyamal Anadkat, et al. 2023. Gpt-4 technical report.     ley, Richárd Nagyfi, et al. 2024. Openassistant
+  arXiv preprint arXiv:2303.08774.                          conversations-democratizing large language model
+                                                            alignment. Advances in Neural Information Process-
+                                                            ing Systems, 36.
+AllenAI. 2024. Wildbench. https://github.com/
+  allenai/WildBench. Accessed: 2024-05-08.
+                                                          Xian Li, Ping Yu, Chunting Zhou, Timo Schick, Luke
+                                                            Zettlemoyer, Omer Levy, Jason Weston, and Mike
+Anthropic. 2024. Claude 3. AI model released in 2024.       Lewis. 2024. Self-alignment with instruction back-
+                                                            translation. In The Twelfth International Conference
+Yuntao Bai, Andy Jones, Kamal Ndousse, Amanda               on Learning Representations.
+  Askell, Anna Chen, Nova DasSarma, Dawn Drain,
+  Stanislav Fort, Deep Ganguli, Tom Henighan, et al.      Xuechen Li, Tianyi Zhang, Yann Dubois, Rohan Taori,
+  2022. Training a helpful and harmless assistant with      Ishaan Gulrajani, Carlos Guestrin, Percy Liang, and
+  reinforcement learning from human feedback. arXiv         Tatsunori B. Hashimoto. 2023. Alpacaeval: An au-
+  preprint arXiv:2204.05862.                                tomatic evaluator of instruction-following models.
+                                                            https://github.com/tatsu-lab/alpaca_eval.
+Stephen Casper, Xander Davies, Claudia Shi,
+  Thomas Krendl Gilbert, Jérémy Scheurer, Javier          Long Ouyang, Jeffrey Wu, Xu Jiang, Diogo Almeida,
+   Rando, Rachel Freedman, Tomasz Korbak, David             Carroll Wainwright, Pamela Mishkin, Chong Zhang,
+   Lindner, Pedro Freire, et al. 2023. Open problems        Sandhini Agarwal, Katarina Slama, Alex Ray, et al.
+   and fundamental limitations of reinforcement             2022. Training language models to follow instruc-
+   learning from human feedback. arXiv preprint             tions with human feedback. Advances in neural in-
+   arXiv:2307.15217.                                        formation processing systems, 35:27730–27744.
+Ryan Park, Rafael Rafailov, Stefano Ermon, and            C    Training and test length distribution
+  Chelsea Finn. 2024. Disentangling length from qual-
+  ity in direct preference optimization. arXiv preprint   Figure 7 illustrates the distribution of length con-
+  arXiv:2403.19159.                                       straints in our LIFT-DPO training data alongside
+Rafael Rafailov, Archit Sharma, Eric Mitchell, Christo-   those in AlpacaEval-LI and MT-Bench-LI. We ob-
+  pher D Manning, Stefano Ermon, and Chelsea Finn.        served that the majority of our training data features
+  2023. Direct preference optimization: Your language     length constraints ranging from 50 to 300, a range
+  model is secretly a reward model. In Thirty-seventh     that is consistent with that of AlpacaEval-LI. Addi-
+  Conference on Neural Information Processing Sys-
+  tems.                                                   tionally, we have depicted the distribution of length
+                                                          constraints in AlpacaEval-LI scaled by a factor of
+Wei Shen, Rui Zheng, Wenyu Zhan, Jun Zhao, Shihan         0.1 in Figure 7. Nearly all scaled length constraints
+ Dou, Tao Gui, Qi Zhang, and Xuanjing Huang. 2023.
+ Loose lips sink ships: Mitigating length bias in re-     fall below 50, constituting only a small fraction
+ inforcement learning from human feedback. arXiv          of the length constraints present in our training
+ preprint arXiv:2310.05199.                               dataset.
+Prasann Singhal, Tanya Goyal, Jiacheng Xu, and            D    Checkpoint Selection
+  Greg Durrett. 2023. A long way to go: Investi-
+  gating length correlations in rlhf. arXiv preprint      We perform checkpoint selection by saving a check-
+  arXiv:2310.03716.
+                                                          point every 200 steps and at the end of each epoch.
+Hugo Touvron, Louis Martin, Kevin Stone, Peter Al-        We then evaluate these checkpoints using GPT-4-
+  bert, Amjad Almahairi, Yasmine Babaei, Nikolay          Turbo on a set of 253 validation examples, which
+  Bashlykov, Soumya Batra, Prajjwal Bhargava, Shruti
+  Bhosale, et al. 2023. Llama 2: Open founda-
+                                                          are derived from various sources as outlined by Li
+  tion and fine-tuned chat models. arXiv preprint         et al. (2024). The LI (Length-Instructed) validation
+  arXiv:2307.09288.                                       set is augmented from the same validation set but
+Hao Zhao, Maksym Andriushchenko, Francesco Croce,
+                                                          includes length limits, using the minimum length
+  and Nicolas Flammarion. 2024. Long is more              from three strong LLMs in Section 3.1.1.
+  for alignment: A simple but tough-to-beat base-            For the standard instruction-following valida-
+  line for instruction fine-tuning. arXiv preprint        tion set, each new model checkpoint is evaluated
+  arXiv:2402.04833.
+                                                          by comparing its generations pairwise with those
+Lianmin Zheng, Wei-Lin Chiang, Ying Sheng, Siyuan         from the previous checkpoint, utilizing the Al-
+  Zhuang, Zhanghao Wu, Yonghao Zhuang, Zi Lin,            pacaEval evaluation prompt format (Li et al., 2023).
+  Zhuohan Li, Dacheng Li, Eric Xing, Hao Zhang,
+                                                          For length-instructed tasks, evaluations are con-
+  Joseph E. Gonzalez, and Ion Stoica. 2023. Judging
+  LLM-as-a-judge with MT-bench and chatbot arena.         ducted pairwise against a baseline from one of the
+  In Thirty-seventh Conference on Neural Information      three LLMs, specifically the one whose genera-
+  Processing Systems Datasets and Benchmarks Track.       tion length matches the length limit specified in
+                                                          the prompt. The win rate of a model checkpoint is
+A    Word Count Function We Use
+                                                          calculated as the average of the win rates on both
+ 1 from nltk . tokenize import                            the instruction-following validation set and the LI
+       word_tokenize                                      validation set. We implement early stopping if we
+ 2 import string
+ 3                                                        observe a decrease in this average win rate.
+ 4 def count_words ( text ) -> int :
+ 5     # Count the number of words                        E   MT-Bench Results
+ 6     # while excluding punctuations
+ 7     return len ([ word for word in                     In the standard MT-Bench evaluation, models em-
+           word_tokenize ( text ) if word
+           not in string . punctuation ])
+                                                          ploy different temperatures (including 0) for dif-
+                                                          ferent categories during inference time. To expand
+                                                          the size of MT-Bench-LI via sampling, we stan-
+B    Additional Results on SOTA models’
+                                                          dardized the temperature setting to 0.7 across all
+     length following measurements
+                                                          categories for pairwise baseline models as well
+We plot the generation lengths over target instruc-       as models being tested. However, for the stan-
+tion lengths on AlpacaEval-LI for Mistral Large           dard MT-Bench evaluation reported in Table 6, we
+and LLAMA3-70b-Instruct in Figure 6. The scatter          switch back to the original setup using different
+plots reveal that both models occasionally fail to        temperatures for different categories and assessing
+meet the length constraints.                              performance on 80 unique questions.
+                                                        Mistral Large                                                                              LLAMA3-70b-Instruct
+generation length / target length
+
+
+
+
+                                                                                              generation length / target length
+                                    1.6                                                                                           1.6
+                                    1.4                                                                                           1.4
+                                    1.2                                                                                           1.2
+                                    1.0                                                                                           1.0
+                                    0.8                                                                                           0.8
+                                    0.6                                                                                           0.6
+                                    0.4                                                                                           0.4
+                                          0       100   200       300        400       500                                              0    100      200       300      400       500
+                                                        target length                                                                                 target length
+    Figure 6: The length instruction following ability of Mistral Large and LLAMA3-70b-Instruct on 802 AlpacaEval
+    Length-Instructed (LI) examples. The scatter plots display each sample from the AlpacaEval LI dataset, with the
+    target length plotted on the x-axis and the ratio of the actual generated length to the target length on the y-axis. Red
+    dots represent violations where the generated length exceeds the target limit, while blue dots satisfy the limit.
+
+
+
+
+                                    0.012
+                                                                        LIFT-DPO training                                         0.07                     AlpacaEval-LI (scale 0.1)
+                                    0.010                               AlpacaEval-LI
+                                                                        MT-Bench-LI                                               0.06
+                                    0.008                                                                                         0.05
+                                                                                              Density
+Density
+
+
+
+
+                                    0.006                                                                                         0.04
+                                                                                                                                  0.03
+                                    0.004
+                                                                                                                                  0.02
+                                    0.002                                                                                         0.01
+                                    0.000                                                                                         0.00
+                                              0   100   200    300 400           500    600                                              0   10      20     30   40         50         60
+                                                              Length                                                                                      Length
+   Figure 7: The distribution of length constraints across LIFT-DPO training data, AlpacaEval-LI, and MT-Bench-LI.
+   Additionally, we also include a plot of the AlpacaEval-LI length constraints scaled by a factor of 0.1.
+                     100                                                              0.5
+                                                                                                          Llama3-8B-Instruct DPO
+                                                                                                          Llama3-8B-Instruct LIFT-DPO
+                      80                                                              0.4
+Violation rate (%)
+
+
+
+
+                                                                 Violation rate (%)
+                      60    Llama2-70B-Base DPO                                       0.3
+                            Llama2-70B-Base R-DPO ( = 0.1)
+                      40    Llama2-70B-Base LIFT-DPO                                  0.2
+                      20                                                              0.1
+
+                       0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 1.0                        0.0
+                                                                                        0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 1.0
+                                   Target length scale                                              Target length scale
+   Figure 8: The violation rates of DPO, R-DPO, LIFT-               Figure 9: The violation rates of DPO, LIFT-DPO trained
+   DPO trained models based on Llama2-70B models on                 models based on Llama3-8B-Instruct on AlpacaEval-LI
+   MT-Bench-LI as the target length shortens (via target            as the target length shortens (via target length scale).
+   length scale).
+
+                                                                    H                   AlpacaEval Results & MT-Bench
+   F                  Decoding Parameters                                               Results
+                                                                   The results of the LIFT-DPO models on standard
+   During inference time, except for the standard MT-              AlpacaEval and MT-Bench are detailed in Table 5
+   Bench evaluations, we apply consistent hyperpa-                 and Table 6, respectively. Our analysis reveals
+   rameter settings for the Llama models. For the                  that the LIFT-DPO models exhibit no performance
+   Llama2 models, we set the temperature to 0.7, with              degradation when compared to the standard DPO
+   a maximum token limit of 2048. For the Llama3                   models on these benchmarks.
+   models, the temperature is adjusted to 0.6, main-
+   taining the same top-p of 0.9, but with an increased
+   maximum token limit of 4096. We consistently set
+   top-p to 0.9 for AlpacaEval 2 and AlpacaEval-LI
+   and top-p to 1.0 for MT-Bench and MT-Bench-LI.
+
+
+   G                   Additional Length Instruction
+                       Following Results
+
+  In our MT-Bench-LI evaluations, we progressively
+  reduced the length instructions by applying scal-
+  ing factors to the existing values, ranging from
+  0.9 down to 0.1. We assessed the performance
+  of various models based on the Llama-2-70B-
+  Base, including standard DPO, R-DPO, and LIFT-
+  DPO, and plotted their violation rates as shown
+  in Figure 8). The results indicate that our LIFT-
+  DPO trained model significantly outperforms both
+  DPO and R-DPO in adhering to length constraints.
+  Specifically, the LIFT-DPO model maintains a vi-
+  olation rate below 20% across all scaling factors,
+  whereas both DPO and R-DPO models exhibit vio-
+  lation rates exceeding 80% when the scaling factor
+  is reduced to less than 0.6. Additionally, we ana-
+  lyzed the performance of models based on Llama-
+  3-8B-Instruct on AlpacaEval-LI under gradually
+  reduced length limits. The observed trend is simi-
+  lar to that of MT-Bench-LI, as depicted in Figure 9.
+     Standard models                         Vlt(%)              LC-Win(%)             Win(%)           Words
+     GPT4 Turbo(1106-preview)                  91.1                   50                  50             324
+     GPT4 Turbo(0409-preview)                  77.1                  55.0                46.1            277
+     GPT4 Omni                                 77.8                  57.5                51.3            282
+     Claude 3 Opus (02/29                      57.8                  40.5                29.1            219
+     Mistral Large (24/02)                     49.7                  32.7                21.4            223
+     Llama2-70B Chat                           84.8                  13.9                14.7            296
+     Llama3-70B Instruct                       84.2                  34.4                33.2            302
+     Llama3-8B Instruct                        88.6                  22.9                22.6            303
+
+     Llama2-70B Models
+     Llama2-70B + DPO                          60.7                  13.1                8.6             211
+     Llama2-70B + LIFT-DPO                     65.7                  15.4                9.9             220
+     Llama2-70B + R-DPO (α = 0.01)             57.9                  11.3                7.5             204
+     Llama2-70B + R-DPO (α = 0.1)              48.6                  13.6                8.0             187
+     Llama2-70B-Chat + DPO                     66.8                  23.3                12.6            218
+     Llama2-70B-Chat + LIFT-DPO                75.9                  20.5                12.9            242
+
+     Llama3-8B Models
+     Llama3-8B + DPO                           45.1                  13.9                7.8             188
+     Llama3-8B + LIFT-DPO                      33.9                  15.7                7.2             158
+     Llama3-8B-Instruct + DPO                  86.5                  26.3                25.8            308
+     Llama3-8B-Instruct + LIFT-DPO             85.1                  26.5                22.7            285
+
+Table 5: Results on the AlpacaEval benchmark. LIFT-DPO still maintains good performance in the standard
+(non-length) instruction-following setup.
+
+
+
+
+   Llama2 Models                     Overall          Math, Coding            Humanities, Extraction
+                                                                                                         Words
+                                     Score            & Reasoning           & STEM, Roleplay, Writing
+
+   Llama2-70B + DPO                   7.45                5.30                        8.74                 189
+   Llama2-70B + LIFT-DPO              7.54                4.77                        9.21                 275
+   Llama2-70B + R-DPO (α = 0.01)      6.65                4.17                        8.14                 181
+   Llama2-70B + R-DPO (α = 0.1)       6.53                3.53                        8.33                 163
+   Llama2-70B-Chat + DPO              7.58                5.03                        9.10                 218
+   Llama2-70B-Chat + LIFT-DPO         7.45                4.70                        9.10                 213
+
+   Llama3-8B Models
+   Llama3-8B + DPO                    7.11                8.44                        4.90                 158
+   Llama3-8B + LIFT-DPO               6.99                8.54                        4.40                 138
+   Llama3-8B-Instruct + DPO           8.38                6.30                        9.62                 263
+   Llama3-8B-Instruct + LIFT-DPO      8.32                6.27                        9.55                 237
+
+Table 6: Results on the MT-Bench benchmark. LIFT-DPO still maintains good performance in the standard
+(non-length) instruction-following setup.
+

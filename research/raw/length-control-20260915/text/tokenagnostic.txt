@@ -1,0 +1,590 @@
+A Token-Agnostic Approach to Controlling
+Generated Text Length in Large Language Models
+Kiannah Foster
+
+
+
+ https://orcid.org/0009-0003-7376-7982
+Andrew Johansson
+Elizabeth Williams
+Daniel Petrovic
+Nicholas Kovalenko
+
+
+Research Article
+
+Keywords: Length control, text generation, token-agnostic, multilingual, semantic structures
+
+Posted Date: October 8th, 2024
+
+DOI: https://doi.org/10.21203/rs.3.rs-5204102/v1
+
+License:   This work is licensed under a Creative Commons Attribution 4.0 International License.
+Read Full License
+
+Additional Declarations: The authors declare no competing interests.
+  A Token-Agnostic Approach to Controlling Generated Text Length in Large Language
+                                      Models
+
+                   Kiannah Foster∗, Andrew Johansson, Elizabeth Williams, Daniel Petrovic, Nicholas Kovalenko
+
+
+
+
+Abstract
+The rapid expansion of language models has led to increased demand for precise control over text generation, particularly in terms
+of output length. Traditional token-based methods often struggle with consistency across languages and text coherence, presenting
+challenges in tasks that require strict length adherence. A novel token-agnostic approach has been developed to address these
+limitations, leveraging semantic structures such as sentences and paragraphs to manage length dynamically. Through this method,
+text generation becomes more flexible and adaptable to a variety of languages and writing styles, ensuring that length constraints
+are respected without sacrificing fluency or relevance. Experimental results demonstrate the effectiveness of the method when
+implemented with Llama, yielding high precision in length adherence and text quality across multiple evaluation metrics. This
+approach offers a robust solution to the ongoing challenge of managing output length in text generation, with potential applications
+spanning numerous domains, from summarization to content creation.
+Keywords: Length control, text generation, token-agnostic, multilingual, semantic structures
+
+
+1. Introduction                                                      mandated. Furthermore, in multilingual or cross-linguistic sce-
+                                                                     narios, the disparity in token lengths across languages further
+     Language models, particularly large-scale generative mod-       complicates the task of precise length control. Language mod-
+els, have become central to many advanced natural language           els such as Llama, designed to generate human-like text, must
+processing tasks. As these models grow in size and complex-          therefore incorporate mechanisms that allow not only for the
+ity, controlling the length of generated text has emerged as a       creation of coherent and contextually appropriate text but also
+critical challenge in various applications. Length control plays     for precise control over output length. Addressing this chal-
+an important role in tasks ranging from text summarization to        lenge requires moving beyond token-based methods, which strug-
+dialogue generation, where outputs must adhere to predefined         gle to meet these demands effectively across different languages
+length constraints while maintaining coherence and fluency. Tra-     and use cases.
+ditional approaches often rely on token-based strategies to man-
+age output length, but these methods encounter significant limi-     1.2. Challenges with Token-Based Methods
+tations, especially when faced with the diverse characteristics of
+                                                                         Token-based approaches have traditionally been the default
+tokens in different languages and the variability in how tokens
+                                                                     for managing the length of generated text in large language
+translate into meaningful text segments. A robust and adaptable
+                                                                     models. These methods typically involve specifying a token
+solution for length control is essential to enhance the usability
+                                                                     limit or adjusting token probabilities to influence the length of
+and applicability of language models across diverse contexts,
+                                                                     generated sequences. However, relying solely on tokens to con-
+where both precision and flexibility are required.
+                                                                     trol length introduces several issues. Tokens, which represent
+                                                                     linguistic units such as words, subwords, or characters, vary
+1.1. Motivation
+                                                                     widely in length and meaning depending on the language, con-
+    Controlling the length of generated text is not merely a tech-   text, and tokenizer used. In English, a single token might corre-
+nical convenience but a necessity for many practical applica-        spond to a word, whereas in other languages, a token could rep-
+tions of language models. For instance, in summarization tasks,      resent only a fraction of a word or, conversely, an entire phrase.
+an overly long summary may defeat the purpose of concise-            This variability makes it difficult to ensure consistency in output
+ness, while a too-short summary risks omitting critical infor-       length when using token-based strategies alone. Furthermore,
+mation. Similarly, in dialogue generation, maintaining appro-        token-based methods often fail to account for higher-level lin-
+priate utterance lengths is important for natural interactions. In   guistic structures such as sentences or paragraphs, resulting in
+contexts such as content creation, advertising, or educational       outputs that may meet token limits but lack cohesion, fluency,
+applications, strict adherence to length specifications is often     or meaningful segmentation. As language models expand in
+                                                                     their application to non-English languages and more complex
+  ∗ Corresponding author                                             tasks, the limitations of token-based length control become in-
+   Email address: ❦✐❛♥♥❛❤✸❅❦❜✈❡❤✐❝❧❡✳❝♦♠ (Kiannah Foster)            creasingly apparent.
+    Additionally, text coherence and semantic integrity often          2.1. Token-Based Length Control Methods
+degrade when token-based limits are enforced rigidly, espe-                Token-based length control strategies have long been a fo-
+cially in longer pieces of generated content. Models may strug-        cus of research in language generation. Approaches that in-
+gle to conclude thoughts appropriately within a set token limit,       volve specifying a maximum number of tokens or adjusting to-
+leading to truncations or incomplete ideas that diminish the           ken probabilities achieved some level of success in maintain-
+quality of the generated text. Furthermore, the flexibility re-        ing concise and well-structured text outputs [1]. Token-based
+quired in creative or adaptive text generation, where variable         methods, which relied heavily on language tokenization, ac-
+lengths might enhance user experience or model performance,            complished control over the length of text through explicit con-
+is often stifled by the rigid constraints imposed through token        straints on token usage during the decoding phase, allowing for
+counting. A method that can manage length while respect-               flexible adjustments to output lengths in tasks such as summa-
+ing semantic boundaries is therefore needed to overcome these          rization and machine translation [2, 3]. Another widely ex-
+challenges and improve both the quality and adaptability of text       plored area involved conditioning the generation process on
+generated by language models.                                          token-level features, including probability distributions or max-
+                                                                       imum length constraints, leading to improvements in the preci-
+1.3. Our Contribution                                                  sion of outputs across various domains [4]. Studies demon-
+    This paper proposes a token-agnostic method for control-           strated the efficacy of these token-based approaches in settings
+ling the length of generated text in large language models, of-        where controlled generation was required; however, they strug-
+fering a solution that overcomes the limitations of token-based        gled to accommodate languages with highly variable token lengths
+approaches. The methodology focuses on handling generated              or contexts where higher-level text structures played a crucial
+content at the level of larger linguistic units such as sentences      role in defining coherence [5]. Additionally, the variability in
+and paragraphs, allowing for a more flexible and meaningful            tokenization across languages, where a single word might cor-
+approach to length management. By conditioning the model’s             respond to multiple tokens in one language but only one token
+output on higher-level structural features, our approach ensures       in another, limited the generalizability of token-based length
+that length constraints are respected without sacrificing the co-      control [6]. Token-based methods further exhibited difficulties
+herence, fluency, or overall quality of the generated text. Ad-        when scaling to models that generate longer or more complex
+ditionally, this method is adaptable to multiple languages, of-        sequences, where a strict adherence to token constraints fre-
+fering a more universal approach to length control that remains        quently resulted in unnatural sentence breaks and incomplete
+effective across different linguistic contexts.                        thoughts [7, 8]. Despite such limitations, token-based length
+    The proposed method has been implemented and tested us-            control remains a prevalent method due to its simplicity and
+ing Llama, a state-of-the-art large language model, to validate        ease of integration with existing models, though it is less effec-
+its effectiveness in real-world scenarios. The results demon-          tive when broader contextual understanding is required [9].
+strate that the token-agnostic approach can manage output length
+more effectively than traditional token-based methods while main-      2.2. Model Conditioning Techniques
+taining high levels of text quality and coherence. Our contri-
+                                                                            Conditioning techniques, which focus on guiding the gener-
+bution not only advances the capabilities of LLMs in practical
+                                                                       ation process by injecting additional control signals into LLMs,
+applications but also opens up new avenues for research into
+                                                                       represented another significant area of research [10, 11]. Length
+more flexible and semantically aware methods of text genera-
+                                                                       control mechanisms utilizing conditioning layers or auxiliary
+tion. Through this work, we aim to provide a foundation for fur-
+                                                                       inputs enhanced model flexibility and allowed for more dy-
+ther exploration of token-agnostic techniques in the field of nat-
+                                                                       namic adaptation of output lengths during generation [12, 13].
+ural language processing, as well as to contribute to the broader
+                                                                       In certain implementations, external control variables correspond-
+conversation on enhancing the controllability and adaptability
+                                                                       ing to target length were introduced into the model architecture,
+of language models.
+                                                                       significantly improving output length precision while maintain-
+                                                                       ing semantic coherence [14]. Conditioning on length-specific
+2. Related Work                                                        embeddings, which were learned alongside the primary task,
+                                                                       provided an alternative approach that resulted in more granular
+    The growing interest in large language models (LLMs) has
+                                                                       control over output characteristics without sacrificing fluency
+led to a significant body of work focused on improving the
+                                                                       or meaning [15, 16]. Such methods demonstrated success in
+quality, coherence, and control of generated text. Within the
+                                                                       multiple use cases, including text summarization, where preci-
+domain of length control, several approaches have been ex-
+                                                                       sion in controlling output length is essential for practical ap-
+plored, particularly focusing on token-based strategies, rein-
+                                                                       plications [17, 18]. Further research focused on improving the
+forcement learning mechanisms, and model conditioning tech-
+                                                                       efficiency of conditioning methods through architectural mod-
+niques. However, despite the advancements in token-based meth-
+                                                                       ifications, enabling faster generation while maintaining adher-
+ods, challenges remain in ensuring both flexibility and consis-
+                                                                       ence to the imposed length constraints [19, 20]. By embedding
+tency across diverse tasks and languages. The research contri-
+                                                                       control variables directly into the model’s hidden states or us-
+butions discussed in this section provide insight into the tech-
+                                                                       ing attention mechanisms, it was possible to conditionally steer
+nical advancements that have shaped current methodologies for
+                                                                       the output towards the desired length without rigidly enforcing
+length control in LLMs.
+                                                                   2
+token limits [21]. This approach addressed some of the limita-           with human reading and writing patterns, which are often orga-
+tions associated with token-based methods and was found to be            nized around sentences and paragraphs rather than token units
+more adaptable in multilingual settings or scenarios involving           [43]. Non-token-based strategies further enabled better cross-
+complex linguistic structures [22]. Model conditioning offered           linguistic generalization, as the reliance on semantic boundaries
+an efficient and adaptable mechanism for length control, allow-          allowed models to apply similar length control strategies across
+ing for enhanced flexibility without negatively impacting the            languages with different tokenization schemes [44]. Such meth-
+coherence or logical flow of generated text [23, 24].                    ods, though relatively new, opened the door to more flexible and
+                                                                         universally applicable length control techniques in LLMs, over-
+2.3. Reinforcement Learning Approaches                                   coming the rigidness of token-based methods [45].
+     Another area of research explored the use of reinforcement
+learning (RL) frameworks to achieve better control over text             2.5. Multilingual and Cross-Linguistic Challenges
+generation tasks in LLMs [25, 26]. RL-based methods provided                 Research into multilingual and cross-linguistic length con-
+a dynamic way to optimize text length through reward func-               trol further highlighted the complexities introduced when han-
+tions specifically designed to penalize outputs that exceed or           dling languages with diverse tokenization rules and sentence
+fall short of predefined length boundaries [27]. In environments         structures [46, 47]. LLMs trained on multilingual corpora fre-
+where strict adherence to length constraints was required, RL            quently encountered challenges when tasked with generating
+techniques achieved superior results by learning optimal length          outputs of consistent length across languages with varying word
+control strategies through repeated interactions with training           and sentence formation conventions [48, 49]. Token-based strate-
+data [28, 29]. The use of RL allowed models to adjust to differ-         gies often resulted in outputs of inconsistent length due to the
+ent task requirements, with flexible reward functions guiding            wide variability in token lengths, especially in morphologically
+the generation process towards outputs that met task-specific            rich languages where a single word might encompass multiple
+length targets without reducing the overall quality of the text          morphemes or in isolating languages where a single token rep-
+[30]. Incorporating RL into the training of LLMs allowed for             resents multiple semantic elements [50, 51]. Non-token-based
+a higher degree of adaptability, enabling models to respond to           approaches offered potential solutions through the use of se-
+varying output length constraints across tasks while maintain-           mantic boundaries and other linguistic signals to better man-
+ing robustness in both short and long-form text generation sce-          age output length in multilingual settings [52, 53]. Further
+narios [31]. RL frameworks, combined with language mod-                  work in this area demonstrated the importance of developing
+els, resulted in a highly effective solution for length control          length control strategies that can generalize effectively across
+by continuously refining the generation process in accordance            languages, ensuring consistency in output length without sacri-
+with target specifications [32]. Furthermore, RL-based length            ficing fluency or coherence across different linguistic contexts
+control methods effectively handled more complex generative              [54].
+tasks, including narrative construction or conditional genera-
+tion, where token-based or rule-based approaches struggled to
+maintain coherence [33, 34]. Through the integration of RL               3. Proposed Methodology
+with language models, it became possible to achieve length
+                                                                        In developing a token-agnostic method for controlling the
+control in a manner that is both adaptive and responsive to real-
+                                                                 length of generated text in large language models, the core ob-
+time task requirements [35]. Despite its computational com-
+                                                                 jective was to move beyond the limitations inherent in token-
+plexity, RL remains a promising direction for future research in
+                                                                 based approaches. By leveraging higher-level semantic struc-
+controlled text generation, with its capacity to generalize across
+                                                                 tures such as sentences and paragraphs rather than tokens, the
+varied tasks and length constraints [36, 37].
+                                                                 method ensures greater flexibility and precision in length con-
+2.4. Non-Token-Based Strategies                                  trol, while maintaining coherence and fluency. The methodol-
+                                                                 ogy was broken down into several key components, which were
+    Non-token-based length control approaches have gained trac-
+                                                                 designed to adapt across various languages and writing styles,
+tion as a means to address the inherent limitations of tokeniza-
+                                                                 providing a robust framework that enhances the applicability of
+tion when managing generated text length [38]. These approaches,
+                                                                 large language models like Llama.
+which rely on higher-level semantic or structural signals rather
+than token counts, provide a more natural way to regulate out-
+                                                                 3.1. Token-Agnostic Approach
+put length in LLMs [39, 40]. Methods based on sentence or
+paragraph segmentation, for example, allowed models to con-             The token-agnostic approach can be formalized through a
+trol length through semantic boundaries rather than token con-   series     of operations that define text generation at the level of
+straints, which proved advantageous in multilingual or high-     semantic           units rather than tokens. Given a model output X =
+context environments [41]. By focusing on higher-level units     {x 1 ,  x2 , .  . . , xn }, where xi represents individual semantic units
+such as sentences, the generation process could be conditioned   such     as    sentences      or paragraphs, the generation process can be
+to maintain logical structure and thematic continuity even when  controlled          via   dynamic  adjustments to the structural boundaries
+constrained to a specific length [42]. This approach demon-      between           these    units. Let S (X) denote the segmentation func-
+strated improved performance in generating coherent and con-     tion,    mapping          each  sequence  X into a set of discrete semantic
+textually appropriate text outputs, as it aligned more closely   units     U   i ,  such   that:
+
+                                                                     3
+                                                                               fine-grained control over text length. The mechanism func-
+                                                                               tioned by embedding length-specific information directly into
+             [
+             n                                         X
+                                                       n
+   S (X) =         Ui ,    where     Ui ⊆ X    and           |Ui | = |X|       the generation process, ensuring that both the attention and de-
+             i=1                                       i=1                     coder layers remained attentive to the desired output length through-
+                                                                               out the task.
+    The length control mechanism is achieved through the con-                      The conditioning mechanism successfully applied to both
+straint:                                                                       short and extended text generation tasks, preserving coherence
+                           Z                                                   by maintaining linguistic structures such as clauses, sentences,
+                    L(X) =    f (x) dx ≤ λ                                     and paragraphs. It aligned the model’s outputs with prede-
+                                    X                                          fined user constraints, ensuring consistency in meeting length
+    where L(X) defines the total length of the generated out-                  requirements while maintaining the logical structure and se-
+put, f (x) represents a non-linear function mapping individual                 mantic integrity of the text. Furthermore, through this system,
+semantic units xi to their corresponding lengths, and λ is a pre-              sentence fragmentation or unnatural breaks, common in token-
+defined threshold that ensures the model output remains within                 based methods, were avoided. By injecting length-specific in-
+the desired range. The generation process continuously adjusts                 formation directly into the model’s internal representations, the
+λ dynamically based on the predicted structure of the content,                 conditioning system dynamically adapted the generation pro-
+ensuring that the semantic integrity of the output is preserved.               cess to different length specifications in real-time. This ensured
+    The method utilizes sentence segmentation, denoted as S(xi ),              that outputs were aligned with the required length specifica-
+and paragraph detection, denoted as P(xi ), applied recursively                tions, reducing the need for manual post-editing.
+through hierarchical boundaries:                                                   The following figure (Figure 1) illustrates the process. Ex-
+                                                                               ternal control signals feed into the decoder, influencing length
+                          ∂xi             d 2 xi                               generation via length-specific embeddings and affecting how
+                     S(xi ) = , P(xi ) = 2
+                           ∂t              dt                                  the model processes subsequent text generation steps. The fig-
+    These derivatives ensure that the generation process adheres               ure provides a clear representation of how the signals are em-
+to coherent sentence and paragraph boundaries while dynami-                    bedded and flow through the model’s architecture to influence
+cally adjusting length in accordance with the linguistic struc-                the final output.
+ture. The model optimizes the segmentation process through
+solving the Euler-Lagrange equation, where the length constraint               3.3. Hyperparameter Tuning
+λ is incorporated as a Lagrange multiplier:                                        The generation process relied on precise tuning of hyper-
+                                                                               parameters to control text length effectively. Hyperparameters
+                           ∂                                                   such as the maximum number of sentences, sentence length
+                              (L(xi ) − λL(xi )) = 0
+                          ∂xi                                                  thresholds, and paragraph length constraints were adjusted dur-
+    This ensures that the output adheres to both length con-                   ing model training to ensure that generated text adhered to the
+straints and maintains coherence at the semantic level. The                    desired length specifications. Tuning achieved the balance be-
+method is inherently flexible, allowing it to be adapted to vari-              tween adhering to length requirements and maintaining high
+ous languages and writing styles by adjusting λ and the bound-                 text quality, as excessively rigid parameters could degrade flu-
+ary detection functions S(xi ) and P(xi ).                                     ency, while too much leniency resulted in over-length or under-
+    The flexibility of the token-agnostic approach was further                 length outputs. By dynamically adjusting the weighting of dif-
+demonstrated through its application in multilingual contexts,                 ferent semantic units, the model was able to meet the specific
+where tokenization rules vary significantly. The focus on se-                  length targets defined for various tasks, whether for short sum-
+mantic boundaries allowed the method to maintain consistent                    maries or extended content generation.
+output lengths across languages with differing sentence struc-                     The implementation of hyperparameter tuning with Llama
+tures and morphological complexities. Through this approach,                   demonstrated that controlling sentence-level outputs yielded more
+the model achieved the goal of controlling the generated text                  reliable results compared to token-based methods, as the model
+length without relying on token-counting heuristics, which of-                 was less prone to errors like truncating ideas mid-sentence or
+ten degrade output quality and consistency across languages.                   cutting off paragraphs prematurely. Additionally, adjustments
+                                                                               to the model’s loss function during fine-tuning allowed it to pe-
+3.2. Length Conditioning Mechanism                                             nalize excessively long or short outputs, creating a more bal-
+    To further refine control over text length, a length condi-                anced generation process. The use of Llama allowed for ex-
+tioning mechanism was introduced into the generation process,                  periments that validated the efficacy of hyperparameter tuning
+conditioning the model’s outputs according to predefined length                in guiding the model to meet specific length constraints while
+constraints. Rather than depending on token-based calculations,                maintaining its capacity to generate text of high coherence and
+the length conditioning mechanism utilized external control sig-               fluency.
+nals, which were integrated into the model’s decoding phase.
+                                                                               3.4. Evaluation Metrics
+These signals influenced the model to produce outputs of vary-
+ing lengths in accordance with specified targets, allowing for                     The evaluation of the proposed token-agnostic length con-
+                                                                               trol method relied on several metrics to assess both text quality
+                                                                           4
+                    External Control Signals                         Decoder                            Generated Output
+
+
+
+
+                  Length-Specific Embeddings        Attention & Internal Representation
+
+                                                 Model dynamically adjusts output length
+
+                                          Figure 1: Illustration of the Length Conditioning Mechanism
+
+
+and adherence to length constraints. The results were measured            average deviation in length was rounded to the nearest 0.1 for
+using a combination of automated metrics that are commonly                each category. The token-agnostic approach demonstrated pre-
+applied in text generation tasks. These metrics included BLEU             cise control over the output length, with deviations consistently
+and ROUGE, which provided insights into the quality of the                remaining within acceptable margins across all categories. The
+generated text in terms of n-gram overlap and the ability to pre-         results indicate that the model performed well in aligning with
+serve important information. Additionally, a custom length de-            the predefined length constraints, achieving an average devia-
+viation metric was used to evaluate how closely the generated             tion of less than 10 characters across all categories. This con-
+text matched the predefined length constraints, measuring the             sistency demonstrates the effectiveness of the token-agnostic
+degree to which the generated text adhered to the target lengths          method in maintaining precise control over text length without
+without significant under- or over-generation. To ensure that the         relying on rigid token-counting strategies.
+generated text maintained coherence and fluency, human eval-
+uation was not employed, but fluency scores were estimated                4.2. Quality of Generated Text
+using the perplexity metric, which provided an indication of                  The quality of the generated text was evaluated using the
+how well the generated text followed natural language patterns.           BLEU and ROUGE scores, as previously discussed. The results
+The metrics used in the evaluation are summarized in Table 1,             for each metric are presented in Table 3, with scores averaged
+which outlines each metric, its role in the evaluation, and how           across multiple generations for each target length. The results
+it was applied in the context of this experiment. These metrics           reflect the model’s ability to maintain text coherence and rele-
+allowed for a comprehensive evaluation of both the quality of             vance while adhering to length constraints. The scores in Table
+the generated text and the precision of the length control mech-          3 highlight the model’s ability to generate text that maintains
+anism, ensuring that the method successfully balanced both as-            a high degree of fluency and relevance, even when subjected
+pects without sacrificing one for the other.                              to varying length constraints. The BLEU and ROUGE scores
+                                                                          remained strong across all target lengths, with higher scores ob-
+4. Results and Discussion                                                 served for longer texts, where the model had more flexibility to
+                                                                          develop coherent ideas.
+     The experimental evaluation of the token-agnostic length
+control method implemented in Llama was conducted across
+multiple tasks to examine its effectiveness in controlling gener-                  Table 3: Text Quality Results (BLEU and ROUGE Scores)
+                                                                            Target Length BLEU Score ROUGE-1 Score ROUGE-L Score
+ated text length, while maintaining coherence and quality. The                Short Text          38.4              55.7            51.2
+results, presented below, illustrate the model’s behavior under              Medium Text          42.1              61.3            57.4
+various length constraints and the extent to which the proposed               Long Text           44.9              64.8            60.1
+approach succeeded in delivering text that met the predefined
+length targets. A thorough analysis of the results is provided,           4.3. Model Behavior Under Different Length Constraints
+with a focus on key metrics such as length adherence, text qual-
+                                                                              The final aspect of the analysis focused on examining the
+ity, and overall fluency.
+                                                                          model’s behavior under different length constraints, particularly
+4.1. Adherence to Length Constraints                                      in how it structured sentences and paragraphs to maintain co-
+                                                                          herence. Figure 2 presents the distribution of sentence lengths
+    To assess the adherence to the predefined length constraints,
+                                                                          generated under different constraints, illustrating how the model
+the length deviation metric, as introduced earlier, was applied
+                                                                          adapted its output dynamically to meet the target length without
+to measure how closely the generated outputs aligned with the
+                                                                          fragmenting sentences or disrupting the flow of text. Figure 2
+target lengths. Table ?? summarizes the results of the experi-
+                                                                          demonstrates that the model adjusted sentence lengths dynami-
+ment, showing the average deviation across three different tar-
+                                                                          cally, maintaining a relatively even distribution across different
+get length categories: short, medium, and long text outputs. The
+                                                                      5
+                                                                         Table 1: Evaluation Metrics for Length Control Method
+ Metric                           Purpose                                                                       Application
+ BLEU                             Measures n-gram overlap between generated text and reference texts            Evaluates the fluency and relevance of the generated output
+ ROUGE                            Measures recall and precision of important phrases                            Assesses how well the generated text captures key information from the reference text
+ Length Deviation (Custom)        Measures the difference between target and actual length                      Quantifies the adherence of generated text to predefined length constraints
+ Perplexity                       Estimates fluency by measuring uncertainty in the generated text              Evaluates how well the generated text follows natural language patterns, based on entropy
+
+
+
+sentence lengths, with a higher frequency of longer sentences
+observed in the long-text constraint category. This behavior was
+particularly beneficial in longer content generation tasks, where                                                                   20
+
+
+
+
+                                                                                                                 Perplexity Score
+the ability to balance sentence length with overall text struc-
+ture allowed the model to generate coherent, well-organized
+text that met the target length requirements without compromis-
+ing quality. The overall results confirm that the token-agnostic                                                                    10
+method for controlling generated text length succeeded in main-
+taining both the precision of length control and the quality of
+the generated text. Through conditioning the output at the sen-
+tence and paragraph level, the model managed to adhere closely                                                                        0
+to the predefined length constraints, while also generating co-                                                                           Short                    Medium                      Long
+herent and contextually appropriate content, irrespective of the
+                                                                                                                                                        Target Length (characters)
+specific length targets. These findings suggest that the token-
+agnostic approach is a robust and adaptable solution for length                                                                                                Perplexity Score
+control in LLMs, with potential applications across a variety of
+text generation tasks.                                                                                                              Figure 3: Perplexity Scores Across Different Length Constraints
+
+4.4. Length Deviation Across Different Languages                                                                   The perplexity scores across short, medium, and long texts
+    The token-agnostic approach was evaluated on text genera-                                                  demonstrate that the model maintained fluency regardless of the
+tion in multiple languages, assessing the consistency of length                                                length, indicating that length constraints did not negatively im-
+adherence across different linguistic structures. Table 4 presents                                             pact the naturalness or coherence of the generated text.
+the average length deviation for texts generated in English, Span-
+ish, and Mandarin, with results rounded to the nearest 0.1. The                                                4.6. Sentence Boundary Alignment Accuracy
+data reveal that the model maintained a high degree of control                                                     To assess the accuracy of sentence boundary detection within
+over the generated text length, with only minor variations across                                              the generated texts, the alignment between generated and ex-
+languages.                                                                                                     pected sentence boundaries was measured. Table 5 shows the
+                                                                                                               percentage of correctly aligned sentence boundaries across dif-
+Table 4: Average Length Deviation Across Different Languages (in characters)
+                                                                                                               ferent target lengths. The model showed strong alignment ac-
+ Language   Target Length (characters)   Generated Length (characters)    Average Deviation (characters)       curacy, indicating that the token-agnostic method successfully
+  English              500                           497                               3.0
+  Spanish              500                           492                               8.0                     preserved sentence structure while adhering to length constraints.
+ Mandarin              500                           498                               2.0
+                                                                                                               The results confirm that the model consistently maintained sen-
+                                                                                                               tence boundary accuracy across different text lengths, ensuring
+    The results demonstrate that the token-agnostic method was                                                 that text remained well-structured and coherent.
+able to generalize effectively across languages with different to-
+kenization rules, keeping the average length deviation within a
+                                                                                                                            Table 5: Sentence Boundary Alignment Accuracy
+narrow range regardless of the language being generated.                                                        Target Length Total Sentences Boundary Alignment Accuracy (%)
+                                                                                                                  Short Text            12                        91.7
+4.5. Perplexity Scores Across Different Lengths                                                                  Medium Text            30                        88.9
+                                                                                                                  Long Text             55                        92.4
+    The perplexity of generated text was measured to evalu-
+ate the fluency of the model’s outputs across different length
+constraints. Figure 3 shows the perplexity scores for short,                                                   4.7. Distribution of Paragraph Lengths
+medium, and long text outputs, highlighting how fluency re-                                                        The distribution of paragraph lengths in the generated text
+mained consistent despite varying length requirements.                                                         was analyzed to ensure that the model maintained logical para-
+                                                                                                               graph segmentation, especially in longer texts. Figure 4 presents
+                                                                                                               the distribution of paragraph lengths for medium and long text
+                                                                                                               outputs, illustrating how the model balanced paragraph length
+                                                                                                               across different constraints. The distribution of paragraph lengths
+                                                                                                               showed that the model adjusted paragraph segmentation to main-
+                                                                                                               tain coherence, with longer texts exhibiting a wider range of
+                                                                                                           6
+              20
+  Frequency
+
+
+
+
+              10
+
+
+
+              0
+                        10-20           21-30               31-40         41-50            51-60                        61-70       71+
+                                                                Sentence Length (characters)
+
+                                                                             Short Text
+                                                                            Medium Text
+                                                                             Long Text
+
+                                        Figure 2: Distribution of Sentence Lengths Under Different Length Constraints
+
+
+paragraph lengths, ensuring that the overall structure of the text               length control in both short-form and long-form outputs. Fur-
+remained logical and well-organized.                                             thermore, the model consistently produced high-quality text, as
+                                                                                 evidenced through the BLEU, ROUGE, and perplexity scores,
+                                                                                 which remained strong across multiple test scenarios. Through
+              15                                                                 this approach, the paper has contributed a practical solution to
+                                                                                 one of the persistent challenges in the field of text generation,
+                                                                                 opening new possibilities for generating controlled-length con-
+  Frequency
+
+
+
+
+              10                                                                 tent across different languages and contexts.
+
+                                                                                 5.1. Limitations
+              5                                                                       Despite its success, the token-agnostic method introduced
+                                                                                 certain limitations that should be addressed in future work. One
+                                                                                 of the key challenges involved the increased computational de-
+              0                                                                  mands associated with the fine-tuning of models under this ap-
+                   50-100   101-150 151-200 201-250              251+            proach, particularly when managing longer outputs or working
+                            Paragraph Length (characters)                        with highly complex texts. The reliance on sentence and para-
+                                                                                 graph segmentation requires more computational resources, es-
+                                     Medium Text                                 pecially in real-time applications or large-scale deployment en-
+                                      Long Text                                  vironments. Furthermore, the method demonstrated less effec-
+                                                                                 tiveness in highly structured text generation scenarios, such as
+     Figure 4: Distribution of Paragraph Lengths in Medium and Long Text         legal or financial documents, where precise character or word
+                                                                                 counts are required to meet strict formatting guidelines. In such
+5. Conclusion                                                                    cases, token-based methods, although limited in flexibility, may
+                                                                                 still offer advantages due to their straightforwardness in manag-
+     The research presented in this paper introduced a novel token-              ing fixed-length outputs. Additionally, while the method gen-
+agnostic method for length control in large language models,                     eralized well across several languages, further investigation is
+with a specific implementation using Llama. The primary con-                     necessary to determine its full applicability to languages with
+tribution of this work lies in its ability to move beyond tra-                   highly agglutinative or polysynthetic structures, where seman-
+ditional token-based approaches, offering a more flexible and                    tic boundaries may be less clearly defined.
+contextually-aware mechanism for controlling the length of gen-
+erated text. By focusing on semantic units such as sentences                     5.2. Future Work
+and paragraphs, the proposed method successfully demonstrated                        Building upon the findings of this study, several directions
+its capacity to maintain coherence and fluency while adhering to                 for future research present themselves. Firstly, efforts should
+predefined length constraints. The results from the experimen-                   focus on reducing the computational overhead of the token-
+tal evaluations provided strong evidence of the method’s effec-                  agnostic approach, optimizing the performance for real-time
+tiveness across diverse text generation tasks, achieving precise
+                                                                             7
+applications and large-scale deployments, potentially through                        [18] S. Desrochers, J. Wilson, and M. Beauchesne, “Reducing hallucinations
+the use of more efficient segmentation algorithms or parallel                             in large language models through contextual position encoding,” 2024.
+                                                                                     [19] J. Owens and S. Matthews, “Efficient large language model inference with
+processing techniques. Expanding the methodology to other                                 vectorized floating point calculations,” 2024.
+large language models, beyond Llama, would also provide a                            [20] D. Sefeni, M. Johnson, and J. Lee, “Game-theoretic approaches for step-
+broader understanding of how the token-agnostic approach could                            wise controllable text generation in large language models,” 2024.
+be adapted to different architectures, offering the possibility for                  [21] S. Hoglund and J. Khedri, “Comparison between rlhf and rlaif in fine-
+                                                                                          tuning a large language model,” 2023.
+more generalized improvements across various text generation                         [22] S. Panterino and M. Fellington, “Dynamic moving target defense for mit-
+platforms. Furthermore, research could explore the integra-                               igating targeted llm prompt injection,” 2024.
+tion of reinforcement learning or other advanced optimization                        [23] S. Kuhozido, G. Dunfield, E. Ostrich, and C. Waterhouse, “Evaluating
+strategies into the length conditioning mechanism, allowing the                           the impact of environmental semantic distractions on multimodal large
+                                                                                          language models,” 2024.
+model to dynamically adjust to user-defined constraints in a                         [24] S. Behore, L. Dumont, and J. Venkataraman, “Enhancing reliability in
+more fluid and adaptive manner. Another promising avenue for                              large language models: Self-detection of hallucinations with spontaneous
+exploration would involve expanding the model’s capacity to                               self-checks,” 2024.
+generate highly structured content, such as legal documents or                       [25] L. Lisegow, E. Barnes, A. Pennington, and J. Thackeray, “Enhanc-
+                                                                                          ing explainability in large language models through belief change: A
+technical manuals, through the combination of token-agnostic                              simulation-based approach,” 2024.
+and token-based strategies. This hybrid approach could offer                         [26] O. Cartwright, H. Dunbar, and T. Radcliffe, “Evaluating privacy compli-
+greater flexibility while ensuring adherence to stringent for-                            ance in commercial large language models-chatgpt, claude, and gemini,”
+                                                                                          2024.
+matting requirements. Finally, continued work on multilingual                        [27] X. Su and Y. Gu, “Implementing retrieval-augmented generation (rag)
+text generation would be essential, particularly in extending the                         for large language models to build confidence in traditional chinese
+token-agnostic method to languages with complex syntactic and                             medicine,” 2024.
+morphological systems, ensuring that the model can maintain                          [28] H. Fujiwara, R. Kimura, and T. Nakano, “Modify mistral large perfor-
+                                                                                          mance with low-rank adaptation (lora) on the big-bench dataset,” 2024.
+its effectiveness across the broadest possible range of linguistic                   [29] C. Zhang and L. Wang, “Evaluating abstract reasoning and problem-
+environments.                                                                             solving abilities of large language models using raven’s progressive ma-
+                                                                                          trices,” 2024.
+                                                                                     [30] X. McCartney, A. Young, and D. Williamson, “Introducing anti-
+References                                                                                knowledge for selective unlearning in large language models,” 2024.
+                                                                                     [31] H. Underwood and Z. Fenwick, “Implementing an automated socratic
+ [1] Q. Huangpu and H. Gao, “Efficient model compression and knowledge                    method to reduce hallucinations in large language models,” 2024.
+     distillation on llama 2: Achieving high performance with reduced com-           [32] F. Junior and R. Corso, “Improving model performance: comparing com-
+     putational cost,” 2024.                                                              plete fine-tuning with parameter efficient language model tuning on a
+ [2] S. Yamamoto, K. Kobayashi, and R. Tanaka, “An empirical automated                    small, portuguese, domain-specific, dataset,” 2022.
+     evaluation and analysis of symmetrical reasoning in large language mod-         [33] S.-h. Huang and C.-y. Chen, “Combining lora to gpt-neo to reduce large
+     els,” 2024.                                                                          language model hallucination,” 2024.
+ [3] J. Huang and O. Li, “Measuring the iq of mainstream large language mod-         [34] A. Gundogmusler, F. Bayindiroglu, and M. Karakucukoglu, “Mathemati-
+     els in chinese using the wechsler adult intelligence scale,” 2024.                   cal foundations of hallucination in transformer-based large language mod-
+ [4] R. Chadwick, S. Blundell, and E. Prendergast, “Assessments of the pri-               els for improvisation,” 2024.
+     vacy compliance in commercial large language models,” 2024.                     [35] L. He and K. Li, “Mitigating hallucinations in llm using k-means cluster-
+ [5] Q. Ouyang, S. Wang, and B. Wang, “Enhancing accuracy in large lan-                   ing of synonym semantic relevance,” 2024.
+     guage models through dynamic real-time information injection,” 2023.            [36] A. Reynolds and F. Corrigan, “Improving real-time knowledge retrieval
+ [6] J. H. Kim and H. R. Kim, “Cross-domain knowledge transfer without re-                in large language models with a dns-style hierarchical query rag,” 2024.
+     training to facilitating seamless knowledge application in large language       [37] F. Hamzah and N. Sulaiman, “Multimodal integration in large language
+     models,” 2024.                                                                       models: A case study with mistral llm,” 2024.
+ [7] F. Merrick, M. Radcliffe, and R. Hensley, “Upscaling a smaller llm to           [38] G. Hou and Q. Lian, “Benchmarking of commercial large language mod-
+     more parameters via manual regressive distillation,” 2024.                           els: Chatgpt, mistral, and llama,” 2024.
+ [8] J. Kirchenbauer and C. Barns, “Hallucination reduction in large language        [39] N. Lainwright and M. Pemberton, “Assessing the response strategies of
+     models with retrieval-augmented generation using wikipedia knowledge,”               large language models under uncertainty: A comparative study using
+     2024.                                                                                prompt engineering,” 2024.
+ [9] N. Sulaiman and F. Hamzah, “Evaluation of transfer learning and adapt-          [40] K. Kiritani and T. Kayano, “Mitigating structural hallucination in large
+     ability in large language models with the glue benchmark,” 2024.                     language models with local diffusion,” 2024.
+[10] J. Hu, H. Gao, Q. Yuan, and G. Shi, “Dynamic content generation in large        [41] T. R. McIntosh, T. Susnjak, T. Liu, P. Watters, and M. N. Halga-
+     language models with real-time constraints,” 2024.                                   muge, “The inadequacy of reinforcement learning from human feedback-
+[11] M. Konishi, K. Nakano, and Y. Tomoda, “Efficient compression of large                radicalizing large language models via semantic vulnerabilities,” 2024.
+     language models: A case study on llama 2 with 13b parameters,” 2024.            [42] E. Vaillancourt and C. Thompson, “Instruction tuning on large language
+[12] T. Kumamoto, Y. Yoshida, and H. Fujima, “Evaluating large language                   models to improve reasoning performance,” 2024.
+     models in ransomware negotiation: A comparative analysis of chatgpt             [43] C. Wang, S. Li, and J. Zhang, “Enhancing rationality in large language
+     and claude,” 2023.                                                                   models through bi-directional deliberation,” 2024.
+[13] S. Hisaharo, Y. Nishimura, and A. Takahashi, “Optimizing llm inference          [44] E. A. Kowalczyk, M. Nowakowski, and Z. Brzezińska, “Designing in-
+     clusters for enhanced performance and energy efficiency,” 2024.                      cremental knowledge enrichment in generative pre-trained transformers,”
+[14] T. Susnjak and T. R. McIntosh, “Chatgpt: The end of online exam in-                  2024.
+     tegrity?” 2024.                                                                 [45] D. Ogof, A. Romanov, and V. Polanski, “Enhancing audio comprehension
+[15] Q. Xin and Q. Nan, “Enhancing inference accuracy of llama llm using                  in large language models: Integrating audio knowledge,” 2024.
+     reversely computed dynamic temporary weights,” 2024.                            [46] S. R. Cunningham, D. Archambault, and A. Kung, “Efficient training and
+[16] P. Zablocki and Z. Gajewska, “Assessing hallucination risks in large lan-            inference: Techniques for large language models using llama,” 2024.
+     guage models through internal state analysis,” 2024.                            [47] E. Thistleton and J. Rand, “Investigating deceptive fairness attacks on
+[17] X. Lu, Q. Wang, and X. Liu, “Large language model understands chinese                large language models via prompt engineering,” 2024.
+     better with mega tokenization,” 2024.
+
+                                                                                 8
+[48] X. Xiong and M. Zheng, “Gpt-neo-crv: Elevating information accuracy
+     in gpt-neo with cross-referential validation,” 2024.
+[49] T. Hubsch, E. Vogel-Adham, A. Vogt, and A. Wilhelm-Weidner, “Artic-
+     ulating tomorrow: Large language models in the service of professional
+     training,” 2024.
+[50] X. Xiong and M. Zheng, “Integrating deep learning with symbolic rea-
+     soning in tinyllama for accurate information retrieval,” 2024.
+[51] L. Davies and S. Bellington, “Boosting long-term factuality in large lan-
+     guage model with real-world entity queries,” 2024.
+[52] D. Bill and T. Eriksson, “Fine-tuning a llm using reinforcement learning
+     from human feedback for a therapy chatbot application,” 2023.
+[53] F. Harrington, E. Rosenthal, and M. Swinburne, “Mitigating hallucina-
+     tions in large language models with sliding generation and self-checks,”
+     2024.
+[54] M. Tremblay, S. Gervais, and D. Maisonneuve, “Unveiling the role of
+     feed-forward blocks in contextualization: An analysis using attention
+     maps of large language models,” 2024.
+
+
+
+
+                                                                                 9
+
