@@ -1,5 +1,28 @@
 # SparkPen 全局进度与执行队列
 
+## 2026-09-15 最新节点：R3 缺口闭合，96 条中期 SFT 有条件放行
+
+- `gemini-3.8-flash-high` 连续在完整种子任务末尾返回服务端 503；按负责人授权，本轮临时
+  回退 `gemini-3.7-flash-high` / `effort=high` 并改为单路串行。未修改 SparkArc 主工程、
+  AgentMatchBox、网关或线上模型绑定。
+- R3 已补齐 4 个全新项目、16 条中长 specialized Story Unit；parser gate `4/4 PASS`、
+  raw audit `16/16 PASS`。Astra 分层阅读 8/16 并核对全部首尾：达到中期协议/长度 SFT
+  文学底线，未见 3.7 特有整批净退化；但仍有煽情模板、伪精确专业参数、说明书化和个别
+  法律/工程现实性风险，不能宣称通用文学能力提升。
+- 最终 SFT 口径为旧 R2 中长 48 + R3 中长 16 + B1 32 = **96 条**。旧 R2 的 16 条短控制
+  继续隔离；`data_audit=96/96 PASS`、context preflight deterministic/structure 均
+  `96/96 PASS`，最大完整序列 `12,954 < 16,384`，跨批去重与 train/dev/blind 项目泄漏
+  均 PASS。
+- 真实 RuntimeCapture 共 25 条，14 PASS/11 REJECT；最终只选 12 条不同项目且不同保存
+  目标的闭环证据，capture id/path/hash 亦无重复。它们尚未转换为 `final_only_v1` 训练消息，
+  所以是独立候选资产而不是 SFT 行。准确表述是 **96 条 SFT + 12 条闭环证据 = 108 项候选
+  资产**，不得写成“108 条 SFT”。
+- Astra 已有条件放行 96 条进入中期 SFT 工程准备，用于比较原版 Qwen、B1 与本轮候选的
+  协议、长度、停止、复读和端到端可用率；这不授权 DPO/RL、27B、文学增强结论或正式大规模
+  训练。下一步先完成 96 条专用 AutoDL runner 的本地 dry-run 与冻结门，再通知开机。
+- 冻结入口：`.tmp/r2-380-production/final/combined-108-20260915/`；文学决定见
+  `research/r3-gemini37-literary-gate-20260915.md`。
+
 ## 2026-09-15 最新节点：R2-380 runner 并发回归通过，候选仍冻结
 
 - R2-380 当前有 64 条 candidate、16 个项目；`data_audit=64/64 PASS`、context preflight

@@ -22,7 +22,7 @@ param(
 
     [switch]$AllowExistingEmptySeed,
 
-    [ValidateSet("gemini-3.8-flash-high")]
+    [ValidateSet("gemini-3.8-flash-high", "gemini-3.7-flash-high")]
     [string]$Model = "gemini-3.8-flash-high",
 
     [ValidateRange(1, 120)]
