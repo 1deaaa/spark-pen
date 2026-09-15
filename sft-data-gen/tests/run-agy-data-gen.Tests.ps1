@@ -60,6 +60,138 @@ function New-FakeRejectAuditScript {
     return $path
 }
 
+function New-ConcurrentFakeAgyCommand {
+    param(
+        [Parameter(Mandatory = $true)][string]$Directory,
+        [Parameter(Mandatory = $true)][string]$WorkerId
+    )
+    $scriptPath = Join-Path $Directory "fake-agy-$WorkerId.ps1"
+    $body = @'
+$candidatePath = Join-Path $env:SPARKPEN_TEST_CANDIDATE_DIR $env:SPARKPEN_TEST_CANDIDATE_FILE_NAME
+$startedUtc = (Get-Date).ToUniversalTime().ToString('o')
+$capture = [ordered]@{
+    pid = $PID
+    start_utc = $startedUtc
+    cwd = (Get-Location).Path
+    candidate_directory = $env:SPARKPEN_TEST_CANDIDATE_DIR
+    candidate_file = $env:SPARKPEN_TEST_CANDIDATE_FILE_NAME
+    args = @($args)
+}
+Start-Sleep -Milliseconds 1000
+Set-Content -LiteralPath $candidatePath -Value '<conception>并发测试单元</conception>`n`n这是独立 worker 的测试正文。' -Encoding UTF8
+Start-Sleep -Milliseconds 1000
+$capture.end_utc = (Get-Date).ToUniversalTime().ToString('o')
+$capture | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $env:SPARKPEN_TEST_AGY_CAPTURE_PATH -Encoding UTF8
+$init = [ordered]@{
+    event = 'init'
+    conversation_id = "test-conversation-$($env:SPARKPEN_TEST_COMMISSION_ID)"
+    init = [ordered]@{
+        model = 'gemini-3.8-flash-high'
+        cwd = (Get-Location).Path
+        agent = 'concurrent-test-agent'
+        permission_mode = 'accept-edits'
+    }
+}
+$result = [ordered]@{
+    event = 'result'
+    result = [ordered]@{ status = 'SUCCESS' }
+}
+$init | ConvertTo-Json -Compress
+$result | ConvertTo-Json -Compress
+return
+'@
+    Set-Content -LiteralPath $scriptPath -Value $body -Encoding UTF8
+    # 直接调用 .ps1 才能在 PowerShell 5.1 测试中完整保留 runner 的 argv。
+    return $scriptPath
+}
+
+function New-ConcurrentFakeAuditScript {
+    param(
+        [Parameter(Mandatory = $true)][string]$Directory,
+        [Parameter(Mandatory = $true)][string]$WorkerId
+    )
+    $path = Join-Path $Directory "fake-audit-$WorkerId.ps1"
+    $body = @'
+$index = [Array]::IndexOf([array]$args, '--commissions')
+if ($index -lt 0) {
+    Write-Output '[ERROR] missing commissions argument'
+    exit 3
+}
+$commissionPath = [string]$args[$index + 1]
+$rows = @(Get-Content -Encoding UTF8 -LiteralPath $commissionPath | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
+$capture = [ordered]@{
+    pid = $PID
+    candidate_directory = [string]$args[0]
+    commission_path = $commissionPath
+    commission_ids = @($rows | ForEach-Object { [string]$_.id })
+    args = @($args)
+}
+$capture | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $env:SPARKPEN_TEST_AUDIT_CAPTURE_PATH -Encoding UTF8
+Start-Sleep -Milliseconds 250
+if ($rows.Count -ne 1) {
+    Write-Output "[REJECT] expected one commission, got $($rows.Count)"
+    exit 1
+}
+Write-Output ("[PASS] " + [string]$rows[0].id)
+exit 0
+'@
+    Set-Content -LiteralPath $path -Value $body -Encoding UTF8
+    return $path
+}
+
+function New-ConcurrentRunnerWorkerScript {
+    param([Parameter(Mandatory = $true)][string]$Directory)
+    $path = Join-Path $Directory "run-concurrent-worker.ps1"
+    $body = @'
+param([Parameter(Mandatory = $true)][string]$ConfigPath)
+$ErrorActionPreference = 'Stop'
+$config = Get-Content -Raw -Encoding UTF8 -LiteralPath $ConfigPath | ConvertFrom-Json
+$success = $false
+$errorMessage = $null
+try {
+    $env:SPARKPEN_TEST_CANDIDATE_DIR = [string]$config.candidate_directory
+    $env:SPARKPEN_TEST_CANDIDATE_FILE_NAME = [string]$config.candidate_file_name
+    $env:SPARKPEN_TEST_COMMISSION_ID = [string]$config.commission_id
+    $env:SPARKPEN_TEST_AGY_CAPTURE_PATH = [string]$config.agy_capture_path
+    $env:SPARKPEN_TEST_AUDIT_CAPTURE_PATH = [string]$config.audit_capture_path
+    & ([string]$config.runner) `
+        -PromptFile ([string]$config.prompt_file) `
+        -CandidateDir ([string]$config.candidate_relative) `
+        -Commissions ([string]$config.commissions) `
+        -CommissionId ([string]$config.commission_id) `
+        -AgyExe ([string]$config.agy_exe) `
+        -PythonExe ([string]$config.python_exe) `
+        -AuditScript ([string]$config.audit_script) `
+        -MaxRepairRounds 0 | Out-File -FilePath ([string]$config.console_log) -Encoding UTF8
+    $success = $true
+}
+catch {
+    $errorMessage = $_.Exception.ToString()
+}
+$artifactRoot = [IO.Path]::GetFullPath((Join-Path (Split-Path -Parent ([string]$config.runner)) '..\.tmp\antigravity'))
+$manifestPath = $null
+if (Test-Path -LiteralPath $artifactRoot -PathType Container) {
+    $manifestPath = Get-ChildItem -LiteralPath $artifactRoot -Directory |
+        ForEach-Object { Join-Path $_.FullName 'run-manifest.json' } |
+        Where-Object {
+            (Test-Path -LiteralPath $_) -and
+            ((Get-Content -Raw -LiteralPath $_ | ConvertFrom-Json).candidate_directory -eq [string]$config.candidate_directory)
+        } |
+        Select-Object -First 1
+}
+$result = [ordered]@{
+    success = $success
+    error = $errorMessage
+    candidate_directory = [string]$config.candidate_directory
+    manifest_path = $manifestPath
+}
+$result | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath ([string]$config.result_path) -Encoding UTF8
+if ($success) { exit 0 } else { exit 1 }
+'@
+    Set-Content -LiteralPath $path -Value $body -Encoding UTF8
+    return $path
+}
+
 Describe "run-agy-data-gen v2" {
     BeforeEach {
         $script:TempRoot = New-TestDirectory
@@ -71,11 +203,17 @@ Describe "run-agy-data-gen v2" {
         $script:CandidateAbsolute = Join-Path $script:SftRoot $script:CandidateRelative
         $script:FakeAudit = New-FakeAuditScript -Directory $script:TempRoot
         $script:OutsidePath = Join-Path $script:SftRoot ("workspace/unauthorized-" + [guid]::NewGuid().ToString('N') + ".txt")
+        $script:ConcurrentCandidatePaths = @()
     }
 
     AfterEach {
         if (Test-Path -LiteralPath $script:CandidateAbsolute) {
             Remove-Item -LiteralPath $script:CandidateAbsolute -Recurse -Force
+        }
+        foreach ($path in @($script:ConcurrentCandidatePaths)) {
+            if ($path -and (Test-Path -LiteralPath $path)) {
+                Remove-Item -LiteralPath $path -Recurse -Force
+            }
         }
         if (Test-Path -LiteralPath $script:TempRoot) {
             Remove-Item -LiteralPath $script:TempRoot -Recurse -Force
@@ -494,5 +632,155 @@ exit 0
         $run.repairs[0].files[0].status | Should Be "unchanged"
         $run.repairs[0].files[0].before.bytes | Should Be $run.repairs[0].files[0].after.bytes
         $run.repairs[0].files[0].before.sha256 | Should Be $run.repairs[0].files[0].after.sha256
+    }
+
+    It "三路独立 runner 并发时保持 commission、输入视图、audit 与候选目录隔离" {
+        $batchId = [guid]::NewGuid().ToString('N')
+        $commissionIds = @("concurrent_${batchId}_1", "concurrent_${batchId}_2", "concurrent_${batchId}_3")
+        $script:Commission = Join-Path $script:TempRoot "commission-concurrent.jsonl"
+        @(
+            "{`"id`":`"$($commissionIds[0])`",`"project_seed_id`":`"w200_v2_daily_rel_001`",`"mode`":`"novel`",`"target_chars`":600}"
+            "{`"id`":`"$($commissionIds[1])`",`"project_seed_id`":`"w200_v2_daily_rel_001`",`"mode`":`"novel`",`"target_chars`":600}"
+            "{`"id`":`"$($commissionIds[2])`",`"project_seed_id`":`"w200_v2_daily_rel_001`",`"mode`":`"novel`",`"target_chars`":600}"
+        ) | Set-Content -LiteralPath $script:Commission -Encoding UTF8
+
+        $workerScript = New-ConcurrentRunnerWorkerScript -Directory $script:TempRoot
+        $workerPowerShell = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
+        $fakePython = $workerPowerShell
+        $workers = @()
+        foreach ($commissionId in $commissionIds) {
+            $candidateRelative = "workspace/candidates/concurrent-$batchId-$commissionId"
+            $candidateAbsolute = Join-Path $script:SftRoot $candidateRelative
+            $script:ConcurrentCandidatePaths += $candidateAbsolute
+            $agyExe = New-ConcurrentFakeAgyCommand -Directory $script:TempRoot -WorkerId $commissionId
+            $auditScript = New-ConcurrentFakeAuditScript -Directory $script:TempRoot -WorkerId $commissionId
+            $configPath = Join-Path $script:TempRoot "config-$commissionId.json"
+            $config = [ordered]@{
+                runner = $script:Runner
+                prompt_file = $script:Prompt
+                candidate_relative = $candidateRelative
+                candidate_directory = $candidateAbsolute
+                candidate_file_name = "$commissionId.md"
+                commissions = $script:Commission
+                commission_id = $commissionId
+                agy_exe = $agyExe
+                audit_script = $auditScript
+                python_exe = $fakePython
+                agy_capture_path = (Join-Path $script:TempRoot "agy-$commissionId.json")
+                audit_capture_path = (Join-Path $script:TempRoot "audit-$commissionId.json")
+                console_log = (Join-Path $script:TempRoot "worker-$commissionId.log")
+                result_path = (Join-Path $script:TempRoot "result-$commissionId.json")
+            }
+            $config | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $configPath -Encoding UTF8
+            $workers += [PSCustomObject]@{
+                config = $config
+                config_path = $configPath
+            }
+        }
+
+        $processes = @()
+        try {
+            foreach ($worker in $workers) {
+                $processInfo = New-Object System.Diagnostics.ProcessStartInfo
+                $processInfo.FileName = $workerPowerShell
+                $processInfo.Arguments = "-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$workerScript`" -ConfigPath `"$($worker.config_path)`""
+                $processInfo.WorkingDirectory = $script:SftRoot
+                $processInfo.UseShellExecute = $false
+                $processInfo.CreateNoWindow = $true
+                $process = New-Object System.Diagnostics.Process
+                $process.StartInfo = $processInfo
+                if (-not $process.Start()) {
+                    throw "无法启动并发 worker：$($worker.config.commission_id)"
+                }
+                $processes += $process
+            }
+        }
+        finally {
+            foreach ($process in $processes) {
+                $process.WaitForExit()
+                $process.Dispose()
+            }
+        }
+
+        $manifests = @()
+        $agyWindows = @()
+        foreach ($worker in $workers) {
+            $config = $worker.config
+            $resultPath = [string]$config.result_path
+            (Test-Path -LiteralPath $resultPath -PathType Leaf) | Should Be $true
+            $result = Get-Content -Raw -Encoding UTF8 -LiteralPath $resultPath | ConvertFrom-Json
+            if ($result.success -ne $true) {
+                throw "并发 worker 失败：$($config.commission_id)`n$($result.error)"
+            }
+            $manifestPath = [string]$result.manifest_path
+            (Test-Path -LiteralPath $manifestPath -PathType Leaf) | Should Be $true
+            $run = Get-Content -Raw -Encoding UTF8 -LiteralPath $manifestPath | ConvertFrom-Json
+            $manifests += $run
+
+            $run.decision | Should Be "hard_gate_pass"
+            $run.commission_filter_id | Should Be ([string]$config.commission_id)
+            $run.candidate_directory | Should Be ([string]$config.candidate_directory)
+            $run.turns.Count | Should Be 1
+
+            $effectiveRows = @(Get-Content -Encoding UTF8 -LiteralPath $run.effective_commissions | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
+            $effectiveRows.Count | Should Be 1
+            $effectiveRows[0].id | Should Be ([string]$config.commission_id)
+
+            $viewCommissionPath = Join-Path $run.input_view_directory "workspace\manifests\commission.filtered.jsonl"
+            $viewRows = @(Get-Content -Encoding UTF8 -LiteralPath $viewCommissionPath | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
+            $viewRows.Count | Should Be 1
+            $viewRows[0].id | Should Be ([string]$config.commission_id)
+
+            foreach ($inputPath in @($run.scriptwriter_inputs_source, $run.scriptwriter_inputs_view)) {
+                $inputRows = @(Get-Content -Encoding UTF8 -LiteralPath $inputPath | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
+                $inputRows.Count | Should Be 1
+                $inputRows[0].commission_id | Should Be ([string]$config.commission_id)
+            }
+
+            $candidateFiles = @(Get-ChildItem -LiteralPath $config.candidate_directory -File -Recurse)
+            $candidateFiles.Count | Should Be 1
+            $candidateFiles[0].Name | Should Be "$($config.commission_id).md"
+            $run.candidate_files.Count | Should Be 1
+            $run.candidate_files[0].relative_path | Should Be "$($config.commission_id).md"
+
+            $auditCapture = Get-Content -Raw -Encoding UTF8 -LiteralPath $config.audit_capture_path | ConvertFrom-Json
+            $auditCapture.candidate_directory | Should Be ([string]$config.candidate_directory)
+            $auditCapture.commission_path | Should Be ([string]$run.effective_commissions)
+            @($auditCapture.commission_ids).Count | Should Be 1
+            @($auditCapture.commission_ids)[0] | Should Be ([string]$config.commission_id)
+
+            $agyCapture = Get-Content -Raw -Encoding UTF8 -LiteralPath $config.agy_capture_path | ConvertFrom-Json
+            $agyCapture.candidate_directory | Should Be ([string]$config.candidate_directory)
+            $agyCapture.candidate_file | Should Be ([string]$config.candidate_file_name)
+            $agyCapture.cwd | Should Be ([string]$run.input_view_directory)
+            $agyArgs = @($agyCapture.args | ForEach-Object { [string]$_ })
+            $addDirValues = @()
+            for ($argIndex = 0; $argIndex -lt $agyArgs.Count; $argIndex++) {
+                if ($agyArgs[$argIndex] -eq "--add-dir" -and ($argIndex + 1) -lt $agyArgs.Count) {
+                    $addDirValues += $agyArgs[$argIndex + 1]
+                }
+            }
+            if (($addDirValues -notcontains [string]$run.input_view_directory) -or
+                ($addDirValues -notcontains [string]$run.candidate_directory)) {
+                throw "fake AGY 未捕获到本 run 的 --add-dir：$($agyArgs -join ' | ')"
+            }
+            $agyWindows += [PSCustomObject]@{
+                start = [DateTime]::Parse([string]$agyCapture.start_utc)
+                end = [DateTime]::Parse([string]$agyCapture.end_utc)
+            }
+        }
+
+        foreach ($field in @("run_id", "candidate_directory", "effective_commissions", "scriptwriter_inputs_source", "input_view_directory")) {
+            @($manifests | ForEach-Object { [string]$_.$field } | Sort-Object -Unique).Count | Should Be 3
+        }
+        $overlap = $false
+        for ($left = 0; $left -lt $agyWindows.Count; $left++) {
+            for ($right = $left + 1; $right -lt $agyWindows.Count; $right++) {
+                if ($agyWindows[$left].start -lt $agyWindows[$right].end -and $agyWindows[$right].start -lt $agyWindows[$left].end) {
+                    $overlap = $true
+                }
+            }
+        }
+        $overlap | Should Be $true
     }
 }

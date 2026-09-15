@@ -70,8 +70,11 @@ $SparkPenCandidatePath = [IO.Path]::GetFullPath((Join-Path $SparkPenSftRoot $Can
 $SparkPenCommissionsPath = (Resolve-Path -LiteralPath $Commissions).Path
 $SparkPenCommissionFilterId = [string]$CommissionId
 $SparkPenWorkspaceRoot = [IO.Path]::GetFullPath((Join-Path $SparkPenSftRoot "workspace"))
+$SparkPenCandidateOutputRoot = [IO.Path]::GetFullPath((Join-Path $SparkPenWorkspaceRoot "candidates"))
 $SparkPenLogRoot = Join-Path $SparkPenRoot ".tmp\antigravity"
-$SparkPenRunId = Get-Date -Format "yyyyMMdd-HHmmssfff"
+# 毫秒时间戳在多进程批量生产时可能碰撞；进程号和短 GUID 只用于运行产物命名，
+# 不改变样本 ID、委任身份或模型输入。
+$SparkPenRunId = "{0}-{1}-{2}" -f (Get-Date -Format "yyyyMMdd-HHmmssfff"), $PID, ([guid]::NewGuid().ToString("N").Substring(0, 8))
 $SparkPenArtifactRoot = Join-Path $SparkPenLogRoot $SparkPenRunId
 $SparkPenSnapshotRoot = Join-Path $SparkPenArtifactRoot "references"
 $SparkPenInputViewRoot = Join-Path $SparkPenArtifactRoot "input-view"
@@ -300,26 +303,34 @@ function Write-SparkPenReadOnlyJsonProjection {
 function Get-SparkPenFileSnapshot {
     param(
         [Parameter(Mandatory = $true)][string]$Root,
-        [string]$ExcludeRoot = ""
+        [string]$ExcludeRoot = "",
+        [string[]]$ExcludeRoots = @()
     )
     $snapshot = @{}
     if (-not (Test-Path -LiteralPath $Root -PathType Container)) {
         return $snapshot
     }
     $resolvedRoot = (Resolve-Path -LiteralPath $Root).Path.TrimEnd([IO.Path]::DirectorySeparatorChar)
-    $excludePrefix = ""
-    if ($ExcludeRoot) {
-        $resolvedExclude = [IO.Path]::GetFullPath($ExcludeRoot).TrimEnd([IO.Path]::DirectorySeparatorChar)
-        $excludePrefix = $resolvedExclude + [IO.Path]::DirectorySeparatorChar
-    }
+    $resolvedExcludeRoots = @($ExcludeRoot) + @($ExcludeRoots) |
+        Where-Object { $_ } |
+        ForEach-Object { [IO.Path]::GetFullPath($_).TrimEnd([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar) } |
+        Sort-Object -Unique
     Get-ChildItem -LiteralPath $resolvedRoot -File -Recurse | ForEach-Object {
         $fullPath = [IO.Path]::GetFullPath($_.FullName)
-        if ($excludePrefix -and $fullPath.StartsWith($excludePrefix, [StringComparison]::OrdinalIgnoreCase)) {
-            return
+        $isExcluded = $false
+        foreach ($resolvedExclude in $resolvedExcludeRoots) {
+            $excludePrefix = $resolvedExclude + [IO.Path]::DirectorySeparatorChar
+            if ($fullPath.Equals($resolvedExclude, [StringComparison]::OrdinalIgnoreCase) -or
+                $fullPath.StartsWith($excludePrefix, [StringComparison]::OrdinalIgnoreCase)) {
+                $isExcluded = $true
+                break
+            }
         }
-        $relative = Get-SparkPenRelativePath -Root $resolvedRoot -Path $fullPath
-        $hash = Get-SparkPenFileSha256 -LiteralPath $fullPath
-        $snapshot[$relative] = "{0}:{1}" -f $_.Length, $hash
+        if (-not $isExcluded) {
+            $relative = Get-SparkPenRelativePath -Root $resolvedRoot -Path $fullPath
+            $hash = Get-SparkPenFileSha256 -LiteralPath $fullPath
+            $snapshot[$relative] = "{0}:{1}" -f $_.Length, $hash
+        }
     }
     return $snapshot
 }
@@ -329,9 +340,13 @@ function Assert-SparkPenSnapshotUnchanged {
         [Parameter(Mandatory = $true)][hashtable]$Baseline,
         [Parameter(Mandatory = $true)][string]$Root,
         [string]$ExcludeRoot = "",
+        [string[]]$ExcludeRoots = @(),
         [Parameter(Mandatory = $true)][string]$Label
     )
-    $current = Get-SparkPenFileSnapshot -Root $Root -ExcludeRoot $ExcludeRoot
+    $current = Get-SparkPenFileSnapshot `
+        -Root $Root `
+        -ExcludeRoot $ExcludeRoot `
+        -ExcludeRoots $ExcludeRoots
     $changes = [Collections.Generic.List[string]]::new()
     foreach ($relative in $Baseline.Keys) {
         if (-not $current.ContainsKey($relative)) {
@@ -733,7 +748,15 @@ if ($SpecializedInputProjection) {
     }
 }
 $SparkPenInputViewBaseline = Get-SparkPenFileSnapshot -Root $SparkPenInputViewRoot
-$SparkPenWorkspaceBaseline = Get-SparkPenFileSnapshot -Root $SparkPenWorkspaceRoot -ExcludeRoot $SparkPenCandidatePath
+# candidates 是多个 runner 的并发管理输出区；每个 run 仍单独校验自己的候选白名单。
+# 共享快照继续覆盖 workspace 其余区域，避免把正常的并发候选落盘误判成越界写入。
+$SparkPenWorkspaceSnapshotExcludeRoots = @($SparkPenCandidatePath)
+if ($SparkPenCandidatePath.StartsWith($SparkPenCandidateOutputRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
+    $SparkPenWorkspaceSnapshotExcludeRoots += $SparkPenCandidateOutputRoot
+}
+$SparkPenWorkspaceBaseline = Get-SparkPenFileSnapshot `
+    -Root $SparkPenWorkspaceRoot `
+    -ExcludeRoots $SparkPenWorkspaceSnapshotExcludeRoots
 Save-SparkPenRunManifest
 
 function Invoke-SparkPenAgyTurn {
@@ -873,7 +896,11 @@ try {
         $SparkPenTurnSummaries.Add($SparkPenTurn)
         Assert-SparkPenNoUnexpectedFiles
         Assert-SparkPenSnapshotUnchanged -Baseline $SparkPenInputViewBaseline -Root $SparkPenInputViewRoot -Label "隔离输入视图"
-        Assert-SparkPenSnapshotUnchanged -Baseline $SparkPenWorkspaceBaseline -Root $SparkPenWorkspaceRoot -ExcludeRoot $SparkPenCandidatePath -Label "原工作区"
+        Assert-SparkPenSnapshotUnchanged `
+            -Baseline $SparkPenWorkspaceBaseline `
+            -Root $SparkPenWorkspaceRoot `
+            -ExcludeRoots $SparkPenWorkspaceSnapshotExcludeRoots `
+            -Label "原工作区"
         Save-SparkPenCandidateSnapshot -Label "initial" | Out-Null
         Save-SparkPenRunManifest
 
@@ -896,7 +923,11 @@ try {
             $SparkPenAuditExit = $LASTEXITCODE
             $SparkPenAuditReports.Add($SparkPenReport)
             Assert-SparkPenSnapshotUnchanged -Baseline $SparkPenInputViewBaseline -Root $SparkPenInputViewRoot -Label "隔离输入视图"
-            Assert-SparkPenSnapshotUnchanged -Baseline $SparkPenWorkspaceBaseline -Root $SparkPenWorkspaceRoot -ExcludeRoot $SparkPenCandidatePath -Label "原工作区"
+            Assert-SparkPenSnapshotUnchanged `
+                -Baseline $SparkPenWorkspaceBaseline `
+                -Root $SparkPenWorkspaceRoot `
+                -ExcludeRoots $SparkPenWorkspaceSnapshotExcludeRoots `
+                -Label "原工作区"
             Save-SparkPenRunManifest
 
             if ($SparkPenAuditExit -eq 0) {
@@ -933,7 +964,11 @@ $($SparkPenAuditLines -join "`n")
                 $SparkPenTurnSummaries.Add($SparkPenTurn)
                 Assert-SparkPenNoUnexpectedFiles
                 Assert-SparkPenSnapshotUnchanged -Baseline $SparkPenInputViewBaseline -Root $SparkPenInputViewRoot -Label "隔离输入视图"
-                Assert-SparkPenSnapshotUnchanged -Baseline $SparkPenWorkspaceBaseline -Root $SparkPenWorkspaceRoot -ExcludeRoot $SparkPenCandidatePath -Label "原工作区"
+                Assert-SparkPenSnapshotUnchanged `
+                    -Baseline $SparkPenWorkspaceBaseline `
+                    -Root $SparkPenWorkspaceRoot `
+                    -ExcludeRoots $SparkPenWorkspaceSnapshotExcludeRoots `
+                    -Label "原工作区"
             }
             catch {
                 $SparkPenRepairInvocation = "failed"

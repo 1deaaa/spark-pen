@@ -1526,7 +1526,7 @@ B1 adapter 方向验证有条件通过，但完整小阶段仍处于 B5：只有
 3. 把学生真实失败状态冻结后，由 AGY/人工给修复标签；先做 rejection-sampling SFT 或
    DPO，形成批次式 DAgger-like 循环。
 4. 只有硬奖励充分、两轮 SFT/DPO 饱和时，才在 sandbox 对协议、工具和终止行为试 online
-   RL；文学质量不直接压成单一奖励。
+RL；文学质量不直接压成单一奖励。
 5. 真实用户数据只在 opt-in、脱敏和授权后周期性离线回灌，不做即时生产权重更新。
 
 ### 影响文件与停止条件
@@ -1536,3 +1536,153 @@ B1 adapter 方向验证有条件通过，但完整小阶段仍处于 B5：只有
 错误桶则不建设 RL 基建；无法保存精确 rollout token 与 harness 版本时禁止
 policy-gradient；硬奖励损害盲评文学质量时
 立即停用。
+
+## 2026-09-15：R2-380 候选批次完成装配，保留并发污染证据
+
+角色：执行 Agent 负责确定性装配、审计、证据整理和日志更新；本条不作文学验收或训练放行决定。
+
+### 触发事件
+
+R2-380 已完成 16 个项目、64 个专有模式候选的最终装配。需要把 AGY 运行吞吐、失败与
+重试、并发修正、真实 harness 轨迹和抽样文学观察写入可追溯记录，然后决定是否允许进入
+后续人工评审；当前仍禁止写入 `accepted`。
+
+### 输入与已验证事实
+
+- 使用冻结计划 `sft-data-gen/workspace/manifests/r2_380_20260915.json`，选择规则为每个
+  候选只收 `hard_gate_pass` 的最终成功 run；旧失败/空目录没有删除，进入隔离证据。
+- R2 专属运行 manifest 共 83 个：65 个 `hard_gate_pass`，覆盖 64 个唯一 ID；18 个
+  非通过证据（`blocked=10`、`not_started=7`、`prepared_only=1`）均保留。
+- 13 个唯一 ID 先出现非通过后在后续尝试恢复；另有 1 个 ID 有两份成功 manifest，
+  因此成功 manifest 数为 65 而唯一候选仍为 64。按全部尝试计算，非通过运行占
+  `18/83=21.7%`，成功 manifest 占 `65/83=78.3%`；这不是模型质量指标。
+- 运行 ID 从 `20260915-105902404` 到 `20260915-150843384-28848-eb357102`，墙钟跨度约
+  249.7 分钟，83 次尝试折算约 19.95 次/小时；该吞吐受并发失败、重试和队列间隔影响，
+  不能外推为稳定单进程吞吐。
+- 初始三 worker 并发出现共享 `commission.filtered.jsonl` 文件锁；后续双 worker retry
+  又出现跨样本新增候选的边界污染证据。相关 `worker-*`、`retry-*` 状态和控制台日志
+  保留在 `.tmp/r2-380-production/`，未把这些 run 纳入候选。
+- 收口后改为串行队列：`serial-02` 完成 26 条，`serial-03` 完成前序失败队列 2 条；
+  唯一候选最终 64/64 具备可用成功 run。`run-agy-data-gen.ps1` 的运行 ID 已加入进程号
+  和短 GUID，避免毫秒时间戳碰撞；该修改保留在工作区。
+- 机器装配结果为 64 条、16 个项目，`data_audit.py` 返回码 0 且 64/64 通过；真实
+  tokenizer/context preflight 返回码 0，64/64 通过；完整序列最大 12,954 token，低于
+  16,384，未发现静默截断。
+- 全批精确重复和近重复均为 0；train/dev 与 train/blind 的项目交集均为空。最终 manifest
+  收录 75 个文件条目，逐项 SHA-256 新鲜复核为 0 缺失、0 不匹配。
+- 真实 harness 复用 `D:\Desktop\sparkarc\.tmp\posttraining-resume-20260909` 中 7 个
+  capture，确定性审计为 `PASS=4 / REJECT=3`；由原始 tool_calls 拆出 14 条可定位片段，
+  其中 `pass_evidence=6`、`reject_diagnostic=8`，没有生成新轨迹或伪造训练样本。
+- 固定种子抽取 8 条分层样本并完成阅读记录，见
+  `.tmp/r2-380-production/final/r2_380_20260915_literary_spotcheck.md`。观察到的主要
+  风险是技术/历史/法律断言需专业复核、部分文本解释性和口号化偏强、个别限知视角可能
+  外溢；未把这些观察自动升级为文学通过。
+- 收口脚本首次执行因直接脚本运行时未导入项目 benchmark 路径而在 harness 审计阶段
+  失败；已按现有 `assemble_w200_v2.py` 的路径约定修正为导入 `sparkbench.real_audit`。
+  首次部分产物保留在 `.tmp/r2-380-production/final-import-failure-20260915/`，修正后
+  新鲜重跑返回码为 0。
+
+### 研究判断与边界
+
+1. 本批证明候选来源、运行隔离后的装配资格、格式/长度机器门和真实 capture 证据可追溯，
+   不证明文学质量、训练收益或 SparkPen 已获得 accepted 数据。
+2. 并发污染不是单篇文学失败：被污染的 run 必须继续隔离，后续生产默认维持串行或实现
+   已验证的进程级临时目录隔离后再重新评估并发；不得仅靠文件名观察推断并发安全。
+3. 真实 capture 的 REJECT 片段保留作协议诊断，不得因为被拆成 trace 就混入 SFT；文学
+   抽样意见需经人工/专业评审后才可能影响入库决定。
+
+### 影响文件
+
+- `sft-data-gen/r2_380_finalize.py`：补齐 benchmark 导入路径，保留 candidate-only 口径。
+- `sft-data-gen/run-agy-data-gen.ps1`：保留唯一运行 ID 修正。
+- `.tmp/r2-380-production/final/`：最终装配、审计、preflight、统计、去重、泄漏、抽样、
+  harness trace、manifest 和 report。
+- `.tmp/r2-380-production/final-import-failure-20260915/`：首次导入失败的部分产物证据。
+- `.tmp/r2-380-production/final/r2_380_20260915_literary_spotcheck.md`：8 条抽样阅读记录。
+
+### 后续动作与停止条件
+
+- 待人工/专业文学复核和阶段负责人决定前，保持 `candidate_not_accepted`，不训练、不上传
+  AutoDL、不写入 `accepted`。
+- 若继续生产，必须先解决或明确接受共享临时文件隔离问题；再次出现跨样本新增文件、
+  manifest 与候选目录不一致或 capture 无法定位时立即停止该批并保留原始日志。
+- 只有机器审计、项目隔离、真实运行证据和文学复核分别满足冻结门后，才讨论训练数据入库；
+  本条本身不构成放行。
+
+## 2026-09-15：R2-380 runner 并发隔离修正与三路回归
+
+角色：Luna 负责 runner 根因核验、确定性测试和证据记录；本条不作文学验收、accepted 或训练放行决定。
+
+### 根因与修正
+
+- 复查确认 Scriptwriter 上下文适配器的 `isolated_userdata_root` 使用 runner 传入的每 run
+  `context-temp`；`build_frozen_inputs` 使用 runner 传入的 `output`；本轮没有发现遗留的共享
+  `.tmp/sparkarc-context-adapter` 写入路径。
+- 旧 runner 的运行 ID、`commission.filtered.jsonl`、冻结输入、canonical projection、input-view、
+  audit report、repair log 和 candidate snapshot 已按 run 分开；运行 ID 继续包含毫秒时间、进程号和
+  短 GUID，避免并发命名碰撞。
+- 新发现的并发边界是共享 `workspace` 快照：每个进程只排除自己的候选目录，另一个并发进程在
+  `workspace/candidates` 正常落盘时会被误判为“原工作区新增文件”。`run-agy-data-gen.ps1` 现在
+  支持多个快照排除根；标准 `workspace/candidates` 被作为并发管理输出区排除，共享快照仍覆盖
+  workspace 其余路径；每个 run 自己的候选目录继续由精确文件白名单、`Assert-SparkPenNoUnexpectedFiles`
+  和最终文件检查独立校验。
+
+### 本地验证
+
+- `run-agy-data-gen.Tests.ps1` 全套 **14/14 PASS、0 FAIL**。新增测试从三个不同
+  `CommissionId` 启动三个独立 PowerShell worker，并使用每 worker 独立 fake AGY、audit capture、
+  candidate 目录和 result 文件；fake AGY 的 2 秒窗口实际重叠。
+- 三路并发回归为 **3/3 成功、0/3 失败**；该用例墙钟约 9.2 秒，包含真实上下文投影和 runner
+  编排，不是生产 AGY 模型吞吐指标。三个 manifest 的 `run_id`、`candidate_directory`、
+  `effective_commissions`、`scriptwriter_inputs_source` 和 `input_view_directory` 均唯一。
+- 每路的 effective commission、input-view commission、Scriptwriter source/view 输入和 audit 捕获
+  均严格只有本路一条；候选目录严格只有本路预期文件；fake AGY 返回 `SUCCESS`，没有文件锁或
+  跨样本污染。原有“候选目录外 workspace 写入阻断”用例仍通过。
+- 使用 `D:\APP\conda\envs\llm\python.exe`，临时设置 `PYTHONPATH=benchmark` 后运行真实审计、
+  原始候选审计和数据审计回归，共 **35 passed**。
+
+### 数据边界与后续阻塞
+
+- R2-380 当前仍为 **64 条、16 个项目、`candidate_not_accepted`**；`data_audit=64/64 PASS`、
+  context preflight `64/64 PASS`、去重和项目泄漏检查通过，`accepted_written=false`、
+  `training_authorization=false`。
+- 现有真实 harness 仍只有 7 个独立 capture（capture-level `PASS=4 / REJECT=3`），拆出的 14 条
+  trace 仍是 6 条 `pass_evidence` 与 8 条 `reject_diagnostic`；不能把切片当作 12 条独立训练轨迹。
+- 后续组合口径暂记为 **64 条 R2 candidate + 12 条独立真实 capture + 32 条 B1（24 条新样本、
+  8 条 verbatim replay）= 108 条**。4 个全新项目、16 条中长专有正文和缺少的独立 capture 尚未
+  在本轮生成，不计入当前数据；任何新增样本仍需真实 AGY、capture-level PASS、机器审计和人工/专业
+  复核后才能讨论入库。
+- 本轮没有启动真实 AGY 扩产、训练或 AutoDL；在 Astra/阶段负责人完成文学与语义终验前，继续保持
+  `candidate_not_accepted`，不写入 `accepted`。
+
+### 影响文件
+
+- `sft-data-gen/run-agy-data-gen.ps1`：并发管理输出区的多根快照排除与保留工作区边界检查。
+- `sft-data-gen/tests/run-agy-data-gen.Tests.ps1`：三路真实子进程 fake-AGY 并发回归及路径/清单断言。
+- `sft-data-gen/.tmp/pester-run-agy-final.xml`：本轮最终 14/14 Pester 结果快照。
+
+## 2026-09-15：冻结 README 级 benchmark 可视化证据要求
+
+角色：Astra 负责证据边界与最终展示设计；本节点不改变训练数据、模型或当前 R2 生产配额。
+
+### 决定
+
+- 当前 benchmark 已能提供真实 SparkArc prompt、格式/长度/终止验证、工具轨迹审计和盲评包
+  基础，但实际结果仍主要证明“小 SFT 能学习专有协议”，不足以证明完整的 harness-native
+  协同或通用文学能力提升。
+- 仓库首页最终不使用单个 ARC 通过率或少量漂亮案例作为主证据。发布图必须由冻结结果自动
+  生成，对比原版 Qwen 与 SparkPen，并覆盖协议、真实工具闭环、上下文遵循、长度/停止、
+  文学成对盲评和端到端可用率。
+- 必须补齐 `模型 × harness` 2x2；只有正交互效应得到支持，才使用“harness + model 达到
+  1+1>2”的表述。工具/格式/落盘失败在 end-to-end 指标中直接计负，同时另报双方均成功时的
+  conditional literary quality，避免格式收益掩盖文学退化或反之。
+- 主图标注样本量、项目级 95% 置信区间、评测版本和可复现生成命令。当前 8 题 dev 及后端不
+  匹配结果继续标为 pilot/diagnostic，不包装成最终发布结论。
+
+### AGY 503 故障边界
+
+- `r3_380_novel_coastal_019` 的三次种子尝试虽均写出 8 个文件且 parser gate 通过，但 AGY
+  最终信封为 `result_status=ERROR`，最近一次明确返回 Gemini 服务端 503 容量不足，因此三个
+  manifest 继续保持 `blocked`，不得因为物理文件完整而偷收。
+- 用户恢复 AGY 后由新的 Luna 从断点重新执行。以后同因有限重试仍失败时停止阶段并请求用户
+  处理账号、节点或上游服务；禁止把 AgentMatchBox 当作 AGY 故障的替代调查方向。

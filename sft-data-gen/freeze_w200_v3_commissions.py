@@ -221,7 +221,9 @@ def _build_rows(
             raise ValueError(f"大纲单元缺少标题：{chapter_index}/{scene_index}")
         unit_id = f"unit_{chapter_index + 1:02d}_{scene_index + 1:02d}"
         sample_id = f"{project_seed_id}_u{ordinal + 1:02d}"
-        tier = "concise" if ordinal == 3 else "expanded"
+        # 控制档由显式目标决定；新批次可以把第四档设为 4800 等中长目标，
+        # 不能仅按单元序号把它误标为 concise。
+        tier = "concise" if targets[ordinal] < 1800 else "expanded"
         commission = {
             "id": sample_id,
             "project_seed_id": project_seed_id,
@@ -237,7 +239,7 @@ def _build_rows(
             "length_tier": tier,
             "variant": "v3",
             "must_stop_after_current_unit": True,
-            "control_target": ordinal == 3,
+            "control_target": targets[ordinal] < 1800,
             "seed_outline_sha256": outline_sha256,
         }
         characters = [str(item).strip() for item in contract.get("characters") or [] if str(item).strip()]
