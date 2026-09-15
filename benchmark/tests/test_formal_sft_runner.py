@@ -122,6 +122,60 @@ def test_evaluate_routes_to_independent_evaluator(monkeypatch: pytest.MonkeyPatc
     assert seen == ["baseline"]
 
 
+def test_evaluate_accepts_explicit_eval_attention_backend() -> None:
+    args = RUNNER.parse_args([
+        "evaluate",
+        "--model", "model",
+        "--eval-data", "dev.jsonl",
+        "--run-dir", "run",
+        "--run-role", "baseline",
+        "--eval-attention-backend", "efficient-expanded-gqa",
+        "--execute",
+    ])
+    assert args.eval_attention_backend == "efficient-expanded-gqa"
+
+
+def test_assistant_generation_prefix_restores_qwopus_think_opening() -> None:
+    class FakeTokenizer:
+        def apply_chat_template(self, messages, *, tokenize, add_generation_prompt):
+            assert messages == [{"role": "user", "content": "测试"}]
+            assert tokenize is False
+            assert add_generation_prompt is True
+            return "<|im_start|>user\n测试<|im_end|>\n<|im_start|>assistant\n<think>\n"
+
+    prefix = RUNNER.assistant_generation_prefix(
+        FakeTokenizer(),
+        [{"role": "user", "content": "测试"}],
+    )
+    assert prefix == "<think>\n"
+    assert prefix + "推理\n</think>\n\n<conception>设计</conception>正文" == (
+        "<think>\n推理\n</think>\n\n<conception>设计</conception>正文"
+    )
+
+
+def test_assistant_generation_prefix_rejects_unknown_template() -> None:
+    class FakeTokenizer:
+        def apply_chat_template(self, messages, *, tokenize, add_generation_prompt):
+            return "[INST]测试[/INST]"
+
+    with pytest.raises(RuntimeError, match="缺少 assistant 起始标记"):
+        RUNNER.assistant_generation_prefix(FakeTokenizer(), [])
+
+
+def test_skip_merge_is_explicit_and_recorded() -> None:
+    args = RUNNER.parse_args([
+        "prelaunch",
+        "--data", "data.jsonl",
+        "--commissions", "commissions.jsonl",
+        "--model", "model",
+        "--run-dir", "run",
+        "--max-seq-length", "16384",
+        "--skip-merge",
+    ])
+    assert args.skip_merge is True
+    assert RUNNER.build_config(args)["merge_after_training"] is False
+
+
 def test_prelaunch_does_not_import_runtime_or_load_model(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     data = tmp_path / "data.jsonl"
     commissions = tmp_path / "commissions.jsonl"

@@ -1200,3 +1200,339 @@ checkpoint 对比只有在单一变量受控时才叫消融；训练步数不同
 
 下一节点只运行本地 A1。A1 未得到 `PROCEED_CLOUD_MERGE` 时不启动 AutoDL；得到后才
 允许 A2。冻结 blind、扩产、DPO/RL 和 27B 保持关闭。
+
+## 2026-09-14：A1 预算假阳性纠正与 HF adapter 两题放行
+
+角色：Astra 负责评测效度复核、Windows 长上下文诊断、代码修正和阶段放行。
+
+### 触发事件
+
+用户释放本机显存后执行 HF INT8 + final adapter 已知循环题。默认 SDPA 在
+19,178-token prefill 申请额外 22 GiB 并 OOM；修复注意力后，首个 1,024-token run
+虽然成功执行，却在连贯正文中段触顶并被门禁写成训练路径失败。
+
+### 输入和证据
+
+- 模型：`D:\unsloth-workspace\models\qwopus-v3`；adapter：首轮 final，tree SHA256
+  `879545e1b2c315698fbd494a8f607d7bfba351c958d23127628239b244e57f6c`；
+- 冻结 dev SHA256：`0c37308680969d867b0c8d0cf3d8aea39b1067a4c6a21b5ed441e1196c7c55e9`；
+- 同题 baseline 在 llama.cpp 中自然完成需要 1,904 completion tokens；首轮训练样本的
+  assistant target 分布为 947--4,752 tokens；
+- 1,024-token HF 输出包含正常 thinking、唯一 conception 和正文开头，截断点位于正文
+  中部，没有出现旧 clean LoRA GGUF 的问号循环；
+- 有效 run：`D:\unsloth-workspace\runs\adapter-diagnostic-20260914-160749`。循环题
+  prompt/completion 为 19,178/2,446，正对照为 12,556/1,125；两题均真实 EOS。
+
+### 工程与验证
+
+1. 新增显式 `--eval-attention-backend efficient-expanded-gqa`。它只对无显式 mask、
+   CUDA、BF16/FP16、Q/K 等长且多 query heads 的 prefill 展开 KV heads，并强制
+   `SDPBackend.EFFICIENT_ATTENTION`；逐 token decode 和其他调用转回原
+   Transformers/Unsloth 路由。
+2. 与 PyTorch math GQA 做 128-token 数值对照：`allclose=true`，最大绝对差
+   0.015625、平均绝对差约 0.000218。19,178-token 等形合成张量峰值约 0.879 GiB，
+   输出有限；两次真实 run 各命中 8 个 Qwen3.5 full-attention prefill。
+3. 循环题真实峰值 allocated 约 14.41 GiB，生成 0.73 token/s；正对照峰值约
+   13.21 GiB，生成 4.70 token/s。无 OOM、无 CPU offload、64K 配置未下调。
+4. 定向无 GPU回归 `13 passed`，Python 编译、PowerShell/Bash 语法和本地
+   `verify-cloud-input` 全部通过。
+
+### 研究判断与后续动作
+
+1,024-token STOP 被正式作废：哨兵预算也必须允许目标任务物理完成，否则只测到预算，
+测不到模型终止能力。3,072-token 两题表明旧 LoRA GGUF 问号循环没有在 HF adapter
+路径复现，部署转换仍是竞争解释。A2 现已放行：AutoDL 只做 BF16 真 merge、export
+gate、直接 Q8_0 与 finite gate；不重训、不重跑 baseline。Q8 同步本地后先两题、再
+完整 8 题 dev。只有最终 dev 未过产品价值门时才进入第二轮小 SFT。
+
+## 2026-09-14：A2/A3 真 merge 归因完成，协议阳性但产品门拒绝
+
+角色：Astra 负责导出事故归因、完整 dev 与文学快评验收、第二轮研究决策。
+
+### 触发事件与证据
+
+云端完成 BF16 merge 和直接 Q8_0 转换。首份 Q8 数值有限，却因 merged HF checkpoint
+漏掉冻结基座的 15 个 `mtp.*` tensor 而无法加载。补回同一基座的 `blk.32.*` 后，最终
+GGUF SHA256 为 `fd2993207551d9dae7454bdc0edab6a72fd4ee8daae83cad7a741996a34c78a1`，
+共 442 tensors、33 blocks，integrity v2 与 llama.cpp build 10566 加载均 PASS。
+
+完整 dev 结果：hard pass `6/8`、ARC `2/4`、小说格式 `4/4`、自然完成 `7/8`、触顶
+`1/8`、长度命中 `4/8`、usable `2/8`。baseline 对应为 hard pass `3/8`、ARC `0/4`、
+小说格式 `3/4`、长度命中 `4/8`、触顶 `1/8`。四对分层隐藏身份快评为 SFT 2 胜、2 负。
+
+### 已验证事实与工程变化
+
+1. 27 条小 SFT 已经产生可归因的 SparkArc 协议收益，但长度没有净提升，ARC 和 usable
+   未过产品价值门，文学也没有方向一致的净变化。
+2. 仅扫描 NaN/Inf 不能证明 GGUF 可部署。Qwen3.5 的 MTP 可能不在 Transformers 主模型
+   state dict 中，却是 llama.cpp 按元数据加载时的必需张量。
+3. `p3_training_smoke.py` 已在 BF16 merge 后保留冻结 MTP；GGUF 门升级为 integrity v2；
+   云端入口增加真实 `llama-server /health` 加载烟雾测试。
+4. 比较器已能直接读取 `run_eval` 目录，从 `raw/*.json` 取完整正文，避免误把只含摘要的
+   `results.jsonl` 当成文学比较输入。
+
+### 算力与后续决定
+
+首轮训练峰值 allocated/reserved 为 `25.415/30.672 GiB`，32GB vGPU、16K、batch 1、
+无 CPU offload 已完整完成。因此当前 9B 不扩容，B1/B2/B3 在本地完成前保持 AutoDL
+关机。未来 27B INT8/FP8 LoRA 的最低申请档为 48GB，较长上下文实际优先 64GB；这不是
+当前支出。
+
+下一轮只改变数据主变量：新增 24--48 条“长度/停止稳定性（含复读）”定向样本并保留
+协议 replay。首轮 1,200/1,800/2,600/3,600 分布已均衡，不能用“缺长样本”解释失败；
+也不通过多训原 27 条、改学习率/rank 或进入 DPO/RL 同时下注。
+## 2026-09-15：拒绝“只训长再截短”，冻结 B1 条件响应路线
+
+角色：Astra 负责论文核对、本地数据复算和研究决策；Luna 独立检索并提供原始证据，不
+替 Astra 签署决定。
+
+### 触发事件
+
+用户提出：如果 9B 自回归模型在原理上很难把开放式文学正文控制到指定区间，是否应删除
+中间长度档，只训练尽可能长的正文，并在推理时统一截短。该假设会直接改变 B1 数据分布、
+评测定义和后续 DPO/RL 奖励，因此在启动付费 AutoDL 前触发研究门。
+
+### 输入和证据
+
+- 核对 LongWriter、LIFEBench、LIFT-DPO、Hansel、Precise Length Control、CAPEL、
+  LongWriter-Zero 与 Writing-RL；原始 PDF/文本保存在
+  `research/raw/length-control-20260915/`。
+- 论文共同表明：朴素提示的精确计数较弱，但长度并非不可训练；长输出 SFT 可提高上限，
+  显式约束、偏好增强、位置/倒计时信号可提高控制。有效方法普遍区分约束类型并避免突然
+  截断，且长输出优化存在复读、模板化和长度偏好投机风险。
+- 复算 B1 冻结 32 条：四档实际均值 `1228/1847.5/2753.7/3770.7`，目标/实际 Pearson
+  `0.9150`，MAPE `12.86%`，Hit@15% `20/32`、Hit@30% `32/32`；条件信号清晰。
+
+### 决定
+
+1. B1 不重做，保留 `1200/1800/2600/3600`，中长为主、短/中档作切换护栏。
+2. 训练目标表述为长度条件响应、单元完整、自然 EOS、不复读和不跨单元；不要求逐字符
+   精确计数。
+3. `max_new_tokens` 只作安全上限；触顶一律是基础设施截断，禁止裁剪后记成成品。
+4. 训练后分列 Hit@30%、MAPE、过短/过长、单调响应、EOS、触顶、重复、单元边界、格式、
+   usable 和文学快评；平均长度增长不算成功。
+5. 若 SFT 仍无法控制，再研究长度匹配的 DPO/LIFT 分支；Hansel/LDPE/CAPEL 等改变
+   生成协议的方案只作为未来独立实验，不污染当前单变量 B1。
+
+### 影响与下一步
+
+更新 `AGENTS.md`、`review_decision.md`、`HANDOFF.md`、`execution-plan.md`、
+`workflows.md` 和 B1 说明；新增专项研究报告。冻结数据内容和 hash 不变。AutoDL 继续
+关机，先在本地完成 B1 云端入口与 dry-run，随后直接训练单个候选，不重复 baseline。
+
+## 2026-09-15：B1 开机前门完成，云端改为 adapter 结果优先
+
+角色：Astra 负责训练入口设计、冻结证据复核、测试与开机放行。
+
+### 触发事件
+
+B1 数据已经冻结，但旧 `autodl/run_once.sh` 仍硬编码首轮 27 条 W200 v2、旧 decisions、
+dev+blind 合并和历史 baseline/SFT 联合流程。直接复用会重复无价值计算，并可能在选择
+checkpoint 的阶段打开 blind。需要在启动按分钟计费的 AutoDL 前建立 B1 独立入口。
+
+### 输入与已验证事实
+
+- 冻结 manifest：`.tmp/b1-20260914/retries/attempt-011/sparkpen-b1-freeze-v1.json`；
+- 训练数据 32 条，其中 24 条定向新样本、8 条协议 replay；小说/剧本各 16 条；目标档
+  分布为 `1200:4 / 1800:8 / 2600:10 / 3600:10`；
+- 计划快照实际位于 `.tmp/b1-20260914/plan.json`，SHA256 为
+  `f9b9aa4b1e9713aedbe4890bdfceda12c5e8a98e805722c08213ba26a4574331`。它与
+  `sft-data-gen/b1/b1_batch.json` 职责不同，不能用后者替代计划 hash；
+- 计划及 8 个直接冻结产物 hash 全匹配；data/audit/commission ID 与顺序闭合；
+  32/32 audit PASS；preflight 32/32 PASS；完整序列 7,934--11,847 tokens；
+- 公开 dev SHA256 为
+  `0c37308680969d867b0c8d0cf3d8aea39b1067a4c6a21b5ed441e1196c7c55e9`，8 条且与 train
+  项目零重叠。启动检查器报告 `blind_file_read=false`；
+- Shell 语法、真实冻结 dry-run 与 Python 编译通过。无 GPU 回归按依赖拆分执行：
+  `unsloth` 环境 136 项通过，`llm` 环境补跑 SparkArc/FastAPI 20 项通过，Torch/merge
+  专项 4 项通过；没有安装新依赖。
+
+### 工程决定
+
+1. 新增 `autodl/check_b1_freeze.py`，显式校验冻结 manifest、全部直接产物 hash、数量、
+   replay、四档分布、mask/EOS/preflight 和公开 dev 隔离；代码路径不读取 blind 文件。
+2. 新增唯一 B1 入口 `autodl/run_b1_once.sh`：固定 64 steps、2 epoch、batch 1、
+   `1e-4`、16,384 context、step-32 与 final；不调用 AGY、不下载模型、不跑 baseline。
+3. `formal_sft_runner.py` 增加显式 `--skip-merge`。训练后仍强制独立重载 final adapter，
+   但候选过门前不支付 BF16 merge/Q8 的时间和磁盘成本。
+4. final adapter 在独立进程中评 8 条公开 dev。`offline_compare.py --score-only` 分列
+   strict ARC、小说格式、自然 EOS、触顶、Hit@30%、usable、MAPE、过短/过长、
+   目标相关性、同项目两档单调响应、重复与显式越界探针；文学和语义边界仍由 Astra 复核。
+
+### 后续动作与停止条件
+
+当前 B3 已通过，可以启动 32GB AutoDL。开机后只传输 Git 忽略的 B1 冻结包与
+`plan.json`，先同机 dry-run，PASS 后立即执行 B1。final 未过第一产品价值门时停止
+merge/Q8 和扩数据，先判断错误桶；通过后才进入 true merged Q8 与扩大证据阶段。
+
+## 2026-09-15：前端三预设与训练数值锚点解耦，B1 改为中长专项
+
+角色：用户指出产品语义和训练目标偏差；Astra 复核 SparkArc 真相源、真实 tokenizer
+预算并修订训练决策。
+
+### 触发事件
+
+旧 B1 把 `1200/1800/2600/3600` 称为“四档”，同时把 1,200 字符作为训练护栏、把
+3,600 作为最高目标。用户指出 SparkArc 前端只有三个档位，并再次明确本轮不想把训练
+预算花在短文本上；这会影响数据身份和付费训练效度，因此在 AutoDL 开机前重新验收。
+
+### 输入和已验证事实
+
+- `SceneLengthControl.vue` 真实类型只有 `concise/standard/expanded`，同时提供
+  `sceneTargetChars` 数值输入，范围 100--100,000；
+- `project_context.py` 在没有具体目标时，小说三档分别注入 600--1,000、1,000--1,800、
+  1,800--3,000 中文字符；剧本三档注入 12--20、20--35、35--55 个有效叙事单元；
+- 一旦存在 `scene_target_chars`，三档只表达密度/节奏，不再注入竞争性字数区间；
+  `scriptwriter.yaml` 规定本轮明确字数 > 项目具体字数 > 档位区间；
+- B1 每条 commission 都把 `target_chars` 写入真实 `scene_target_chars`，因此四个数字是
+  数值条件锚点，而不是四个产品档位；
+- 现有 preflight 的最大 prompt 为 8,062 tokens，剧本最大观测比为 1.22 token/可见
+  字符。4,800 字符按 +30% 浮动估算总长约 15,675 tokens；5,000 只剩约 390-token
+  余量，6,000 约为 17,578，超过 16,384；
+- 首轮 16K 训练 reserved 峰值为 30.672/32.760 GiB，本轮不能同时扩大训练窗口。
+
+### 决定
+
+1. 旧 B1 冻结包保持不可变，作为历史证据；撤销其 AutoDL 训练放行。
+2. B1-r2 仍保持 32 条，分布改为
+   `1800:8 / 2600:10 / 3600:10 / 4800:4`。旧包复用 28 条，只补 4 条 4,800。
+3. 1,200 不再进入训练，只留在公开 dev 检查中长专项是否造成短输出回归。
+4. 4,800 是当前 16K 的边界探针，不是第四个前端档位或永久上限。未来 6,000+ 需要
+   单独改变训练窗口/上下文预算并重新测显存。
+5. “不只训最长、不推理硬截短、自然 EOS、重复独立计分”的既有研究原则继续有效。
+
+### 影响文件与后续动作
+
+已更新 `AGENTS.md`、`HANDOFF.md`、`review_decision.md`、`execution-plan.md`、
+`workflows.md`、`sft-data-gen/b1/README.md` 和长度研究报告。下一步由执行 Agent 生成
+4 条 4,800 样本，在新目录完成 data audit、tokenizer/context preflight、split 隔离、
+新 hash 与入口 dry-run；全部通过后才重新授权 AutoDL。
+
+## 2026-09-15：结果优先纠偏，恢复原 B1 单候选放行
+
+角色：用户重新明确“先让已经能跑的实验跑起来”；Astra 复核冻结事实与前一决策的边际
+收益，停止 Luna 的 B1-r2 改造任务。
+
+### 纠偏原因与事实
+
+- “未来需要更长训练覆盖”被错误地提升成了“当前候选开跑前必须补 4,800”，二者没有
+  逻辑必然关系；4,800 的 token 数只是跨样本极值估算，不是新样本实测；
+- 原 B1 已投入完成数据生产、审计、真实 tokenizer preflight 和云端入口。1,200 仅有
+  4/32；为删除它重做数据与冻结，会推迟最重要的训练有效性证据；
+- 再次运行 `autodl/check_b1_freeze.py` 得到 `status=PASS`：全部 hash 匹配，32 train / 8
+  dev，最大完整序列 11,847 < 16,384，项目零重叠，`blind_file_read=false`；
+- Luna 在中断前没有生成 4,800 数据、没有启动 AGY、训练或 AutoDL。旧冻结包未被覆盖。
+
+### 新决定
+
+恢复原 B1 单候选放行，按 `1200:4 / 1800:8 / 2600:10 / 3600:10` 原样训练。结果中把
+短输出回归与中长端收益分开报告；不把四个数称为前端四档。开机后只做同机 dry-run、
+64 步 adapter 训练和 8 条公开 dev；不重跑 baseline、不读 blind、不自动 merge/Q8。
+4,800+、训练窗口与更大显存仅在本轮长端结果证明必要后再讨论。
+
+## 2026-09-15：B1 无人值守训练完成，评测信封假失败被纠正
+
+角色：Luna max 负责低频监控、同步、校验和关机；Astra 负责评测器归因、文学审阅与阶段
+决策。Astra 在长任务期间使用团队等待机制阻塞，没有持续轮询。
+
+### 触发事件
+
+B1 云端任务以 `exit_code=0` 完成，但第一份机器报告显示 hard pass `0/8`、strict ARC
+`0/4`、usable `0/8`，且 8 条同时出现 `thinking_missing` 和
+`markup_tag_forbidden:think`。这种全量同型失败与 adapter 独立重载 PASS、输出中实际存在
+`</think>` 不一致，触发评测信封归因，而不是立即判定训练失败或重训。
+
+### 输入与已验证事实
+
+- 训练使用 32 条冻结数据、64 steps、2 epoch、INT8 LoRA、BF16 compute、rank/alpha
+  16、16,384 context；训练本体 587.06 秒，总吞吐 1,062.90 tokens/s；
+- 远端总墙钟约 86.2 分钟；HF 单线程 8 题生成 24,383 completion tokens，用时
+  4,272.27 秒、仅 5.71 tokens/s，整个评测进程 4,359.89 秒，约占总墙钟 84%；
+- 峰值 allocated/reserved 为 26,868,431,872 / 31,706,841,088 bytes；final adapter
+  独立重载 PASS；
+- Qwopus chat template 的 generation prompt 已包含
+  `<|im_start|>assistant\n<think>\n`，HF `generate()` 仅返回其后的 continuation；
+- 原 runner 保存的正文缺开头 `<think>`，却保留结尾 `</think>`，因此被解析器系统性误判；
+- 原始 JSONL SHA256 为
+  `28a2fe203505bdf9546cb9995077b1f7468f17727ae58c06ed686c179644eb83`；派生规范化
+  JSONL SHA256 为
+  `a5de595a74fd2aa084da5d8678a1de981d95655b3b835bf77fec783b79401b53`；
+- 规范化评分为 hard pass `8/8`、ARC `4/4`、小说 `4/4`、自然结束 `7/8`、触顶
+  `1/8`、长度 `6/8`、usable `6/8`、MAPE `12.9171%`、Pearson `0.941828`、同项目
+  单调响应 `3/3`；
+- `dev_real_02_l3600` 仍是灾难样本：6,080 字符、6,144 completion tokens 触顶，
+  `ngram_repeat=0.7827`、`dup_para_ratio=0.836`。
+
+### 工程修复与验证原则
+
+`formal_sft_runner.py` 现在从真实 chat template 恢复已消费的 assistant 前缀，同时保留
+`raw_continuation`；历史输出通过独立 normalizer 生成新文件，不覆盖原始证据。未知模板
+直接拒绝。由此形成新的回归原则：跨 HF、llama.cpp 或 OpenAI 风格后端比较前，必须验证
+保存对象是完整 assistant message，不能假设各 API 的 continuation 边界相同。
+
+### Astra 判断与下一步
+
+B1 已过预注册机器门。文学初审为“无明确净退化，但未证明通用文学能力提升”；7 条自然
+结束输出整体可读，仍有模板化、套语、解释性过强、伪专业推理和局部事实矛盾。A3 使用
+GGUF Q8_0 + llama.cpp，B1 当前使用 HF INT8+adapter，不能把数值差异直接归因于新数据。
+
+下一步只支付 B1 BF16 true merge、MTP 完整性门、Q8_0 `--no-lazy`、有限值与 llama.cpp
+加载成本。Q8 同步后立即关机，同任务复评回到免费本地 llama.cpp；不再把耗时 72.7 分钟
+的 HF 单线程 8 题评测绑定到付费训练尾部。匹配后端仍过门前，不扩数据、不进 DPO/RL、
+不启动 27B。远端证据同步完成后已执行 `shutdown -h now`；SSH 拒绝连接，平台计费终态
+仍以 AutoDL 控制台为准。
+
+本节点确认无人值守模式有效：今后 Astra 需要监控训练、转换或长评测时，固定委派 Luna
+max 低频检查，自己阻塞；Luna 只在终态或真正阻塞时唤醒 Astra，并负责同步、校验和关机。
+
+## 2026-09-15：在线/离线不是“真实/模拟”，识别分批适应的候选增益路线
+
+角色：Astra 进行 harness-native 后训练专项检索，并对 SparkPen 当前数据链做代码核验。
+
+### 触发事件
+
+用户提出“在线训练是否等于 harness 实时真实数据、离线是否等于模拟数据”，并询问 B1
+小阶段是否已经完成。该问题会决定后续是继续扩大固定 AGY 数据、建设真实 harness rollout，
+还是直接进入在线 RL，属于训练路线转折节点。
+
+### 输入与证据
+
+- 本地 `assemble_w200_v2.py` 明确把来源记录为 `synthetic_harness_native`：训练消息复用
+  SparkArc 真实 context builder 与 renderer，但 AGY 标签和 32 条 B1 数据在训练前冻结；
+- B1 final adapter 独立重载 PASS；规范化 dev 为 hard pass 8/8、ARC 4/4、自然结束 7/8、
+  长度命中 6/8、usable 6/8；B1 尚未完成与 baseline/A3 同后端的 merged Q8 复评；
+- Ross et al. (2011) 说明序列模仿中学生动作改变后续状态，固定专家数据存在 covariate
+  shift；KALM 展示离线合成 rollout 的可行性；AgentGym、WebRL 展示模拟/可控环境中的
+  在线交互学习；
+- Agent Lightning v1.0（arXiv:2608.17528）把 harnessed agentic RL 定义为由部署时同一
+  harness 拥有 context、工具和环境循环；LEGO-RL（arXiv:2608.17393）进一步指出历史改写、
+  retokenization、sandbox 故障和奖励污染会破坏策略梯度。
+
+### 已验证事实与判断
+
+在线/离线是“数据是否随当前策略更新而重新采样”的轴，真实/合成是另一条轴。SparkPen
+当前属于离线、合成、harness-faithful SFT，不是随意伪造上下文，也不是 online training。
+公开 dev 生成没有回流训练，故只是评测推理。
+
+B1 adapter 方向验证有条件通过，但完整小阶段仍处于 B5：只有 BF16 true merge、Q8_0
+转换和同 llama.cpp 后端复评通过，才称首轮可部署验证闭环。
+
+### 理论判断与当前边界
+
+1. 先闭合 B5，不直接扩数据或进入 RL。
+2. B5 后仅在扩证据表明离线数据存在明显 student-state 盲区时，才小试真实 harness shadow
+   rollout；在隔离 SparkArc 项目里固定权重并记录
+   exact prompt/token、工具、回执、文件状态和终止原因。
+3. 把学生真实失败状态冻结后，由 AGY/人工给修复标签；先做 rejection-sampling SFT 或
+   DPO，形成批次式 DAgger-like 循环。
+4. 只有硬奖励充分、两轮 SFT/DPO 饱和时，才在 sandbox 对协议、工具和终止行为试 online
+   RL；文学质量不直接压成单一奖励。
+5. 真实用户数据只在 opt-in、脱敏和授权后周期性离线回灌，不做即时生产权重更新。
+
+### 影响文件与停止条件
+
+新增 `research/online-vs-offline-harness-native-training-20260915.md` 和对应 `research/raw/`；
+该研究不修改当前 B5 及既定扩证据顺序。B5 同后端回退则停止扩产；shadow rollout 没有新
+错误桶则不建设 RL 基建；无法保存精确 rollout token 与 harness 版本时禁止
+policy-gradient；硬奖励损害盲评文学质量时
+立即停用。

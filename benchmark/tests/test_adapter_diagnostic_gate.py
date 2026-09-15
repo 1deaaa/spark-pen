@@ -107,3 +107,22 @@ def test_cloud_verification_rejects_changed_adapter(tmp_path: Path) -> None:
     (adapter / "adapter_model.safetensors").write_bytes(b"changed")
     with pytest.raises(ValueError, match="adapter"):
         MODULE.verify_cloud_input(decision_path, model, adapter)
+
+
+def test_adapter_tree_hash_orders_by_explicit_posix_relative_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    adapter = tmp_path / "adapter"
+    adapter.mkdir()
+    (adapter / "README.md").write_text("readme", encoding="utf-8")
+    (adapter / "adapter_config.json").write_text("config", encoding="utf-8")
+
+    original_sorted = sorted
+    observed_keys: list[object] = []
+
+    def recording_sorted(iterable, *args, **kwargs):
+        observed_keys.append(kwargs.get("key"))
+        return original_sorted(iterable, *args, **kwargs)
+
+    monkeypatch.setattr(MODULE, "sorted", recording_sorted, raising=False)
+    digest = MODULE._sha256_tree(adapter)
+    assert len(digest) == 64
+    assert observed_keys and callable(observed_keys[0])

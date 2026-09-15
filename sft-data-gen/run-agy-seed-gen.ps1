@@ -12,6 +12,9 @@ param(
 
     [string]$PromptFile = "prompts/w200_v3_seed.md",
 
+    # 仅供可恢复批次使用；逻辑 project_seed_id 不变，物理目录必须是新的隔离目录。
+    [string]$SeedDirectory = "",
+
     [ValidatePattern("^[A-Za-z0-9_-]+$")]
     [string]$RevisionSourceSeedId,
 
@@ -19,8 +22,8 @@ param(
 
     [switch]$AllowExistingEmptySeed,
 
-    [ValidateSet("gemini-3.7-flash-high")]
-    [string]$Model = "gemini-3.7-flash-high",
+    [ValidateSet("gemini-3.8-flash-high")]
+    [string]$Model = "gemini-3.8-flash-high",
 
     [ValidateRange(1, 120)]
     [int]$TimeoutMinutes = 30,
@@ -35,8 +38,21 @@ $ErrorActionPreference = "Stop"
 $SftRoot = (Resolve-Path -LiteralPath $PSScriptRoot).Path
 $PenRoot = (Resolve-Path -LiteralPath (Join-Path $SftRoot "..")).Path
 $SparkArcRoot = (Resolve-Path -LiteralPath (Join-Path $PenRoot "..")).Path
-$PromptPath = (Resolve-Path -LiteralPath (Join-Path $SftRoot $PromptFile)).Path
-$SeedPath = [IO.Path]::GetFullPath((Join-Path $SftRoot ("workspace\seeds\" + $ProjectSeedId)))
+$PromptInputPath = if ([IO.Path]::IsPathRooted($PromptFile)) {
+    $PromptFile
+} else {
+    Join-Path $SftRoot $PromptFile
+}
+$PromptPath = (Resolve-Path -LiteralPath $PromptInputPath).Path
+$WorkspaceSeedsRoot = [IO.Path]::GetFullPath((Join-Path $SftRoot "workspace\seeds"))
+$SeedPath = if ($SeedDirectory) {
+    [IO.Path]::GetFullPath($SeedDirectory)
+} else {
+    [IO.Path]::GetFullPath((Join-Path $WorkspaceSeedsRoot $ProjectSeedId))
+}
+if (-not $SeedPath.StartsWith($WorkspaceSeedsRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
+    throw "SeedDirectory 必须位于 workspace/seeds 内：$SeedPath"
+}
 $IsRevision = -not [string]::IsNullOrWhiteSpace($RevisionSourceSeedId)
 $SourceSeedPath = $null
 $RevisionPromptPath = $null
@@ -77,6 +93,23 @@ $ParserGateLogPath = Join-Path $ArtifactRoot "parser-gate.log"
 $OriginalPath = $env:PATH
 $PathParts = $OriginalPath -split ";" | Where-Object { $_ -and $_ -notmatch "(?i)(^|[\/])git([\/]|$)" }
 
+function Get-SparkPenFileSha256 {
+    param([Parameter(Mandatory = $true)][string]$LiteralPath)
+    $stream = [IO.File]::OpenRead([IO.Path]::GetFullPath($LiteralPath))
+    try {
+        $sha = [Security.Cryptography.SHA256]::Create()
+        try {
+            return ([BitConverter]::ToString($sha.ComputeHash($stream))).Replace("-", "").ToLowerInvariant()
+        }
+        finally {
+            $sha.Dispose()
+        }
+    }
+    finally {
+        $stream.Dispose()
+    }
+}
+
 function Get-SeedRelativePath {
     param(
         [Parameter(Mandatory = $true)][string]$Root,
@@ -103,7 +136,7 @@ function Get-FileSnapshot {
     $resolved = (Resolve-Path -LiteralPath $Root).Path.TrimEnd([IO.Path]::DirectorySeparatorChar)
     Get-ChildItem -LiteralPath $resolved -File -Recurse | ForEach-Object {
         $relative = Get-SeedRelativePath -Root $resolved -Path $_.FullName
-        $snapshot[$relative] = "{0}:{1}" -f $_.Length, (Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash.ToLowerInvariant()
+        $snapshot[$relative] = "{0}:{1}" -f $_.Length, (Get-SparkPenFileSha256 -LiteralPath $_.FullName)
     }
     return $snapshot
 }
@@ -211,7 +244,7 @@ function Get-FileManifest {
             [ordered]@{
                 relative_path = Get-SeedRelativePath -Root $Root -Path $_.FullName
                 bytes = $_.Length
-                sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash.ToLowerInvariant()
+                sha256 = Get-SparkPenFileSha256 -LiteralPath $_.FullName
             }
         }
     )

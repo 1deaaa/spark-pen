@@ -31,7 +31,7 @@ if (-not (`$env:SPARKPEN_TEST_SKIP_REPAIR_WRITE -eq '1' -and `$callCount -ge 2))
 if (`$env:SPARKPEN_TEST_OUTSIDE_PATH) {
     Set-Content -LiteralPath `$env:SPARKPEN_TEST_OUTSIDE_PATH -Value '未经授权的工作区写入' -Encoding UTF8
 }
-`$init = [ordered]@{ event = 'init'; conversation_id = 'test-conversation'; init = [ordered]@{ model = 'gemini-3.7-flash-high'; cwd = (Get-Location).Path; agent = 'test-agent'; permission_mode = 'accept-edits' } }
+`$init = [ordered]@{ event = 'init'; conversation_id = 'test-conversation'; init = [ordered]@{ model = 'gemini-3.8-flash-high'; cwd = (Get-Location).Path; agent = 'test-agent'; permission_mode = 'accept-edits' } }
 `$result = [ordered]@{ event = 'result'; result = [ordered]@{ status = '$(if ($Success) { "SUCCESS" } else { "FAILED" })' } }
 `$init | ConvertTo-Json -Compress
 `$result | ConvertTo-Json -Compress

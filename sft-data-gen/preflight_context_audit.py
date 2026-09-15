@@ -1,6 +1,6 @@
 """训练前上下文预检。
 
-本脚本只读取 JSONL、委任清单和本地 HF tokenizer/processor，不加载模型权重，
+本脚本只读取 JSONL、委任清单和本地 HF tokenizer，不加载模型权重，
 不执行 forward/backward，不修改候选、revision 或 accepted。它复用 P3 的真实
 chat template 与 assistant-only mask 逻辑，记录每条样本的完整上下文长度、监督
 区域、角色结构、工具配对和 provenance 表面字段，供迁移前资格判断使用。
@@ -203,7 +203,7 @@ def write_outputs(payload: dict[str, Any], out_json: Path, out_md: Path) -> None
         f"- 生成时间：`{payload['generated_at']}`",
         f"- 模型 tokenizer：`{payload['model']}`",
         f"- 标注配方：`{payload.get('label_recipe', 'legacy')}`",
-        "- 运行方式：仅加载本地 tokenizer/processor；未加载模型权重，未执行 GPU 训练。",
+        "- 运行方式：仅加载本地 tokenizer；未加载多模态 processor、模型权重，也未执行 GPU 训练。",
         f"- 总样本：`{payload['summary']['total']}`；模板与结构总状态：**{payload['status']}**",
         "",
         "## 长度分布",
@@ -259,14 +259,14 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
-    from transformers import AutoConfig, AutoProcessor
+    from transformers import AutoConfig, AutoTokenizer
 
     rows = read_jsonl(args.data)
-    processor = AutoProcessor.from_pretrained(str(args.model), local_files_only=True)
+    tokenizer = AutoTokenizer.from_pretrained(str(args.model), local_files_only=True)
     config = AutoConfig.from_pretrained(str(args.model), local_files_only=True)
     samples, failures = audit_rows(
         rows,
-        processor.tokenizer,
+        tokenizer,
         label_recipe=args.label_recipe,
     )
     full_lengths = [item["template"]["full_tokens"] for item in samples if "full_tokens" in item["template"]]
@@ -298,8 +298,8 @@ def main() -> int:
         "model": str(args.model),
         "label_recipe": args.label_recipe,
         "model_type": getattr(config, "model_type", None),
-        "tokenizer_class": type(processor.tokenizer).__name__,
-        "vocab_size": getattr(processor.tokenizer, "vocab_size", None),
+        "tokenizer_class": type(tokenizer).__name__,
+        "vocab_size": getattr(tokenizer, "vocab_size", None),
         "status": "PASS" if not failures else "FAIL",
         "failures": failures,
         "summary": summary,

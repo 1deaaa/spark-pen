@@ -118,7 +118,7 @@ adapter = D:\unsloth-workspace\runs\autodl-20260914-train-only-b1\adapter-final
 dev     = benchmark\tasks\independent_eval_v1\dev.jsonl
 ```
 
-已知坏题为 `dev_real_07_l1800`，先给 1,024 token；正对照为
+已知坏题为 `dev_real_07_l1800`，先给 3,072 token；正对照为
 `dev_real_01_l1200`，后给 3,072 token。两次评测都使用 65,536 总窗口、greedy、seed
 3407、BitsAndBytes INT8 基座 + BF16 compute。
 
@@ -157,7 +157,9 @@ dev     = benchmark\tasks\independent_eval_v1\dev.jsonl
 | `STOP_AMBIGUOUS_TERMINATION` | 未触顶但无 EOS | 不授权云端，先查停止语义 |
 | `PROCEED_CLOUD_MERGE` | 两题都自然 EOS | 才进入 A2 |
 
-1,024 token 是故障哨兵，不是正式长度上限。不可用该输出宣称欠写或文学胜负。
+3,072 token 是本轮故障哨兵预算，不是产品正式长度上限。2026-09-14 的 1,024-token
+首跑在正文中段触顶，而同题 baseline 自然完成需要 1,904 token，已判定为预算不足的
+无效归因证据。不可恢复该上限，也不可用哨兵输出宣称文学胜负。
 
 ## 4. A2：云端 BF16 merge 与直接 Q8_0
 
@@ -169,7 +171,7 @@ dev     = benchmark\tasks\independent_eval_v1\dev.jsonl
 - 云端相同 Qwopus v3 HF checkpoint；
 - 云端相同 final adapter；
 - 当前 SparkPen 代码；
-- llama.cpp `convert_hf_to_gguf.py` 和 `gguf-py`；
+- llama.cpp `convert_hf_to_gguf.py`、`gguf-py` 和已构建的 `llama-server`；
 - 明确的本地同步目标和关机责任人。
 
 不需要：baseline、训练数据、27B、文学评审、BF16 GGUF 中间文件。
@@ -186,8 +188,8 @@ export SPARKPEN_LOCAL_DIAG_DECISION=/root/autodl-tmp/unsloth/inputs/02-positive-
 bash /root/spark-pen/autodl/diagnose_adapter_once.sh --dry-run
 ```
 
-dry-run 必须显示：本地决定校验、BF16 merge、export gate、直接 `q8_0 --no-lazy` 和最终
-finite gate；不应出现训练、baseline 或 blind。
+dry-run 必须显示：本地决定校验、BF16 merge、export gate、直接 `q8_0 --no-lazy`、
+integrity v2 和真实 llama.cpp 加载门；不应出现训练、baseline 或 blind。
 
 ### 4.3 执行
 
@@ -205,7 +207,9 @@ adapter-deployment-<时间戳>/
   bf16-merge/merge_report.json
   bf16-merge/checkpoints/merged/
   sparkpen-final-q8_0.gguf
-  q8-gguf-finite.json
+  q8-gguf-integrity.json
+  q8-llama-load-smoke.json
+  q8-llama-load-smoke.log
   local-hf-diagnostic-decision.json
   SHA256SUMS
 ```
@@ -219,7 +223,8 @@ adapter-deployment-<时间戳>/
 - 指纹不一致：找对模型/adapter，不重做 A1 结果的文字解释。
 - BF16 merge OOM：记录峰值；不要改成 INT8 merge。需要更大显存或分片方案时上报。
 - export gate 失败：保存 merge report，修 merge；不能继续转换。
-- Q8 finite 失败：作废 GGUF，保留 merged 和日志；不能尝试加载后“看起来能跑”就放行。
+- Q8 integrity 失败：作废 GGUF，保留 merged 和日志；数值有限但缺 block/MTP 也必须拒绝。
+- llama.cpp load smoke 失败：作废 GGUF 并保留加载日志；不能用 integrity PASS 代替可加载证明。
 - 可选加速依赖失败：本节点不需要训练加速，直接跳过，不能占用计费时间调试。
 
 ## 5. A3：本地 true merged Q8_0
@@ -264,7 +269,7 @@ adapter-deployment-<时间戳>/
 & 'D:\APP\conda\envs\unsloth\python.exe' `
   .\benchmark\independent_eval\offline_compare.py `
   --tasks .\benchmark\tasks\independent_eval_v1\dev.jsonl `
-  --baseline '<冻结 baseline JSONL>' --sft '<新输出 JSONL>' `
+  --baseline '<冻结 baseline run_eval 目录>' --sft '<新 run_eval 目录>' `
   --output '<新比较目录>' `
   --eval-manifest .\benchmark\tasks\independent_eval_v1\manifest.json `
   --max-seq-length 65536
@@ -310,7 +315,10 @@ adapter-deployment-<时间戳>/
 5. 隔离硬失败，按授权最多一次定向修订；
 6. Astra 分层抽样和看全部异常，不逐篇签出版级质量。
 
-当前没有书面 B1 数据规格时，Luna只整理首轮错误桶和候选输入，不自行启动 AGY 扩产。
+当前 B1 的 32 条冻结包直接用于一个结果优先候选，不再调用 AGY 扩产。训练分布为
+`1200:4 / 1800:8 / 2600:10 / 3600:10`；这些是数值采样锚点，不是前端四档。
+1,200 仅占 12.5%，结果中单列短输出回归和中长端收益。不得改成只训练最长样本，也不得
+在推理端按字符/token 截短后冒充自然完成。4,800+ 数据后置到本轮结果之后。
 
 ### 6.3 训练前门
 
@@ -334,6 +342,32 @@ adapter-deployment-<时间戳>/
 
 保存中点和 final adapter。final 先走 A1 两题，再决定是否评 8 题；只有 final 失败且
 需要判断过训时才评中点。不要无条件评每个 checkpoint。
+
+长度结果必须同时报告 `Hit@30%`、MAPE、过短/过长、目标响应、自然 EOS、触顶、重复和
+单元越界。平均输出更长本身不是通过条件。
+
+当前 B1 可执行入口如下；开机后先运行 dry-run，通过才执行 `--execute`：
+
+```bash
+export SPARKPEN_REPO=/root/spark-pen
+export SPARKPEN_DATA=/root/autodl-tmp
+export SPARKPEN_MODEL=/root/autodl-tmp/unsloth/models/qwopus-v3
+export SPARKPEN_B1_FREEZE_ROOT=/root/autodl-tmp/unsloth/datasets/b1-20260915/freeze
+export SPARKPEN_B1_PLAN=/root/autodl-tmp/unsloth/datasets/b1-20260915/plan.json
+
+bash /root/spark-pen/autodl/run_b1_once.sh --dry-run
+bash /root/spark-pen/autodl/run_b1_once.sh --execute
+```
+
+dry-run 必须看到 `status=PASS`、`blind_file_read=false`、`32 train / 8 dev`、
+全部完整序列小于 16,384 和完整的 64 步命令。真实入口按以下固定顺序运行：冻结门、formal
+prelaunch、64 步训练、step-32/final 保存、final adapter 独立重载、8 条公开 dev 独立
+推理、单侧确定性评分。旧 `autodl/run_once.sh` 不得用于 B1。
+
+`dev-score/score.json` 是本轮机器验收入口，必须分列 strict ARC、novel format、
+natural EOS、generation limit、Hit@30%、usable、MAPE、过短/过长、目标-实际 Pearson、
+同项目两档单调响应、重复探针与显式单元越界探针。语义完整性和文学质量仍由 Astra 对
+长度匹配样本复核，不允许脚本伪造。
 
 ## 7. 第一价值门后的流程
 

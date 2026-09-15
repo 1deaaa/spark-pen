@@ -8,6 +8,9 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$CandidateDir,
 
+    # 可恢复批次使用新的物理种子目录；默认仍按 project_seed_id 定位。
+    [string]$SeedDirectory = "",
+
     [Parameter(Mandatory = $true)]
     [string]$Commissions,
 
@@ -16,8 +19,8 @@ param(
 
     [string[]]$ReferenceFiles = @(),
 
-    [ValidateSet("gemini-3.7-flash-high")]
-    [string]$Model = "gemini-3.7-flash-high",
+    [ValidateSet("gemini-3.8-flash-high")]
+    [string]$Model = "gemini-3.8-flash-high",
 
     [ValidateRange(1, 120)]
     [int]$TimeoutMinutes = 30,
@@ -75,6 +78,24 @@ $SparkPenInputViewRoot = Join-Path $SparkPenArtifactRoot "input-view"
 $SparkPenRuntimePromptPath = Join-Path $SparkPenSnapshotRoot "runtime-prompt.md"
 $SparkPenRunManifest = Join-Path $SparkPenArtifactRoot "run-manifest.json"
 $SparkPenScriptwriterInputSource = Join-Path $SparkPenArtifactRoot "scriptwriter_inputs.jsonl"
+$SparkPenAllowedSpeakerArgs = @()
+
+function Get-SparkPenFileSha256 {
+    param([Parameter(Mandatory = $true)][string]$LiteralPath)
+    $stream = [IO.File]::OpenRead([IO.Path]::GetFullPath($LiteralPath))
+    try {
+        $sha = [Security.Cryptography.SHA256]::Create()
+        try {
+            return ([BitConverter]::ToString($sha.ComputeHash($stream))).Replace("-", "").ToLowerInvariant()
+        }
+        finally {
+            $sha.Dispose()
+        }
+    }
+    finally {
+        $stream.Dispose()
+    }
+}
 $SparkPenCanonicalCharactersSource = Join-Path $SparkPenArtifactRoot "characters.canonical.json"
 $SparkPenCanonicalRelationsSource = Join-Path $SparkPenArtifactRoot "character_relations.canonical.json"
 $SparkPenScriptwriterInputViewPath = Join-Path $SparkPenInputViewRoot "workspace\manifests\scriptwriter_inputs.jsonl"
@@ -182,7 +203,15 @@ $SparkPenProjectSeedId = $SparkPenProjectIds[0]
 if ($SparkPenProjectSeedId -match "[\\/\x00-\x1F]") {
     throw "委任存在非法 project_seed_id：$SparkPenProjectSeedId"
 }
-$SparkPenSeedSourceRoot = Join-Path (Join-Path $SparkPenSftRoot "workspace\seeds") $SparkPenProjectSeedId
+$SparkPenSeedsRoot = [IO.Path]::GetFullPath((Join-Path $SparkPenSftRoot "workspace\seeds"))
+$SparkPenSeedSourceRoot = if ($SeedDirectory) {
+    [IO.Path]::GetFullPath($SeedDirectory)
+} else {
+    Join-Path $SparkPenSeedsRoot $SparkPenProjectSeedId
+}
+if (-not $SparkPenSeedSourceRoot.StartsWith($SparkPenSeedsRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
+    throw "SeedDirectory 必须位于 workspace/seeds 内：$SparkPenSeedSourceRoot"
+}
 if (-not (Test-Path -LiteralPath $SparkPenSeedSourceRoot -PathType Container)) {
     throw "找不到项目种子目录：$SparkPenSeedSourceRoot"
 }
@@ -289,7 +318,7 @@ function Get-SparkPenFileSnapshot {
             return
         }
         $relative = Get-SparkPenRelativePath -Root $resolvedRoot -Path $fullPath
-        $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $fullPath).Hash.ToLowerInvariant()
+        $hash = Get-SparkPenFileSha256 -LiteralPath $fullPath
         $snapshot[$relative] = "{0}:{1}" -f $_.Length, $hash
     }
     return $snapshot
@@ -344,7 +373,7 @@ function Get-SparkPenFileFacts {
         $relative = Get-SparkPenRelativePath -Root $resolvedRoot -Path $fullPath
         $facts[$relative] = [ordered]@{
             bytes = [int64]$_.Length
-            sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $fullPath).Hash.ToLowerInvariant()
+            sha256 = Get-SparkPenFileSha256 -LiteralPath $fullPath
         }
     }
     return $facts
@@ -509,8 +538,17 @@ function New-SparkPenSpecializedInputProjection {
         "--candidate-relative-path", $candidateRelativePath,
         "--candidate-absolute-path", (Join-Path $SparkPenCandidatePath $expectedFileName)
     )
-    $projectionLines = @(& $SparkPenContextPython @projectionArgs 2>&1)
-    $projectionExitCode = $LASTEXITCODE
+    $previousErrorAction = $ErrorActionPreference
+    try {
+        # Windows PowerShell 5.1 会把退出码为 0 的原生 stderr 警告包装成
+        # NativeCommandError；先完整捕获，再只按退出码和产物判定。
+        $ErrorActionPreference = "Continue"
+        $projectionLines = @(& $SparkPenContextPython @projectionArgs 2>&1)
+        $projectionExitCode = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $previousErrorAction
+    }
     if ($projectionExitCode -ne 0 -or -not (Test-Path -LiteralPath $SparkPenSpecializedProjectionManifest -PathType Leaf)) {
         throw "专有模式输入投影失败：exit_code=$projectionExitCode`n$($projectionLines -join "`n")"
     }
@@ -587,7 +625,7 @@ function Save-SparkPenRunManifest {
             [ordered]@{
                 relative_path = Get-SparkPenRelativeFileName -Path $_.FullName
                 bytes = $_.Length
-                sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash.ToLowerInvariant()
+                sha256 = Get-SparkPenFileSha256 -LiteralPath $_.FullName
             }
         })
     }
@@ -667,7 +705,7 @@ foreach ($source in $SparkPenReferenceSources) {
     if (-not $SparkPenSeenReferences.Add($resolved)) {
         continue
     }
-    $hash = Get-FileHash -Algorithm SHA256 -LiteralPath $resolved
+    $hash = Get-SparkPenFileSha256 -LiteralPath $resolved
     $leaf = [IO.Path]::GetFileName($resolved)
     $snapshotName = "ref_{0:D2}_{1}" -f $SparkPenReferenceIndex, $leaf
     $snapshotPath = Join-Path $SparkPenSnapshotRoot $snapshotName
@@ -676,7 +714,7 @@ foreach ($source in $SparkPenReferenceSources) {
         source = $resolved
         snapshot = $snapshotPath
         bytes = (Get-Item -LiteralPath $resolved).Length
-        sha256 = $hash.Hash.ToLowerInvariant()
+        sha256 = $hash
     })
     $SparkPenReferenceIndex++
 }
@@ -684,6 +722,16 @@ $SparkPenReferenceRows | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Jo
 New-SparkPenScriptwriterInputProjection
 Initialize-SparkPenInputView
 New-SparkPenSpecializedInputProjection
+if ($SpecializedInputProjection) {
+    $SparkPenAuthorInputPath = Join-Path $SparkPenSpecializedProjectionRoot "author_input.json"
+    $SparkPenAuthorInput = Get-Content -Raw -Encoding UTF8 -LiteralPath $SparkPenAuthorInputPath | ConvertFrom-Json
+    foreach ($property in $SparkPenAuthorInput.chr_map.PSObject.Properties) {
+        $name = [string]$property.Value
+        if ($name -and $name -notin @("旁白", "?")) {
+            $SparkPenAllowedSpeakerArgs += @("--allowed-speaker", $name)
+        }
+    }
+}
 $SparkPenInputViewBaseline = Get-SparkPenFileSnapshot -Root $SparkPenInputViewRoot
 $SparkPenWorkspaceBaseline = Get-SparkPenFileSnapshot -Root $SparkPenWorkspaceRoot -ExcludeRoot $SparkPenCandidatePath
 Save-SparkPenRunManifest
@@ -785,7 +833,7 @@ try {
 - specialized/system.md 已包含真实的 conception 交付协议；其中没有 SparkPen 历史训练数据附加的非空 think 要求。非空 <think> 仅属于历史训练监督门禁，不属于 SparkArc 正文格式；内部推理保持在模型内部。不要另造文学规则、剧情、评审标准或 teacher model 逻辑，也不要把自检、批次、版本或返修过程写入候选正文。
 - 当前 label_recipe=$LabelRecipe；当它为 final_only_v1 时，候选文件只能写一个 <conception>...</conception> 与其后的真实正文，严禁写入 <think>、<|im_start|>、<|im_end|> 或其他消息控制标记；本轮没有工具轨迹。
 - 专有输入投影不主动提供 agents.md、production-guide.md、Oracle、评审、旧稿、装配结果或报告；只有在 projection-manifest.json 标记 renderer 未包含 ARC reference 时才读取 ARC_AI_Format.arc。
-- 角色 JSON 已投影为 SparkArc 数字角色 ID；不要读取或修改任何其他路径。
+- 角色 JSON 的对象键是 SparkArc 内部绑定 ID；这只是存储层格式，不是 ARC 说话人写法。ARC 正文必须使用 specialized/system.md“可用说话人标记”列出的 `[角色正式名]`、`[旁白]` 或 `[?]`，不得输出 `[数字ID]`。不要读取或修改任何其他路径。
 - 当前边界是工作区内的输入投影与快照校验，用于防止误读，不是 OS 级安全隔离证明。
 "@
     } else {
@@ -799,7 +847,7 @@ try {
 - 最终候选文件必须按真实格式包含一个中文叙事规划 <think>...</think> 和一个唯一的 <conception>...</conception>；不要把自检报告写入候选正文
 - 请先读取可读输入根中的 workspace/manifests/scriptwriter_inputs.jsonl；它是本轮真实 Scriptwriter 上下文的冻结权威输入，不要从种子文件自行拼接重复的 full_outline、narrative_memory、context 或 chr_map。
 - 项目事实可从 workspace/seeds/$SparkPenProjectSeedId/、workspace/manifests/$([IO.Path]::GetFileName($SparkPenEffectiveCommissionsPath))、$SparkPenAuthorPromptName、agents.md、production-guide.md 和（剧本需要时）ARC_AI_Format.arc 核对。
-- 角色 JSON 已投影为 SparkArc 数字角色 ID；不要读取或修改任何其他路径；不要读取 Oracle、评审、旧稿、装配结果或报告。
+- 角色 JSON 的对象键是 SparkArc 内部绑定 ID；这只是存储层格式，不是 ARC 说话人写法。ARC 正文必须使用真实 Scriptwriter prompt 中列出的 `[角色正式名]`、`[旁白]` 或 `[?]`，不得输出 `[数字ID]`。不要读取或修改任何其他路径；不要读取 Oracle、评审、旧稿、装配结果或报告。
 - 当前边界是工作区内的输入投影与快照校验，用于防止误读，不是 OS 级安全隔离证明。
 "@
     }
@@ -832,12 +880,15 @@ try {
         for ($SparkPenRound = 0; $SparkPenRound -le $MaxRepairRounds; $SparkPenRound++) {
             $SparkPenReport = Join-Path $SparkPenLogRoot ("{0}-audit-{1}.jsonl" -f $SparkPenRunId, $SparkPenRound)
             $SparkPenAuditLines = [Collections.Generic.List[string]]::new()
-            & $SparkPenPython $SparkPenAudit $SparkPenCandidatePath `
-                --commissions $SparkPenEffectiveCommissionsPath `
-                --min-chars $SparkPenAuditMinChars `
-                --window $AuditWindow `
-                --label-recipe $LabelRecipe `
-                -o $SparkPenReport 2>&1 | ForEach-Object {
+            $SparkPenAuditArgs = @(
+                $SparkPenCandidatePath,
+                "--commissions", $SparkPenEffectiveCommissionsPath,
+                "--min-chars", $SparkPenAuditMinChars,
+                "--window", $AuditWindow,
+                "--label-recipe", $LabelRecipe,
+                "-o", $SparkPenReport
+            ) + $SparkPenAllowedSpeakerArgs
+            & $SparkPenPython $SparkPenAudit @SparkPenAuditArgs 2>&1 | ForEach-Object {
                     $SparkPenAuditLine = [string]$_
                     $SparkPenAuditLines.Add($SparkPenAuditLine)
                     Write-Host $SparkPenAuditLine

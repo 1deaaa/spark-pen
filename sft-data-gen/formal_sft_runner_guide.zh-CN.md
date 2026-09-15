@@ -87,6 +87,11 @@ bash sft-data-gen/launch_sft.sh \
 标为成功整模。保存后 runner 会扫描配置、tensor dtype 和非有限值；门禁通过后才可
 转 GGUF。该 BF16 merge 需要 32 GiB 云端执行，本机 16 GiB 不作为资格要求。
 
+当阶段目标只是先判断 adapter 是否有效时，可以在 `prelaunch` 和 `launch` 同时显式传入
+`--skip-merge`。该选项只跳过 BF16 merged 导出，不跳过 final adapter 保存和独立重载；
+运行配置会记录 `merge_after_training=false`，报告中的 `merge.status` 必须为 `SKIPPED`。
+它不能用于把未合并 adapter 冒充整模，也不能替代候选过门后的 true merged Q8 验证。
+
 `--resume-adapter` 可从已保存 adapter 继续创建新的正式 run；如需恢复优化器状态，
 同时传入对应的 `--resume-state`。恢复不会覆盖旧 run。
 

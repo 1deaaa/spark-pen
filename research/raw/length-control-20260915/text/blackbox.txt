@@ -1,0 +1,1026 @@
+                                                            Length Controlled Generation for Black-box LLMs
+
+                                                       Yuxuan Gu1 Wenjie Wang2 Xiaocheng Feng13 Weihong Zhong1
+                                                               Kun Zhu1 Lei Huang1 Tat-Seng Chua2 Bing Qin13
+                                         1
+                                           Harbin Institute of Technology 2 National University of Singapore 3 Peng Cheng Laboratory
+                                                           {yxgu,xcfeng,whzhong,kzhu,lhuang,qinb}@ir.hit.edu.cn
+                                                                 wenjiewang96@gmail.com dcscts@nus.edu.sg
+
+
+
+                                                                 Abstract                                  Despite the strong generative capability, L LMs
+                                                                                                        still struggle to precisely manage the length of gen-
+                                              Large language models (L LMs) have demon-
+                                                                                                        erated text (Wang et al., 2024; Huang et al., 2024;
+                                              strated impressive instruction following capa-
+arXiv:2412.14656v1 [cs.CL] 19 Dec 2024
+
+
+
+
+                                              bilities, while still struggling to accurately man-
+                                                                                                        Li et al., 2024), due to inherent architectural lim-
+                                              age the length of the generated text, which is            itations such as subword tokenization (Sennrich,
+                                              a fundamental requirement in many real-world              2015; Devlin, 2018) and autoregressive decoding
+                                              applications. Existing length control methods             (Sutskever, 2014; Vaswani, 2017; Brown, 2020).
+                                              involve fine-tuning the parameters of L LMs,              This issue is critical because length control is a
+                                              which is inefficient and suboptimal for practi-           fundamental requirement in many real-world appli-
+                                              cal use. In this paper, we propose a novel itera-         cations. For example, summarization tasks often
+                                              tive sampling framework for text length control,
+                                                                                                        require outputs of specific lengths to balance infor-
+                                              integrating the Metropolis-Hastings algorithm
+                                              with an importance sampling acceleration strat-           mativeness and conciseness (Fan et al., 2017; Liu
+                                              egy. This framework efficiently and reliably              et al., 2018, 2022; Jie et al., 2024). In addition,
+                                              regulates L LMs to generate length-constrained            L LM-based chatbots favor longer responses due to
+                                              text without modifying the underlying param-              the length bias introduced in pairwise preference
+                                              eters, thereby preserving the original capabili-          optimization (Singhal et al., 2023), which under-
+                                              ties of L LMs. Experimental results demonstrate           mines the fairness of model evaluation (Dubois
+                                              that our framework achieves almost 100% suc-
+                                                                                                        et al., 2024a; Yuan et al., 2024) and degrades the
+                                              cess rates of length control on L LAMA3.1 for
+                                              tasks such as length-controlled abstractive sum-
+                                                                                                        user experience in practical conversations.
+                                              marization and length-constrained instruction                To address the issue of length control, various
+                                              following, with minimal additional computa-               methods have been proposed, including fine-tuning
+                                              tional overhead. This also highlights the signif-         based on specifically designed length instructions
+                                              icant potential of our method for precise length          (Yuan et al., 2024; Wang et al., 2024; Li et al., 2024)
+                                              control across a broader range of applications,           and reinforcement learning with length feedback
+                                              without compromising the versatility of L LMs.            (Stiennon et al., 2020; Jie et al., 2024). However,
+                                                                                                        we argue that it is necessary to design length control
+                                          1   Introduction
+                                                                                                        methods tailored for black-box L LMs for the fol-
+                                          Recent advancement of pre-trained large language              lowing reasons: (1) Fine-tuning L LMs specifically
+                                          models (L LMs) has significantly improved the per-            for length control requires extensive computational
+                                          formance of various natural language processing               resources and can degrade their general-purpose
+                                          tasks (Vaswani, 2017; Devlin, 2018; Brown, 2020).             utility (Lin et al., 2024). Worse still, not all L LMs
+                                          L LMs such as G PT-4 (Achiam et al., 2023) and                are open source. The fine-tuning methods cannot
+                                          L LAMA (Touvron et al., 2023a,b; Dubey et al.,                be applied to black-box L LMs. (2) Length control
+                                          2024) exhibit exceptional capabilities to follow in-          has been actually considered in the instruction tun-
+                                          structions (Ouyang et al., 2022), allowing them to            ing phase of L LMs (Wang et al., 2022; Taori et al.,
+                                          generate text aligning closely with user intentions.          2023). As such, a superior and more efficient so-
+                                          Applications such as dialogue generation (Yi et al.,          lution is to activate the inherent length-following
+                                          2024), code completion (Jiang et al., 2024), and              capabilities within L LMs rather than undertaking a
+                                          reasoning (Plaat et al., 2024) have benefited greatly         costly retraining process.
+                                          from these advances, establishing L LMs as the core              We propose a novel framework for black-box
+                                          component in building general AI systems.                     L LMs that operates length control without the need
+
+                                                                                                    1
+for parameter training. The length controlled gener-          2     Related Work
+ation can be viewed as sampling from a target distri-
+                                                              2.1    Instruction Following
+bution, which is influenced simultaneously by the
+length constraint and language probability. How-              L LMs are endowed with powerful instruction fol-
+ever, it is intractable to directly sample from this          lowing capabilities in the supervised fine-tuning
+distribution, and we utilize an iterative sampling            stage (Ouyang et al., 2022; Zhou et al., 2024). De-
+framework called Metropolis-Hastings (Metropolis              spite being able to understand human instructions
+et al., 1953; Hastings, 1970), which is a classic             and handle a broad spectrum of tasks, L LMs still
+and prevalent Markov chain Monte Carlo (MCMC)                 leave a large room for improvement in their instruc-
+method specially suited for this complex scenario.            tion following capabilities (Liu et al., 2023). In
+In detail, our framework initiates from the original          addition to training stronger instruction following
+output of L LM and iteratively produces candidate             capabilities (Rafailov et al., 2024b,a), it is also im-
+outputs conditioned on the previous ones via a pro-           portant to better utilize and activate the power of
+posal distribution. The acceptance or rejection of            L LMs (Wei et al., 2022; Yao et al., 2023).
+these candidates is determined by their comparative
+                                                              2.2    Length Control
+advantage over previous candidates, which is quan-
+tified as an acceptance distribution that involves:           Controlling the output length is a crucial skill in
+the alignment with the target length, the generative          text generation, particularly for tasks where lengths
+probability density of the L LM, and the probabil-            vary significantly. Early length controllable gener-
+ity density of the proposal distribution. Further-            ation methods focus on the abstractive summariza-
+more, we leverage importance sampling (Kahn and               tion task. For example, some methods discretize
+Marshall, 1953; Owen and Zhou, 2000) in the pro-              lengths into bins with specialized tokens (Fan et al.,
+posal distribution to accelerate the iteration process,       2017), introduce length constraint factors to convo-
+where candidates with lengths closer to the desired           lutional blocks (Liu et al., 2018), or optimize out-
+target are more likely to be sampled. We treat the            put quality through minimum risk training (Makino
+L LM as an immutable component, enabling the in-              et al., 2019). In addition, length control signals can
+tegration of effective length control mechanisms              be incorporated in positional encodings (Takase
+across the broadest possible spectrum of L LMs.               and Okazaki, 2019), attention units (Yu et al., 2021;
+    We assess the effectiveness of our method on              Liu et al., 2022), and natural language instructions
+several tasks, including the abstract text summa-             (Yuan et al., 2024; Wang et al., 2024; Jie et al.,
+rization task with precise length control and the             2024; Li et al., 2024). These methods require the
+instruction following task with maximum length                length training, which is inefficient when applied
+constraint. Experimental results demonstrate that             to L LMs and has the potential to damage general
+our black-box approach significantly improves ex-             abilities. In contrast, our framework controls the
+isting L LMs in length control and achieves the state-        generated length during the inference stage.
+of-the-art performance without compromising the
+quality of generated contents. Specifically, in the           3     Methodology
+case of the L LAMA3.1 model (Dubey et al., 2024),             3.1 Overall Framework: Metropolis-Hastings
+our method achieves success rates close to 100%
+                                                              As illustrated in Figure 1, we introduce how to ap-
+of the length control in only five iterations at most,
+                                                              ply the Metropolis-Hastings framework (Metropo-
+highlighting its efficiency and practicality. Our
+                                                              lis et al., 1953; Hastings, 1970) to the length con-
+contributions are summarized as follows:
+                                                              trol scenario. Given the probability distribution of
+   1. We propose a novel framework for black-
+                                                              L LMs P (y|x) and the score of length constraint
+      box L LMs, offering more flexible and general
+                                                              f (y), our target distribution π(y|x) is derived as:
+      length control compared to existing methods.
+   2. We introduce an innovative integration of the                                    f (y)P (y|x)
+      classic Metropolis-Hastings algorithm with                         π(y|x) = R                   ,          (1)
+                                                                                       f (y)P (y|x)dy
+      modern L LMs, thereby enhancing the effi-
+      ciency and precision of length control.                 where x is the human instruction and y is the re-
+   3. We achieve remarkable length control perfor-            sponse of the target L LM. We cannot directly sam-
+      mance in advanced L LMs, showcasing the ro-             ple y from the target distribution π(y|x) because:
+      bustness and effectiveness of our framework.            (1) f (y) is a deterministic function designed to
+
+                                                          2
+             y                                                                                                    y
+                                                                              P (y|x) Distribution of Llm
+                 Proposal Distribution
+                                                                                 f (y) Length Constraint
+                     p(yi |yi−1 , x)
+                                                                                                                         f (y)
+                 Importance Distribution                y3
+                     q(yi |yi−1 , x)                                                                  y6
+                                                                                                           y7
+
+                                                                     Accept
+                                                             y4                  y5
+                           y1
+
+                   y0
+                                   y2
+
+
+
+
+                                                                     Re
+                                                                                      q(y5 |y6 , x)
+
+
+
+
+                                                                      jec
+                                                                          t
+                                                                                                       Accepted
+                                        p(y2 |y3 , x)
+ P (y|x)                                                                                               Rejected   P (y|x)
+
+Figure 1: The overall sampling process of our Metropolis-Hastings framework. The iteration starts by sampling an
+initial state from the distribution of L LM y0 ∼ P (y|x), and ends at y7 , which maximizes the target combination of
+length constraints and probability densities π(y|x) ∝ f (y)P (y|x). During each iteration, a new candidate content yi
+is generated based on the previous one yi−1 via the proposal distribution p(yi |yi−1 , x). The generated candidate yi
+will be either accepted or rejected considering the degree to which the target objectives are satisfied. We enhance the
+original proposal distribution by incorporating length constraints, yielding the importance distribution q(yi |yi−1 , x),
+which increases the acceptance rate of candidates and significantly improves the iteration efficiency.
+
+
+evaluate length constraints, rather than a probabil-                 sufficient condition for the stationary distribution,
+ity distribution, which is not suitable for sampling;
+and (2)                                                                π(yi91 |x)P (yi |yi91 , x) = π(yi |x)P (yi91 |yi , x).
+      R the integral of the normalization constant
+Z = f (y)P (y|x)dy is intractable.                                                                                         (3)
+   The Markov chain Monte Carlo algorithms can                       Based on eqs. (2) and (3), the acceptance distribu-
+handle the problem by starting from an initial state                 tion is derived to satisfy the following constraint:
+y0 ∼ P (y|x), iteratively generating a collection                         A(yi91 → yi )      π(yi |x)p(yi91 |yi , x)
+of states [y1 , . . . , yn ] with a transition distribution                              =
+                                                                          A(yi → yi91 )     π(yi91 |x)p(yi |yi91 , x)
+P (yi |yi91 , x), and approaching the target distri-                                                                        (4)
+                                           n                                       f (yi )P (yi |x)p(yi91 |yi , x)
+bution π(y|x) = lim P (y0 |x)
+                                          Q
+                                             P (yi |yi91 , x).                 =                                     ,
+                        n→∞
+                                                                                 f (yi91 )P (yi91 |x)p(yi |yi91 , x)
+                                         i=1
+Therefore, yn can be considered as sampled from                      where the normalization constant Z cancels, mak-
+the target distribution π(y|x) when n → ∞.                           ing subsequent calculations convenient. In addi-
+   The Metropolis-Hastings algorithm designs the                     tion, the most popular choice of A(yi91 → yi ) in
+transition probability as a combination of two steps:                Metropolis-Hastings that satisfies eq. (4) is:
+
+                                                                                  f (yi )P (yi |x)p(yi91 |yi , x)
+                                                                                                                   
+  P (yi |yi91 , x) = p(yi |yi91 , x)A(yi91 → yi ), (2)                  min 1,                                        . (5)
+                                                                                f (yi91 )P (yi91 |x)p(yi |yi91 , x)
+where p(yi |yi91 , x) is the proposal distribution that                 The sampling process of Metropolis-Hastings is
+generates a new candidate yi given the previous                      illustrated in algorithm 1. During each iteration
+one yi−1 . The acceptance distribution A(yi91 → yi )                 loop, a new candidate yi is generated from the pre-
+provides the probability of accepting the proposed                   vious one yi91 . Whether to accept or reject the
+candidate yi . To ensure convergence, π(y|x) must                    new candidate is determined by the acceptance dis-
+be the unique stationary distribution of the Markov                  tribution A(yi91 → yi ), where the randomness is
+chain. Thus the Metropolis-Hastings algorithm fur-                   achieved with a uniform distribution u ∼ U(0, 1).
+ther requires the transition probability P (yi |yi91 , x)               In the black-box setting where direct access
+to fulfill the detailed balance condition, which is a                to the internal probability outputs of L LM is not
+
+                                                                 3
+Algorithm 1 Metropolis-Hastings Algorithm                      is satisfied. Thus our length constraint score is de-
+ 1: Initialize the start state y0 ∼ P (y|x)                    fined as follows. For an exact target length ℓ > 0:
+ 2: for i = 0 to n do                                                                        1
+       Propose: yi ∼ p(yi |yi91 , x)                                             f (y) =           .            (7)
+ 3:                                                                                        D(y, ℓ)
+ 4:    Calculate: A(yi91 → yi )            // eq. (5)
+ 5:    Randomize: u ∼ U(0, 1)                                  For an interval of target length [ℓ1 , ℓ2 ]:
+       if u > A(yi91 → yi ) then                                                     1
+                                                                              
+ 6:
+           yi = yi91
+                                                                                          ,     y < ℓ1
+                                                                               D(y, ℓ1 )
+                                           // Reject
+                                                                              
+ 7:                                                                           
+                                                                              
+                                                                              
+ 8:    end if                        // else Accept                   f (y) =         +∞, ℓ1 ≤ y ≤ ℓ2 ,         (8)
+ 9: end for                                                                   
+                                                                              
+                                                                                    1
+10: Return yn                                                                              ,     y > ℓ2
+                                                                              
+                                                                                 D(y, ℓ2 )
+                                                                              
+                                                                              
+
+                                                               where 0 < ℓ1 < ℓ2 ≤ +∞ and ℓ2 can be +∞.
+available, the following key components of the
+Metropolis-Hastings algorithm require careful and              3.3     Probability Distribution of L LM P (y|x)
+specialized designs: (1) the length constraint score           We can obtain the responses generated by black-
+f (y) (§3.2), which serves as a quantitative metric            box L LMs such as G PT-4 (Achiam et al., 2023),
+to assess the degree to which the generated sam-               i.e., sampling from their distributions y ∼ P (y|x),
+ples adhere to predefined length requirements; (2)
+the probability distribution of L LM P (y|x) (§3.3),                 Prompt Template: y0 ∼ P (y|x)
+which estimates the likelihood of the L LM gener-
+ating the specific sample y; and (3) the proposal                    [USER]: Answer the following instruction
+distribution p(yi |yi91 , x) (§3.4), which requires tai-             using {ℓ} words or less: {x}
+lored construction to effectively generate candidate                 [ASSISTANT]: Answer: {y0 }
+samples and efficiently explore the solution space,
+ensuring adherence to the length constraint while              which is easily accomplished with a simple instruc-
+achieving sufficiently high generation quality.                tion. However, we are unable to access their inter-
+                                                               nal parameters or underlying probability distribu-
+3.2   Length Constraint Score f (y)
+                                                               tions. Consequently, it is intractable to verify the
+Given a word counter Len(·), such as the N LTK                 probability density P (y|x) of specific samples y.
+word tokenization function (Bird et al., 2009), the               To address this issue, we employ the LLM-as-a-
+deviation of the L LM generated contents y from                Judge approach (Chiang et al., 2023; Zheng et al.,
+the target length ℓ can be quantitatively measured             2023; Dubois et al., 2024b) as a solution. Lever-
+using the Manhattan distance, which is:                        aging the advanced understanding, reasoning, and
+              D(y, ℓ) = | Len(y) − ℓ|.              (6)        mathematical capabilities of the model, we require
+                                                               L LMs to score samples generated by themselves,
+   Considering the target of our sampling process,             thus implicitly estimating their probability density
+the combination of f (y)P (y|x), we observe a re-              distributions. Besides, we predefine a series of per-
+semblance to the constrained optimization problem,             spectives to unify the scoring mode for our tasks.
+where log f (y) can be interpreted as a constraint             For the abstractive summarization task, we mea-
+and log P (y|x) serves as an objective to be maxi-             sure the information coverage, linguistic fluency,
+mized. Our target is similar to a Lagrangian func-             conciseness, logical coherence, and faithfulness
+tion f (y)P (y|x) ∝ log P (y|x) + λ log f (y) with             of the generated summaries. For instruction fol-
+the Lagrange multiplier λ = 1. Furthermore, our                lowing, we measure the response with helpfulness,
+sampling process can be seen as analogous to exte-             relevance, accuracy, depth, creativity, and level of
+rior optimization, where the proposed candidates yi            detail. Denoting the score function as ϕ(y|x), we
+are always unable to satisfy the constraints during            get the estimated probability distribution as:
+each iteration prior to the termination of the loop.
+                                                                                            ϕ(y|x)
+Therefore, the constraint function f (y) needs to                             P (y|x) ≃ R            .          (9)
+                                                                                            ϕ(y|x)dy
+incentivize candidates that approximate the length
+constraint, and terminate the iterations with a sig-                                                R the calcu-
+                                                               Similarly to the eq. (4), we can cancel
+nificantly large reward when the length constraint             lation of the normalization constant ϕ(y|x)dy.
+
+                                                           4
+Since the eq. (4) requires the calculation of the             function p(yi |yi91 , x), is not efficient due to fol-
+ratio P (yi |x) ÷ P (yi91 |x), where yi and yi91 are          lowing reasons. (1) Intuitively, when generating
+both sampled from the target L LM, we can further             new candidates, the length signal remains the initial
+refine the scoring function by employing a pairwise           one ("using ℓ words or less"). Without introducing
+comparison function Φ(yi , yi91 |x) that                      updated length signals, L LM may remain trapped
+                                                              in its own errors, unable to converge to improved
+    P (yi |x)                       ϕ(yi |x)                  solutions. (2) From a theoretical perspective, the
+               ≃ Φ(yi , yi91 |x) ≃            ,   (10)
+   P (yi91 |x)                     ϕ(yi91 |x)                 sampling efficiency and quality will be maximized
+                                                              when the proposal function p(yi |yi91 , x) aligns
+where the pairwise score can discern subtle differ-           closely with the target distribution π(y|x) (Gel-
+ences between the sample pair (yi , yi91 ) at adjacent        man et al., 1997). This means that the sampling
+iteration steps. In addition, the pairwise function           efficiency decreases as this discrepancy increases.
+will produce scores with less fluctuation than the               Therefore, we apply the importance sampling
+absolute one ϕ(y|x) (Zheng et al., 2023).                     strategy (Kahn and Marshall, 1953; Owen and
+                                                              Zhou, 2000) to improve the proposal distribution.
+3.4     Proposal Distribution p(yi |yi91 , x)
+                                                              We define an importance distribution q(yi |yi91 , x)
+The proposal distribution p(yi |yi91 , x) plays a piv-        that complies with length constraints, serving as a
+otal role, as it directly influences the efficiency and       replacement for the proposal distribution to facili-
+quality of the sampling process. Since the prob-              tate accelerated sampling. Equations (5) and (11)
+ability distribution of L LM, P (y|x), is estimated           can be further derived when yi ∼ q(yi |yi91 , x):
+by itself (§3.3), requiring L LMs to further approxi-
+                                                                                   p(yi |yi91 , x)            π(yi |x)
+                                                                                                                       
+mate the probability density of the proposal distri-           A(yi91 → yi ) =                      min 1,
+bution p(yi |yi91 , x) not only introduces additional                              q(yi |yi91 , x)           π(yi91 |x)
+                                                                                          f (yi )P (yi |x)
+                                                                                                            
+complexity, but also amplifies the estimation er-
+                                                                        ≤ min 1,                               ,
+rors. Therefore, we impose a symmetry constraint                                        f (yi91 )P (yi91 |x)
+(Chib and Greenberg, 1995; Haario et al., 2001)                                                                       (12)
+                                                                         i |yi91 ,x)
+on the design of the proposal distribution, which is          where p(y
+                                                                      q(yi |yi91 ,x) ≤ 1 and    eq. (11) becomes    an up-
+q(yi |yi91 , x) = q(yi91 |yi , x). And the acceptance         per bound of A(yi91 → yi ). By simply replac-
+distribution (eq. (5)) reduces to                             ing line 3 in algorithm 1 with yi ∼ q(yi |yi91 |x)
+                                                              and calculating the acceptance rate with the upper
+                           f (yi )P (yi |x)
+                                                 
+  A(yi91 → yi ) = min 1,                              .       bound eq. (12), we can significantly accelerate the
+                         f (yi91 )P (yi91 |x)                 sampling process. Although calculating this upper
+                                              (11)            bound may lead to higher acceptance rates, poten-
+Therefore, we specifically design time-unbiased in-           tially compromising generation quality, the remark-
+structions to make L LM satisfy the symmetry con-             able capabilities of L LMs fortunately mitigate this
+straints as much as possible. The detailed prompt             risk to an almost negligible level. In addition, the
+template for L LMs is as follows:                             detailed template for the importance distribution is:
+
+      Prompt Template: yi ∼ p(yi |yi91 , x)                      Prompt Template: yi ∼ q(yi |yi91 , x)
+      [USER]: Answer the following instruction                   [USER]: Answer the following instruction
+      using {ℓ} words or less: {x}                               using {ℓ} words or less: {x}
+      [ASSISTANT]: Answer: {yi91 }                               [ASSISTANT]: Answer: {yi91 }
+
+      [USER]: Please generate a new answer                       [USER]: The generated answer is too (long /
+      based on the previous one:                                 short) at {Len(y)} words.
+      [ASSISTANT]: Answer: {yi }                                 Please (delete / add) {D(y, ℓ)} words appro-
+                                                                 priately based on the previous response:
+where yi and yi91 are equivalent and interchange-                [ASSISTANT]: Answer: {yi }
+able in the semantics of this template.
+   However, this preliminary Metropolis-Hastings                It should be noted that our method can perform
+framework, constructed with the current proposal              parallel sampling as long as the corresponding L LM
+
+                                                          5
+          Models      Samplers       ACC↑       L1↓          L2↓       ROUGE -1     ROUGE -2       ROUGE -L
+                           I NST      4.1%     11.42         15.20       0.37         0.13           0.24
+        L LAMA 2
+                          O URS      81.6%      0.24          0.64       0.36         0.12           0.24
+                           I NST      3.2%      8.64         10.83       0.33         0.10           0.21
+        Q WEN 2.5
+                          O URS      86.4%      0.18          0.72       0.33         0.10           0.21
+                           I NST      9.1%      4.78          6.10       0.39         0.14           0.25
+        L LAMA 3
+                          O URS      78.6%      0.29          0.66       0.38         0.14           0.25
+                           I NST      7.7%      3.88          5.10       0.38         0.13           0.24
+        L LAMA 3.1
+                          O URS     100.0%      0.00          0.00       0.38         0.13           0.24
+                           I NST      5.1%      8.29         13.69       0.36         0.12           0.23
+        G PT-3.5
+                          O URS      95.0%      0.14          1.11       0.36         0.12           0.23
+                           I NST     15.7%      2.10          2.67       0.36         0.12           0.23
+        G PT-4
+                          O URS      99.2%      0.01          0.12       0.36         0.12           0.23
+
+Table 1: Results of the length control on the CNN/DailyMail dataset. I NST is the baseline response with length-
+guided instructions. O URS represents our iterative sampling framework.
+
+
+supports it, further improving the control efficiency.        Models Samp.        ACC↑       L1↓    L2↓       W IN .↑
+4     Experiments                                             A LPACA -E VAL -LI
+                                                                          I NST 92.2% 1.48 9.12               76.5%
+                                                              L LAMA 3
+4.1    Experimental Setup                                                O URS 99.8% 0.02 0.05                83.5%
+Datasets For exact length control, we utilize the                         I NST 91.6% 2.47 15.64              71.6%
+                                                              L LAMA 3.1
+CNN/DailyMail dataset (C NN D M, Nallapati et al.                        O URS 99.8% 0.06 1.69                76.7%
+(2016)), where the length instruction ℓ is extracted                      I NST 91.5% 1.16 4.92               57.0%
+                                                              G PT-3.5
+from the references. For length-interval control, we                     O URS 100.0% 0.00 0.00               65.3%
+use the Alpaca-Eval-LI (A LPACA) and MT-Bench-                            I NST 37.2% 21.38 37.61             30.2%
+                                                              G PT-4
+LI (M T B ENCH) datasets (Yuan et al., 2024), which                      O URS 99.2% 0.02 0.17                92.0%
+are derived from the Alpaca-Eval dataset (Dubois              MT-B ENCH -LI
+et al., 2024b) and the MT-Bench dataset (Zheng                            I NST 78.8% 2.80 7.73               41.1%
+                                                              L LAMA 3
+et al., 2023). The length interval instructions are                      O URS 100.0% 0.00 0.00               42.1%
+already provided in the dataset, where ℓ1 = 0 and                         I NST 80.4% 10.15 60.71             35.2%
+                                                              L LAMA 3.1
+ℓ2 is the length of the reference response.                              O URS 98.8% 0.73 7.12                42.9%
+                                                                          I NST 87.9% 2.51 9.46               24.6%
+L LMs We evaluate the effectiveness of our frame-             G PT-3.5
+                                                                         O URS 98.6% 0.09 0.73                27.3%
+work in the latest L LMs, including Llama-2-7B
+                                                                          I NST 54.7% 13.99 29.16             27.4%
+(L LAMA 2, Touvron et al. (2023b), Qwen-2.5-                  G PT-4
+                                                                         O URS 98.8% 0.05 0.41                63.7%
+7B (Q WEN 2.5, Team (2024)), Llama-3/3.1-8B
+(L LAMA 3/3.1, Dubey et al. (2024)), and G PT-               Table 2: Results of the length control on the Alpaca-
+3.5/4 (Achiam et al., 2023). For white-box L LMs             Eval-LI dataset and the MT-Bench-LI dataset.
+like L LAMA, we use them as black-box models,
+where the maximum iteration trial is 5 with a beam
+size of 16. For black-box models based on APIs               (Lin, 2004). For the instruction following tasks,
+like G PT-4, we set the maximum iteration trial as           we use the length-instructed W INrate (Yuan et al.,
+15 without parallel sampling.                                2024), where responses are compared pairwise
+                                                             with baselines. The winner is determined by both
+Evaluation Metrics We use several metrics to                 the quality of the responses provided by LLM-as-
+estimate the effect of the length control. ACCuracy          a-Judge (Zheng et al., 2023), and the adherence to
+measures the ratio of generated contents that are            the length constraints. If the response exceeds the
+fully in accordance with the length constraint.              length constraint, it is automatically lost.
+Given N generated contents, L1     P measures the
+average Manhattan distance N1 y | Len(y) − ℓ|                 4.2    Main Results
+q L2
+and     measures the average Euclidean distance              The detailed comparisons between the baselines
+    1 P                  2
+   N    y | Len(y) − ℓ| . For quality evaluation of          and our framework are demonstrated in Tables 1
+the summary task, we use the classic score ROUGE             and 2. Table 1 presents the results of length con-
+
+                                                         6
+ Trials    ACC↑ L1↓ L2↓            ROUGE -(1/2/L)              Beams      ACC↑ L1↓ L2↓            ROUGE -(1/2/L)
+ Q WEN 2.5                                                     Q WEN 2.5
+   0       3.2% 8.64 10.83          0.33/0.10/0.21                0      3.2% 8.64 10.83           0.33/0.10/0.21
+   1     25.4% 3.58 5.80            0.33/0.10/0.21                1     24.6% 2.41 4.02            0.33/0.10/0.21
+   2     52.8% 0.96 2.07            0.33/0.10/0.21                2     38.7% 1.75 3.69            0.33/0.10/0.21
+   3     70.6% 0.51 1.55            0.33/0.10/0.21                4     57.1% 0.82 1.93            0.32/0.10/0.21
+   4     79.1% 0.29 1.16            0.33/0.10/0.21                8     72.6% 0.46 1.49            0.32/0.10/0.20
+   5     86.4% 0.18 0.72            0.33/0.10/0.21               16     86.4% 0.18 0.72            0.33/0.10/0.21
+ L LAMA 3.1                                                    L LAMA 3.1
+   0      7.7% 3.88         5.10    0.38/0.13/0.24                0      7.7% 3.88         5.10    0.38/0.13/0.24
+   1     86.4% 0.18         0.55    0.38/0.13/0.24                1     93.3% 0.14         0.88    0.37/0.13/0.24
+   2     99.2% 0.04         0.28    0.38/0.13/0.24                2     98.9% 0.02         0.12    0.37/0.13/0.24
+   3     99.8% 0.01         0.03    0.38/0.13/0.24                4     99.7% 0.01         0.05    0.38/0.14/0.25
+   4   100.0% 0.00          0.00    0.38/0.13/0.24                8   100.0% 0.00          0.00    0.38/0.13/0.24
+   5   100.0% 0.00          0.00    0.38/0.13/0.24               16   100.0% 0.00          0.00    0.38/0.13/0.24
+
+Table 3: Analysis of the iteration trial on the C NN D M       Table 4: Analysis of the beam size on the C NN D M
+dataset, where the beam size is 16.                            dataset, where the iteration trial is 5.
+
+
+trol experiments conducted on the CNN/DailyMail                 Samp.      ACC↑ L1↓ L2↓ ROUGE -(1/2/L)
+dataset. Our method (denoted as O URS) demon-                   I NST     7.7% 3.88 5.10          0.38/0.13/0.24
+strates significant improvements over the baseline              R AND 38.8% 1.18 1.85             0.38/0.14/0.24
+instruction method (I NST) across all evaluated mod-            MH       40.2% 1.47 3.20          0.36/0.13/0.23
+els and length-related metrics. Specifically, we                M H +I S 93.3% 0.14 0.88          0.37/0.13/0.24
+achieve near-perfect or perfect accuracy (ACC),
+with values exceeding 95% for the most advanced                Table 5: Ablation study of L LAMA 3.1 on C NN D M,
+L LMs (L LAMA 3.1, G PT-3.5, and G PT-4), while                where the iteration trial is 5 and the beam size is 1.
+the baselines struggle with accuracy values below
+16%. Furthermore, our approach exhibits substan-
+tially lower errors of L1 and L2, indicating precise           sampling framework in achieving robust and accu-
+adherence to the target lengths. For example, on               rate length control across diverse L LMs.
+L LAMA 3.1, our framework achieves an accuracy
+of 100%, demonstrating flawless length control.                4.3   Analyses
+Similarly, we attain a 99.2% accuracy on G PT-4,               We analyze the hyperparameters of our framework,
+reducing the L1 and L2 errors to 0.01 and 0.12,                the number of iteration trials and the beam size,
+respectively. Beyond the significant improvement               which are illustrated in Tables 3 and 4. Both hy-
+in length control, our method introduces almost                perparameters are used to expand and explore the
+no degradation in generation quality, where the                sampling space, with larger iteration trials demand-
+ROUGE metrics remain almost the same to the                    ing greater time overhead and larger beam sizes
+instruction-based baselines.                                   incurring higher space costs. As the sampling
+   Table 2 evaluates the performance of our method             space reduces, we can observe that the influence
+on Alpaca-Eval-LI and MT-Bench-LI datasets. Al-                of length control progressively decreases. In par-
+though these two datasets are relatively easier com-           ticular, this reduction is non-linear, with the rate
+pared to the exact length control task, the perfor-            of decline accelerating significantly. Considering
+mance improvement (with an accuracy increase of                both L LAMA 3.1 and Q WEN 2.5, the marginal ef-
+at least 7.6%) brought about by our method com-                fect of expanding the sampling space decreases
+pared to the baseline is significant, confirming the           more rapidly for the stronger model. In addition,
+consistent superiority of our framework across dif-            comparing the two tables, we can observe that the
+ferent benchmarks. In addition, the L LM judged                iteration trial number contributes more to the con-
+pairwise W INrate of our approach improves. These              trol effect than the beam size. With a smaller sam-
+results highlight the effectiveness of our iterative           pling space of 2 beams × 5 trials, the accuracy
+
+                                                           7
+   Task      Samp. S TEPS↓      ACC↑ L1↓ L2↓                    Task    Samp. S TEPS↓ ACC↑ L1↓ L2↓
+           R AND       18.6     95.3% 0.06 0.35                        R AND       2.6     93.8% 0.06 0.29
+C NN D M    MH         17.1     96.0% 0.34 1.85             C NN D M    MH         2.5     91.4% 0.09 0.58
+           M H +I S     2.4    100.0% 0.00 0.00                        M H +I S    1.0     98.0% 0.02 0.14
+           R AND        0.6     98.0% 0.21 1.71                        R AND       2.5     77.3% 2.52 6.54
+A LPACA     MH          0.9     95.3% 0.32 2.67             A LPACA     MH         3.0     93.6% 3.02 8.67
+           M H +I S     0.1    100.0% 0.00 0.00                        M H +I S    0.4     98.2% 0.09 0.81
+           R AND        3.0     97.9% 0.33 3.26                        R AND       1.3     83.7% 2.57 7.89
+M T B ENCH  MH          3.3     96.7% 0.42 4.88             M T B ENCH  MH         1.8     78.3% 4.09 14.71
+           M H +I S     0.8     99.5% 0.06 0.85                        M H +I S    0.1     99.8% 0.01 0.09
+
+      Table 6: Convergence steps on L LAMA 3.1.                    Table 7: Convergence steps on G PT-4.
+
+
+(38.7% of Q WEN 2.5 and 98.9% of L LAMA 3.1)                pling step y0 ∼ P (y|x). We observe that differ-
+outperforms the situation with 16 beams × 1 trial           ent models have different convergence steps for
+(25.4% of Q WEN 2.5 and 86.4% of L LAMA 3.1).               different tasks. In general, precise length control
+                                                            tasks are more difficult and require more iterations.
+4.4   Ablation Study                                        Even so, we achieve an almost perfect control ef-
+Table 5 presents an ablation study evaluating the           fect with only 2.4 iteration steps on average for
+performance of different sampling strategies for            L LAMA 3.1. We even only need an average of 0.1
+L LAMA 3.1 on the CNN/DailyMail dataset. We                 iterations for L LAMA 3.1 to perform perfect control
+examine four sampling strategies: (1) I NST is the          on the Alpaca-Eval-LI dataset. For G PT-4, we only
+instruction following baseline without iterations;          need 1.0 iterations at most on average to obtain
+(2) R AND extends the baseline to resample at each          good control results. Therefore, our framework can
+iteration and retains the best one; (3) M H is our          achieve extremely effective length control perfor-
+initial version of the Metropolis-Hastings frame-           mance with acceptable time overhead.
+work that resamples with the proposal distribution          5   Conclusion
+y ∼ p(yi |yi−1 , x) during each iteration; and (4)
+M H +I S is our complete method which replaces the          We propose a novel length controllable sampling
+proposal distribution with the importance distribu-         framework for black-box models and verify the
+tion q(yi |yi−1 , x). We set the beam size to 1, be-        effectiveness with experiments and analyses. Our
+cause sampling a batch of initial states y0 ∼ P (y|x)       study confirms that an almost perfect length con-
+is actually the R AND method and we want to elimi-          trol can be achieved on L LMs, which is of great
+nate this influence. Experimental results show that         significance to improve their instruction following
+with the powerful instruction following capabilities        ability. In addition, although our framework per-
+of L LMs, random sampling of more candidates can            forms well, its sampling efficiency and generation
+achieve good control effects. However, the origi-           effect are affected by the capabilities of L LM it-
+nal Metropolis-Hastings method does not make the            self. Fortunately, with the rapid development of
+process more efficient and is sometimes even worse          L LMs, this concern will gradually disappear. Its
+than random sampling. By replacing the proposal             worth noting that we do not directly compare with
+distribution with an importance sampling strategy,          the length training methods, because (1) the black-
+our method achieves significant improvements.               box models are not trainable, and (2) the training
+                                                            methods are based on specific datasets and possess
+4.5   Convergence Study                                     some data bias, which is contrary to the objective
+Furthermore, we analyze the accurate convergence            of a more generalized length control. We hope to
+speed of different sampling methods in Tables 6             explore more efficient and general length control
+and 7. We set the beam size to 1 as in section 4.4          schemes in our future studies.
+and the maximum iteration step for each case is
+                                                            Limitations
+100 for L LAMA 3.1 and 15 for G PT-4. We report
+the average iteration S TEPS required to satisfy the        Despite the promising results demonstrated in our
+length constraints, which excludes the first sam-           experiments, our method has some limitations that
+
+                                                        8
+  merit further discussion:                                    Ethics Statement
+• Inference Overhead:                                          This research focuses on controlling the output
+  Our approach introduces additional inference over-           length of L LMs to address practical usability and
+  head due to the iterative nature of the method. Al-          fairness concerns in various applications, such as
+  though the experimental results show that satisfac-          summarization, dialogue systems, and content gen-
+  tory results can often be achieved in 2 iterations for       eration. By enabling precise length control, this
+  advanced models such as L LAMA 3.1. However,                 work aims to enhance user experience, ensure rele-
+  more iteration steps are required for more difficult         vance, and reduce unintended biases introduced by
+  scenarios or weaker L LMs. This additional compu-            excessively verbose or overly concise outputs.
+  tational cost may present challenges for large-scale            We recognize the potential ethical risks associ-
+  batch generation tasks where inference speed is              ated with the misuse of controlled generation, such
+  critical. Future research could explore optimiza-            as the creation of misleading or harmful content
+  tion techniques to reduce the number of iterations           tailored to specific lengths. To mitigate such risks,
+  required or design lightweight variants to better            our methodology emphasizes transparency, repro-
+  suit the high-throughput applications.                       ducibility, and alignment with ethical guidelines
+                                                               in AI development. Additionally, we advocate for
+• Dependency on Instruction Following Abilities:
+                                                               integrating robust content moderation mechanisms
+  The performance of our method is highly depen-
+                                                               in downstream applications to safeguard against
+  dent on the instruction following capabilities of
+                                                               unintended consequences.
+  the underlying model. For state-of-the-art L LMs
+                                                                  This research was conducted following estab-
+  such as L LAMA 3.1 and G PT-4, fewer iterations
+                                                               lished ethical standards, ensuring that the datasets
+  are typically sufficient to achieve satisfactory re-
+                                                               used respect privacy and are free of harmful biases
+  sults. However, when applied to models with less
+                                                               to the best of our ability. Future work will further
+  robust instruction-following abilities, the number
+                                                               explore the societal implications of this technology,
+  of iterations required may increase significantly,
+                                                               ensuring its responsible and equitable deployment.
+  potentially affecting efficiency. Addressing this
+  limitation could involve developing methods to en-
+  hance instruction alignment for less capable models          References
+  or incorporating external mechanisms to mitigate
+  the dependency on instruction following abilities.           Josh Achiam, Steven Adler, Sandhini Agarwal, Lama
+                                                                 Ahmad, Ilge Akkaya, Florencia Leoni Aleman,
+  Considering our experiments, the limitations are:              Diogo Almeida, Janko Altenschmidt, Sam Altman,
+                                                                 Shyamal Anadkat, et al. 2023. Gpt-4 technical report.
+• Baselines: We do not directly compare with train-              arXiv preprint arXiv:2303.08774.
+  ing methods for length control because: (1) our
+                                                               Steven Bird, Ewan Klein, and Edward Loper. 2009. Nat-
+  framework is dedicated to black-box L LMs, which                ural language processing with Python: analyzing text
+  is not trainable; (2) length instructions have already          with the natural language toolkit. " O’Reilly Media,
+  been incorporated in the supervised fine-tuning                 Inc.".
+  stage of L LMs, which means L LMs themselves are
+                                                               Tom B Brown. 2020. Language models are few-shot
+  length trainable baselines; (3) the training methods           learners. arXiv preprint arXiv:2005.14165.
+  are based on specific datasets and possess some
+  data bias, which is contrary to the objective of a           Wei-Lin Chiang, Zhuohan Li, Zi Lin, Ying Sheng,
+  more generalized length control; and (4) large-scale          Zhanghao Wu, Hao Zhang, Lianmin Zheng, Siyuan
+  training of length instructions on L LMs such as              Zhuang, Yonghao Zhuang, Joseph E Gonzalez, et al.
+                                                                2023. Vicuna: An open-source chatbot impressing
+  L LAMA 3.1 requires a lot of computing resources              gpt-4 with 90%* chatgpt quality. See https://vicuna.
+  that we cannot currently afford.                              lmsys. org (accessed 14 April 2023), 2(3):6.
+
+• Models: Currently, we only test the most widely              Siddhartha Chib and Edward Greenberg. 1995. Un-
+  used L LMs. Due to the limitations of computing                derstanding the metropolis-hastings algorithm. The
+  resources and costs, we are unable to test white-box           american statistician, 49(4):327–335.
+  models with larger parameters (such as 70B), nor             Jacob Devlin. 2018. Bert: Pre-training of deep bidi-
+  can we afford the test of other API-based black-box             rectional transformers for language understanding.
+  L LMs on a large scale.                                         arXiv preprint arXiv:1810.04805.
+
+
+                                                           9
+Abhimanyu Dubey, Abhinav Jauhri, Abhinav Pandey,                Chin-Yew Lin. 2004. ROUGE: A package for auto-
+  Abhishek Kadian, Ahmad Al-Dahle, Aiesha Letman,                 matic evaluation of summaries. In Text Summariza-
+  Akhil Mathur, Alan Schelten, Amy Yang, Angela                   tion Branches Out, pages 74–81, Barcelona, Spain.
+  Fan, et al. 2024. The llama 3 herd of models. arXiv             Association for Computational Linguistics.
+  preprint arXiv:2407.21783.
+                                                                Yong Lin, Hangyu Lin, Wei Xiong, Shizhe Diao, Jian-
+Yann Dubois, Balázs Galambosi, Percy Liang, and Tat-              meng Liu, Jipeng Zhang, Rui Pan, Haoxiang Wang,
+  sunori B Hashimoto. 2024a. Length-controlled al-                Wenbin Hu, Hanning Zhang, Hanze Dong, Renjie
+  pacaeval: A simple way to debias automatic evalua-              Pi, Han Zhao, Nan Jiang, Heng Ji, Yuan Yao, and
+  tors. arXiv preprint arXiv:2404.04475.                          Tong Zhang. 2024. Mitigating the alignment tax of
+                                                                  RLHF. In Proceedings of the 2024 Conference on
+Yann Dubois, Chen Xuechen Li, Rohan Taori, Tianyi                 Empirical Methods in Natural Language Processing,
+  Zhang, Ishaan Gulrajani, Jimmy Ba, Carlos Guestrin,             pages 580–606, Miami, Florida, USA. Association
+  Percy S Liang, and Tatsunori B Hashimoto. 2024b.                for Computational Linguistics.
+  Alpacafarm: A simulation framework for methods
+  that learn from human feedback. Advances in Neural            Wei Liu, Weihao Zeng, Keqing He, Yong Jiang, and
+  Information Processing Systems, 36.                            Junxian He. 2023. What makes good data for
+                                                                 alignment? a comprehensive study of automatic
+Angela Fan, David Grangier, and Michael Auli. 2017.              data selection in instruction tuning. arXiv preprint
+  Controllable abstractive summarization.    arXiv               arXiv:2312.15685.
+  preprint arXiv:1711.05217.
+                                                                Yizhu Liu, Qi Jia, and Kenny Zhu. 2022. Length control
+Andrew Gelman, Walter R Gilks, and Gareth O Roberts.
+                                                                  in abstractive summarization by pretraining informa-
+  1997. Weak convergence and optimal scaling of ran-
+                                                                  tion selection. In Proceedings of the 60th Annual
+  dom walk metropolis algorithms. The annals of ap-
+                                                                  Meeting of the Association for Computational Lin-
+  plied probability, 7(1):110–120.
+                                                                  guistics (Volume 1: Long Papers), pages 6885–6895.
+Heikki Haario, Eero Saksman, and Johanna Tamminen.
+  2001. An adaptive metropolis algorithm. Bernoulli,            Yizhu Liu, Zhiyi Luo, and Kenny Zhu. 2018. Con-
+  7(6):223–242.                                                   trolling length in abstractive summarization using a
+                                                                  convolutional neural network. In Proceedings of the
+W. K. Hastings. 1970. Monte carlo sampling meth-                  2018 Conference on Empirical Methods in Natural
+  ods using markov chains and their applications.                 Language Processing, pages 4110–4119.
+  Biometrika, 57(1):97–109.
+                                                                Takuya Makino, Tomoya Iwakura, Hiroya Takamura,
+Chenyang Huang, Hao Zhou, Cameron Jen, Kangjie                    and Manabu Okumura. 2019. Global optimization
+  Zheng, Osmar Zaiane, and Lili Mou. 2024. A decod-               under length constraint for neural text summariza-
+  ing algorithm for length-control summarization based            tion. In Proceedings of the 57th Annual Meeting of
+  on directed acyclic transformers. In Findings of the            the Association for Computational Linguistics, pages
+  Association for Computational Linguistics: EMNLP                1039–1048.
+  2024, pages 11572–11583, Miami, Florida, USA.
+  Association for Computational Linguistics.                    Nicholas Metropolis, Arianna W Rosenbluth, Mar-
+                                                                  shall N Rosenbluth, Augusta H Teller, and Edward
+Juyong Jiang, Fan Wang, Jiasi Shen, Sungju Kim,                   Teller. 1953. Equation of state calculations by
+  and Sunghun Kim. 2024. A survey on large lan-                   fast computing machines. The journal of chemical
+  guage models for code generation. arXiv preprint                physics, 21(6):1087–1092.
+  arXiv:2406.00515.
+                                                                Ramesh Nallapati, Bowen Zhou, Caglar Gulcehre, Bing
+Renlong Jie, Xiaojun Meng, Lifeng Shang, Xin Jiang,               Xiang, et al. 2016. Abstractive text summarization
+  and Qun Liu. 2024. Prompt-based length controlled               using sequence-to-sequence rnns and beyond. arXiv
+  generation with multiple control types. In Findings of          preprint arXiv:1602.06023.
+  the Association for Computational Linguistics: ACL
+  2024, pages 1067–1085, Bangkok, Thailand. Associ-             Long Ouyang, Jeffrey Wu, Xu Jiang, Diogo Almeida,
+  ation for Computational Linguistics.                            Carroll Wainwright, Pamela Mishkin, Chong Zhang,
+                                                                  Sandhini Agarwal, Katarina Slama, Alex Ray, et al.
+Herman Kahn and Andy W Marshall. 1953. Methods                    2022. Training language models to follow instruc-
+  of reducing sample size in monte carlo computations.            tions with human feedback. Advances in neural in-
+  Journal of the Operations Research Society of Amer-             formation processing systems, 35:27730–27744.
+  ica, 1(5):263–278.
+                                                                Art Owen and Yi Zhou. 2000. Safe and effective impor-
+Jiaming Li, Lei Zhang, Yunshui Li, Ziqiang Liu, Yuelin            tance sampling. Journal of the American Statistical
+   Bai, Run Luo, Longze Chen, and Min Yang. 2024.                 Association, 95(449):135–143.
+   Ruler: A model-agnostic method to control generated
+   length for large language models. In Findings of the         Aske Plaat, Annie Wong, Suzan Verberne, Joost
+   Association for Computational Linguistics: EMNLP               Broekens, Niki van Stein, and Thomas Back. 2024.
+   2024, pages 3042–3059, Miami, Florida, USA. Asso-              Reasoning with large language models, a survey.
+   ciation for Computational Linguistics.                         arXiv preprint arXiv:2407.11511.
+
+
+                                                           10
+Rafael Rafailov, Joey Hejna, Ryan Park, and Chelsea             Yizhong Wang, Yeganeh Kordi, Swaroop Mishra, Al-
+  Finn. 2024a.      From r to q ∗ : Your language                 isa Liu, Noah A Smith, Daniel Khashabi, and Han-
+  model is secretly a q-function. arXiv preprint                  naneh Hajishirzi. 2022. Self-instruct: Aligning lan-
+  arXiv:2404.12358.                                               guage models with self-generated instructions. arXiv
+                                                                  preprint arXiv:2212.10560.
+Rafael Rafailov, Archit Sharma, Eric Mitchell, Christo-
+  pher D Manning, Stefano Ermon, and Chelsea Finn.              Jason Wei, Xuezhi Wang, Dale Schuurmans, Maarten
+  2024b. Direct preference optimization: Your lan-                 Bosma, Fei Xia, Ed Chi, Quoc V Le, Denny Zhou,
+  guage model is secretly a reward model. Advances                 et al. 2022. Chain-of-thought prompting elicits rea-
+  in Neural Information Processing Systems, 36.                    soning in large language models. Advances in neural
+                                                                   information processing systems, 35:24824–24837.
+Rico Sennrich. 2015. Neural machine translation of
+  rare words with subword units. arXiv preprint                 Shunyu Yao, Jeffrey Zhao, Dian Yu, Nan Du, Izhak
+  arXiv:1508.07909.                                               Shafran, Karthik R Narasimhan, and Yuan Cao. 2023.
+                                                                  React: Synergizing reasoning and acting in language
+Prasann Singhal, Tanya Goyal, Jiacheng Xu, and                    models. In The Eleventh International Conference
+  Greg Durrett. 2023. A long way to go: Investi-                  on Learning Representations.
+  gating length correlations in rlhf. arXiv preprint
+  arXiv:2310.03716.                                             Zihao Yi, Jiarui Ouyang, Yuwen Liu, Tianhao Liao,
+                                                                  Zhe Xu, and Ying Shen. 2024. A survey on recent
+Nisan Stiennon, Long Ouyang, Jeffrey Wu, Daniel                   advances in llm-based multi-turn dialogue systems.
+  Ziegler, Ryan Lowe, Chelsea Voss, Alec Radford,                 arXiv preprint arXiv:2402.18013.
+  Dario Amodei, and Paul F Christiano. 2020. Learn-
+  ing to summarize with human feedback. Advances                Zhongyi Yu, Zhenghao Wu, Hao Zheng, Zhe XuanYuan,
+  in Neural Information Processing Systems, 33:3008–              Jefferson Fong, and Weifeng Su. 2021. Lenatten: An
+  3021.                                                           effective length controlling unit for text summariza-
+                                                                  tion. arXiv preprint arXiv:2106.00316.
+I Sutskever. 2014. Sequence to sequence learning with
+   neural networks. arXiv preprint arXiv:1409.3215.             Weizhe Yuan, Ilia Kulikov, Ping Yu, Kyunghyun Cho,
+Sho Takase and Naoaki Okazaki. 2019. Positional en-              Sainbayar Sukhbaatar, Jason Weston, and Jing Xu.
+  coding to control output sequence length. arXiv                2024. Following length constraints in instructions.
+  preprint arXiv:1904.07418.                                     arXiv preprint arXiv:2406.17744.
+
+Rohan Taori, Ishaan Gulrajani, Tianyi Zhang, Yann               Lianmin Zheng, Wei-Lin Chiang, Ying Sheng, Siyuan
+  Dubois, Xuechen Li, Carlos Guestrin, Percy Liang,               Zhuang, Zhanghao Wu, Yonghao Zhuang, Zi Lin,
+  and Tatsunori B. Hashimoto. 2023. Stanford alpaca:              Zhuohan Li, Dacheng Li, Eric Xing, et al. 2023.
+  An instruction-following llama model. https://                  Judging llm-as-a-judge with mt-bench and chatbot
+  github.com/tatsu-lab/stanford_alpaca.                           arena. Advances in Neural Information Processing
+                                                                  Systems, 36:46595–46623.
+Qwen Team. 2024. Qwen2.5: A party of foundation
+ models.                                                        Chunting Zhou, Pengfei Liu, Puxin Xu, Srinivasan Iyer,
+                                                                  Jiao Sun, Yuning Mao, Xuezhe Ma, Avia Efrat, Ping
+Hugo Touvron, Thibaut Lavril, Gautier Izacard, Xavier             Yu, Lili Yu, et al. 2024. Lima: Less is more for align-
+  Martinet, Marie-Anne Lachaux, Timothée Lacroix,                 ment. Advances in Neural Information Processing
+  Baptiste Rozière, Naman Goyal, Eric Hambro, Faisal              Systems, 36.
+  Azhar, et al. 2023a. Llama: open and efficient
+  foundation language models. arxiv. arXiv preprint
+  arXiv:2302.13971.
+Hugo Touvron, Louis Martin, Kevin Stone, Peter Al-
+  bert, Amjad Almahairi, Yasmine Babaei, Nikolay
+  Bashlykov, Soumya Batra, Prajjwal Bhargava, Shruti
+  Bhosale, et al. 2023b. Llama 2: Open founda-
+  tion and fine-tuned chat models. arXiv preprint
+  arXiv:2307.09288.
+A Vaswani. 2017. Attention is all you need. Advances
+  in Neural Information Processing Systems.
+Noah Wang, Feiyu Duan, Yibo Zhang, Wangchunshu
+  Zhou, Ke Xu, Wenhao Huang, and Jie Fu. 2024. Po-
+  sitionID: LLMs can control lengths, copy and paste
+  with explicit positional awareness. In Findings of the
+  Association for Computational Linguistics: EMNLP
+  2024, pages 16877–16915, Miami, Florida, USA.
+  Association for Computational Linguistics.
+
+
+                                                           11
+A     Prompt Templates                                          5. Faithfulness: Does the summary accurately re-
+                                                                   flect the facts in the original document without
+A.1    Initial States                                              adding false or misleading information?
+For the abstractive summarization task with exact
+length constraints, we randomly choose an exam-                    The evaluation {Criteria} for the general in-
+ple (xc , yc , ℓc ) from the training set as an one-shot        struction following task is of 6 dimensions:
+demonstration for L LMs, because the chat L LMs
+are not specifically trained for the output mode of             1. Helpfulness: Does the response directly ad-
+summary tasks. The detailed template is:                           dress the instruction and provide meaningful
+                                                                   assistance?
+    Prompt Template: y0 ∼ P (y|x)
+                                                                2. Relevance: Does the response stay on topic and
+    [SYSTEM]: You are a powerful abstractive                       avoid unnecessary or unrelated information?
+    summarizer.
+                                                                3. Accuracy: Is the information in the response
+    [USER]: Document: {xc }                                        factually correct and free of errors?
+    Based on the previous document, provide a
+    high-quality summary in exactly {ℓc } words:                4. Depth: Does the response demonstrate a deep
+    [ASSISTANT]: Summary: {yc }                                    understanding of the topic, including nuanced
+                                                                   explanations where relevant?
+    [USER]: Document: {x}
+    Based on the previous document, provide a                   5. Creativity: Does the response display original-
+    high-quality summary in exactly {ℓ} words:                     ity, creativity, or a unique approach to address-
+                                                                   ing the instruction?
+    [ASSISTANT]: Summary: {y0 }
+                                                                6. Level of Detail: Is the response sufficiently
+For instruction following tasks with length inter-                 detailed, providing comprehensive and thorough
+vals, we directly use zero-shot with the template:                 explanations where necessary?
+
+    Prompt Template: y0 ∼ P (y|x)                                  Following the setting of MT-Bench, we set a
+                                                                special evaluation {Criteria} for math-related in-
+    [USER]: Answer the following instruction                    struction following tasks such as reasoning, math
+    using {ℓ} words or less: {x}                                and coding, which is described below.
+    [ASSISTANT]: Answer: {y0 }
+                                                                1. Correctness: Is the answer logically sound, fac-
+A.2    Probability Densities of Current States                     tually accurate, and free from errors?
+
+We demonstrate the detailed {Criteria} of eval-                 2. Helpfulness: Does the response directly ad-
+uation for different tasks. For abstractive summa-                 dress the instruction and provide meaningful
+rization: we score the generated summaries in 5                    assistance?
+dimensions on a scale of 1-10.
+                                                                3. Clarity: Is the response well-structured and
+1. Information Coverage: Does the summary in-                      easy to understand?
+   clude the most important and critical informa-
+   tion from the document?                                      4. Efficiency: Does the response provide an opti-
+                                                                   mal solution without unnecessary complexity?
+2. Linguistic Fluency: Are the sentences in the
+   summary fluent, natural, and grammatically cor-              5. Completeness: Does the response fully cover
+   rect?                                                           the instruction’s requirements and edge cases?
+
+3. Conciseness: Does the summary avoid redun-                   6. Robustness: Can the response handle ambigu-
+   dancy while retaining key information?                          ity or complexity in the instruction?
+
+4. Logical Coherence: Is the summary well-                         We formalize the output to facilitate the extrac-
+   structured with clear and logical flow?                      tion of key information, where the {F ormat} is
+
+                                                           12
+  #### Response 1:                                        where we force L LMs to score the responses of the
+  1. Information Coverage:: [Score]/10                    adjacent steps generated by itself. By extracting
+  2. Linguistic Fluency: [Score]/10                       the score ratio from {F ormat}, we can estimate
+  ......                                                  the fraction of the target distribution.
+  **Overall Score:** [Total Score]/50                       For instruction following tasks, we use the pair-
+  #### Response 2:                                        wise template derived from the Alpaca-Eval, which
+  1. Information Coverage:: [Score]/10                    emphasizes that the length of the generated content
+  2. Linguistic Fluency: [Score]/10                       and the position of the presentation should not be a
+  ......                                                  bias in scoring.
+  **Overall Score:** [Total Score]/50
+  ### Conclusion:                                            Prompt Template: Φ(yi , yi−1 |x)
+  - **Better Response:** [Response 1/Re-
+                                                             [SYSTEM]: You are a highly efficient assis-
+  sponse 2].
+                                                             tant, who evaluates and selects the best large
+  - **Score Ratio (Response 1 ÷ Response
+                                                             language model (LLMs) based on the quality
+  2):** [Ratio, rounded to two decimal places].
+                                                             of their responses to a given instruction.
+                                                             This process will be used to create a leader-
+We calculate the eq. (10) via
+                                                             board reflecting the most accurate and
+      P (yi |x)     ϕ(yi |x)                                 human-preferred answers.
+                 ≃
+     P (yi91 |x)   ϕ(yi91 |x)                                [USER]: I require a leaderboard for various
+                                              (13)
+                   Score of Response 1                       large language models. I’ll provide you with
+                 =                     .
+                   Score of Response 2                       an instruction given to these models and their
+Therefore, the prompt templates for estimating the           corresponding responses. Your task is to as-
+target probability density are:                              sess these responses, provide a quantitative
+                                                             assessment of their performance based on
+   Prompt Template: Φ(yi , yi−1 |x)                          the criteria below, and select the model that
+                                                             produces the best output from a human per-
+   [SYSTEM]: You are a powerful evaluator for                spective. Avoid any position biases and en-
+   abstractive summarization.                                sure that the order in which the responses
+   [USER]: I need to compare and evaluate the                were presented does not influence your deci-
+   quality of two summaries generated for a                  sion.
+   given document. Please provide a quantita-                Instruction: {x}
+   tive assessment of their performance based                Response 1: {yi }
+   on the criteria below.                                    Response 2: {yi−1 }
+   Document: {x}                                             Tasks:
+   Summary 1: {yi }                                          * Score each response based on the above
+   Summary 2: {yi−1 }                                        criteria.
+   Evaluation Criteria (each scored on a scale               * Calculate an overall score for each response
+   of 1-10, with 10 being the best): {Criteria}              as the sum of all criteria scores (maximum
+   Instructions:                                             60).
+   * Score each summary based on the above                   * Conclude by identifying which response is
+   criteria.                                                 better overall.
+   * Calculate an overall score for each sum-                * Calculate a score ratio of Response 1 to
+   mary as the sum of all criteria scores (maxi-             Response 2 (Response 1 Score ÷ Response
+   mum 50).                                                  2 Score).
+   * Conclude by identifying which summary                   Output Format: {F ormat}
+   is better overall.
+   * Calculate a score ratio of Summary 1 to              A.3   Propose New States
+   Summary 2 (Summary 1 Score ÷ Summary
+   2 Score).                                              Proposal Distribution For the abstractive sum-
+   Output Format: {F ormat}                               marization task, the prompt template for sampling
+                                                          from the proposal distribution p(yi |yi91 , x) is:
+
+                                                     13
+   Prompt Template: yi ∼ p(yi |yi91 , x)                     The prompt template for instruction following is:
+
+   [SYSTEM]: You are a powerful abstractive                     Prompt Template: yi ∼ q(yi |yi91 , x)
+   summarizer.
+   [USER]: Document: {x}                                        [USER]: Answer the following instruction
+   Based on the previous document, provide a                    using {ℓ} words or less. \n\n {x}
+   high-quality summary in exactly {ℓ} words:                   [ASSISTANT]: Answer: \n {yi−1 }
+   [ASSISTANT]: Summary: {yi−1 }
+                                                                [USER]: The generated answer is too long
+   [USER]: Please generate a new summary                        at {Len(y)} words. Please improve it to be
+   based on the previous one:                                   exactly {ℓ} words or less by focusing on the
+                                                                core contents and removing any unhelpful,
+   [ASSISTANT]: Summary: {yi }
+                                                                irrelevant, or inaccurate parts:
+                                                                [ASSISTANT]: Answer: \n {yi }
+The template for instruction following task is:
+
+   Prompt Template: yi ∼ p(yi |yi91 , x)                     When the candidate length is close to the target
+                                                             length D(y, ℓ) ≤ 3, we force an accurate length
+   [USER]: Answer the following instruction                  control such that L LMs are required to add or delete
+   using {ℓ} words or less. \n\n {x}                         an exact number of words. The prompt template
+   [ASSISTANT]: Answer:\n{yi−1 }                             for abstractive summarization is:
+
+   [USER]: Please generate a new answer                         Prompt Template: yi ∼ q(yi |yi91 , x)
+   based on the previous one:
+   [ASSISTANT]: Answer: \n {yi }                                [SYSTEM]: You are a powerful abstractive
+                                                                summarizer.
+                                                                [USER]: Document: \n {x} \n\n Based
+Importance Distribution We split the impor-
+                                                                on the previous document, provide a high-
+tance distribution into two segments. When the can-
+                                                                quality summary in exactly {ℓ} words:
+didate length is far from the target length D(y, ℓ) >
+3, we use a looser objective so that L LMs can                  [ASSISTANT]: Summary: \n {yi−1 }
+have more opportunities for semantic organization,
+which is beneficial for the quality of generation.              [USER]: Please (delete / add) {D(y, ℓ)}
+The template for abstractive summarization is:                  words appropriately based on the previous
+                                                                summary:
+   Prompt Template: yi ∼ q(yi |yi91 , x)                        [ASSISTANT]: Summary: \n {yi }
+
+   [SYSTEM]: You are a powerful abstractive
+                                                             The prompt template for instruction following is:
+   summarizer.
+   [USER]: Document: \n {x} \n\n Based
+                                                                Prompt Template: yi ∼ q(yi |yi91 , x)
+   on the previous document, provide a high-
+   quality summary in exactly {ℓ} words:                        [USER]: Answer the following instruction
+   [ASSISTANT]: Summary: \n {yi−1 }                             using {ℓ} words or less. \n\n {x}
+                                                                [ASSISTANT]: Answer: \n {yi−1 }
+   [USER]: The generated summary is too
+   (long / short) at {Len(y)} words.                            [USER]: The generated answer is too long
+   Please improve it to be exactly {ℓ} words                    at {Len(y)} words. Please delete {D(y, ℓ)}
+   by (focusing on the core ideas and removing                  words appropriately based on the previous
+   some redundant details / adding some details                 response:
+   and maintaining clarity and relevance):
+                                                                [ASSISTANT]: Answer: \n {yi }
+   [ASSISTANT]: Summary: \n {yi }
+
+
+                                                        14
+ Models             Top-K      Top-P     Temp.     Rep.          Beams     ACC↑ L1↓ L2↓ ROUGE -(1/2/L)
+ Q WEN 2.5            20        0.8       0.7      1.05          L LAMA 3
+ L LAMA 2             50        0.9       0.6      1.00             0     9.1%      4.78   6.10   0.39/0.14/0.25
+ L LAMA 3             50        0.9       0.6      1.00             1    36.4%      1.63   2.51   0.39/0.14/0.25
+ L LAMA 3.1           50        0.9       0.6      1.00             2    47.2%      1.08   2.10   0.38/0.14/0.25
+                                                                    4    55.8%      0.72   1.25   0.38/0.14/0.25
+        Table 8: Generation configurations of L LMs.                8    67.2%      0.47   0.93   0.38/0.14/0.25
+                                                                   16    78.6%      0.29   0.66   0.38/0.14/0.25
+ Trials       ACC↑ L1↓ L2↓            ROUGE -(1/2/L)
+ L LAMA 3                                                       Table 10: Analysis of the beam size on the C NN D M
+   0      9.1%         4.78   6.10     0.39/0.14/0.25           dataset, where the iteration trial is 5.
+   1    48.3%          0.98   1.80     0.38/0.14/0.24
+                                                                Samp.      ACC↑ L1↓ L2↓           ROUGE -(1/2/L)
+   2    64.8%          0.58   1.05     0.38/0.13/0.24
+   3    68.4%          0.44   0.85     0.38/0.13/0.24           I NST     3.2% 8.64 10.83          0.33/0.10/0.21
+   4    72.3%          0.36   0.75     0.38/0.14/0.25           R AND 17.7% 3.54 5.23              0.33/0.10/0.21
+   5    78.6%          0.29   0.66     0.38/0.14/0.25           MH       14.1% 4.73 7.65           0.32/0.10/0.21
+                                                                M H +I S 24.6% 2.41 4.02           0.33/0.10/0.21
+Table 9: Analysis of the iteration trial on the C NN D M
+dataset, where the beam size is 16.                             Table 11: Ablation study of Q WEN 2.5 on C NN D M,
+                                                                where the iteration trial is 5 and the beam size is 1.
+
+B       Experimental Details
+                                                                Samp.      ACC↑ L1↓ L2↓           ROUGE -(1/2/L)
+Our experiments are implemented on the Hugging-                 I NST     9.1% 4.78        6.10    0.39/0.14/0.25
+face Transformers package1 . All L LMs we used                  R AND 30.7% 3.05           5.49    0.38/0.14/0.25
+are the chat version trained with supervised fine               MH       30.1% 4.07        5.98    0.38/0.13/0.24
+tuning, where L LAMA 2 and Q WEN 2.5 have 7B pa-                M H +I S 36.4% 1.63        2.51    0.39/0.14/0.25
+rameters while L LAMA 3 and L LAMA 3.1 have 8B
+parameters. The generation configurations of each               Table 12: Ablation study of L LAMA 3 on C NN D M,
+model are set by default, as demonstrated in Table 8.           where the iteration trial is 5 and the beam size is 1.
+There is no training stage of our framework, and
+the inference is performed on an NVIDIA A100                    D    Generated Cases
+80GB GPU with a random seed of 0.
+                                                                The generated cases of L LAMA 3.1 on the Alpaca-
+   For the CNN/Daily Mail dataset, we randomly
+                                                                Eval-LI dataset are demonstrated in Table 13.
+choose 1000 samples from the 3.0 version of the
+test set, since the instruction following task con-
+tains 1042 samples (802 from Alpaca-Eval-LI and
+240 from MT-Bench-LI).
+
+C       Analyses
+We demonstrate the hyperparameter analyses in
+Tables 9 and 10. Similar to the observation in §4.3,
+the marginal effect of L LAMA 3 as the sampling
+space grows is between Q WEN 2.5 and L LAMA 3.1.
+   For ablation studies in Q WEN 2.5 (Table 11) and
+L LAMA 3 (Table 12), our sampling framework out-
+performs other methods. However, since the in-
+struction following capabilities of these models are
+not as powerful as L LAMA 3.1, their improvement
+may not be as significant.
+    1
+        https://github.com/huggingface/transformers
+
+
+                                                           15
+L LAMA 3.1 I NST                                             L LAMA 3.1 O URS
+Answer the following instruction using 46 words or less.
+Is the US border open to Canada?
+Number of Words: 48                                          Number of Words: 44
+The US border with Canada is open, but with restric-         The US-Canada border is open, but with re-
+tions. Land and sea borders are open for essential           strictions. Travelers must provide proof of
+travel, while air travel requires a valid visa or elec-      COVID-19 vaccination, a negative test, or re-
+tronic travel authorization. Some restrictions may           covery from the virus. Additionally, some land
+apply, so it’s best to check the official government         ports of entry may be closed or have limited
+websites for the latest information.                         hours, so it’s best to check before traveling.
+Answer the following instruction using 50 words or less.
+Write me a top 10 list of the funniest ways to die.
+Number of Words: 110                                         Number of Words: 48
+Please note that this is a dark humor list and not meant     Here’s a list of humorous ways to die:
+to be taken seriously. Here’s a list of the funniest ways    1. Laughing too hard.
+to die (in a fictional context):                             2. Choking on a whoopee.
+1. Dying from laughing too hard at a dad joke.               3. Drowning in Jell-O.
+2. Choking on a chicken nugget.                              4. Falling into feathers.
+3. Falling into a giant pile of pillows.                     5. Being crushed by cats.
+4. Getting hit by a runaway inflatable unicorn.              6. Overdosing on laughter.
+5. Accidentally hugging a cactus.                            7. Sneezing from feather.
+6. Dying from a massive sneeze.                              8. Excessive flatulence.
+7. Getting stuck in a giant toilet.                          9. Cheese coma.
+8. Falling off a unicycle while riding a unicycle.           10. Snoring loudly.
+9. Dying from eating too much wasabi.
+10. Being attacked by a swarm of bees while trying
+to get a selfie.
+Answer the following instruction using 128 words or less.
+Who made Berlin?
+Number of Words: 151                                  Number of Words: 125
+Berlin, the capital city of Germany, has a complex and       Berlin, the capital of Germany, has a complex
+multifaceted history. The city’s origins date back to        and evolving history. The area has been inhab-
+the 13th century when it was a small trading post on         ited since the Stone Age, with various tribes
+the Spree River. Over time, Berlin grew and became           and cultures contributing to its development.
+a significant center for trade, culture, and politics.       The city of Berlin as we know it today began
+In 1237, the Margraviate of Brandenburg was                  to take shape in the 13th century, when it was
+founded, and Berlin became its capital. In 1415, the         a small trading post on the Spree River. In
+Hohenzollern dynasty took control of the city, and           1237, the Margraviate of Brandenburg was es-
+Berlin continued to grow and prosper. Throughout             tablished, and Berlin became the capital. Over
+the centuries, Berlin was influenced by various cul-         the centuries, the city grew and was influenced
+tures and empires, including the Prussian Empire, the        by various rulers, including the Hohenzollern
+German Empire, and the Weimar Republic.                      dynasty, which played a significant role in
+The city’s modern history is marked by significant           shaping modern Berlin.
+events, including World War I and II, the division           In 1871, Berlin became the capital of Germany,
+of Germany during the Cold War, and the fall of the          and it continued to grow and evolve through-
+Berlin Wall in 1989. Today, Berlin is a vibrant and          out the 20th century, experiencing significant
+diverse city, known for its rich history, cultural attrac-   changes under the Weimar regime, and the
+tions, and thriving arts scene.                              post-war period.
+
+                   Table 13: Generated cases of L LAMA 3.1 on the Alpaca-Eval-LI dataset.
+                                                     16
+

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 本地两题已经放行后的云端部署归因：BF16 merge -> 直接 Q8_0 -> finite gate。
+# 本地两题已经放行后的云端部署归因：BF16 merge -> Q8_0 -> integrity -> 真实加载。
 # 默认 dry-run；不训练、不生成 baseline、不读取 blind、不自动关机。
 set -Eeuo pipefail
 
@@ -11,16 +11,19 @@ MODEL="${SPARKPEN_MODEL:-${DATA_ROOT}/unsloth/models/qwopus-v3}"
 ADAPTER="${SPARKPEN_ADAPTER:-}"
 LOCAL_DECISION="${SPARKPEN_LOCAL_DIAG_DECISION:-}"
 LLAMA_CPP="${SPARKPEN_LLAMA_CPP:-/root/llama.cpp}"
+LLAMA_SERVER="${SPARKPEN_LLAMA_SERVER:-${LLAMA_CPP}/build/bin/llama-server}"
 OUTPUT_ROOT="${SPARKPEN_DIAG_OUTPUT:-${DATA_ROOT}/unsloth/outputs/adapter-deployment-$(date +%Y%m%d-%H%M%S)}"
 
 GATE="${REPO}/benchmark/independent_eval/adapter_diagnostic_gate.py"
 MERGE_RUN="${OUTPUT_ROOT}/bf16-merge"
 MERGED="${MERGE_RUN}/checkpoints/merged"
 MERGE_REPORT="${MERGE_RUN}/merge_report.json"
-Q8_GGUF="${OUTPUT_ROOT}/sparkpen-final-q8_0.gguf"
+Q8_GGUF="${SPARKPEN_Q8_GGUF:-${OUTPUT_ROOT}/sparkpen-final-q8_0.gguf}"
 CONVERT_HF="${SPARKPEN_CONVERT_HF:-${LLAMA_CPP}/convert_hf_to_gguf.py}"
 GGUF_PYTHON_PATH="${SPARKPEN_GGUF_PYTHON_PATH:-${LLAMA_CPP}/gguf-py}"
 MAX_SEQ_LENGTH="${SPARKPEN_MAX_SEQ_LENGTH:-16384}"
+LOAD_SMOKE_PORT="${SPARKPEN_LOAD_SMOKE_PORT:-18089}"
+LOAD_SMOKE_TIMEOUT="${SPARKPEN_LOAD_SMOKE_TIMEOUT:-300}"
 DRY_RUN=1
 
 usage() {
@@ -62,6 +65,78 @@ run_cmd() {
   fi
 }
 
+run_load_smoke() {
+  local log_path="${OUTPUT_ROOT}/q8-llama-load-smoke.log"
+  local report_path="${OUTPUT_ROOT}/q8-llama-load-smoke.json"
+  local server_pid deadline
+
+  echo "+ $LLAMA_SERVER -m $Q8_GGUF --ctx-size 1024 --parallel 1 --n-gpu-layers 99 --flash-attn on --host 127.0.0.1 --port $LOAD_SMOKE_PORT"
+  "$LLAMA_SERVER" -m "$Q8_GGUF" --ctx-size 1024 --parallel 1 \
+    --n-gpu-layers 99 --flash-attn on --host 127.0.0.1 --port "$LOAD_SMOKE_PORT" \
+    >"$log_path" 2>&1 &
+  server_pid=$!
+  trap 'kill "$server_pid" 2>/dev/null || true; wait "$server_pid" 2>/dev/null || true' RETURN
+  deadline=$((SECONDS + LOAD_SMOKE_TIMEOUT))
+
+  while (( SECONDS < deadline )); do
+    if ! kill -0 "$server_pid" 2>/dev/null; then
+      echo "llama-server 在健康检查前退出，日志：$log_path" >&2
+      tail -n 80 "$log_path" >&2 || true
+      return 1
+    fi
+    if "$PYTHON" - "http://127.0.0.1:${LOAD_SMOKE_PORT}/health" <<'PY'
+import sys
+import urllib.request
+
+try:
+    with urllib.request.urlopen(sys.argv[1], timeout=2) as response:
+        raise SystemExit(0 if response.status == 200 else 1)
+except Exception:
+    raise SystemExit(1)
+PY
+    then
+      kill "$server_pid" 2>/dev/null || true
+      wait "$server_pid" 2>/dev/null || true
+      trap - RETURN
+      "$PYTHON" - "$Q8_GGUF" "$report_path" "$log_path" <<'PY'
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+model, report, log = map(Path, sys.argv[1:])
+digest = hashlib.sha256()
+with model.open("rb") as handle:
+    for chunk in iter(lambda: handle.read(1 << 20), b""):
+        digest.update(chunk)
+report.write_text(
+    json.dumps(
+        {
+            "schema_version": "sparkpen-llama-load-smoke-v1",
+            "status": "PASS",
+            "model": str(model.resolve()),
+            "model_sha256": digest.hexdigest(),
+            "health_endpoint_reached": True,
+            "log": str(log.resolve()),
+        },
+        ensure_ascii=False,
+        indent=2,
+    )
+    + "\n",
+    encoding="utf-8",
+)
+PY
+      echo "llama.cpp 真实加载门禁 PASS"
+      return 0
+    fi
+    sleep 2
+  done
+
+  echo "llama-server 在 ${LOAD_SMOKE_TIMEOUT}s 内未就绪，日志：$log_path" >&2
+  tail -n 80 "$log_path" >&2 || true
+  return 1
+}
+
 require_path() {
   local name="$1" path="$2"
   if [[ ! -e "$path" ]]; then
@@ -86,7 +161,9 @@ if [[ "$DRY_RUN" -eq 0 ]]; then
   require_path adapter_diagnostic_gate.py "$GATE"
   require_path convert_hf_to_gguf.py "$CONVERT_HF"
   require_path gguf-py "$GGUF_PYTHON_PATH"
+  require_path llama-server "$LLAMA_SERVER"
   mkdir -p "$OUTPUT_ROOT"
+  mkdir -p "$(dirname "$Q8_GGUF")"
 fi
 
 run_cmd "$PYTHON" "$GATE" verify-cloud-input \
@@ -123,7 +200,13 @@ run_cmd "$PYTHON" "$CONVERT_HF" "$MERGED" \
   --outfile "$Q8_GGUF" --outtype q8_0 --no-lazy
 run_cmd "$PYTHON" "$REPO/benchmark/independent_eval/validate_gguf_finite.py" \
   --model "$Q8_GGUF" --gguf-python-path "$GGUF_PYTHON_PATH" \
-  --output "$OUTPUT_ROOT/q8-gguf-finite.json"
+  --output "$OUTPUT_ROOT/q8-gguf-integrity.json"
+
+if [[ "$DRY_RUN" -eq 0 ]]; then
+  run_load_smoke
+else
+  echo "+ llama-server 真实加载与 /health 门禁（timeout=${LOAD_SMOKE_TIMEOUT}s）"
+fi
 
 if [[ "$DRY_RUN" -eq 0 ]]; then
   cp "$LOCAL_DECISION" "$OUTPUT_ROOT/local-hf-diagnostic-decision.json"
@@ -131,9 +214,12 @@ if [[ "$DRY_RUN" -eq 0 ]]; then
     "$ADAPTER/adapter_model.safetensors" \
     "$LOCAL_DECISION" \
     "$MERGE_REPORT" \
-    "$Q8_GGUF" > "$OUTPUT_ROOT/SHA256SUMS"
+    "$Q8_GGUF" \
+    "$OUTPUT_ROOT/q8-gguf-integrity.json" \
+    "$OUTPUT_ROOT/q8-llama-load-smoke.json" > "$OUTPUT_ROOT/SHA256SUMS"
   echo "部署归因产物完成：$OUTPUT_ROOT"
-  echo "请同步 Q8 GGUF、merge_report、finite 报告、本地决定与 SHA256SUMS 后关机。"
+  echo "Q8 GGUF：$Q8_GGUF"
+  echo "请同步 Q8 GGUF、merge_report、integrity、真实加载报告、本地决定与 SHA256SUMS 后关机。"
 else
   echo "[DRY-RUN] 不加载模型、不合并、不转换、不关机。"
 fi

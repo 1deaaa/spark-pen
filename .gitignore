@@ -31,6 +31,7 @@ checkpoints/
 adapters/
 exports/
 artifacts/
+*.pdf
 *.safetensors
 *.gguf
 *.bin

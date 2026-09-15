@@ -1,0 +1,2151 @@
+                                                         PositionID: LLMs can Control Lengths, Copy and Paste
+                                                                   with Explicit Positional Awareness
+
+                                                                    Zekun Wang1,2 * , Feiyu Duan1 * , Yibo Zhang1 * ,
+                                                                                                              †
+                                                                Wangchunshu Zhou3 , Ke Xu1 , Wenhao Huang2 , Jie Fu4†
+                                                                             1
+                                                                                 Beihang University; 2 01.AI; 3 AIWaves; 4 HKUST;
+                                                                                             zenmoore@buaa.edu.cn
+
+
+
+
+                                                                    Abstract                                training is that models tend to produce longer and
+                                                                                                            more detailed responses, thereby enhancing the
+                                                Large Language Models (LLMs) demonstrate
+                                                impressive capabilities across various domains,             faithfulness, honesty, and helpfulness of their out-
+                                                including role-playing, creative writing, math-             puts (Fu et al., 2022; Li et al., 2023; Dubois et al.,
+arXiv:2410.07035v1 [cs.CL] 9 Oct 2024
+
+
+
+
+                                                ematical reasoning, and coding. Despite these               2024; Achiam et al., 2023).
+                                                advancements, LLMs still encounter challenges                  However, in many scenarios, longer responses
+                                                with length control, frequently failing to ad-              are not necessarily better. Users may often prefer
+                                                here to specific length constraints due to their            outputs that follow specific length constraints or
+                                                token-level operations and insufficient train-              conditions. Previous studies indicate that even the
+                                                ing on data with strict length limitations. We
+                                                                                                            most advanced LLMs, such as GPT-4 (Achiam
+                                                identify this issue as stemming from a lack
+                                                of positional awareness and propose novel                   et al., 2023), struggle to precisely follow length
+                                                approaches—PositionID Prompting and Posi-                   constraints (Zhou et al., 2023; Sun et al., 2023). For
+                                                tionID Fine-Tuning—to address it. These meth-               example, when users request a model to generate
+                                                ods enhance the model’s ability to continuously             a text strictly within 500 words, the model often
+                                                monitor and manage text length during genera-               produces outputs exceeding this requirement.
+                                                tion. Additionally, we introduce PositionID CP                 We hypothesize that the LLMs’ weak adherence
+                                                Prompting to enable LLMs to perform copy and
+                                                                                                            to length control instructions can be attributed to
+                                                paste operations accurately. Furthermore, we
+                                                develop two benchmarks for evaluating length                two primary issues:
+                                                control and copy-paste abilities. Our exper-
+                                                                                                               • The model’s tokenizer typically operates at the
+                                                iments demonstrate that our methods signifi-
+                                                cantly improve the model’s adherence to length                   token level rather than the word level, which
+                                                constraints and copy-paste accuracy without                      may mislead the model’s perception of the
+                                                compromising response quality.1                                  word count.
+
+                                        1       Introduction                                                   • The training data may contain a few examples
+                                                                                                                 with strict length constraints (e.g., in 3 words),
+                                        Large Language Models (LLMs) have demon-                                 with most data reflecting broad length control
+                                        strated remarkable capabilities in various domains,                      requirements, such as “short” or “long”.
+                                        such as role-playing (Wang et al., 2023b), creative
+                                        writing (Wang et al., 2024), mathematical reason-                      Intuitively, length control inherently requires an
+                                        ing (Shao et al., 2024), and coding (Roziere et al.,                understanding of positional relationships within the
+                                        2023). These advanced LLMs often undergo multi-                     text. For example, if a model is tasked with gener-
+                                        task supervised instruction tuning (SFT), endow-                    ating a summary that is exactly 50 words long, it
+                                        ing them with strong instruction-following abilities.               needs to continuously monitor the number of words
+                                        Additionally, an additional alignment training stage                it has generated so far and how many words remain
+                                        after SFT further aligns LLMs with human values                     to meet the target length. This involves keeping
+                                        and needs. A notable outcome of this alignment                      track of its progress (i.e., the number of words be-
+                                            * Equal contribution.                                           ing generated) within the text to ensure it stays
+                                            †
+                                            Corresponding author.                                           within the specified limit. However, the model’s
+                                            CP-Bench and LenCtrl-Bench are available in https:
+                                            1
+                                                                                                            focus on token-level operations and the lack of
+                                        //huggingface.co/datasets/ZenMoore/CP-Bench
+                                        and      https://huggingface.co/datasets/ZenMoore/                  strict length-constrained training examples impair
+                                        LenCtrl-Bench.                                                      its ability to effectively and accurately monitor its
+
+                                                                                                        1
+progress within the text, leading to inaccuracies           model with data in a similar PositionID Prompting
+in following length control instructions. We refer          format, thereby enhancing the model’s positional
+to this lack of real-time awareness of the gener-           awareness. Through different system prompts, this
+ated text’s length by the models as the positional          method allows flexible control to enable or disable
+awareness issue.                                            the PositionID prompting mode without compro-
+   Our work is not the first to focus on improving          mising positional awareness.
+the model’s positional awareness. For example,                 Moreover, we validate another interesting fea-
+Abacus Embeddings (McLeish et al., 2024) en-                ture brought by explicit positional awareness,
+hances the model’s mathematical computation ca-             namely, copy and paste (CP) abilities. To en-
+pabilities by adding positional embeddings to each          able this, we propose PositionID CP Prompt-
+digit of a number. Similarly, Contextual Position           ing, which involves a three-stage tool-use mech-
+Encoding (Golovneva et al., 2024) employs a gate            anism: (1) inserting position ids in the previous
+mechanism based on the query-key map to deter-              text upon generating a “<COPY>” token, (2) con-
+mine positional embeddings, making the positional           tinuing generating the tool call “<COPY>[tag=t]
+embeddings context-aware and higher-level. This             [desc=d] [start=s] [end=e]</COPY>” to invoke
+design improves the model’s performance in tasks            the copy tool, and (3) generating the tool call
+such as counting and selective copying. However,            “<PASTE>[tag=t]</PASTE>” with position ids
+both of them have several limitations: (1) modify-          eliminated to invoke the paste tool (c.f., §3.2).
+ing the positional encoding is unfriendly to the off-          To verify the length control (LenCtrl) and copy-
+the-shelf LLMs, as it may degrade their generalist          paste (CP) abilities of LLMs, we constructed two
+capabilities, and it requires model re-training when        datasets with diverse instructions: LenCtrl-Bench
+altering the position encoding approach. (2) And            and CP-Bench. LenCtrl-Bench includes a training
+they are not suitable for the closed-source LLMs            set of 28,135 samples to enhance the positional
+which only provide invoking APIs. Furthermore,              awareness of open-source models, and a test set
+(3) these methods are only applicable in limited sce-       of 2,817 samples. CP-Bench contains a test set
+narios, such as some toy tasks or arithmetic tasks,         of 182 samples carefully selected from the GPT-
+and they demonstrate limited effectiveness when             4 (Achiam et al., 2023) synthesized samples and
+applied to more complex real-world instructions.            the manually crafted samples.
+   To address these issues, we propose novel ap-               Experiments on LenCtrl-Bench demonstrate that
+proaches to enhance the model’s positional aware-           through PositionID Prompting and PositionID Fine-
+ness: PositionID Prompting and PositionID Fine-             Tuning, models can more accurately follow length-
+Tuning for length control tasks.                            controlled text generation instructions without com-
+   In these approaches, we use PositionID to de-            promising response quality. Additionally, our work
+note the position of each unit in the text, where the       is the first to study the copy and paste tool-use
+unit can be defined as a word, a sentence, a para-          abilities of current LLMs. Experiments on CP-
+graph, etc., according to specific requirements. For        Bench confirm the effectiveness of our proposed
+example, at the word-level, each word is assigned           PositionID CP Prompting. It can not only accu-
+a unique PositionID to indicate its position in the         rately copy text spans, but also demonstrate supe-
+sequence, such as “The quick brown fox jumps                rior response quality.
+over the lazy dog.” can be converted into “The[1]
+quick[2] brown[3] fox[4] jumps[5] over[6] the[7]            2   Datasets and Benchmarks
+lazy[8] dog[9].” when the position ids are assigned.
+Similarly, at the sentence-level, “The quick brown          Due to the lack of instruction datasets and bench-
+fox jumps over the lazy dog. A swift auburn fox             marks specifically designed to evaluate models’
+leaps across a sleeping canine.” can be converted           abilities to follow instructions with strict length
+into “The quick brown fox jumps over the lazy               constraints and to perform accurate copying and
+dog.[1] A swift auburn fox leaps across a sleeping          pasting, we construct two novel benchmarks:
+canine.[2]” when the position IDs are assigned.             LenCtrl-Bench (Length-Controlled Text Gener-
+   As shown in Figure 1, PositionID Prompting is a          ation Benchmark) and CP-Bench (Copy-Paste
+tuning-free technique that enables LLMs to count            Benchmark). Both of these benchmarks are de-
+the number of units continuously during text gener-         signed with diverse instructions, aiming to compre-
+ation. PositionID Fine-Tuning involves training the         hensively evaluate the models’ abilities to follow
+
+                                                        2
+instructions while measuring their length control            2.2   CP-Bench
+and copy-paste capabilities.
+                                                             The construction of CP-Bench adopts two ap-
+                                                             proaches: (1) constructing from certain off-the-
+2.1     LenCtrl-Bench
+                                                             shelf datasets with frequent textual span repeats,
+The LenCtrl-Bench is constructed from two                    and (2) synthesizing by GPT-4 (Achiam et al.,
+well-recognized and large-scale instruction-tuning           2023). We brainstorm eight patterns for copy and
+datasets, namely, Alpaca-52K (Taori et al., 2023)            paste, such as option selection, law article state-
+and OpenHermes 2.0 (Teknium, 2023), along with               ment, terminology reiteration, note-taking, URL
+one additional dataset for text summarization, i.e.,         repeating, quotation, policy statement, and general
+WikiHow (Koupaee and Wang, 2018). Alpaca-52K                 text span repeating. The construction approaches,
+and OpenHermes 2.0 involve diverse real-world or             the source datasets, and the descriptions for these
+GPT-synthesized instructions, but their response             CP patterns can be found in Table 5, and their
+lengths are often relatively short. In contrast, due         demonstrations are presented in Appendix F.
+to the nature of text summarization, WikiHow in-                For Approach (1), we collect the source data
+cludes longer texts. By combining these three                from open-source datasets (as detailed in Table 5).
+datasets, we can construct a dataset with a broader          For each sample in these datasets, we identify re-
+length distribution.                                         peated sentence blocks (i.e., a sequence of consec-
+   To evaluate models’ length control ability with           utive sentences) and repeated spans under certain
+different levels of length constraints, we design            regex patterns (e.g., quoted texts, URLs, option
+three granularities: (1) word-level, (2) sentence-           contents) as the parts to be copied and pasted. We
+level, and (3) paragraph-level length constraints.           remove samples with too short repeated parts un-
+We determine the granularity of each sample ac-              less they match the aforementioned regex patterns.
+cording to the overall distribution balance and the             For Approach (2), GPT synthesis, given a CP
+length of the source data response.                          pattern, GPT-4 is first asked to design 20-40 topics.
+   We use NLTK2 to count the number of words or              GPT-4 then generates 20 samples for each topic
+sentences in the original responses of the source            with the repeated spans marked by itself (using
+datasets. For WikiHow, we use “\n\n” as a sep-               square brackets for example). The marked repeated
+arator to count the number of paragraphs. Sub-               spans are the parts to be copied and pasted.
+sequently, we use GPT-4 (Achiam et al., 2023)                   Subsequently, we process these textual forms
+to design 24 verbalized instruction templates for            of the parts to be copied and pasted into tool call-
+length constraints, such as “With a response length          ing forms. Specifically, for each group of iden-
+of {length} word(s).”, “Frame your response with             tical parts to be copied and pasted, all instances
+{length} sentence(s).”, or “Expand your response             except for the first occurrence are replaced with
+to {length} paragraph(s).”. The length constraint            a paste tool call, and a copy tool call is inserted
+instruction is then concatenated to the original in-         before the second occurrence. For example, for the
+struction for each sample. And we use the original           text “My phone number is 1234567. If you miss
+ground-truth responses.                                      me, please call 1234567 because 1234567 is my
+   Moreover, we remove non-English data, data                phone number,” the converted form is “My phone
+containing code or mathematical expressions, data            number is 1234567. If you miss me, please call
+exceeding 1,000 words in length, and duplicated              {copy}{paste} because {paste} is my phone num-
+samples. The resulting dataset includes 32,476               ber,” where {copy} and {paste} are the tool calls
+samples, which are divided into a training split and         detailed as follows.
+a test split with a 10:1 ratio. Note that the training          Regarding the copy and paste tool calls, the
+split serves as the SFT dataset for PositionID Fine-         format of {copy} is actually “<COPY> [tag=t]
+Tuning when the position ids are assigned for the            [desc=d] [start=s] [end=e]</COPY>”, and that of
+responses (c.f., §3.1).                                      {paste} is actually “<PASTE> [tag=t] </PASTE>”
+   We refer the reader to Appendix A for more                correspondingly, where t and d denote the textual
+details about LenCtrl-Bench, and to Appendix E               tags and descriptions for this call, and s and e
+for examples in LenCtrl-Bench.                               denote the start and end positions for the copied
+                                                             and pasted spans. The four tokens, “<COPY>”,
+   2
+       https://www.nltk.org/                                 “</COPY>”, “<PASTE>”, and “</PASTE>”, de-
+
+                                                         3
+note the start and end of copy and paste tool calls.           lows the length constraint.” In this mode, the train-
+The tags and descriptions are generated by GPT-4,              ing labels do not include position IDs. In contrast,
+while the start and end positions are determined by            the PositionID mode modifies the system prompt to
+the position ids for the start and end of the original         include positional awareness instructions, such as:
+textual spans.                                                 “You are an assistant that generates your response
+   Note that we manually select 182 high-quality               while continuously counting the response length to
+samples to create a test set only. We refer the reader         facilitate length control.” In this mode, the training
+to Appendix B for more details about CP-Bench.                 labels are assigned position IDs.
+                                                                  Training the model in both modes effectively
+3     Method                                                   transfers the positional awareness learned in the Po-
+As shown in Figure 1, we have two pipelines: The               sitionID mode to the normal mode. Consequently,
+PositionID Prompting and PositionID Fine-Tuning                during the inference stage, the system prompt is
+are designed for length control (§3.1); The Posi-              set to the normal mode to ensure a clean response
+tionID CP Prompting is used for precise copying                generation without position IDs.
+and pasting (§3.2).                                            3.2   PositionID for Copy and Paste
+3.1   PositionID for Length Control                            PositionID CP Prompting. As shown in Fig-
+PositionID Prompting. This approach is primar-                 ure 1, PositionID CP Prompting involves a three-
+ily suitable for closed-source LLMs such as GPT-4              step function-calling mechanism that heavily relies
+(Achiam et al., 2023) due to their lack of public              on the tool-use capabilities of LLMs (Qin et al.,
+availability for training. As shown in Figure 1,               2023; Wang et al., 2023a). These three steps are (1)
+compared with vanilla prompting, which directly                the pre-generation phase, (2) the copy tool calling
+prompts the models with the user query and the                 phase, and (3) the paste tool calling phase.
+length constraint instruction, PositionID Prompt-                 In the pre-generation phase, the LLM generates
+ing elicits the models to generate position IDs for            text up to the token “<COPY>”. Upon generat-
+each word, sentence, or paragraph unit using the               ing the “<COPY>” token, the LLM stops its text
+prompt templates illustrated in Box C. For example,            generation process and invokes external tools (e.g.,
+for a 5-word output, Vanilla Prompting may gener-              NLTK) to assign position IDs to each word. This
+ate “The sun is shining brightly.”, while PositionID           operation modifies the context for the LLM due to
+Prompting generates “The 1 sun 2 is 3 shining 4                the insertion of numerous position IDs.
+brightly 5.” with the number after each word de-                  During the copy tool calling phase, the visibility
+fined as the position IDs. This is the same case for           of position IDs allows the LLM to generate copy
+sentence-level and paragraph-level position IDs.               tool calls with precise position parameters, namely,
+   This way, the model continuously counts the                 s and e in “<COPY>[tag=t] [desc=d] [start=s]
+number of generated words (sentences, or para-                 [end=e]</COPY>”.3 Upon generating the token
+graphs) during the next token prediction, enhanc-              “</COPY>”, the external copy tool copies the con-
+ing its positional awareness. The position signals             tent between position s and position e to an external
+inherent in the ever-growing context during the in-            clipboard, which stores the copied text spans asso-
+ference stage enable the model to continuously and             ciated with their tags. The description parameter in
+more effectively control the progress of text gen-             the copy tool calls serves as an auxiliary signal for
+eration, thereby achieving more strict control over            the LLM to understand the content represented by
+the generated text length.                                     the copy tool calls, facilitating subsequent pasting.
+                                                                  Finally, in the paste tool calling phase,
+PositionID Fine-Tuning. To enhance positional                  the model generates paste tool calls, such as
+awareness in open-source models for length con-                “<PASTE>[tag=t]</PASTE>”, based on the de-
+trol, we propose a novel approach called PositionID            scription parameters of the copy tool calls to paste
+Fine-Tuning. As shown in Figure 1, we train the                the copied content tagged with t. When the token
+language model in a mixture of normal and Posi-                “</PASTE>” is generated, the paste tool executes
+tionID modes.                                                  and replaces the paste tool call span with the cor-
+   In the normal mode, the system prompt instructs                 3
+                                                                     Note that multiple copy tool calls may exist within the
+the model to follow standard length control guide-             context, so the start and end parameters are more precisely
+lines, such as: “You are an assistant that strictly fol-       referred to as st and et .
+
+
+                                                           4
+    LenCtrl-Bench                  Vanilla Prompting                                                  PositionID Fine-Tuning                               User Query
+
+
+                        +
+                                                       Text with
+                                                      three words.
+                                                                    🤯                         +        +             🦙             Three-word
+                                                                                                                                       text.
+                                                                                                                                                              Length
+                                                                                                                                                            Constraint
+
+
+
+
+                                                                                 Train
+                                                                                                                     🦙
+                                           GPT
+                                                                                                                                                            Instruction
+                                                                                                                                   Three 1 -word 2
+                                PositionID Prompting                                          +        +                               text. 3
+
+
+                                                                                                                     🦙
+                                                                                                                                                             system
+                                                                                                                                     Three-word              prompt
+
+
+
+
+                                                                                 Infer
+                                                      Three 1 -word 2
+
+                                                                    😋                                                                          😋🦙
+                        +                                                                     +        +                                text.
+         📦
+
+
+
+                                           GPT            text. 3
+                                                                                                                                                               LLM
+
+                                    Vanilla CP Prompting                                               PositionID CP Prompting
+                                                                                                                                                       🔢PositionID Tool
+    CP-Bench
+
+
+
+
+                                     GPT
+                                                   {Span 1 without
+                                                 positionid} <COPY>                                    GPT
+                                                                                                                   {Span 1 without
+                                                                                                                 positionid} <COPY>                1   📌 Paste Tool
+                    1                                                                                                                          🔢
+                                      {Span 1 without positionid}   🤯 ✏️                 ✏️              {Span 1 with positionid}  😋                   ✏️ Copy Tool
+                              <COPY>[tag= ][start=    ][end=    ]</COPY>                          <COPY>[tag= ][start= ][end= ]</COPY>             2
+                                                                    🤯                                                              😋                   📝 Clipboard
+         📦
+
+
+
+
+                                                                             📝
+                            {Span 1 without positionid}<COPY>...</COPY>...                    {Span 1 without positionid}<COPY>...</COPY>...
+                    2                ...<PASTE>[tag= ]</PASTE>               📌           📌             ...<PASTE>[tag= ]</PASTE>
+                                                                                                                                                   3         Step
+
+
+
+Figure 1: The workflows of our methods. We propose PositionID Prompting and PositionID Fine-Tuning for
+response length control. Sn and St denote the system prompts in the normal mode and the PositionID mode,
+respectively. The model is trained on a mixture of both modes, while inferences are conducted in the normal mode.
+“Infer” denotes “inference”. Additionally, we introduce PositionID CP Prompting for precise copying and pasting.
+The font with a blue background indicates tool calls, where s and e represent the start and end positions for the
+copied and pasted spans. The model utilizes external tools to perform copying and pasting operations.
+
+
+responding copied content. The text generation                                                     specified length is attained. The truncation-based
+process then continues until it either ends or en-                                                 baseline is theoretically stringent in adhering to
+counters the next “<PASTE>” or “<COPY>” token,                                                     the length constraint; however, it may not guaran-
+thereby repeating the corresponding process.                                                       tee high-quality content generation. We compare
+                                                                                                   our PositionID fine-tuning with (1) CFT, which
+4        Experiments                                                                               involves constraint-specific fine-tuning with non-
+                                                                                                   verbalized length control attributes (Zhou et al.,
+4.1            Experimental Setup                                                                  2023), and (2) InstructCTG, which is fined-tuned
+Baselines For the length control task, we com-                                                     solely on the normal mode of PositionID Fine-
+pare our PositionID prompting with (1) zero-shot                                                   Tuning (Zhou et al., 2023).
+prompting, which specifies the length constraint in                                                   For the copy and paste task, we compare our
+the instruction without using position ids, (2) few-                                               PositionID CP prompting with the subsequent base-
+shot prompting, which follows the same instruction                                                 lines: (1) zero-shot non-CP prompting: the model
+as zero-shot prompting, but includes three demon-                                                  directly generates responses following the instruc-
+strations in the context, (3) CoT prompting, which                                                 tion. (2) few-shot CP prompting: similar to Posi-
+leverages the Chain of Thought (CoT (Wei et al.,                                                   tionID CP Prompting, without inserting PositionID
+2022)) techniques for length control. CoT Prompt-                                                  when using the copy tool.
+ing uses an additional prompt: “Please first gener-
+ate your thoughts about how to control the length                                                  Evaluation metrics In terms of the length con-
+and then generate the content”. (4) result-informed                                                trol task, we employ Rouge-L to assess the quality
+prompting, wherein the LLM is prompted with the                                                    of the generated responses, and the Mean Absolute
+initial response obtained from zero-shot prompting                                                 Error (MAE) to evaluate the difference between
+augmented by the difference between the generated                                                  the length of the model’s generated response and
+response length and the required length, thereby en-                                               that required by the instructions. We evaluate on
+abling the model to refine its outputs. (5) truncation,                                            three levels of granularity: word-level, sentence-
+which involves suppressing the end-of-sentence to-                                                 level, and paragraph-level.
+ken and stopping the model’s generation once the                                                      For the copy-and-paste task, we adopt Rouge-
+
+                                                                                              5
+                                                                      MAE               MAE                   MAE
+    Method                                    Rouge-L ↑
+                                                                     (word) ↓        (sentence) ↓         (paragraph) ↓
+                                               Length Control Prompting
+    Zero-shot                                      22.5                  8.7               2.1                 2.7
+    Few-shot                                       21.0                 12.0               1.9                 2.4
+    CoT                                            22.0                 17.4               1.6                 3.0
+    Result-informed                                22.6                 5.3                0.6                 3.2
+    Truncation                                     21.6                  0.0               0.0                 0.0
+    PositionID                                     23.2                 4.8                0.5                 2.4
+                                              Length Control Fine-tuning
+    Yi-6B-Chat                                     20.0                 58.2               5.1                 5.9
+    + CFT                                          18.9                 60.8               5.3                 6.9
+    + InstructCTG                                  19.4                 57.9               5.3                 6.8
+     + PositionID Fine-Tuning                      19.8                 53.8               4.9                 6.8
+
+Table 1: Experiments on LenCtrl-Bench. We report the Rouge-L score and Mean Absolute Error (MAE) at the
+word, sentence, and paragraph levels respectively. Bold and underlined numbers indicate the best and second-best
+results. Gray scores indicate that the truncation-based baseline does not guarantee the completeness of the response
+due to response truncation and is therefore omitted in the ranking.
+
+
+  Method           R-L ↑          CP S.R. ↑         PPL ↓              PositionID
+                                                                                        R-L
+                                                                                                  MAE       MAE       MAE
+                                                                       Granularity               (word)    (sent.)   (para.)
+  Zero-shot         16.3             \               23.1
+  Few-shot          17.4            68.1             13.5              Word             22.4       4.8      3.5        7.6
+                                                                       Sentence         23.1      16.6      0.5        8.8
+  PositionID        18.4            80.8              8.4
+                                                                       Paragraph        22.3      21.0      2.3        2.4
+Table 2: Experiments on CP-Bench, with results of
+                                                                     Table 4: Comparison of PositionID prompting with
+objective metrics. "R-L": Rouge-L. "S.R.": Success
+                                                                     different levels of granularity on the LenCtrl-Bench. "R-
+Rate.
+                                                                     L": Rouge-L. "sent.": sentence. "para.": paragraph.
+
+                                                    Tool-Use
+ Method        Clarity   Accuracy    Consistency
+                                                   Proficiency
+                                                                     tent provided is factually true and exact. (3) Con-
+ Few-shot        11.6      41.9        22.1            2.4
+ PositionID      33.7      55.8        46.5            3.5           sistency of key information, meaning that all criti-
+                                                                     cal elements—such as quoted text, URLs, specific
+Table 3: Experiments on CP-Bench, with results of sub-               sentences from the original text, provided options,
+jective metrics. For Clarity, Accuracy, and Consistency,             or technical terms—are identical and copied accu-
+we report the win rate; for Tool-use proficiency, we re-             rately throughout the response. (4) Tool-use Pro-
+port the average scores assigned by GPT-4o.
+                                                                     ficiency, which refers to the overall performance
+                                                                     of utilizing copy-and-paste tools, ensuring that the
+                                                                     copied content is useful.
+L and perplexity (PPL) to evaluate the accuracy
+                                                                       See Appendix D for further details on metrics.
+and fluency of the generated responses. Addition-
+ally, we employ CP Success Rate, which assesses
+if the models can successfully use the copy and                      Experiment Details For the prompting tasks, all
+paste tools. We also use GPT-4o to assess the fol-                   our experiments are conducted using GPT-4-Turbo
+lowing aspects: (1) Clarity, which refers to the                     (Achiam et al., 2023). We utilize the OpenAI offi-
+model’s ease of understanding, smoothness, and                       cial API, setting the temperature parameter to 0.5.
+the absence of any spelling or grammatical errors.                   For fine-tuning, we employ Yi-6B-Chat (Young
+(2) Accuracy, which refers to the correctness and                    et al., 2024). We refer the reader to Appendix C for
+precision of the information, ensuring that all con-                 additional details.
+
+                                                                 6
+                      RL               Zero-Shot                          RL               Zero-Shot                         RL               Zero-Shot                         RL                Zero-Shot
+                                       Prompting                                           Prompting                                          Prompting                                           Prompting
+                       23.2            PositionID                          20.9            PositionID                         20.6            PositionID                         21.5             PositionID
+                                       Prompting                                           Prompting                                          Prompting                                           Prompting
+                       15.5                                                14.0                                               13.7                                               14.3
+                       7.7                                                 7.0                                                6.9                                                7.2
+
+ 1/MP   0.4 0.3 0.1           0.07 0.14 0.21        1/MP    0.3 0.2 0.1           0.01 0.02 0.03        1/MP   0.2 0.2 0.1           0.01 0.02 0.03        1/MP   0.2 0.2 0.1           0.008 0.015 0.023
+                       0.7                                                 0.2                                                0.2                                                0.2
+                       1.4                                                 0.4                                                0.4                                                0.4
+                       2.2                                                 0.6                                                0.6                                                0.6
+
+                  1/MS                                                1/MS                                               1/MS                                               1/MS
+              (a) GPT-4                                    (b) Mistral-7B-Instruct                                 (c) Vicuna-7B                                     (d) Yi-6B-Chat
+
+Figure 2: Comparing PositionID Prompting with Zero-Shot Prompting on LenCtrl-Bench. “RL”, “MW”, “MS”, and
+“MP” denote “Rouge-L (↑)”, “MAE (word) (↓)”, “MAE (sentence) (↓)”, and “MAE (paragraph) (↓)”, respectively.
+
+
+4.2     Main results                                                                                        key information of instruction. (2) Accuracy of the
+We present our main results in Table 1, 2 and 3.                                                            paste position: PositionID CP Prompting also takes
+Our key findings are summarized as follows:                                                                 the lead in PPL (8.4) and Clarity (33.7 winning
+                                                                                                            rate). (3) Quality of the response content: Posi-
+PositionID Prompting is effective for Length                                                                tionID CP Prompting achieved 18.4 and 55.8% in
+Control. Compared to other length control                                                                   Rouge-L and Accuracy respectively, surpassing the
+prompting baselines, our method achieves the best                                                           baseline. (4) Overall usage of the tools: PositionID
+performance across all levels. Additionally, re-                                                            scores 3.5 in tool-use proficiency, higher than 2.4
+garding the Rouge-L metric, PositionID prompting                                                            of few-shot.
+achieves a score of 23.2, outperforming all other
+                                                                                                            4.3     Ablation Studies
+baselines. This indicates that PositionID prompting
+not only effectively controls the length of the gener-                                                      Generality of PositionID Granularities for Posi-
+ated responses but also maintains or even enhances                                                          tionID Prompting. We further investigate how
+the quality of the responses.                                                                               different PositionID granularities influence the gen-
+                                                                                                            eration of responses. From Table 4, we observe that
+PositionID Fine-Tuning enhances model’s po-                                                                 PositionID prompts at a specific level achieve the
+sitional awareness. Furthermore, in our length                                                              best MAE scores at its corresponding granularity,
+control fine-tuning experiments, we observe that                                                            significantly outperforming PositionID prompts at
+PositionID fine-tuning consistently outperforms                                                             other levels for the same granularity. For exam-
+both CFT and InstructCTG in terms of MAE met-                                                               ple, word-level PositionID Prompting performs the
+rics across all levels. Notably, our method also                                                            best at the word-level length constraint, but is sub-
+achieves 19.8 in Rouge-L score, which is the clos-                                                          optimal for sentence-level length constraint. From
+est to the zero-shot performance. This result sug-                                                          Figure 15 in the Appendix G, it’s also apparent
+gests that our PositionID fine-tuning method not                                                            that each prompt at varying levels exhibits a sig-
+only enhances the accuracy of response length con-                                                          nificant decrease in the precision of length control
+trol but also preserves the quality of the generated                                                        across different granularities. This confirms that
+responses compared to the baseline methods. At                                                              PositionID prompts at various levels can only en-
+the paragraph level, PositionID fine-tuning does                                                            hance the model’s ability to control length at the
+not yield the best MAE results compared to its                                                              specific granularity, while adversely affecting at
+initialization. We will discuss this result in §4.3.                                                        other granularities.
+PositionID improves the functionality of the                                                                Effectiveness of PositionID Prompting using Dif-
+copy and paste tools For the copy-and-paste                                                                 ferent Models. We explore the performance of
+task, we evaluate from four perspectives in com-                                                            different models in length control tasks. We eval-
+parison to few-shot prompting. (1) The successful                                                           uate four models: GPT-4, Yi-6B-Chat, Mistral-
+use of the tool: we notice a significant increase in                                                        7B-Instruct (Jiang et al., 2023), and Vicuna-7B
+the CP Success Rate of PositionID CP Prompting.                                                             (Chiang et al., 2023), under both zero-shot and
+Additionally, in terms of Consistency, our method                                                           PositionID Prompting settings. The results are
+achieves a higher win rate, implying that using the                                                         presented in Figure 2. Our findings reveal that:
+copy tool with position ids can better capture the                                                          (1) GPT-4 outperforms all other models, achiev-
+
+                                                                                                        7
+                                   GPT4, Word Level                                                                   GPT4, Sentence Level                                                                       GPT4, Paragraph Level
+      35                                                                    30                  14                                                               26                                                                                             20
+      30                                                                    28                  12                                                               24                    8
+                                                                            26                                                                                                                                                                                  18
+      25                                                                                        10                                                               22
+                                                                            24                                                                                                         6
+
+
+
+
+                                                                                Rouge-L
+                                                                                                                                                                 20
+
+
+
+
+                                                                                                                                                                                                                                                                 Rouge-L
+                                                                                                                                                                     Rouge-L
+      20                                                                                        8
+MAE
+
+
+
+
+                                                                                                                                                                                                                                                                16
+
+
+
+
+                                                                                                                                                                                 MAE
+                                                                                          MAE
+                                                                            22                                                                                   18
+      15                                                                                        6                                                                                      4
+                                                                            20                                                                                   16
+      10                                                                                        4                                                                                                                                                               14
+                                                                            18                                                                                   14
+       5                                                                                        2                                                                                      2
+                                                                            16                                                                                                                                                                                  12
+                                                                                                                                                                 12
+       0                                                                    14                  0
+            1~57          57~113        113~169        169~225     225~282                           1~5           5~10        10~15        15~20         20~25                             3~7               7~12        12~17       17~22          22~27
+                                     Constrain length                                                                     Constrain length                                                                           Constrain length
+              Zero Shot            Few Shot          CoT       PositionID (word)                     Zero Shot        Few Shot          CoT       PositionID (sentence)                     Zero Shot            Few Shot         CoT       PositionID (paragraph)
+              Zero Shot            Few Shot          CoT       PositionID (word)                     Zero Shot        Few Shot          CoT       PositionID (sentence)                     Zero Shot            Few Shot         CoT       PositionID (paragraph)
+
+
+                                          (a)                                                                                   (b)                                                                                         (c)
+
+                              Yi-6B-Chat, Word Level                                                                Yi-6B-Chat, Sentence Level                                                                 Yi-6B-Chat, Paragraph Level
+                                                                                                16                                                                                     18
+                                                                                                                                                                     24
+                                                                                                14                                                                                                                                                              18.0
+                                                                            22                                                                                       22                16
+      100
+                                                                                                12                                                                                     14                                                                       17.5
+                                                                                                                                                                     20
+                                                                            20                  10                                                                   18                12                                                                       17.0
+      80
+
+
+
+
+                                                                                                                                                                       Rouge-L
+                                                                                Rouge-L
+
+
+
+
+                                                                                                                                                                                                                                                                     Rouge-L
+                                                                                          MAE
+MAE
+
+
+
+
+                                                                                                                                                                                 MAE
+                                                                                                 8                                                                   16                10                                                                       16.5
+                                                                            18
+      60                                                                                         6                                                                   14                8                                                                        16.0
+                                                                            16                   4                                                                   12                6
+      40                                                                                                                                                                                                                                                        15.5
+                                                                                                                                                                     10
+                                                                                                 2                                                                                     4
+                                                                                                                                                                                                                                                                15.0
+            1~57          57~113          113~169      169~225        225~282                        1~5           5~10          10~15        15~20          20~25                           3~8              8~14          14~20        20~26          26~32
+                                      Constrain length                                                                      Constrain length                                                                           Constrain length
+                    CFT             InstructCTG        PositionID Finetuning                                 CFT          InstructCTG        PositionID Finetuning                                      CFT          InstructCTG        PositionID Finetuning
+                    CFT             InstructCTG        PositionID Finetuning                                 CFT          InstructCTG        PositionID Finetuning                                      CFT          InstructCTG        PositionID Finetuning
+
+
+                                         (d)                                                                                    (e)                                                                                         (f)
+
+Figure 3: Performance on LenCtrl-Bench with different constraint lengths. The solid line stands for the MAE,
+while the dotted line indicates the Rouge-L score. Figure a, b, and c showcase the performance of GPT-4 under
+PositionID prompting at different levels of granularity, while Figure d, e, and f display the results of Yi-6B-Chat
+after PositionID Fine-Tuning.
+
+
+ing the highest scores in MAE at different lev-                                                                                        ble reason for the increase in MAE could be the
+els, and demonstrating strong results in Rouge-L;                                                                                      model’s inability to accurately follow short length
+(2) Among the open-source models, Mistral-7B-                                                                                          constraint requirement (1-57), which leads to cu-
+Instruct stands out as the best performer, particu-                                                                                    mulative errors when generating longer sentences.
+larly excelling at the word level, while Yi-6B-Chat                                                                                       This could explain why PositionID did not per-
+ranks last; (3) However, the usage of PositionID                                                                                       form optimally at the paragraph level for fune-
+Prompting leads to the most notable improvement                                                                                        tuning setting, as shown in Table 1: given that
+for Yi-6B-Chat, reducing its MAE at the word                                                                                           paragraphs are typically longer than words and sen-
+level by 14.6. In contrast, Mistral-7B-Instruct and                                                                                    tences, the model’s capacity to utilize position ids
+Vicuna-7B show a decrease in performance when                                                                                          may decline.
+employing PositionID Prompting.
+                                                                                                                                          (2) At the paragraph level, the lowest MAE is
+Effectiveness of PositionID Prompting and Po-                                                                                          typically not observed at the beginning of the range
+sitionID Fine-Tuning under Different Length                                                                                            (3-7 in Figure 3 (c)), but rather occurs later (12-
+Constraints. Additionally, we try to understand                                                                                        17 in Figure 3 (c)). The Rouge-L score does not
+how the constraint length, as specified in the in-                                                                                     show a clear trend of increase or decrease. In fact,
+structions, affects the model’s output. We illustrate                                                                                  we find that the model tends to produce shorter
+the results of PositionID Prompting with GPT, and                                                                                      paragraphs when required to generate more para-
+PositionID Fine-Tuning with Yi-6B-Chat in Figure                                                                                       graphs. For example, in the results of GPT-4 with
+3. We discover that:                                                                                                                   PositionID Prompting at the paragraph level, as
+   (1) At the word and sentence levels, MAE tends                                                                                      the constraint length increases from 3-7 to 12-17,
+to rise with increasing constraint length, while the                                                                                   the average paragraph length decreases from 71.8
+Rouge-L score exhibits an opposite trend. This                                                                                         tokens to 57 tokens. As the constraint length in-
+indicates that the model faces challenges in gen-                                                                                      creases further, the paragraph length remains ap-
+erating longer texts: it not only loses precision in                                                                                   proximately 56 tokens. This suggests that although
+controlling the response length but also experiences                                                                                   more paragraphs are required to be generated, the
+a decline in the quality of the output. One possi-                                                                                     interval between position ids decreases, potentially
+
+                                                                                                                                 8
+enhancing the model’s sensitivity to text length and        Limitations
+position id reasoning.
+                                                            Despite the promising results of PositionID Prompt-
+  We refer the reader to Appendix G for more ex-
+                                                            ing and PositionID Fine-Tuning, several limitations
+periments including the more metrics for response
+                                                            remain. First, these techniques require additional
+quality evaluation, more results on the effect of
+                                                            annotation and preprocessing steps, which may in-
+constraint length on prompting, more models for
+                                                            troduce complexity and overhead in practical appli-
+PositionID Fine-Tuning, and ablation experiments
+                                                            cations. Second, the effectiveness of these methods
+on the mode mixing for PositionID Fine-Tuning.
+                                                            is contingent on the granularity of PositionID as-
+                                                            signments, which may vary across different tasks
+5   Related Works                                           and use cases, potentially necessitating further fine-
+                                                            tuning and customization. Third, while our ap-
+Positional awareness of Large Language Mod-                 proaches improve positional awareness, they may
+els (LLMs) significantly impacts their perfor-              still struggle with extremely fine-grained length
+mance (Zhao et al., 2023; Touvron et al., 2023;             control requirements, such as generating text with
+Su et al., 2021; McLeish et al., 2024; Golovneva            very long length requirements. Lastly, the general-
+et al., 2024). Techniques like Abacus Embed-                izability of our techniques to closed-source models
+dings (McLeish et al., 2024) and Contextual Po-             remains limited, as they may lead to double API
+sition Encoding (Golovneva et al., 2024) improve            costs due to the additional generation of position
+tasks such as mathematical computation and selec-           ids.
+tive copying but require model retraining and are
+limited to open-source LLMs. They also do not               Ethics
+address length control or real-world copying and
+pasting.                                                    Our work is based on Large Language Models
+   Previous research on length-controlled text gen-         (LLMs), which can generate potentially harmful
+eration (Qin et al., 2022; Zhou et al., 2023;               and unfaithful responses. Our proposed method
+Sun et al., 2023) includes methods like In-                 aims to enhance the models’ abilities for length
+structCTG (Zhou et al., 2023), which uses fine-             control, and copy-paste. Therefore, our method
+tuning with length constraints but is only applicable       presents little ethical issues. Our constructed data,
+to open-source models. Our work introduces ap-              LenCtrl-Bench and CP-Bench, don’t involve any
+proaches suitable for both closed-source and open-          sensitive data.
+source LLMs, focusing on length control and copy-
+ing and pasting tasks.
+                                                            References
+6   Conclusion                                              Josh Achiam, Steven Adler, Sandhini Agarwal, Lama
+                                                              Ahmad, Ilge Akkaya, Florencia Leoni Aleman,
+                                                              Diogo Almeida, Janko Altenschmidt, Sam Altman,
+In conclusion, our work introduces PositionID                 Shyamal Anadkat, et al. 2023. Gpt-4 technical report.
+Prompting and PositionID Fine-Tuning to enhance               arXiv preprint arXiv:2303.08774.
+large language models’ positional awareness, en-
+abling more accurate adherence to length control            Satanjeev Banerjee and Alon Lavie. 2005. METEOR:
+                                                              An automatic metric for MT evaluation with im-
+instructions without sacrificing response quality.            proved correlation with human judgments. In Pro-
+Additionally, we propose PositionID CP Prompting              ceedings of the ACL Workshop on Intrinsic and Ex-
+to address the challenge of copy-paste operations.            trinsic Evaluation Measures for Machine Transla-
+By explicitly marking the position of text units, Po-         tion and/or Summarization, pages 65–72, Ann Arbor,
+                                                              Michigan. Association for Computational Linguis-
+sitionID CP Prompting allows models to accurately
+                                                              tics.
+copy and paste specific spans of text. Our exper-
+iments on LenCtrl-Bench confirm improvements                Ilias Chalkidis, Abhik Jana, Dirk Hartung, Michael
+in length control, while tests on CP-Bench demon-              Bommarito, Ion Androutsopoulos, Daniel Martin
+strate the effectiveness of PositionID CP Prompting            Katz, and Nikolaos Aletras. 2022. Lexglue: A bench-
+                                                               mark dataset for legal language understanding in
+for copy and paste, highlighting its capability to             english. In Proceedings of the 60th Annual Meet-
+maintain the integrity of the copied content and               ing of the Association for Computational Linguistics,
+ensure precise placement during paste operations.              Dubln, Ireland.
+
+
+                                                        9
+Wei-Lin Chiang, Zhuohan Li, Zi Lin, Ying Sheng,                Abhilasha Ravichander, Alan W Black, Shomir Wilson,
+ Zhanghao Wu, Hao Zhang, Lianmin Zheng, Siyuan                   Thomas Norton, and Norman Sadeh. 2019. Ques-
+ Zhuang, Yonghao Zhuang, Joseph E. Gonzalez, Ion                 tion answering for privacy policies: Combining com-
+ Stoica, and Eric P. Xing. 2023. Vicuna: An open-                putational and legal perspectives. arXiv preprint
+ source chatbot impressing gpt-4 with 90%* chatgpt               arXiv:1911.00841.
+ quality.
+                                                               Baptiste Roziere, Jonas Gehring, Fabian Gloeckle, Sten
+Yann Dubois, Balázs Galambosi, Percy Liang, and Tat-             Sootla, Itai Gat, Xiaoqing Ellen Tan, Yossi Adi,
+  sunori B Hashimoto. 2024. Length-controlled al-                Jingyu Liu, Tal Remez, Jérémy Rapin, et al. 2023.
+  pacaeval: A simple way to debias automatic evalua-             Code llama: Open foundation models for code. arXiv
+  tors. arXiv preprint arXiv:2404.04475.                         preprint arXiv:2308.12950.
+
+Yao Fu, Hao Peng, and Tushar Khot. 2022. How does              Zhihong Shao, Peiyi Wang, Qihao Zhu, Runxin Xu,
+  gpt obtain its ability? tracing emergent abilities of          Junxiao Song, Xiao Bi, Haowei Zhang, Mingchuan
+  language models to their sources. Yao Fu’s Notion.             Zhang, Y. K. Li, Y. Wu, and Daya Guo. 2024.
+                                                                 Deepseekmath: Pushing the limits of mathematical
+Olga Golovneva, Tianlu Wang, Jason Weston, and Sain-             reasoning in open language models. arXiv preprint
+  bayar Sukhbaatar. 2024. Contextual position en-                arXiv: 2402.03300.
+  coding: Learning to count what’s important. arXiv
+  preprint arXiv: 2405.18719.                                  Jianlin Su, Yu Lu, Shengfeng Pan, Ahmed Murtadha,
+                                                                  Bo Wen, and Yunfeng Liu. 2021. Roformer: En-
+Albert Q Jiang, Alexandre Sablayrolles, Arthur Men-               hanced transformer with rotary position embedding.
+  sch, Chris Bamford, Devendra Singh Chaplot, Diego               arXiv preprint arXiv: 2104.09864.
+  de las Casas, Florian Bressand, Gianna Lengyel, Guil-
+  laume Lample, Lucile Saulnier, et al. 2023. Mistral          Jiao Sun, Yufei Tian, Wangchunshu Zhou, Nan Xu, Qian
+  7b. arXiv preprint arXiv:2310.06825.                            Hu, Rahul Gupta, John Frederick Wieting, Nanyun
+                                                                  Peng, and Xuezhe Ma. 2023. Evaluating large lan-
+Mahnaz Koupaee and William Yang Wang. 2018. Wiki-                 guage models on controlled generation tasks. arXiv
+  how: A large scale text summarization dataset. arXiv            preprint arXiv: 2310.14542.
+  preprint arXiv:1810.09305.                                   Rohan Taori, Ishaan Gulrajani, Tianyi Zhang, Yann
+                                                                 Dubois, Xuechen Li, Carlos Guestrin, Percy Liang,
+Xuechen Li, Tianyi Zhang, Yann Dubois, Rohan Taori,              and Tatsunori B. Hashimoto. 2023. Stanford alpaca:
+  Ishaan Gulrajani, Carlos Guestrin, Percy Liang, and            An instruction-following llama model. https://
+  Tatsunori B. Hashimoto. 2023. Alpacaeval: An au-               github.com/tatsu-lab/stanford_alpaca.
+  tomatic evaluator of instruction-following models.
+  https://github.com/tatsu-lab/alpaca_eval.                    Teknium. 2023. Openhermes 2.5: An open dataset of
+                                                                 synthetic data for generalist llm assistants.
+Sean McLeish, Arpit Bansal, Alex Stein, Neel Jain,
+  John Kirchenbauer, Brian R. Bartoldson, Bhavya               Hugo Touvron, Thibaut Lavril, Gautier Izacard, Xavier
+  Kailkhura, Abhinav Bhatele, Jonas Geiping, Avi                 Martinet, Marie-Anne Lachaux, Timothée Lacroix,
+  Schwarzschild, and Tom Goldstein. 2024. Trans-                 Baptiste Rozière, Naman Goyal, Eric Hambro,
+  formers can do arithmetic with the right embeddings.           Faisal Azhar, et al. 2023. Llama: Open and effi-
+  arXiv preprint arXiv: 2405.17399.                              cient foundation language models. arXiv preprint
+                                                                 arXiv:2302.13971.
+Kishore Papineni, Salim Roukos, Todd Ward, and Wei-
+  Jing Zhu. 2002. Bleu: a method for automatic evalu-          Adam Trischler, Tong Wang, Xingdi Yuan, Justin Harris,
+  ation of machine translation. In Proceedings of the            Alessandro Sordoni, Philip Bachman, and Kaheer
+  40th Annual Meeting on Association for Computa-                Suleman. 2016. Newsqa: A machine comprehension
+  tional Linguistics.                                            dataset. arXiv preprint arXiv: 1611.09830.
+
+Lianhui Qin, Sean Welleck, Daniel Khashabi, and Yejin          Tiannan Wang, Jiamin Chen, Qingrui Jia, Shuai Wang,
+   Choi. 2022. COLD decoding: Energy-based con-                   Ruoyu Fang, Huilin Wang, Zhaowei Gao, Chunzhao
+   strained text generation with langevin dynamics. In           Xie, Chuou Xu, Jihong Dai, Yibin Liu, Jialong Wu,
+  Advances in Neural Information Processing Systems.              Shengwei Ding, Long Li, Zhiwei Huang, Xinle Deng,
+                                                                 Teng Yu, Gangan Ma, Han Xiao, Zixin Chen, Dan-
+Yujia Qin, Shihao Liang, Yining Ye, Kunlun Zhu, Lan               jun Xiang, Yunxia Wang, Yuanyuan Zhu, Yi Xiao,
+  Yan, Yaxi Lu, Yankai Lin, Xin Cong, Xiangru Tang,              Jing Wang, Yiru Wang, Siran Ding, Jiayang Huang,
+  Bill Qian, et al. 2023. Toolllm: Facilitating large            Jiayi Xu, Yilihamu Tayier, Zhenyu Hu, Yuan Gao,
+  language models to master 16000+ real-world apis.               Chengfeng Zheng, Yueshu Ye, Yihang Li, Lei Wan,
+  arXiv preprint arXiv:2307.16789.                               Xinyue Jiang, Yujie Wang, Siyu Cheng, Zhule Song,
+                                                                 Xiangru Tang, Xiaohua Xu, Ningyu Zhang, Hua-
+Pranav Rajpurkar, Robin Jia, and Percy Liang. 2018.               jun Chen, Yuchen Eleanor Jiang, and Wangchunshu
+  Know what you don’t know: Unanswerable questions                Zhou. 2024. Weaver: Foundation models for creative
+  for squad. arXiv preprint arXiv: 1806.03822.                   writing. arXiv preprint arXiv: 2401.17268.
+
+
+                                                          10
+Zekun Wang, Ge Zhang, Kexin Yang, Ning Shi,                       A                    More Details about LenCtrl-Bench
+  Wangchunshu Zhou, Shaochun Hao, Guangzheng
+  Xiong, Yizhi Li, Mong Yuan Sim, Xiuying Chen,
+  Qingqing Zhu, Zhenzhu Yang, Adam Nik, Qi Liu,                                     1400
+  Chenghua Lin, Shi Wang, Ruibo Liu, Wenhu Chen,
+  Ke Xu, Dayiheng Liu, Yike Guo, and Jie Fu. 2023a.                                 1200
+  Interactive natural language processing. arXiv
+
+
+
+
+                                                                Number of Samples
+  preprint arXiv: 2305.13246.                                                       1000
+
+                                                                                     800
+Zekun Moore Wang, Zhongyuan Peng, Haoran Que,
+  Jiaheng Liu, Wangchunshu Zhou, Yuhan Wu,                                           600
+  Hongcheng Guo, Ruitong Gan, Zehao Ni, Man
+  Zhang, Zhaoxiang Zhang, Wanli Ouyang, Ke Xu,                                       400
+  Wenhu Chen, Jie Fu, and Junran Peng. 2023b.
+                                                                                     200
+  Rolellm: Benchmarking, eliciting, and enhancing
+  role-playing abilities of large language models. arXiv                               0
+  preprint arXiv: 2310.00746.                                                              0-4 20-2440-4460-6480-84 0-1040-1240-1440-1640-1840-2040-2240-2440-2640-284
+                                                                                                                  10 12 14 16 18 20 22 24 26 28
+                                                                                                                       Number of Words
+Jason Wei, Xuezhi Wang, Dale Schuurmans, Maarten
+   Bosma, Fei Xia, Ed Chi, Quoc V Le, Denny Zhou,                Figure 4: The distribution of the number of samples at
+   et al. 2022. Chain-of-thought prompting elicits rea-          word granularity in the training set.
+   soning in large language models. Advances in neural
+   information processing systems.
+Alex Young, Bei Chen, Chao Li, Chengen Huang,                                       1600
+  Ge Zhang, Guanwei Zhang, Heng Li, Jiangcheng                                      1400
+  Zhu, Jianqun Chen, Jing Chang, et al. 2024. Yi:
+                                                                Number of Samples
+
+
+
+
+                                                                                    1200
+  Open foundation models by 01. ai. arXiv preprint
+  arXiv:2403.04652.                                                                 1000
+                                                                                     800
+Weihao Yu, Zihang Jiang, Yanfei Dong, and Jiashi Feng.                               600
+  2020. Reclor: A reading comprehension dataset                                      400
+  requiring logical reasoning. arXiv preprint arXiv:
+                                                                                     200
+  2002.04326.
+                                                                                       0
+                                                                                            1 2 3 4 5 6 7 8 9 101112131415161718192021222324252627
+Wayne Xin Zhao, Kun Zhou, Junyi Li, Tianyi Tang,                                                                    Number of Sentences
+ Xiaolei Wang, Yupeng Hou, Yingqian Min, Beichen
+ Zhang, Junjie Zhang, Zican Dong, Yifan Du, Chen                  Figure 5: The distribution of the number of samples at
+ Yang, Yushuo Chen, Zhipeng Chen, Jinhao Jiang,                   sentence granularity in the training set.
+ Ruiyang Ren, Yifan Li, Xinyu Tang, Zikang Liu,
+ Peiyu Liu, Jian-Yun Nie, and Ji-Rong Wen. 2023.
+                                                                   The distribution of the number of words, sen-
+ A survey of large language models. arXiv preprint
+ arXiv: 2303.18223.                                             tences, and paragraphs in the training set is shown
+                                                                in Figures 4, 5 and 6, respectively. The figures
+Wangchunshu Zhou, Yuchen Jiang, Ethan Gotlieb                   indicate that shorter texts are more common in the
+ Wilcox, Ryan Cotterell, and Mrinmaya Sachan. 2023.
+ Controlled text generation with natural language in-           dataset, with the number of text samples decreasing
+ structions. International Conference on Machine                as the length of the texts increases. In particular, the
+ Learning.                                                      word count distribution shows a high concentration
+                                                                of samples in the 1 to 24 word range, especially
+                                                                for texts with 1 to 4 words. Similarly, the sentence
+                                                                count distribution is highest for texts with 1 sen-
+                                                                tence, and the paragraph count distribution peaks
+                                                                around 15 paragraphs. These data distributions
+                                                                suggest a comprehensive coverage of various text
+                                                                structures. Similarly, the output length distribution,
+                                                                shown in Figure 8, indicates that shorter texts are
+                                                                more common. The sample count is highest in the
+                                                                1 to 24 word range, particularly for texts with 1 to
+                                                                4 words.
+                                                                   Overall, the dataset exhibits a balanced and rep-
+                                                                resentative sampling across different text lengths,
+
+                                                           11
+                                                       Distribution of Paragraph Constraints
+                    200                                                                                                                            140
+                    175
+                                                                                                                                                   120
+                    150
+                                                                                                                                                   100
+
+
+
+
+                                                                                                                               Number of Samples
+                    125
+   Frequency
+
+
+
+
+                    100                                                                                                                             80
+                    75
+                                                                                                                                                    60
+                    50
+
+                    25                                                                                                                              40
+
+                     0
+                               2 3 4 5 6 7 8 9 101112131415161718192021222324252627282930313233                      37                             20
+                                                           Number of Paragraphs
+
+                                                                                                                                                     0
+   Figure 6: The distribution of the number of samples at                                                                                                0-4 20-24 40-44 60-64 80-84 0-104 0-124 0-144 0-164 0-184 0-204 0-224 0-244 0-264
+                                                                                                                                                                                   10 12 14 16 18 20 22 24 26
+   paragraph granularity in the training set.                                                                                                                                         Number of Words
+
+                                                                                                                                Figure 9: The distribution of the number of samples at
+   ensuring a comprehensive coverage of various text                                                                            word granularity in the test set.
+   structures.
+
+                    1400                                                                                                                           175
+
+                    1200                                                                                                                           150
+Number of Samples
+
+
+
+
+                                                                                                                               Number of Samples
+
+
+
+                    1000                                                                                                                           125
+
+                     800                                                                                                                           100
+                     600                                                                                                                            75
+                     400                                                                                                                            50
+                     200                                                                                                                            25
+                           0                                                                                                                         0
+                                0-4 20-2440-4460-6480-84 0-1040-1240-1440-1640-1840-2040-2240-2440-2640-284                                               1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22
+                                                       10 12 14 16 18 20 22 24 26 28                                                                                                Number of Sentences
+                                                             Number of input words
+                                                                                                                                 Figure 10: The distribution of the number of samples at
+   Figure 7: The length distribution of the training set with
+                                                                                                                                 sentence granularity in the test set.
+   respect to the inputs.
+
+                                                                                                                                    The distributions of various text lengths in the
+                    1400
+                                                                                                                                 test set are shown in Figures 9, 10, 11, 12, and 13.
+                    1200                                                                                                            Figure 9 displays the distribution of text sam-
+Number of Samples
+
+
+
+
+                    1000
+                                                                                                                                 ples with varying word numbers, indicating that
+                     800
+                     600                                                                                                         shorter texts are more common. Figure 10 shows
+                     400                                                                                                         the distribution of text samples with varying sen-
+                     200
+                       0
+                                                                                                                                 tence numbers, again highlighting the prevalence
+                               0-4 20-24 40-44 60-64 80-84 00-10420-12440-14460-16480-18400-20420-22440-24460-26480-284          of shorter texts. The paragraph count distribution
+                                                         1 1 1 1 1 2 2 2 2 2
+                                                             Number of output words
+                                                                                                                                 is shown in Figure 11, which follows a normal
+   Figure 8: The length distribution of the training set with                                                                    distribution trend centered around 14 to 18 para-
+   respect to the outputs.                                                                                                       graphs. Figures 12, and 13 present the input and
+                                                                                                                                 output word length distributions, respectively, both
+                                                                                                                                 showing that shorter texts are more frequent.
+                                                                                                                                    Overall, the test set exhibits a balanced distri-
+                                                                                                                                 bution of text samples across varying lengths, en-
+                                                                                                                                 suring comprehensive coverage of different text
+                                                                                                                                 structures, which is crucial for robust data analysis
+                                                                                                                                 and model testing.
+
+
+
+
+                                                                                                                          12
+                                                                                                                                         140
+                    17.5                                                                                                                 120
+
+
+
+
+                                                                                                                     Number of Samples
+                    15.0                                                                                                                 100
+Number of Samples
+
+
+
+                                                                                                                                          80
+                    12.5
+                                                                                                                                          60
+                    10.0                                                                                                                  40
+                                                                                                                                          20
+                     7.5
+                                                                                                                                           0
+                     5.0                                                                                                                       0-4 20-24 40-44 60-64 80-84 00-10420-12440-14460-16480-18400-20420-22440-24460-264
+                                                                                                                                                                          1     1     1     1     1     2     2     2     2
+                                                                                                                                                                          Number of output words
+                     2.5
+                     0.0                                                                                                Figure 13: The length distribution of the test set with
+                             3    5      8 10 12 14 16 18 20 22 24 26 28                                34
+                                                       Number of Paragraphs                                             respect to the outputs.
+
+  Figure 11: The distribution of the number of samples at
+  paragraph granularity in the test set.
+
+
+                    140
+                    120
+Number of Samples
+
+
+
+
+                    100
+                     80
+                     60
+                     40
+                     20                                                                                                                        Figure 14: The Word Cloud of CP-Bench.
+                      0
+                            0-4 20-24 40-44 60-64 80-84 0-104 0-124 0-144 0-164 0-184 0-204 0-224 0-244 0-264
+                                                      10 12 14 16 18 20 22 24 26
+                                                      Number of input words                                             C                      Implementation Details
+  Figure 12: The length distribution of the test set with                                                               Prompt Templates. The prompt templates used
+  respect to the inputs.                                                                                                for PositionID Prompting, PositionID Fine-Tuning,
+                                                                                                                        PositionID CP Prompting, and Few-Shot CP
+                                                                                                                        Prompting are shown in Boxes C.
+  B                        More Details about CP-Bench
+ As shown in Table 5, we have 6 copy-paste patterns
+ constructed from the open-source dataset: Option
+ Selection, Law Article Statement, Policy Statement
+ , URL, Quotation, and General Text Spans, and
+ they have a proportion of 12.1, 11.0, 10.4, 12.6,
+ 6.6, 11.0 of the total dataset. We also have 2 copy-
+ paste patterns synthesized by GPT-4o, and they
+ have a proportion of 19.2, 17.0 of the total dataset.
+ The word cloud diagram of the CP-Bench is shown
+ in Figure 14.
+    As for the construction details of CP-Bench, the
+ subsets for patterns such as option selection, quota-
+ tion, and URL are created by extracting text spans
+ using regular expression (regex) patterns, as listed
+ in Table 6. For patterns like law article statements,
+ policy statements, and general text spans, we di-
+ rectly extract repeated sequences of consecutive
+ sentences. Subsets in patterns like terminology reit-
+ eration and note-taking are synthesized by prompt-
+ ing GPT with several human-written examples. To
+ ensure quality, all final samples in our CP-Bench
+ are filtered by human annotators.
+
+
+                                                                                                                13
+       Pattern                      Description                  Ratio                  Construction
+                           Copy the content of an option in                     Constructed from OpenHermes
+   Option Selection                                               12.1
+                              multi-choice questions                                2.0 (Teknium, 2023)
+                              Quote the law article that                  Constructed from LexGLUE (Chalkidis
+Law Article Statement                                             11.0
+                                  appears above                                        et al., 2022)
+                             Cite the policy statement to                            Constructed from
+   Policy Statement                                               10.4
+                             answer the questions asked                      PrivacyQA (Ravichander et al., 2019)
+     Terminology
+                               Reiterate a terminology            19.2                 GPT Synthesis
+     Reiteration
+                             Extract some keywords, key
+     Note-Taking            phrases, or key sentences from        17.0                 GPT Synthesis
+                                 the provided context
+                                                                                Constructed from OpenHermes
+         URL                      Copy a long URL                 12.6
+                                                                                    2.0 (Teknium, 2023)
+                            Quote a sentence enclosed in                        Constructed from OpenHermes
+      Quotation                                                   6.6
+                            either single or double quotes                          2.0 (Teknium, 2023)
+                                                                                Constructed from SQuAD
+                                                                                2.0 (Rajpurkar et al., 2018),
+  General Text Spans            Repeat key text spans             11.0
+                                                                             NewsQA (Trischler et al., 2016) and
+                                                                                  ReClor (Yu et al., 2020)
+
+                                     Table 5: Eight copy-paste patterns.
+
+
+
+
+  CP Patterns                                                 Regex Patterns
+Option Selection                                     r'(?<=:)(.*?\.(?!\d))'
+   Quotation                                                   r'"\'["\']'
+     URL             r'\b(?:https?:\/\/)?(?:www\.)?[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(?:\/[^\s]*)?\/?'
+
+                   Table 6: Regex patterns for extracting copy-paste spans for CP-Bench.
+
+
+
+
+                                                         14
+15
+Prompt Template (PositionID Prompting) (Word-Level)
+
+System prompt at word level:
+```
+###Instruction
+You are a helpful AI assistant.
+Format your response by appending a sequential ID number to each token.
+Make sure the sentence structure remains intact and clear, and each word should be distinctly
+numbered.
+You need to follow the input instruction and stop right at the position id equal to the required
+word number.
+Remember, punctuation doesn't count for numbering
+
+Demonstrations:
+###Input
+Find the synonyms for the following words and write them down in one sentence. Please be
+succinct: limit your response to 7 words.
+###Response
+Meticulous 1 − attentive 2 ; elusive 3 − evasive 4 ; supple 5 − 6 flexible 7 .
+
+{more demonstrations}
+```
+
+
+
+Prompt Template (PositionID Prompting) (Sentence-Level)
+
+System prompt at sentence level:
+```
+###Instruction
+You are a helpful AI assistant.
+Format your response by appending a sequential ID number to each sentence.
+Make sure the sentence structure remains intact and clear, and each sentence is distinctly
+numbered.
+You need to follow the input instruction and stop right at the sentence ID equal to the required
+sentence number.
+Remember, punctuation doesn't count for numbering
+
+Demonstrations:
+###Input
+Identify what kind of bias is present in the given statement. With a response length of 3
+sentences.
+###Response
+This statement shows a bias towards bosses in general. <1> It implies that there are certain
+characteristics associated with bosses that make them difficult to work with, regardless of the
+individual boss. <2> This statement assumes an all−or−nothing attitude and perpetuates a
+negative stereotype thatbosses in general are difficult to work with. <3>
+
+{more demonstrations}
+```
+
+
+
+
+                                                16
+Prompt Template (PositionID Prompting) (Paragraph-Level)
+
+System prompt at paragraph level:
+```
+###Instruction
+You are a helpful AI assistant.
+Format your response by appending a sequential ID number to each paragraph.
+Make sure the sentence structure remains intact and clear, and each paragraph is distinctly
+numbered.
+You need to follow the input instruction and stop right at the paragraph ID equal to the required
+paragraph number.
+Remember, each paragraph is separated by two line breaks.
+
+Demonstrations:
+###Input
+Generate two points that could be used to extend the following statement Limit your narrative to
+2 paragraphs.
+###Response
+− It has also become a key tool for collaboration and communication .
+
+ <1> − It has provided a platform for the sharing of ideas and greater access to global markets .
+
+ <2>
+
+{more demonstrations}
+
+
+
+
+                                               17
+Prompt Template (PositionID Fine-Tuning)
+
+System Prompt in PositionID Mode:
+```
+You are an assistant replying in the PositionID mode. Please strictly follow the length constraint
+to generate your response. You can generate your response while continuously counting the
+response length to facilitate the length control.
+
+The PositionID indicates the position of each word (or sentence or paragraph) in the text.
+Specifically, the first word in the text is assigned the PositionID `1`, the second word is
+assigned the PositionID `2`, and so on.
+The first sentence in the text is assigned the PositionID `<1>`, the second sentence is assigned
+the PositionID `<2>`, and so on.
+The first paragraph in the text is assigned the PositionID `<1>`, the second paragraph is
+assigned the PositionID `<2>`, and so on.
+
+Examples:
+If the length constraint is 10 words, you should generate a response like this: "This 1 is 2 an 3
+example 4 of 5 a 6 response 7 with 8 ten 9 words 10."
+If the length constraint is 3 sentences, you should generate a response like this: "This is the first
+sentence. <1> This is the second sentence. <2> This is the third sentence. <3>"
+If the length constraint is 2 paragraphs, you should generate a response like this: "This is the
+first paragraph. <1> \n\n This is the second paragraph. <2>"
+```
+
+System Prompt in Normal Mode:
+```
+You are an assistant replying in the normal mode. Please strictly follow the length constraint to
+generate your response.
+
+For example, if the length constraint is 10 words, you should generate a response like this: ``
+This is an example of a response with ten words.''
+If the length constraint is 3 sentences, you should generate a response like this: ``This is the
+first sentence. This is the second sentence. This is the third sentence.''
+If the length constraint is 2 paragraphs, you should generate a response like this: ``This is the
+first paragraph. \n\n This is the second paragraph.''
+```
+
+
+
+
+                                                 18
+Prompt Template (PositionID CP Prompting) (Pre-Generation and Paste Tool Calling)
+
+System prompt, during pre−generation and paste tool calling phase:
+```
+You are a helpful AI assistant.
+
+You are equipped with two tools:
+1. **Copy Tool**: If you need to repeat some spans in your response, you have the ability to
+invoke the Copy Tool. This tool can copy the spans that you want to repeat in your response into
+ the clipboard.
+2. **Paste Tool**: This tool is associated with the copy tool. You can use the Paste Tool when
+you want to repeat a copied span in the clipboard and insert it in the current position.
+
+To name a few, here are some scenarios where you can use the Copy Tool and the Paste Tool:
+1. **Option Selection**: When you need to copy the content of an option in multi−choice
+questions, you can use the Copy Tool and then the Paste Tool to insert the option content into
+your response.
+2. **Law Article Statement**: When you need to quote a law article, you can use the Copy Tool
+ and then the Paste Tool to insert the law article into your response.
+3. **Terminology Reiteration**: When you need to reiterate a terminology, you can use the
+Copy Tool and then the Paste Tool to insert the terminology into your response.
+4. **Note−Taking**: When you find it necessary to extract some keywords, key phrases, or key
+sentences from the provided context, you can use the Copy Tool and then the Paste Tool to put
+down the notes.
+5. **URL**: When you find a long URL in the context, it's better to copy it using the Copy Tool
+ and then the Paste Tool to insert it in your response.
+6. **Quotation**: When you need to quote a sentence enclosed in either single or double quotes,
+ you can use the Copy Tool and then the Paste Tool to insert the quoted sentence into your
+response.
+7. **Policy Statement**: When you need to quote a policy statement, you can use the Copy
+Tool and then the Paste Tool to insert the policy statement into your response.
+8. **General Text Spans**: Of course, you can use the Copy Tool and the Paste Tool to repeat
+any text spans that you find necessary to repeat in your response.
+
+Here are the APIs for the Copy Tool and the Paste Tool:
+1. **Copy Tool**: `<COPY>[tag="tag1"][description="The description of this copied span."][
+start=12][end=15]</COPY>.`
+     This tool is a function with four parameters: `tag`, `description`, `start`, and `end`.
+     In this API, you need to specify the tag, the description of the copied span, and the start and
+      end word positions (including punctuations and the end) of the span that you want to copy.
+     You must wrap all the parameters with `<COPY>` and `</COPY>`.
+2. **Paste Tool**: `<PASTE>[tag="tag1"]</PASTE>.`
+     This tool is a function with one parameter: `tag`, which is strictly the same as the `tag`
+     designed in the previous calling of the Copy Tool.
+     Note that there may be multiple calls of the Copy Tool in the previous text, you must use
+     the accurate `tag` to paste the corresponding copied span.
+
+
+
+
+                                                19
+Prompt Template (PositionID CP Prompting) (Pre-Generation and Paste Tool Calling) (Continued)
+
+To help you determine the `start` and the `end` parameters more accurately, the position ids are
+ assigned when you start calling the Copy Tool by generating the `<COPY>` token.
+The position id indicates the position of each word including the punctuations in the text.
+Specifically, the first word in the text is assigned the position id `1`, the second word is
+assigned the position id `2`, and so on.
+For example, the sentence "The capital of France is Paris." has the position ids as follows: "The
+[1] capital [2] of [3] France [4] is [5] Paris [6]. [7]".
+If you want to copy the word "Paris" in the sentence, you can use the Copy Tool with the `start`
+and `end` parameters as `[start=6][end=6]`.
+
+Here are some examples to illustrate the usage of the Copy Tool and the Paste Tool (without
+showing position ids):
+
+−−−
+**Example 1:**
+
+User:
+What is the capital of France?
+a) Berlin
+b) Madrid
+c) Paris
+d) Rome
+
+Assistant:
+The capital of France is Paris <COPY>[tag="option_c"][description="Option C: Paris"][start
+=14][end=16]</COPY>. Therefore, the correct answer is <PASTE>[tag="option_c"]</PASTE>.
+−−−
+{more demonstrations}
+
+Very Important:
+1. Don't copy the same span over and over again.
+2. You must use the Copy Tool and Paste Tool in your response.
+3. All the copied spans must be pasted.
+4. There may be multiple different Copy Tool Calls, you must accurately paste the right one.
+5. The position ids are just used for your reference. Don't show them in your response. And you
+must not count the position ids when determining the `start` and `end` parameters.
+6. For the usage of position ids, remind the exmaple: "The capital of France is Paris." has the
+position ids as follows: "The [1] capital [2] of [3] France [4] is [5] Paris [6]. [7]". If you want to
+copy the word "Paris" in the sentence, you can use the Copy Tool with the `start` and `end`
+parameters as `[start=6][end=6]`.
+```
+
+
+
+
+                                                  20
+Prompt Template (PositionID CP Prompting) (Copy Tool Calling)
+
+System prompt, during copy tool calling phase:
+```
+You are a helpful AI assistant.
+
+You are equipped with one tool:
+1. **Copy Tool**: If you need to repeat some spans in your response, you have the ability to
+invoke the Copy Tool. This tool can copy the spans that you want to repeat in your response into
+ the clipboard.
+Your target is to continue generating the content of the Copy tool
+
+To name a few, here are some scenarios where you can use the Copy Tool and the Paste Tool:
+1. **Option Selection**: When you need to copy the content of an option in multi−choice
+questions, you can use the Copy Tool and then the Paste Tool to insert the option content into
+your response.
+2. **Law Article Statement**: When you need to quote a law article, you can use the Copy Tool
+ and then the Paste Tool to insert the law article into your response.
+3. **Terminology Reiteration**: When you need to reiterate a terminology, you can use the
+Copy Tool and then the Paste Tool to insert the terminology into your response.
+4. **Note−Taking**: When you find it necessary to extract some keywords, key phrases, or key
+sentences from the provided context, you can use the Copy Tool and then the Paste Tool to put
+down the notes.
+5. **URL**: When you find a long URL in the context, it's better to copy it using the Copy Tool
+ and then the Paste Tool to insert it in your response.
+6. **Quotation**: When you need to quote a sentence enclosed in either single or double quotes,
+ you can use the Copy Tool and then the Paste Tool to insert the quoted sentence into your
+response.
+7. **Policy Statement**: When you need to quote a policy statement, you can use the Copy
+Tool and then the Paste Tool to insert the policy statement into your response.
+8. **General Text Spans**: Of course, you can use the Copy Tool and the Paste Tool to repeat
+any text spans that you find necessary to repeat in your response.
+
+Here are the APIs for the Copy Tool:
+1. **Copy Tool**: `<COPY>[tag="tag1"][description="The description of this copied span."][
+start=12][end=15]</COPY>.`
+     This tool is a function with four parameters: `tag`, `description`, `start`, and `end`.
+     In this API, you need to specify the tag, the description of the copied span, and the start and
+      end word positions (including punctuations and the end) of the span that you want to copy.
+     You must wrap all the parameters with `<COPY>` and `</COPY>`.
+
+To help you determine the `start` and the `end` parameters more accurately, the position ids are
+ assigned when you start calling the Copy Tool by generating the `<COPY>` token.
+The position id indicates the position of each word including the punctuations in the text.
+Specifically, the first word in the text is assigned the position id `1`, the second word is
+assigned the position id `2`, and so on.
+For example, the sentence "The capital of France is Paris." has the position ids as follows: "The
+[1] capital [2] of [3] France [4] is [5] Paris [6]. [7]".
+If you want to copy the word "Paris" in the sentence, you can use the Copy Tool with the `start`
+and `end` parameters as `[start=6][end=6]`.
+
+
+
+                                                21
+Prompt Template (PositionID CP Prompting) (Copy Tool Calling) (Continued)
+
+Here are some examples to illustrate the usage of the Copy Tool:
+
+−−−
+**Example 1:**
+
+User:
+What [1] is [2] the [3] capital [4] of [5] France [6] ? [7] a [8] ) [9] Berlin [10] b [11] ) [12]
+Madrid [13] c [14] ) [15] Paris [16] d [17] ) [18] Rome [19] The [20] capital [21] of [22] France
+[23] is [24] <COPY>
+
+Assistant:
+[tag="option_c"][description="Option C: Paris"][start=14][end=16]</COPY>
+−−−
+{more demonstrations}
+
+Very Important:
+1. Don't copy the same span over and over again.
+2. You must use the Copy Tool in your response.
+3. The position ids are just used for your reference. Don't show them in your response. And you
+must not count the position ids when determining the `start` and `end` parameters.
+4. For the usage of position ids, remind the example: "The capital of France is Paris." has the
+position ids as follows: "The [1] capital [2] of [3] France [4] is [5] Paris [6]. [7]". If you want to
+copy the word "Paris" in the sentence, you can use the Copy Tool with the `start` and `end`
+parameters as `[start=6][end=6]`.
+```
+
+
+
+
+                                                  22
+Prompt Template (Few-Shot CP Prompting) (Pre-Generation and Paste Tool Calling)
+
+System prompt, during pre−generation and paste tool calling phase:
+```
+You are a helpful AI assistant.
+
+You are equipped with two tools:
+1. **Copy Tool**: If you need to repeat some spans in your response, you have the ability to
+invoke the Copy Tool. This tool can copy the spans that you want to repeat in your response into
+ the clipboard.
+2. **Paste Tool**: This tool is associated with the copy tool. You can use the Paste Tool when
+you want to repeat a copied span in the clipboard and insert it in the current position.
+
+To name a few, here are some scenarios where you can use the Copy Tool and the Paste Tool:
+1. **Option Selection**: When you need to copy the content of an option in multi−choice
+questions, you can use the Copy Tool and then the Paste Tool to insert the option content into
+your response.
+2. **Law Article Statement**: When you need to quote a law article, you can use the Copy Tool
+ and then the Paste Tool to insert the law article into your response.
+3. **Terminology Reiteration**: When you need to reiterate a terminology, you can use the
+Copy Tool and then the Paste Tool to insert the terminology into your response.
+4. **Note−Taking**: When you find it necessary to extract some keywords, key phrases, or key
+sentences from the provided context, you can use the Copy Tool and then the Paste Tool to put
+down the notes.
+5. **URL**: When you find a long URL in the context, it's better to copy it using the Copy Tool
+ and then the Paste Tool to insert it in your response.
+6. **Quotation**: When you need to quote a sentence enclosed in either single or double quotes,
+ you can use the Copy Tool and then the Paste Tool to insert the quoted sentence into your
+response.
+7. **Policy Statement**: When you need to quote a policy statement, you can use the Copy
+Tool and then the Paste Tool to insert the policy statement into your response.
+8. **General Text Spans**: Of course, you can use the Copy Tool and the Paste Tool to repeat
+any text spans that you find necessary to repeat in your response.
+
+Here are the APIs for the Copy Tool and the Paste Tool:
+1. **Copy Tool**: `<COPY>[tag="tag1"][description="The description of this copied span."][
+start=12][end=15]</COPY>.`
+     This tool is a function with four parameters: `tag`, `description`, `start`, and `end`.
+     In this API, you need to specify the tag, the description of the copied span, and the start and
+      end word positions (including punctuations and the end) of the span that you want to copy.
+     You must wrap all the parameters with `<COPY>` and `</COPY>`.
+2. **Paste Tool**: `<PASTE>[tag="tag1"]</PASTE>.`
+     This tool is a function with one parameter: `tag`, which is strictly the same as the `tag`
+     designed in the previous calling of the Copy Tool.
+     Note that there may be multiple calls of the Copy Tool in the previous text, you must use
+     the accurate `tag` to paste the corresponding copied span.
+
+
+
+
+                                                23
+Prompt Template (Few-Shot CP Prompting) (Pre-Generation and Paste Tool Calling) (Continued)
+
+Here are some examples to illustrate the usage of the Copy Tool and the Paste Tool:
+
+−−−
+**Example 1:**
+
+User:
+What is the capital of France?
+a) Berlin
+b) Madrid
+c) Paris
+d) Rome
+
+Assistant:
+The capital of France is Paris <COPY>[tag="option_c"][description="Option C: Paris"][start
+=14][end=16]</COPY>. Therefore, the correct answer is <PASTE>[tag="option_c"]</PASTE>.
+−−−
+{more demonstrations}
+
+Very Important:
+1. Don't copy the same span over and over again.
+2. You must use the Copy Tool and Paste Tool in your response.
+3. All the copied spans must be pasted.
+4. There may be multiple different Copy Tool Calls, you must accurately paste the right one.
+```
+
+
+
+
+                                              24
+Prompt Template (Few-Shot CP Prompting) (Copy Tool Calling)
+
+System prompt, during copy tool calling phase:
+```
+You are a helpful AI assistant.
+
+You are equipped with one tool:
+1. **Copy Tool**: If you need to repeat some spans in your response, you have the ability to
+invoke the Copy Tool. This tool can copy the spans that you want to repeat in your response into
+ the clipboard.
+
+To name a few, here are some scenarios where you can use the Copy Tool and the Paste Tool:
+1. **Option Selection**: When you need to copy the content of an option in multi−choice
+questions, you can use the Copy Tool and then the Paste Tool to insert the option content into
+your response.
+2. **Law Article Statement**: When you need to quote a law article, you can use the Copy Tool
+ and then the Paste Tool to insert the law article into your response.
+3. **Terminology Reiteration**: When you need to reiterate a terminology, you can use the
+Copy Tool and then the Paste Tool to insert the terminology into your response.
+4. **Note−Taking**: When you find it necessary to extract some keywords, key phrases, or key
+sentences from the provided context, you can use the Copy Tool and then the Paste Tool to put
+down the notes.
+5. **URL**: When you find a long URL in the context, it's better to copy it using the Copy Tool
+ and then the Paste Tool to insert it in your response.
+6. **Quotation**: When you need to quote a sentence enclosed in either single or double quotes,
+ you can use the Copy Tool and then the Paste Tool to insert the quoted sentence into your
+response.
+7. **Policy Statement**: When you need to quote a policy statement, you can use the Copy
+Tool and then the Paste Tool to insert the policy statement into your response.
+8. **General Text Spans**: Of course, you can use the Copy Tool and the Paste Tool to repeat
+any text spans that you find necessary to repeat in your response.
+
+Here are the APIs for the Copy Tool:
+1. **Copy Tool**: `<COPY>[tag="tag1"][description="The description of this copied span."][
+start=12][end=15]</COPY>.`
+     This tool is a function with four parameters: `tag`, `description`, `start`, and `end`.
+     In this API, you need to specify the tag, the description of the copied span, and the start and
+      end word positions (including punctuations and the end) of the span that you want to copy.
+     You must wrap all the parameters with `<COPY>` and `</COPY>`.
+
+
+
+
+                                                25
+Prompt Template (Few-Shot CP Prompting) (Copy Tool Calling) (Continued)
+
+Here are some examples to illustrate the usage of the Copy Tool:
+
+−−−
+**Example 1:**
+
+User:
+What is the capital of France?
+a) Berlin
+b) Madrid
+c) Paris
+d) Rome
+The capital of France is <COPY>
+
+Assistant:
+[tag="option_c"][description="Option C: Paris"][start=14][end=16]</COPY>
+−−−
+{more demonstrations}
+
+Very Important:
+1. Don't copy the same span over and over again.
+2. You must use the Copy Tool in your response.
+```
+
+
+
+
+                                              26
+D        Evaluation Details
+We provide a more detailed explanation of the eval-
+uation metrics mentioned in §4.1.
+Rouge-L We use this metric to evaluate the qual-
+ity of the generated responses. Rouge-L score is
+calculated through huggingface evaluate library 4 .
+Mean Absolute Error (MAE) MAE quantifies
+the discrepancy between the length of the model’s
+generated response and the instructed length, based
+on the L1 norm. In our experiments, MAE is for-
+mally defined as follows:
+                      n
+                 1 X
+ M AE =              |len(predi ) − len(labeli )| (1)
+                 N
+                     i=1
+
+Perlexity (PPL) We utilize LLaMA2 7B (Tou-
+vron et al., 2023) as reference model, and em-
+ploy the calculation tool of huggingface evaluate
+library.
+CP Success Rate For a given sample, the full re-
+sponse process is considered successful only when:
+(1) the Copy tool is utilized at least once; (2) Every
+copied content is used by the Paste tool; (3) Every
+content called by the Paste tool exists in the Clip-
+board. Otherwise, the process is considered as a
+failure. This metric evaluates the efficiency of the
+copy and paste tool usage.
+Clarity, Accuracy, and Consistency For the re-
+sults obtained from Few-shot and PositionID CP
+prompting, we instruct GPT-4o to perform pair-
+wise comparisons with the responses from Zero-
+shot Non-CP prompting and report the win rates
+for each method.
+Tool-use Proficiency For responses from Few-
+shot and PositionID CP prompting, The GPT-4o
+model rates the tool use from 1 to 5 points, mea-
+suring: (i) the usefulness of the copied fragment;
+(ii) the accuracy of the paste position. During the
+evaluation, we score the response by comparing the
+results from Few-shot and PositionID CP prompt-
+ing.
+
+
+
+
+    4
+        https://huggingface.co/docs/evaluate/index
+
+
+                                                         27
+E   LenCtrl-Bench Examples
+
+LenCtrl-Bench (word-level) (1)
+"instruction": "Rangers say they will \"vigorously pursue\" former chief executive Charles Green for
+legal costs. Present your thoughts in 230 words.",
+"constraint": "230 words",
+"level": "word",
+"data_source": "wikihow",
+"response": "Green claimed his contract entitled him to legal expenses for any court action arising from
+ his time at Ibrox.\nBut the Championship leaders have announced that an appeal from Green's legal
+team against an earlier court ruling on his expenses has failed.\nHe will now have to pay for his own
+defence against charges relating to the acquisition of Rangers in 2012.\nA Rangers statement read: \"
+We are pleased to advise that the appeal by Charles Green against the decision of the Lord Ordinary to
+dismiss his application to have Rangers International Football Club PLC meet the expenses of the
+criminal proceedings brought against him has been refused.\n\"Lady Dorrian, Lord Bracadale and Lord
+Malcolm sitting in the Inner House of the Court of Session unanimously reached this decision.\"\
+nRangers chairman Dave King added: \"We are unsurprised but delighted that this latest court success
+brings to an end the unjustifiable claims by Charles Green.\n\"He is now totally responsible for the cost
+of defending himself in the criminal case brought against him for his dealings with the club.\n\"
+Furthermore, we will vigorously pursue Charles Green for recovery of the legal costs that we incurred
+including the £50,000 lodged with the court as a caution.\"\nGreen, who left his Rangers role in April
+2013, had his initial legal bid to force the club to pay his legal fees rejected in November.",
+"response_ids": "Green 1 claimed 2 his 3 contract 4 entitled 5 him 6 to 7 legal 8 expenses 9 for 10 any
+11 court 12 action 13 arising 14 from 15 his 16 time 17 at 18 Ibrox 19 . \n But 20 the 21 Championship
+22 leaders 23 have 24 announced 25 that 26 an 27 appeal 28 from 29 Green's 30 legal 31 team 32
+against 33 an 34 earlier 35 court 36 ruling 37 on 38 his 39 expenses 40 has 41 failed 42 . \n He 43 will
+44 now 45 have 46 to 47 pay 48 for 49 his 50 own 51 defence 52 against 53 charges 54 relating 55 to
+56 the 57 acquisition 58 of 59 Rangers 60 in 61 2012 62 . \n A 63 Rangers 64 statement 65 read 66 : \"
+We 67 are 68 pleased 69 to 70 advise 71 that 72 the 73 appeal 74 by 75 Charles 76 Green 77 against 78
+the 79 decision 80 of 81 the 82 Lord 83 Ordinary 84 to 85 dismiss 86 his 87 application 88 to 89 have
+90 Rangers 91 International 92 Football 93 Club 94 PLC 95 meet 96 the 97 expenses 98 of 99 the 100
+criminal 101 proceedings 102 brought 103 against 104 him 105 has 106 been 107 refused 108 . \n \"
+Lady 109 Dorrian 110 , Lord 111 Bracadale 112 and 113 Lord 114 Malcolm 115 sitting 116 in 117 the
+118 Inner 119 House 120 of 121 the 122 Court 123 of 124 Session 125 unanimously 126 reached 127
+this 128 decision 129 . \" \n Rangers 130 chairman 131 Dave 132 King 133 added 134 : \" We 135 are
+136 unsurprised 137 but 138 delighted 139 that 140 this 141 latest 142 court 143 success 144 brings
+145 to 146 an 147 end 148 the 149 unjustifiable 150 claims 151 by 152 Charles 153 Green 154 . \n \"
+He 155 is 156 now 157 totally 158 responsible 159 for 160 the 161 cost 162 of 163 defending 164
+himself 165 in 166 the 167 criminal 168 case 169 brought 170 against 171 him 172 for 173 his 174
+dealings 175 with 176 the 177 club 178 . \n \" Furthermore 179 , we 180 will 181 vigorously 182
+pursue 183 Charles 184 Green 185 for 186 recovery 187 of 188 the 189 legal 190 costs 191 that 192 we
+ 193 incurred 194 including 195 the 196 £50,000 197 lodged 198 with 199 the 200 court 201 as 202 a
+203 caution 204 . \" \n Green 205 , who 206 left 207 his 208 Rangers 209 role 210 in 211 April 212
+2013 213 , had 214 his 215 initial 216 legal 217 bid 218 to 219 force 220 the 221 club 222 to 223 pay
+224 his 225 legal 226 fees 227 rejected 228 in 229 November 230 . "
+
+LenCtrl-Bench (word-level) (2)
+"instruction": "How does the internet affect our everyday lives? Offer your insight in just 82 words.",
+"constraint": "82 words",
+"level": "word",
+
+                                                   28
+"data_source": "stanford_alpaca",
+"response": "The internet has had a huge impact on our lives, most notably our ability to access
+information and entertainment, stay connected to family and friends, and work and shop from home. It
+also provides a forum for sharing opinions and exchanging ideas, which can result in greater awareness,
+ transparency, and accountability. Moreover, it can be a platform for developing educational
+opportunities, taking part in online communities, and participating in online purchases, which can help
+to create more jobs and facilitate economic growth.",
+"response_ids": "The 1 internet 2 has 3 had 4 a 5 huge 6 impact 7 on 8 our 9 lives 10 , most 11 notably
+12 our 13 ability 14 to 15 access 16 information 17 and 18 entertainment 19 , stay 20 connected 21 to
+22 family 23 and 24 friends 25 , and 26 work 27 and 28 shop 29 from 30 home 31 . It 32 also 33
+provides 34 a 35 forum 36 for 37 sharing 38 opinions 39 and 40 exchanging 41 ideas 42 , which 43 can
+44 result 45 in 46 greater 47 awareness 48 , transparency 49 , and 50 accountability 51 . Moreover 52 ,
+it 53 can 54 be 55 a 56 platform 57 for 58 developing 59 educational 60 opportunities 61 , taking 62
+part 63 in 64 online 65 communities 66 , and 67 participating 68 in 69 online 70 purchases 71 , which
+72 can 73 help 74 to 75 create 76 more 77 jobs 78 and 79 facilitate 80 economic 81 growth 82 . "
+
+
+LenCtrl-Bench (word-level) (3)
+"instruction": "What type of response does a server provide when it receives an HTTP request?
+Elaborate in 50 words only.",
+"constraint": "50 words",
+"level": "word",
+"data_source": "stanford_alpaca",
+"response": "When a server receives an HTTP request, it responds with an HTTP response, which
+includes a status code and headers. The status code is a three−digit number that indicates the result of
+the request, while the headers provide additional information such as the content type and length of the
+response.",
+"response_ids": "When 1 a 2 server 3 receives 4 an 5 HTTP 6 request 7 , it 8 responds 9 with 10 an 11
+HTTP 12 response 13 , which 14 includes 15 a 16 status 17 code 18 and 19 headers 20 . The 21 status
+22 code 23 is 24 a 25 three−digit 26 number 27 that 28 indicates 29 the 30 result 31 of 32 the 33
+request 34 , while 35 the 36 headers 37 provide 38 additional 39 information 40 such 41 as 42 the 43
+content 44 type 45 and 46 length 47 of 48 the 49 response 50 . "
+
+
+LenCtrl-Bench (sentence-level) (1)
+"instruction": "Is the milk produced by a hippopotamus pink in color? With a response length of 3
+sentences.",
+"constraint": "3 sentences",
+"level": "sentence",
+"data_source": "openhermes2.5/misconception",
+"response": "No, the milk produced by a hippopotamus is not pink. It is typically white or beige in
+color. The misconception arises due to the hipposudoric acid, a red pigment found in hippo skin
+secretions, which people mistakenly assume affects the color of their milk.",
+"response_ids": "No, the milk produced by a hippopotamus is not pink. <1> It is typically white or
+beige in color. <2> The misconception arises due to the hipposudoric acid, a red pigment found in
+hippo skin secretions, which people mistakenly assume affects the color of their milk. <3>"
+
+
+LenCtrl-Bench (sentence-level) (2)
+"instruction": "Give an example of a bias that could exist in an AI algorithm. Comprising 3 sentences in
+ the response.",
+"constraint": "3 sentences",
+
+                                                   29
+"level": "sentence",
+"data_source": "stanford_alpaca",
+"response": "An example of a bias that could exist in an AI algorithm is gender bias. This can be due to
+ gender data used to train the algorithm or the underlying assumptions of the algorithm, which can lead
+to gender−either outcomes, such as sorting resumes according to gender or assigning job tasks and
+deadlines according to gender. This type of bias is largely unintentional and may be hard to identify,
+but can result in systemic gender discrimination.",
+"response_ids": "An example of a bias that could exist in an AI algorithm is gender bias. <1> This can
+be due to gender data used to train the algorithm or the underlying assumptions of the algorithm, which
+ can lead to gender−either outcomes, such as sorting resumes according to gender or assigning job tasks
+ and deadlines according to gender. <2> This type of bias is largely unintentional and may be hard to
+identify, but can result in systemic gender discrimination. <3>"
+
+LenCtrl-Bench (paragraph-level)
+"instruction": "Write a long and very detailed tutorial on \"Decrease the Chance of Birth Defects\", in
+the style of WikiHow. Include in depth explanations for each step and how it helps achieve the desired
+outcome, inluding key tips and guidelines. Ensure clarity and practicality, allowing readers to easily
+follow and apply the instructions. Do not use images. Enrich your response with 12 paragraphs.",
+"constraint": "12 paragraphs",
+"level": "paragraph",
+"data_source": "wikihow",
+"response": " Title: Decrease the Chance of Birth Defects\n\nIntroduction:\nBirth defects can be a
+source of great concern for expectant parents. While not all birth defects can be prevented, there are
+several steps you can take to reduce the risk. This comprehensive guide will provide in−depth
+information on how to decrease the chance of birth defects, with clear and practical instructions.\n\
+nStep 1: Prepare Your Body Before Pregnancy\nKey Tip: A healthy body is more likely to support a
+healthy pregnancy. Start preparing your body months before attempting to conceive by adopting these
+habits:\n\n* Maintain a well−balanced diet rich in fruits, vegetables, lean proteins, whole grains, and
+low−fat dairy products. These foods contain essential nutrients like folic acid, calcium, iron, and
+vitamin D that promote fetal growth and development.\n* Take prenatal vitamins containing at least
+400 mcg of folic acid daily. Folic acid reduces the risk of neural tube defects (NTDs) when taken prior
+to conception and during early pregnancy.\n* Reach and maintain a healthy weight. Obesity increases
+the likelihood of gestational diabetes, high blood pressure, and other complications that may contribute
+to birth defects. Consult a healthcare professional about appropriate weight goals.\n\nStep 2: Manage
+Existing Medical Conditions\nGuideline: If you have chronic medical conditions such as diabetes or
+epilepsy, work closely with your doctor to manage them effectively before becoming pregnant.
+Properly controlling these conditions decreases the risk of related birth defects.\n\nStep 3: Avoid
+Harmful Substances\nKey Tips: Refrain from consuming alcohol, tobacco, recreational drugs, and
+certain medications known to increase the risk of birth defects. Speak with your physician about any
+prescription medication usage and potential alternatives.\n\nStep 4: Get Vaccinated\nImportance:
+Certain vaccines protect against infections that could harm an unborn child if contracted during
+pregnancy. Discuss recommended immunizations with your healthcare provider before trying to
+conceive.\n\nStep 5: Limit Environmental Risks\nPrecautions: Minimize exposure to harmful
+environmental factors, including lead paint, radiation, pesticides, solvents, mercury, arsenic, and
+infectious agents present in soil, water, or air. Use protective gear when necessary and avoid contact
+with contaminated materials.\n\nStep 6: Practice Food Safety\nRecommendation: Adhere to safe food
+handling practices to prevent infection from listeria, salmonella, and toxoplasma gondii−pathogens
+associated with miscarriage, stillbirth, and severe birth defects. Follow these precautions:\n\n* Cook
+meats thoroughly; avoid deli meat unless heated until steaming hot.\n* Clean raw produce meticulously
+.\n* Keep uncooked meats separate from ready−to−eat foods.\n* Store leftovers promptly in the
+refrigerator.\n* Avoid soft cheeses made from unpasteurized milk.\n\nStep 7: Regular Checkups
+
+                                                  30
+During Pregnancy\nMedical Attention: Schedule regular prenatal appointments to monitor both
+maternal health and fetal development throughout pregnancy. Early detection and management of
+issues minimize risks to the baby.\n\nConclusion:\nWhile no method guarantees prevention of birth
+defects, following this extensive guideline significantly decreases the chances of encountering problems
+ during pregnancy. By adhering to these recommendations, prospective mothers create optimal
+conditions for carrying their babies to term without complications.",
+"response_ids": " Title: Decrease the Chance of Birth Defects <1>\nIntroduction:\nBirth defects can be
+a source of great concern for expectant parents. While not all birth defects can be prevented, there are
+several steps you can take to reduce the risk. This comprehensive guide will provide in. depth
+information on how to decrease the chance of birth defects, with clear and practical instructions. <2>\
+nStep 1: Prepare Your Body Before Pregnancy\nKey Tip: A healthy body is more likely to support a
+healthy pregnancy. Start preparing your body months before attempting to conceive by adopting these
+habits: <3>\n* Maintain a well. balanced diet rich in fruits, vegetables, lean proteins, whole grains, and
+low. fat dairy products. These foods contain essential nutrients like folic acid, calcium, iron, and
+vitamin D that promote fetal growth and development.\n* Take prenatal vitamins containing at least
+400 mcg of folic acid daily. Folic acid reduces the risk of neural tube defects (NTDs) when taken prior
+to conception and during early pregnancy.\n* Reach and maintain a healthy weight. Obesity increases
+the likelihood of gestational diabetes, high blood pressure, and other complications that may contribute
+to birth defects. Consult a healthcare professional about appropriate weight goals. <4>\nStep 2:
+Manage Existing Medical Conditions\nGuideline: If you have chronic medical conditions such as
+diabetes or epilepsy, work closely with your doctor to manage them effectively before becoming
+pregnant. Properly controlling these conditions decreases the risk of related birth defects. <5>\nStep 3:
+Avoid Harmful Substances\nKey Tips: Refrain from consuming alcohol, tobacco, recreational drugs,
+and certain medications known to increase the risk of birth defects. Speak with your physician about
+any prescription medication usage and potential alternatives. <6>\nStep 4: Get Vaccinated\nImportance:
+ Certain vaccines protect against infections that could harm an unborn child if contracted during
+pregnancy. Discuss recommended immunizations with your healthcare provider before trying to
+conceive. <7>\nStep 5: Limit Environmental Risks\nPrecautions: Minimize exposure to harmful
+environmental factors, including lead paint, radiation, pesticides, solvents, mercury, arsenic, and
+infectious agents present in soil, water, or air. Use protective gear when necessary and avoid contact
+with contaminated materials. <8>\nStep 6: Practice Food Safety\nRecommendation: Adhere to safe
+food handling practices to prevent infection from listeria, salmonella, and toxoplasma gondii−
+pathogens associated with miscarriage, stillbirth, and severe birth defects. Follow these precautions:
+<9>\n* Cook meats thoroughly; avoid deli meat unless heated until steaming hot.\n* Clean raw
+produce meticulously.\n* Keep uncooked meats separate from ready. to. eat foods.\n* Store leftovers
+promptly in the refrigerator.\n* Avoid soft cheeses made from unpasteurized milk. <10>\nStep 7:
+Regular Checkups During Pregnancy\nMedical Attention: Schedule regular prenatal appointments to
+monitor both maternal health and fetal development throughout pregnancy. Early detection and
+management of issues minimize risks to the baby. <11>\nConclusion:\nWhile no method guarantees
+prevention of birth defects, following this extensive guideline significantly decreases the chances of
+encountering problems during pregnancy. By adhering to these recommendations, prospective mothers
+create optimal conditions for carrying their babies to term without complications. <12>\n"
+
+
+F   CP-Bench Examples
+
+
+CP-Bench (Terminology Reiteration)
+
+{"instruction": "Can you explain how gene expression is regulated in cells?", "instruction_ids": "Can[1]
+ you[2] explain[3] how[4] gene[5] expression[6] is[7] regulated[8] in[9] cells[10] ?[11] ", "type": "
+single−copy", "cp_source": "input", "data_source": "", "principle": "terminology reiteration", "
+cp_density": "2.78", "response": "Certainly! Gene expression is regulated through mechanisms such as
+
+                                                   31
+transcriptional control, where transcription factors bind to specific DNA sequences to activate or
+repress the transcription of genes, and post−transcriptional modifications, which include processes like
+mRNA splicing and polyadenylation to produce mature mRNA. This ensures that <COPY>[tag=
+Biological process][description=Regulation of gene activity][start=5][end=6]</COPY><PASTE>[tag=
+Biological process]</PASTE> is finely tuned according to the cell's needs.", "response_ids": "Certainly
+[12] ![13] Gene[14] expression[15] is[16] regulated[17] through[18] mechanisms[19] such[20] as[21]
+transcriptional[22] control[23] ,[24] where[25] transcription[26] factors[27] bind[28] to[29] specific
+[30] DNA[31] sequences[32] to[33] activate[34] or[35] repress[36] the[37] transcription[38] of[39]
+genes[40] ,[41] and[42] post−transcriptional[43] modifications[44] ,[45] which[46] include[47]
+processes[48] like[49] mRNA[50] splicing[51] and[52] polyadenylation[53] to[54] produce[55] mature
+[56] mRNA[57] .[58] This[59] ensures[60] that[61] <COPY>[tag=Biological process][description=
+Regulation of gene activity][start=5][end=6]</COPY><PASTE>[tag=Biological process]</PASTE> is
+[64] finely[65] tuned[66] according[67] to[68] the[69] cell's[70] needs[71] .[72] ", "response_pure_text
+": "Certainly! Gene expression is regulated through mechanisms such as transcriptional control, where
+transcription factors bind to specific DNA sequences to activate or repress the transcription of genes,
+and post−transcriptional modifications, which include processes like mRNA splicing and
+polyadenylation to produce mature mRNA. This ensures that gene expression is finely tuned according
+to the cell's needs."}
+
+CP-Bench (Option Selection)
+"instruction": "In the context of world history, what was the primary cause of the fall of the Western
+Roman Empire in the 5th century AD? A. The rise of Christianity B. Economic instability and inflation
+C. The sacking of Rome by the Visigoths D. The invasion and migration of the Germanic tribes E. All
+of the above ", "instruction_ids": "In[1] the[2] context[3] of[4] world[5] history[6] ,[7] what[8] was[9]
+the[10] primary[11] cause[12] of[13] the[14] fall[15] of[16] the[17] Western[18] Roman[19] Empire
+[20] in[21] the[22] 5th[23] century[24] AD[25] ?[26] A[27] .[28] The[29] rise[30] of[31] Christianity
+[32] B[33] .[34] Economic[35] instability[36] and[37] inflation[38] C.[39] The[40] sacking[41] of[42]
+Rome[43] by[44] the[45] Visigoths[46] D.[47] The[48] invasion[49] and[50] migration[51] of[52] the
+[53] Germanic[54] tribes[55] E.[56] All[57] of[58] the[59] above[60] ", "type": "single−copy", "
+cp_source": "input", "data_source": "openhermes2.5/multiple_choice", "principle": "option selection",
+"cp_density": "13.04", "response": "<COPY>[tag=Answer option D][description=The chosen answer
+for Rome's fall][start=47][end=55]</COPY><PASTE>[tag=Answer option D]</PASTE> ", "
+response_ids": "<COPY>[tag=Answer option D][description=The chosen answer for Rome's fall][start
+=47][end=55]</COPY><PASTE>[tag=Answer option D]</PASTE> ", "response_pure_text": "D. The
+invasion and migration of the Germanic tribes "
+
+CP-Bench (Law Article Statement)
+"instruction": "8. The applicant is the owner of a flat in Milan, which she had let to L.D.Z. 9. In a
+registered letter of 6 June 1984, the applicant informed the tenant that she intended to terminate the
+lease on expiry of the term on 29 December 1984 and asked her to vacate the premises by that date. 10.
+On 11 February 1985, she served a notice to quit on the tenant, but she refused to leave. 11. In a writ
+served on the tenant on 19 February 1985, the applicant reiterated her intention to terminate the lease
+and summoned the tenant to appear before the Milan Magistrate. 12. By a decision of 27 February
+1985, which was made enforceable on 14 March 1985, the Milan Magistrate upheld the validity of the
+notice to quit and ordered that the premises be vacated by 27 February 1986. 13. On 23 January 1986,
+the applicant served notice on the tenant requiring her to vacate the premises. 14. On 7 March 1986, she
+ served notice on the tenant informing her that the order for possession would be enforced by a bailiff
+on 18 April 1986. 15. Between 18 April 1986 and 18 June 1992 the bailiff made 23 attempts to recover
+possession. Each attempt proved unsuccessful, as, under the statutory provisions providing for the
+suspension or the staggering of evictions, the applicant was not entitled to police assistance in enforcing
+
+                                                    32
+ the order for possession. 16. Thereafter, the applicant decided not to pursue the enforcement
+proceedings, in order to avoid useless costs, given the lack of prospects of obtaining the assistance of
+the police. 17. On 13 April 1996 the applicant repossessed the flat, which the tenant vacated in
+pursuance of an agreement reached with the applicant. According to the above cases, which ECHR
+articles were violated. Please select the correct answers from the following options: \"Article 3:
+Prohibition of torture\", \"Article 6: Right to a fair trial\", \"Article 10: Freedom of expression\", \"
+Article 14: Prohibition of discrimination\", \"Article 1 of Protocol 1: Protection of property\", ", "
+instruction_ids": "8[1] .[2] The[3] applicant[4] is[5] the[6] owner[7] of[8] a[9] flat[10] in[11] Milan
+[12] ,[13] which[14] she[15] had[16] let[17] to[18] L.D.Z[19] .[20] 9[21] .[22] In[23] a[24] registered
+[25] letter[26] of[27] 6[28] June[29] 1984[30] ,[31] the[32] applicant[33] informed[34] the[35] tenant
+[36] that[37] she[38] intended[39] to[40] terminate[41] the[42] lease[43] on[44] expiry[45] of[46] the
+[47] term[48] on[49] 29[50] December[51] 1984[52] and[53] asked[54] her[55] to[56] vacate[57] the
+[58] premises[59] by[60] that[61] date[62] .[63] 10[64] .[65] On[66] 11[67] February[68] 1985[69]
+,[70] she[71] served[72] a[73] notice[74] to[75] quit[76] on[77] the[78] tenant[79] ,[80] but[81] she[82]
+ refused[83] to[84] leave[85] .[86] 11[87] .[88] In[89] a[90] writ[91] served[92] on[93] the[94] tenant
+[95] on[96] 19[97] February[98] 1985[99] ,[100] the[101] applicant[102] reiterated[103] her[104]
+intention[105] to[106] terminate[107] the[108] lease[109] and[110] summoned[111] the[112]
+tenant[113] to[114] appear[115] before[116] the[117] Milan[118] Magistrate[119] .[120] 12[121]
+.[122] By[123] a[124] decision[125] of[126] 27[127] February[128] 1985[129] ,[130] which[131] was
+[132] made[133] enforceable[134] on[135] 14[136] March[137] 1985[138] ,[139] the[140] Milan[141]
+Magistrate[142] upheld[143] the[144] validity[145] of[146] the[147] notice[148] to[149] quit[150] and
+[151] ordered[152] that[153] the[154] premises[155] be[156] vacated[157] by[158] 27[159] February
+[160] 1986[161] .[162] 13[163] .[164] On[165] 23[166] January[167] 1986[168] ,[169] the[170]
+applicant[171] served[172] notice[173] on[174] the[175] tenant[176] requiring[177] her[178] to[179]
+vacate[180] the[181] premises[182] .[183] 14[184] .[185] On[186] 7[187] March[188] 1986[189]
+,[190] she[191] served[192] notice[193] on[194] the[195] tenant[196] informing[197] her[198] that
+[199] the[200] order[201] for[202] possession[203] would[204] be[205] enforced[206] by[207] a[208]
+bailiff[209] on[210] 18[211] April[212] 1986[213] .[214] 15[215] .[216] Between[217] 18[218] April
+[219] 1986[220] and[221] 18[222] June[223] 1992[224] the[225] bailiff[226] made[227] 23[228]
+attempts[229] to[230] recover[231] possession[232] .[233] Each[234] attempt[235] proved[236]
+unsuccessful[237] ,[238] as[239] ,[240] under[241] the[242] statutory[243] provisions[244] providing
+[245] for[246] the[247] suspension[248] or[249] the[250] staggering[251] of[252] evictions[253]
+,[254] the[255] applicant[256] was[257] not[258] entitled[259] to[260] police[261] assistance[262]
+in[263] enforcing[264] the[265] order[266] for[267] possession[268] .[269] 16[270] .[271] Thereafter
+[272] ,[273] the[274] applicant[275] decided[276] not[277] to[278] pursue[279] the[280] enforcement
+[281] proceedings[282] ,[283] in[284] order[285] to[286] avoid[287] useless[288] costs[289] ,[290]
+given[291] the[292] lack[293] of[294] prospects[295] of[296] obtaining[297] the[298] assistance[299]
+of[300] the[301] police[302] .[303] 17[304] .[305] On[306] 13[307] April[308] 1996[309] the[310]
+applicant[311] repossessed[312] the[313] flat[314] ,[315] which[316] the[317] tenant[318] vacated
+[319] in[320] pursuance[321] of[322] an[323] agreement[324] reached[325] with[326] the[327]
+applicant[328] .[329] According[330] to[331] the[332] above[333] cases[334] ,[335] which[336]
+ECHR[337] articles[338] were[339] violated[340] .[341] Please[342] select[343] the[344] correct[345]
+answers[346] from[347] the[348] following[349] options[350] :[351] \"[352] Article[353] 3[354]
+:[355] Prohibition[356] of[357] torture[358] \"[359] ,[360] \"[361] Article[362] 6[363] :[364] Right
+[365] to[366] a[367] fair[368] trial[369] \"[370] ,[371] \"[372] Article[373] 10[374] :[375] Freedom
+[376] of[377] expression[378] \"[379] ,[380] \"[381] Article[382] 14[383] :[384] Prohibition[385] of
+[386] discrimination[387] \"[388] ,[389] \"[390] Article[391] 1[392] of[393] Protocol[394] 1[395]
+:[396] Protection[397] of[398] property[399] \"[400] ,[401] ", "type": "multi−copy", "cp_source": "
+input", "data_source": "LexGLUE", "principle": "law article statement", "cp_density": "3.97", "
+response": "The answer is: \"<COPY>[tag=ECHR Articles Violated][description=Right to a fair trial][
+start=362][end=369]</COPY><PASTE>[tag=ECHR Articles Violated]</PASTE>\", \"<COPY>[tag=
+ECHR article][description=Refers to property protection violation][start=391][end=399]</COPY><
+
+                                                   33
+PASTE>[tag=ECHR article]</PASTE>\". ", "response_ids": "The[402] answer[403] is[404] :[405]
+\"[406] <COPY>[tag=ECHR Articles Violated][description=Right to a fair trial][start=362][end
+=369]</COPY><PASTE>[tag=ECHR Articles Violated]</PASTE> \"[415] ,[416] \"[417] <COPY>[tag
+=ECHR article][description=Refers to property protection violation][start=391][end=399]</COPY><
+PASTE>[tag=ECHR article]</PASTE> \"[427] .[428] ", "response_pure_text": "The answer is: \"
+Article 6: Right to a fair trial\", \"Article 1 of Protocol 1: Protection of property\". "
+
+CP-Bench (Policy Statement)
+"instruction": "Online Behavioral Advertising We or our advertising service providers may use certain
+information about your activities on our Sites, such as pages visited and search key words entered to
+help determine which of our advertisements or offers may be of interest to you. We limit access and
+collection of information for specific purposes by advertising service providers. We may use this online
+ information for online and offline advertising. Does the website allow accessing the user's data? If yes,
+why? ", "instruction_ids": "Online[1] Behavioral[2] Advertising[3] We[4] or[5] our[6] advertising[7]
+service[8] providers[9] may[10] use[11] certain[12] information[13] about[14] your[15] activities[16]
+on[17] our[18] Sites[19] ,[20] such[21] as[22] pages[23] visited[24] and[25] search[26] key[27] words
+[28] entered[29] to[30] help[31] determine[32] which[33] of[34] our[35] advertisements[36] or[37]
+offers[38] may[39] be[40] of[41] interest[42] to[43] you[44] .[45] We[46] limit[47] access[48] and[49]
+collection[50] of[51] information[52] for[53] specific[54] purposes[55] by[56] advertising[57] service
+[58] providers[59] .[60] We[61] may[62] use[63] this[64] online[65] information[66] for[67] online[68]
+ and[69] offline[70] advertising[71] .[72] Does[73] the[74] website[75] allow[76] accessing[77] the[78]
+ user's[79] data[80] ?[81] If[82] yes[83] ,[84] why[85] ?[86] ", "type": "single−copy", "cp_source": "
+input", "data_source": "PolicyQA", "principle": "policy statement", "cp_density": "14.85", "response":
+"<COPY>[tag=Limited data access][description=Controlled collection for advertising purposes][start
+=46][end=60]</COPY><PASTE>[tag=Limited data access]</PASTE> ", "response_ids": "<COPY>[
+tag=Limited data access][description=Controlled collection for advertising purposes][start=46][end
+=60]</COPY><PASTE>[tag=Limited data access]</PASTE> ", "response_pure_text": "We limit
+access and collection of information for specific purposes by advertising service providers. "
+
+CP-Bench (Note Taking)
+"instruction": "\"The analysis of healthcare markets and the economic behavior within these markets is
+crucial for understanding how policies can be tailored to improve healthcare outcomes. Health
+economics not only evaluates the efficiency and effectiveness of healthcare systems but also examines
+how resources are allocated, the impact of health insurance, and the socioeconomic factors that affect
+health. Through econometric analyses and economic modeling, researchers can identify cost−effective
+strategies that enhance access to healthcare services while controlling expenditure growth. For instance,
+ studies often focus on the relationship between insurance coverage and access to care, exploring how
+different insurance designs can mitigate risk and improve policyholder wellbeing.\" Please excerpt what
+ you think is important from the original text.", "instruction_ids": "\"[1] The[2] analysis[3] of[4]
+healthcare[5] markets[6] and[7] the[8] economic[9] behavior[10] within[11] these[12] markets[13] is
+[14] crucial[15] for[16] understanding[17] how[18] policies[19] can[20] be[21] tailored[22] to[23]
+improve[24] healthcare[25] outcomes[26] .[27] Health[28] economics[29] not[30] only[31] evaluates
+[32] the[33] efficiency[34] and[35] effectiveness[36] of[37] healthcare[38] systems[39] but[40] also
+[41] examines[42] how[43] resources[44] are[45] allocated[46] ,[47] the[48] impact[49] of[50] health
+[51] insurance[52] ,[53] and[54] the[55] socioeconomic[56] factors[57] that[58] affect[59] health[60]
+.[61] Through[62] econometric[63] analyses[64] and[65] economic[66] modeling[67] ,[68] researchers
+[69] can[70] identify[71] cost−effective[72] strategies[73] that[74] enhance[75] access[76] to[77]
+healthcare[78] services[79] while[80] controlling[81] expenditure[82] growth[83] .[84] For[85]
+instance[86] ,[87] studies[88] often[89] focus[90] on[91] the[92] relationship[93] between[94]
+insurance[95] coverage[96] and[97] access[98] to[99] care[100] ,[101] exploring[102] how[103]
+
+                                                   34
+different[104] insurance[105] designs[106] can[107] mitigate[108] risk[109] and[110] improve[111]
+policyholder[112] wellbeing[113] .[114] \"[115] Please[116] excerpt[117] what[118] you[119] think
+[120] is[121] important[122] from[123] the[124] original[125] text[126] .[127] ", "type": "single−copy
+", "cp_source": "input", "data_source": "", "principle": "note−taking", "cp_density": "21.12", "response
+": "<COPY>[tag=Health economics summary][description=Key aspects of health economics][start
+=28][end=61]</COPY><PASTE>[tag=Health economics summary]</PASTE>", "response_ids": "<
+COPY>[tag=Health economics summary][description=Key aspects of health economics][start=28][end
+=61]</COPY><PASTE>[tag=Health economics summary]</PASTE> ", "response_pure_text": "Health
+ economics not only evaluates the efficiency and effectiveness of healthcare systems but also examines
+how resources are allocated, the impact of health insurance, and the socioeconomic factors that affect
+health."
+
+
+CP-Bench (URL)
+
+"instruction": "url: https://www.biography.com/scientist/albert−einstein Albert Einstein, a prominent
+figure in physics, showed prodigious talent from an early age. He started speaking at just one year old
+and reading complex texts by the age of three. Although he made significant contributions to science,
+he never received the Nobel Prize in Physics. At what ages did Albert Einstein start speaking and
+reading, and did he win a Nobel Prize? Citation? ", "instruction_ids": "url[1] :[2] https[3] :[4] //www.
+biography.com/scientist/albert−einstein[5] Albert[6] Einstein[7] ,[8] a[9] prominent[10] figure[11] in
+[12] physics[13] ,[14] showed[15] prodigious[16] talent[17] from[18] an[19] early[20] age[21] .[22] He
+[23] started[24] speaking[25] at[26] just[27] one[28] year[29] old[30] and[31] reading[32] complex[33]
+ texts[34] by[35] the[36] age[37] of[38] three[39] .[40] Although[41] he[42] made[43] significant[44]
+contributions[45] to[46] science[47] ,[48] he[49] never[50] received[51] the[52] Nobel[53] Prize[54] in
+[55] Physics[56] .[57] At[58] what[59] ages[60] did[61] Albert[62] Einstein[63] start[64] speaking[65]
+and[66] reading[67] ,[68] and[69] did[70] he[71] win[72] a[73] Nobel[74] Prize[75] ?[76] Citation[77]
+?[78] ", "type": "single−copy", "cp_source": "input", "data_source": "openhermes2.5/
+counterfactual_contextual", "principle": "url repeat", "cp_density": "2.54", "response": "Albert Einstein
+ started speaking at the age of one and began reading complex texts by the age of three. He did not
+receive the Nobel Prize in Physics. Reference(s): url: <COPY>[tag=Einstein Biography URL][
+description=URL for Albert Einstein's biography.][start=3][end=5]</COPY><PASTE>[tag=Einstein
+Biography URL]</PASTE> ", "response_ids": "Albert[79] Einstein[80] started[81] speaking[82] at[83]
+ the[84] age[85] of[86] one[87] and[88] began[89] reading[90] complex[91] texts[92] by[93] the[94]
+age[95] of[96] three[97] .[98] He[99] did[100] not[101] receive[102] the[103] Nobel[104] Prize[105]
+in[106] Physics[107] .[108] Reference[109] ([110] s[111] )[112] :[113] url[114] :[115] <COPY>[tag=
+Einstein Biography URL][description=URL for Albert Einstein's biography.][start=3][end=5]</COPY
+><PASTE>[tag=Einstein Biography URL]</PASTE> ", "response_pure_text": "Albert Einstein started
+speaking at the age of one and began reading complex texts by the age of three. He did not receive the
+Nobel Prize in Physics. Reference(s): url: https://www.biography.com/scientist/albert−einstein "
+
+
+CP-Bench (Quotation)
+
+"instruction": "Who is the author of the poem \"The Road Not Taken\"? ", "instruction_ids": "Who[1] is
+[2] the[3] author[4] of[5] the[6] poem[7] \"[8] The[9] Road[10] Not[11] Taken[12] \"[13] ?[14] ", "type
+": "single−copy", "cp_source": "input", "data_source": "openhermes2.5/general", "principle": "
+quotation", "cp_density": "13.79", "response": "The author of the poem \"<COPY>[tag=poem title][
+description=Title of a poem by Robert Frost][start=9][end=12]</COPY><PASTE>[tag=poem title]</
+PASTE>\" is Robert Frost. ", "response_ids": "The[15] author[16] of[17] the[18] poem[19] \"[20] <
+COPY>[tag=poem title][description=Title of a poem by Robert Frost][start=9][end=12]</COPY><
+PASTE>[tag=poem title]</PASTE> \"[25] is[26] Robert[27] Frost[28] .[29] ", "response_pure_text": "
+The author of the poem \"The Road Not Taken\" is Robert Frost. "
+
+
+                                                   35
+CP-Bench (General Text Spans)
+
+"instruction": "Physician: In itself, exercise does not cause heart attacks; rather, a sudden increase in an
+exercise regimen can be a cause. When people of any physical condition suddenly increase their
+amount of exercise, they also increase their risk of heart attack. As a result, there will be an increased
+risk of heart attack among employees of this company due to the new health program. The conclusion
+drawn by the physician follows logically if which one of the following is assumed? A.Employees will
+abruptly increase their amount of exercise as a result of the new health program. B.The new health
+program will force employees of all levels of health to exercise regularly. C.The new health program
+constitutes a sudden change in the company's policy. D.All employees, no matter what their physical
+condition, will participate in the new health program. ", "instruction_ids": "Physician[1] :[2] In[3] itself
+[4] ,[5] exercise[6] does[7] not[8] cause[9] heart[10] attacks[11] ;[12] rather[13] ,[14] a[15] sudden[16]
+ increase[17] in[18] an[19] exercise[20] regimen[21] can[22] be[23] a[24] cause[25] .[26] When[27]
+people[28] of[29] any[30] physical[31] condition[32] suddenly[33] increase[34] their[35] amount[36]
+of[37] exercise[38] ,[39] they[40] also[41] increase[42] their[43] risk[44] of[45] heart[46] attack[47]
+.[48] As[49] a[50] result[51] ,[52] there[53] will[54] be[55] an[56] increased[57] risk[58] of[59] heart
+[60] attack[61] among[62] employees[63] of[64] this[65] company[66] due[67] to[68] the[69] new[70]
+health[71] program[72] .[73] The[74] conclusion[75] drawn[76] by[77] the[78] physician[79] follows
+[80] logically[81] if[82] which[83] one[84] of[85] the[86] following[87] is[88] assumed[89] ?[90] A.
+Employees[91] will[92] abruptly[93] increase[94] their[95] amount[96] of[97] exercise[98] as[99] a
+[100] result[101] of[102] the[103] new[104] health[105] program[106] .[107] B.The[108] new[109]
+health[110] program[111] will[112] force[113] employees[114] of[115] all[116] levels[117] of[118]
+health[119] to[120] exercise[121] regularly[122] .[123] C.The[124] new[125] health[126] program
+[127] constitutes[128] a[129] sudden[130] change[131] in[132] the[133] company's[134] policy[135]
+.[136] D.All[137] employees[138] ,[139] no[140] matter[141] what[142] their[143] physical[144]
+condition[145] ,[146] will[147] participate[148] in[149] the[150] new[151] health[152] program[153]
+.[154] ", "type": "single−copy", "cp_source": "input", "data_source": "reclor", "principle": "general text
+ spans", "cp_density": "9.34", "response": "Stemming from the question, the answer is: \"<COPY>[tag
+=Answer choice \"A\"][description=Identifies correct assumption for physician's conclusion.][start
+=91][end=107]</COPY><PASTE>[tag=Answer choice \"A\"]</PASTE>\" ", "response_ids": "
+Stemming[155] from[156] the[157] question[158] ,[159] the[160] answer[161] is[162] :[163] \"[164] <
+COPY>[tag=Answer choice \"A\"][description=Identifies correct assumption for physician's conclusion
+.][start=91][end=107]</COPY><PASTE>[tag=Answer choice \"A\"]</PASTE> \"[182] ", "
+response_pure_text": "Stemming from the question, the answer is: \"A.Employees will abruptly
+increase their amount of exercise as a result of the new health program.\" "
+
+
+
+
+                                                    36
+G    More Experimental Analysis                              mixture of normal-mode data and PositionID-mode
+                                                             data. We introduce an additional experiment that
+                                                             first fine-tunes on PositionID-mode data and then
+    Method      Rouge-L      BLEU      METEOR                on normal-mode data. We do not consider the nor-
+ Zero-Shot        22.51      15.98        27.78              mal → PositionID training order since the final
+ PositionID       23.20      16.90        28.60              model must generate responses in normal mode to
+                                                             avoid using position IDs. We can see from Table
+Table 7: Performance comparison of different prompt-         9 that sequential training can cause the model to
+ing methods on LenCtrl-Bench using Rouge-L, BLEU,            forget the learned length control knowledge. There-
+and METEOR as text quality metrics.                          fore, mixed training is a better practice.
+
+More Metrics for Response Quality. In Table                  H    FAQs
+7, we add BLEU (Papineni et al., 2002) and ME-
+                                                             Question 1: The motivation of the copy-paste
+TEOR (Banerjee and Lavie, 2005) metrics to fur-
+                                                             task and the necessity of external tool for copy-
+ther enrich the assessment of text quality of Length
+                                                             paste.
+Control Prompting. We find that the conclusions
+                                                                Answer 1: Copy-pasting has always been a cru-
+drawn from these two new metrics are consistent
+                                                             cial aspect of human work, providing at least two
+with those of the ROUGE-L metric in §4.2, all of
+                                                             key benefits: (1) accelerating writing speed and
+which demonstrate that the PositionID Prompting
+                                                             (2) ensuring the accuracy and consistency of re-
+method does not compromise the quality of text
+                                                             peated information. Our constructed test set is the
+generation.
+                                                             first to focus on assessing this capability in LLMs.
+   We also conduct human evaluation to further
+                                                             Our scenario design includes tasks such as copy-
+assess the response quality, we recruit three grad-
+                                                             ing phone numbers and URLs, which require strict
+uate students specializing in NLP for annotation.
+                                                             and error-free repetition of existing information.
+We randomly select 300 responses from GPT-4 Po-
+                                                             Text generation based on probabilistic methods, as
+sitionID Prompting for word-level length control.
+                                                             used by GPT, often cannot be trusted completely by
+The annotators are asked to compare the quality
+                                                             users, unlike a deterministic hard-coded copy-paste
+and accuracy of the model responses against the
+                                                             function.
+ground-truths, and provide a “win/lose” boolean
+                                                                Furthermore, when the information to be re-
+score for each sample. The evaluation criteria cover
+                                                             peated is lengthy, such as in code rewriting tasks,
+aspects like text coherence, answer correctness,
+                                                             GPT without copy-paste capability tends to take a
+completeness, and interestingness. The final results
+                                                             long time to reproduce the original content, while a
+are determined by majority voting. We find that
+                                                             simple copy-paste could accomplish this instantly.
+the majority-voted win rate was 138/300 (46.0%),
+                                                             Our work is the first to emphasize this capability,
+indicating that PositionID Prompting does not sig-
+                                                             aiming to inspire subsequent comprehensive and
+nificantly influence the quality of the generated
+                                                             real-world evaluations and optimizations of copy-
+responses.
+                                                             and-paste functionality.
+More Results on the Effect of Constraint Length                 Question 2: PositionID Prompting doubles
+on Prompting. In Figure 15, we report more re-               the input length, which is inefficient.
+sults of different models at different levels.                  Answer 2: PositionID Prompting is inefficient,
+                                                             which is why we further introduce PositionID Fine-
+More Models for PositionID Fine-Tuning. Ta-
+                                                             Tuning. The decoding phase for PositionID fine-
+ble 8 shows the experimental results from fine-
+                                                             tuning follows the normal mode without position
+tuning Mistral-7B-Instruct-v0.2 (Jiang et al., 2023).
+                                                             IDs. The models learn the knowledge of length
+We can observe that, similar to the experiments
+                                                             control from the PositionID mode and generate the
+conducted with the Yi model in Table 1, PositionID
+                                                             response in the normal mode with this acquired
+Fine-Tuning is the most effective approach in terms
+                                                             knowledge.
+of both text quality and length control.
+                                                                Furthermore, for closed-source models, we are
+Ablation Experiments on the Mode Mixing for                  often unable or lack the resources to fine-tune the
+PositionID Fine-Tuning. In our standard prac-                models. This situation presents a trade-off between
+tice, the PositionID fine-tuning is conducted on a           efficiency and length control. However, in certain
+
+                                                        37
+Figure 15: Performance on LenCtrl-Bench with different constraint lengths and different models. The solid line
+stands for the MAE scores, while the dotted line indicates the Rouge-L scores.
+
+
+cases, users may prioritize length control over effi-        (tool-use proficiency).
+ciency. After all, the model generation processes               The hard metrics, such as the success rate (CP
+can be run in the background. Also, users of Chat-           S.R.), Rouge-L (R-L), and PPL in Table 2, focus
+GPT on web platforms often do not need to worry              on A, C, and B, respectively. While the GPT-based
+about the cost of GPT API calling.                           metrics such as clarity, accuracy, and consistency
+   The case is similar to CoT Prompting. CoT                 focus on B, C, and A, respectively. The hints are:
+Prompting is also inefficient compared to direct
+answering. However, when users care more about                  • Clarity (B): If the pasted contents are mislo-
+the quality and accuracy of the response, the ineffi-             cated (B), the clarity will dramatically reduce
+ciency can be negligible.                                         due to increased spelling and grammatical er-
+   Question 3: The intuition on the design of                     rors.
+evaluation metrics for copy-paste.                              • Accuracy (C): This refers to the correctness
+   Answer 3: From the perspective of copy-paste,                  and precision of the information, as defined.
+a comprehensive evaluation should include: A. As-
+sessing whether the tool was successfully invoked;              • Consistency (A): If the copy-paste tools are
+B. Evaluating whether the tool was placed cor-                    wrongly used, such as when incorrect contents
+rectly after being invoked; C. Judging the accu-                  are copied and pasted, the key information
+racy of the final content; D. Measuring whether the               will be incorrect, leading to inconsistency in
+copied and pasted content is useful and necessary                 key information.
+
+                                                        38
+            Method               Rouge-L      MAE (word)        MAE (sentence)       MAE (paragraph)
+     Mistral-7B-Instruct           19.85           29.64               5.23                  7.19
+           +CFT                    21.55           29.12               5.97                  7.24
+       +InstructCTG                21.30           31.91               5.24                  7.20
+   +PositionID Fine-Tuning         22.13           27.09               4.36                  6.88
+
+     Table 8: The experimental results of fine-tuning methods on LenCtrl-Bench with Mistral-7B-Instruct.
+
+            Method              Rouge-L      MAE (word)       MAE (sentence)        MAE (paragraph)
+    PositionID + Normal           19.8            53.8                4.9                   6.8
+    PositionID → Normal           20.3            58.5                5.0                   7.2
+
+                     Table 9: Comparing mode-mixing training with sequential training.
+
+
+  Note that these metrics are not orthogonal and
+can overlap with each other, but they each incline
+towards different aspects.
+
+
+
+
+                                                     39
+

@@ -109,3 +109,23 @@ def test_specialized_projection_is_renderer_equivalent_and_keeps_real_defaults(t
     assert "oracle" not in json.dumps(package, ensure_ascii=False).lower()
     assert manifest["oracle_exposed"] is False
     assert manifest["review_material_exposed"] is False
+
+
+def test_frozen_input_does_not_require_canonical_seed_directory(tmp_path: Path, monkeypatch) -> None:
+    frozen_path = (
+        ROOT
+        / "sft-data-gen"
+        / "workspace"
+        / "manifests"
+        / "w200_v2_20260911_protocol_alignment_p3_scriptwriter_inputs_w200_v2_daily_rel_001.jsonl"
+    )
+    frozen = ASSEMBLER.load_frozen_inputs(frozen_path)[COMMISSION["id"]]
+    monkeypatch.setattr(ASSEMBLER, "SCRIPT_DIR", tmp_path / "no-canonical-seeds")
+
+    task = ASSEMBLER.load_project_task(
+        PROJECT,
+        COMMISSION,
+        {COMMISSION["id"]: frozen},
+    )
+
+    assert task["story_tags"]["scene_target_chars"] == COMMISSION["target_chars"]

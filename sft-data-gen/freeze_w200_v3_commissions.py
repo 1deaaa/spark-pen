@@ -150,6 +150,19 @@ def _read_json(path: Path) -> dict[str, Any]:
     return value
 
 
+def _project_character_names(seed_dir: Path) -> list[str]:
+    """读取 SparkArc 角色仓库，返回 ARC 模型可见的项目角色正式名。"""
+    characters = _read_json(seed_dir / "chr" / "characters.json")
+    names: list[str] = []
+    for record in characters.values():
+        if not isinstance(record, dict):
+            continue
+        name = str(record.get("name") or "").strip()
+        if name and name not in {"旁白", "?"} and name not in names:
+            names.append(name)
+    return names
+
+
 def _split_facts(value: str) -> list[str]:
     text = str(value or "").strip()
     if not text:
@@ -178,6 +191,7 @@ def _build_rows(
         )
 
     raw = outline_path.read_text(encoding="utf-8")
+    project_speakers = _project_character_names(outline_path.resolve().parent)
     outline = parse_outline_markup(raw)
     nodes = outline.get("nodes") or []
     scenes: list[tuple[int, int, dict[str, Any], dict[str, Any]]] = []
@@ -252,7 +266,9 @@ def _build_rows(
             "frozen_before_author": True,
             "must_preserve": preserve,
             "must_not_assert": forbidden,
-            "allowed_speakers": characters if workspace_mode == "script" else [],
+            # ARC 说话人合法性取完整项目角色表；当前场景登场人物另作语义契约。
+            "allowed_speakers": project_speakers if workspace_mode == "script" else [],
+            "expected_scene_characters": characters,
             "expected_state_transitions": [
                 {
                     "from": str(contract.get("pre_state") or "").strip(),

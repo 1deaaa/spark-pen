@@ -40,7 +40,7 @@ sft-data-gen/workspace/
 - Headless 模式使用本机缓存凭据；未完成交互认证时应明确失败，不能期待它在无交互命令中等待登录。
 - `stream-json` 是 NDJSON 事件流，包含 `init`、`step_update` 和最终 `result`；工具调用、子代理信息、错误和 token 用量可从中观察。
 
-官方文档示例列出过 `gemini-3.7-flash-high` 这类带 effort 的模型 slug，但可用模型由本机账号、版本和配置决定。因此每次新环境必须先运行 `agy models`，以实际返回的精确 slug 为准。只有实际列表中存在 Gemini 3.7 Flash 的 high 变体，才允许继续；不得把不存在的 `gemini-3.7-flash`、旧版本 slug 或 Medium 变体当作等价替代。
+新批次当前锁定 `gemini-3.8-flash-high`。可用模型由本机账号、版本和配置决定，因此每次新环境必须先运行 `agy models`，以实际返回的精确 slug 为准。只有实际列表中存在该 high 变体，才允许继续；不得把不存在的 slug、旧版本模型或 Medium 变体当作等价替代。文档中保留的历史 3.7 命令只用于复现旧运行，不得用于本批次。
 
 ## 3. 每次运行前的只读核验
 
@@ -60,7 +60,7 @@ Test-Path -LiteralPath (Join-Path $SftRoot 'production-guide.md')
 
 核验规则：
 
-1. `models` 中找不到 Gemini 3.7 Flash high 变体时立即停止并报告，不自动切模型。
+1. `models` 中找不到 `gemini-3.8-flash-high` 时立即停止并报告，不自动切模型。
 2. `agents` 只用于确认当前已发现的主 Agent；没有自定义 Agent 时不要伪造 `--agent sparkpen-literary`。
 3. 工作目录、`agents.md`、`production-guide.md` 任一不存在时不得生成数据。
 4. 不要求或记录主 SparkArc 仓库的 Git 状态；需要协议时读取实际真相源。
@@ -76,7 +76,7 @@ Push-Location $SftRoot
 try {
   & $Agy `
     -p '阅读当前目录的 agents.md 和 production-guide.md。只做只读侦察：总结本轮适用的阶段、输入文件、输出目录、硬门禁和最小试批计划。不要创建、修改或删除任何文件，不要运行模型训练，不要调用网络下载。' `
-    --model gemini-3.7-flash-high `
+    --model gemini-3.8-flash-high `
     --effort high `
     --mode plan `
     --output-format json `
@@ -87,7 +87,7 @@ finally {
 }
 ```
 
-这里的 `gemini-3.7-flash-high` 只是官方文档和当前配置可能提供的候选 slug；实际执行前必须用 `agy models` 的结果替换或确认它。`--effort high` 必须保留，作为独立的思考强度锁定。
+这里的 `gemini-3.8-flash-high` 是当前新增批次的锁定 slug；实际执行前必须用 `agy models` 的结果确认它。`--effort high` 必须保留，作为独立的思考强度锁定。历史 3.7 运行不由本模板重放。
 
 ### 4.2 正式小批量回合
 
@@ -102,7 +102,7 @@ Push-Location $SftRoot
 try {
   & $Agy `
     -p '使用 sparkpen-literary-author-v2 执行本轮已批准的项目种子试批。你负责文学内容、单个 story_unit 正文及必要工具决策；只写 sft-data-gen/workspace/。输入仅包括项目上下文、commission、oracle、格式/工具协议、事实边界、视角、长度软目标和作品风格档案。允许保留独特修辞、实验叙事和题材表达。agents.md 与 production-guide.md 仅作为协议查阅来源，不要把文学诊断标签变成逐句禁令。不要生成 JSONL 信封，不要填写 actual、validators、judge_votes、保存回执或 provenance，不要修改任何代码、研究文档、Git 文件或父项目。完成后只汇报产物路径。' `
-    --model gemini-3.7-flash-high `
+    --model gemini-3.8-flash-high `
     --effort high `
     --output-format stream-json `
     --print-timeout 30m `

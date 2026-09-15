@@ -1,0 +1,1835 @@
+                                         Graphical Abstract
+
+                                         LaPA2 : Length-Aware Prefix and Prompt Attention Augmentation for Long-Form
+                                         Controllable Text Generation
+
+                                         Jiabing Yang, Yixiang Chen, Zichen Wen, Chenhang Cui, Peiyan Li, Yuan Xu, Bowen
+                                         Fang, Tao Yu, Ruikang Lin, Yan Huang, Liang Wang
+arXiv:2508.04047v2 [cs.CL] 15 May 2026
+
+
+
+
+                                           LaPA²: Length-Aware Prefix and Prompt Attention Augmentation for Long-
+                                           Form Controllable Text Generation
+                                                                                                                                                                                                          Baseline     w/ LaPA2
+                                           Problem: Attention Dilution                               Method: LaPA2 Framework                                               Results (length 512)
+                                          As the generated sequence grows, softmax                                                                                        Sentiment Control — Acc. (↑)
+                                          normalization progressively dilutes the attention          ① Length-Aware Logarithmic Scaling                                  100                                       89.1 94.3
+                                          allocated to prefix tokens, weakening attribute                                                                                             73.3      79.1 82.7
+                                                                                                     Add length-dependent bias to prefix attention logits                 75   64.6
+                                          control in long-form generation.                           before softmax, dynamically counteracting dilution.
+                                                                                                                                                                          50
+
+                                           Prefix   Prompt           Generated text                            ▶    + 𝛂𝛂 𝐥𝐥𝐥𝐥𝐥𝐥(𝒍𝒍 / 𝒍𝒍𝐩𝐩𝐩𝐩𝐩𝐩 )   ▶                            GPT2+Prefix     Con-Prefix     Air-Decoding
+                                                                                                      Prefix                                          sustained
+                                                     prefix attention fades →                                                                                             Topic Control — Acc. (↑)
+
+                                                                                              ▶      ② Contextual Anchor Reinforcement (optional)                    ▶
+                                                                                                                                                                         100
+                                                                                                                                                                          75    70.3 72.2       69.2 73.9
+                                                                                                                                                                                                                   81.2 84.1
+                                                                                                     Synchronize prompt attention in the raw LM
+                                                                                                                                                                          50
+                                                                                                     to preserve semantic coherence.
+                                                          generation steps →
+                                                                                                                                                                               GPT2+Prefix     Con-Prefix      Air-Decoding
+                                             Longer output → less prefix attention →                           ▶ + 𝛂𝛂𝛂𝛂𝛂𝛂𝛂𝛂(𝒍𝒍′ / 𝒍𝒍𝐩𝐩𝐩𝐩𝐩𝐩 )      ▶
+                                                                                                      Prompt                                                              Detoxification — Tox. (↓)
+                                                         weaker control                                                                               sustained                       LLaMA-2 7B Pythia 12B LLaMA-2 13B
+
+                                          Affects three prefix-based CTG paradigms:                                                                                      NegPrompt 37.6 → 35.8       42.9 → 39.5    36.5 → 33.7
+                                                                                                     Training-free       Model-agnostic               Adaptive
+                                              Direct          Contrastive        Bayesian                                                                                 PREADD      28.0 → 27.3    36.6 → 35.6    33.3 → 32.6
+                                                                                                     Drop-in plug-in for multiple prefix-based CTG
+                                           Conditioning        Decoding         Reweighting                                                                              Palette       41.2 → 38.7   43.1 → 40.1     41.8 → 38.8
+                                                                                                      methods — no extra training, no overhead
+
+
+                                           CONCLUSION
+
+                                           LaPA2 identifies Attention Dilution — the progressive decay of prefix attention under softmax normalization — as a key bottleneck for long-form prefix-
+                                           based CTG. A simple length-dependent logarithmic bias on prefix logits provably slows this decay. Experiments across 6 prefix methods, 4 model scales
+                                           (355M–13B), 3 CTG tasks, and 2 prefix types show consistent gains in controllability while preserving fluency and diversity.
+
+
+                                            6 prefix methods                        4 model scales                     3 CTG tasks                                2 prefix types                      64–512 tokens
+Highlights
+
+LaPA2 : Length-Aware Prefix and Prompt Attention Augmentation for Long-Form
+Controllable Text Generation
+
+Jiabing Yang, Yixiang Chen, Zichen Wen, Chenhang Cui, Peiyan Li, Yuan Xu, Bowen
+Fang, Tao Yu, Ruikang Lin, Yan Huang, Liang Wang
+
+
+   • Prefix attention dilution identified as a key factor in long-form control loss.
+
+   • Formal proof that prefix attention decays inversely with sequence length.
+
+   • Length-Aware Scaling provably slows the prefix attention decay rate.
+
+   • Optional Anchor Reinforcement preserves prompt coherence.
+
+   • Consistent gains across six prefix methods, four model scales, three tasks.
+   LaPA2 : Length-Aware Prefix and Prompt Attention
+Augmentation for Long-Form Controllable Text Generation
+
+ Jiabing Yanga,b , Yixiang Chena,b , Zichen Wenc , Chenhang Cuid , Peiyan Lia,b , Yuan
+    Xua,b , Bowen Fanga,b , Tao Yua,b , Ruikang Line , Yan Huanga,b,∗, Liang Wanga,b
+      a School of Artificial Intelligence, University of Chinese Academy of Sciences, Beijing, China
+ b New Laboratory of Pattern Recognition (NLPR), Institute of Automation, Chinese Academy of Sciences
+
+                                        (CASIA), Beijing, China
+           c School of Artificial Intelligence, Shanghai Jiao Tong University, Shanghai, China
+                  d School of Computing, National University of Singapore, Singapore
+   e School of Computer Science and Engineering, University of Electronic Science and Technology of
+
+                                        China, Chengdu, China
+
+
+
+
+Abstract
+
+Prefix-based methods have emerged as a promising paradigm for Controllable Text
+Generation (CTG) due to their parameter efficiency. However, while effective in short
+sequences, their controllability tends to diminish as the generated sequence grows. In
+this paper, we identify Attention Dilution as a key factor behind this phenomenon:
+as the sequence length increases, the attention allocated to the control signal naturally
+decays due to the softmax mechanism, leading to a “fading” control effect. To address
+this, we propose LaPA2 (Length-aware Prefix and Prompt Attention Augmentation), a
+training-free and model-agnostic framework designed to sustain robust control in long
+contexts. Specifically, LaPA2 employs Length-Aware Logarithmic Scaling to dy-
+namically amplify prefix attention weights, mathematically counteracting the dilution
+effect, while an optional Contextual Anchor Reinforcement applies synchronized
+augmentation to prompt tokens, preserving semantic coherence when strong attribute
+control risks overshadowing the original prompt. LaPA2 is versatile, supporting both
+
+  ∗ Corresponding author.
+
+    Email addresses: yangjiabing2025@ia.ac.cn (Jiabing Yang),
+yixiang.chen@cripac.ia.ac.cn (Yixiang Chen), zichen.wen@outlook.com (Zichen Wen),
+chenhangcui@gmail.com (Chenhang Cui), peiyan.li@cripac.ia.ac.cn (Peiyan Li),
+yuan.xu@nlpr.ia.ac.cn (Yuan Xu), bwn.fang@gmail.com (Bowen Fang), yutao2025@ia.ac.cn
+(Tao Yu), linrk.proton@gmail.com (Ruikang Lin), yhuang@nlpr.ia.ac.cn (Yan Huang),
+wangliang@nlpr.ia.ac.cn (Liang Wang)
+soft prefixes (continuous embeddings) and hard prefixes (discrete instructions). Ex-
+periments on multiple CTG tasks demonstrate that LaPA2 consistently improves the
+performance of various prefix-based methods in long-form settings, leading to superior
+attribute controllability while preserving content relevance and fluency. Our code and
+data are publicly available at https://github.com/jiabingyang01/LaPA2.
+Keywords: Controllable Text Generation, Attention Dilution, Prefix-Based Methods,
+Long-Form Generation
+
+
+1. Introduction
+
+   Controllable Text Generation (CTG) aims to steer language models toward desired
+attributes such as sentiment, topic, or safety [1, 2]. Various approaches have been
+proposed, ranging from full model retraining [3, 4] and reinforcement learning [5, 6]
+to parameter-efficient fine-tuning [7, 8] and decoding-time intervention [9, 10, 11, 12].
+Among these, prefix-based methods are especially appealing: by prepending attribute-
+specific tokens, either learned embeddings [13, 8, 12] or natural language instructions
+[14, 15], to the model input, they achieve effective control without modifying model
+weights.
+   However, existing evaluations of prefix-based methods have been largely confined
+to short-form generation, typically 20–50 tokens [16, 9, 12, 17]. This narrow scope
+masks a practical weakness: as shown in Figure 1, the controllability of prefix-based
+methods tends to degrade as the generated sequence grows. While recent architec-
+tural solutions such as Non-Residual Prompting [18] and the Residual Memory Trans-
+former [19] mitigate this decay, they require additional trainable modules and dedicated
+pre-training. This limits their applicability to longer-output scenarios such as story or
+document-level generation.
+   Inspired by findings that visual attention decay leads to degraded generation qual-
+ity in multimodal domains [20, 21, 22], we hypothesize that an analogous Attention
+Dilution underlies the degradation in prefix-based CTG: under softmax normalization,
+the expected attention weight allocated to prefix tokens monotonically decreases as the
+total sequence length increases. We formalize this phenomenon and show that, under
+
+
+                                           2
+                                            GPT-2+Prefix     Con-Prefix                    Air-Decoding
+
+                             100
+                                      Sentiment Control                         100
+                                                                                           Topic Control
+
+
+              Accuracy (%)
+
+
+
+
+                                                                 Accuracy (%)
+                              90                                                 90
+                              80                                                 80
+                              70                                                 70
+                              60                                                 60
+                                   64 128    256     384   512                        64 128   256    384    512
+                                      Generation Length                                  Generation Length
+
+Figure 1: Attribute accuracy of three prefix-based methods across generation lengths on sentiment and topic
+control (GPT-2 Medium). Controllability declines as sequences grow longer.
+
+
+
+a uniform logit assumption, expected prefix attention decays at a rate of O(l−1 ), where
+l is the total sequence length. Empirical evidence strongly supports this hypothesis,
+providing a principled explanation for the observed control loss in prefix-based CTG
+methods.
+    Based on this analysis, we propose Length-aware Prefix and Prompt Attention
+Augmentation (LaPA2 ), a training-free framework that counteracts attention dilution
+with two mechanisms. Length-Aware Logarithmic Scaling adds a length-dependent
+bias to prefix attention logits, reducing the decay rate from O(l−1 ) to O(lα−1 ) (Propo-
+sition 2). An optional Contextual Anchor Reinforcement applies analogous aug-
+mentation to prompt tokens, preserving semantic coherence for methods where strong
+attribute control may overshadow the original prompt. Since the augmentation oper-
+ates on attention logits, LaPA2 is agnostic to the prefix type and can serve as a drop-in
+module for methods using either soft or hard prefixes. Unlike retraining-based [3, 4]
+or auxiliary-module approaches [18, 19], LaPA2 introduces no learnable parameters
+and no additional forward passes. We evaluate its effectiveness across six prefix-based
+methods, four models (355M–13B), three CTG tasks, and generation lengths from 64
+to 512 tokens. Our main contributions are as follows:
+
+1. We identify Attention Dilution as a key factor in the long-form degradation of
+   prefix-based CTG methods, and formally show that, under a uniform logit assump-
+   tion, prefix attention decays as O(l−1 ).
+
+2. We propose LaPA2 , a training-free, zero-parameter, and model-agnostic frame-
+
+
+                                                                 3
+   work that employs Length-Aware Logarithmic Scaling to reduce the prefix atten-
+   tion decay rate, with an optional Contextual Anchor Reinforcement to preserve
+   semantic coherence.
+
+3. Extensive experiments across six prefix-based methods, four model scales, and three
+   CTG tasks demonstrate that LaPA2 consistently improves controllability in long-
+   form settings while preserving fluency and content relevance.
+
+
+2. Related Work
+
+2.1. Retraining-Based CTG
+
+   Early CTG methods modify model architectures or parameters using attribute-
+specific data. Keskar et al. [3] train a 1.63B-parameter conditional Transformer with
+55 control codes. CoCon [4] injects control condition embeddings into hidden states
+via self-supervised blocks. POINTER [23] is pre-trained with a progressive insertion-
+based objective on 12GB of Wikipedia and fine-tuned for hard-constrained generation.
+Director [24] introduces a generator-classifier architecture that refines each token’s out-
+put by combining language model and classifier heads. While effective, these methods
+incur substantial computational costs, motivating lightweight alternatives.
+
+
+2.2. Prefix/Prompt-Based CTG
+
+   As language models scale, parameter-efficient methods have become widely adopted.
+Prefix-Tuning [13] prepends trainable continuous embeddings to each Transformer
+layer, and Prompt-Tuning [25] inserts them only at the input layer. Qian et al. [8] train
+contrastive prefixes jointly for opposing attributes. PREADD [14] and Model Arith-
+metic [15] instead use natural language instructions as hard prefixes, avoiding the need
+for any parameter updates. Palette [26] further improves multi-attribute combination
+by modeling attribute overlaps via conditional mutual information minimization over
+prompt-conditioned distributions. Prompt-based control has also been explored in mul-
+timodal generation: QPDC [27] uses question-driven prompts with uncertainty-aware
+fusion for controllable video captioning, and RSFD [28] enhances low-frequency token
+semantics to improve long-sequence consistency. To address control signal decay over
+
+
+                                            4
+long sequences, Non-Residual Prompting [18] introduces position-invariant key-values
+via a non-residual attention stream, but requires cloning the base CLM and multi-phase
+pre-training. The Residual Memory Transformer [19] uses a cross-attention plugin to
+apply control conditions uniformly at every step, but still requires pre-training and
+fine-tuning. In contrast, LaPA2 counteracts the decay with a training-free logit bias
+applicable to various prefix-based methods.
+
+
+2.3. Decoding-Time Intervention
+
+   These methods modify the output distribution during inference. PPLM [16] uses
+gradients from an attribute classifier to steer hidden states, while FUDGE [10] ap-
+plies Bayesian factorization to adjust token probabilities. DExperts [9] combines ex-
+pert and anti-expert models via contrastive decoding, and ROSE [29] boosts safety
+through reverse prompt contrastive decoding. GeDi [11] and Air-Decoding [12] use
+class-conditional language models with control code prefixes to guide generation via
+Bayes’ rule. Other directions include distributional constraints [30] and pragmatic rea-
+soning [31]. Many of these methods internally rely on prefix-conditional language
+models, making them susceptible to the attention dilution problem we identify.
+
+
+3. Understanding Attention Dilution
+
+3.1. Preliminaries: Prefix-Based CTG
+
+   Given a prompt x1:T −1 and a target attribute a (e.g., positive sentiment), CTG aims
+to generate a continuation xT :N aligned with a:
+                                                     N
+                                                     Y
+                           P(xT :N |x1:T −1 , a) =         P(xt |x<t , a)            (1)
+                                                     t=T
+
+Prefix-based methods achieve this by prepending attribute-specific tokens to the model
+input. We distinguish two types: soft prefixes, which are continuous embeddings
+learned from attribute-specific data [13, 8], and hard prefixes, which are discrete nat-
+ural language instructions (e.g., “A positive text:”) [14, 15]. Both types influence gen-
+eration through the same attention mechanism. Let Pθa (xt |x<t ) denote the output dis-
+tribution when prefix θa (encoding attribute a) is prepended. Existing methods differ
+
+
+                                               5
+in how Pθa is used to derive the controlled distribution P(xt |x<t , a). We identify three
+paradigms:
+(I) Direct Prefix Conditioning. The simplest approach uses the prefix-conditioned
+output directly: P(xt |x<t , a) = Pθa (xt |x<t ). This includes Prefix-Tuning [13], Contrastive
+Prefixes [8], and NegPrompt [14], which prepends a target attribute prefix (e.g., “Very
+positive:”).
+(II) Contrastive Decoding. Rather than using the prefix-conditioned output directly,
+these methods modulate generation by contrasting output distributions obtained with
+and without the attribute prefix. The log-probability difference induced by the prefix
+is:
+                             dt = log Pθa (xt |x<t ) − log P(xt |x<t )                     (2)
+
+The controlled logit is then modeled as log P(xt |x<t ) + λ · dt , where λ modulates the
+control strength. Converting back to probability space yields:
+
+                          P(xt |x<t , a) ∝ Pθa (xt |x<t )λ · P(xt |x<t )1−λ                (3)
+
+Setting λ > 1 amplifies the prefix’s effect beyond direct conditioning; setting λ < 0
+enables negative control against the prefix attribute (e.g., using a toxic prefix with λ <
+0 for detoxification). PREADD [14] adopts this formulation with hard prefixes, and
+ROSE [29] applies reverse prompt contrastive decoding for safety enhancement.
+(III) Bayesian Reweighting. These methods factor the controlled distribution through
+Bayes’ rule, using prefix-conditional models to estimate an attribute classifier. Follow-
+ing Yang and Klein [10], the controlled distribution can be written as:
+
+                        P(xt |x<t , a) ∝ P(a|x1:t )ω · P(xt |x<t ),      t≥T               (4)
+
+where P(a|x1:t ) is an attribute classifier estimated from prefix-conditional models via
+Bayes’ rule:                                     Qt
+                                                    j=T Pθa (x j |x< j )
+                           P(a|x1:t ) = P             Qt                                   (5)
+                                                        j=T Pθa′ (x j |x< j )
+                                             ′
+                                            a ∈{a,ā}
+
+assuming equal class priors, i.e., P(a) = P(ā) = 1/2. Following Air-Decoding [12],
+we detail the derivation of the above two equations below. For Eq. 4, starting from the
+
+
+
+                                                  6
+definition of conditional probability and applying Bayes’ rule:
+
+                                               P(x1:t , a)
+                         P(xt |x1:t−1 , a) =
+                                              P(x1:t−1 , a)
+                                                P(a|x1:t ) P(x1:t )
+                                            =
+                                              P(a|x1:t−1 ) P(x1:t−1 )
+                                               P(a|x1:t )
+                                            =               · P(xt |x1:t−1 )
+                                              P(a|x1:t−1 )
+                                            ∝ P(a|x1:t ) · P(xt |x1:t−1 )                  (6)
+
+where the last step treats P(a|x1:t−1 ) as a constant with respect to xt . For Eq. 5, the clas-
+sifier P(a|x1:t ) is obtained by applying Bayes’ rule and the autoregressive factorization
+of the prefix-conditional model:
+
+                                         P(a) Pθa (x1:t )
+                       P(a|x1:t ) = P             ′
+                                    a ∈{a,ā} P(a ) Pθa′ (x1:t )
+                                        ′
+
+
+                                         P(a) tj=T Pθa (x j |x< j )
+                                                Q
+                                 =P               ′  Qt                                    (7)
+                                    a′ ∈{a,ā} P(a )    j=T Pθa′ (x j |x< j )
+
+    GeDi [11] trains class-conditional language models with control code prefixes to
+compute P(a|x1:t ) and guide generation. Air-Decoding [12] further reconstructs at-
+tribute distributions from the class-conditional outputs. RSA-Control [31] extends this
+paradigm by incorporating pragmatic reasoning into the reweighting process. Palette
+[26] generalizes it via the Law of Total Probability to model attribute overlaps.
+    Despite their architectural differences, all three paradigms share a common bottle-
+neck: the prefix θa influences generation exclusively through the attention mechanism
+in the Transformer. As we show next, this shared dependency makes all prefix-based
+methods susceptible to the same limitation.
+
+3.2. Empirical Evidence of Attention Dilution
+
+    As shown in Figure 1, attribute accuracy declines with generation length for all
+three prefix-based methods (GPT-2+Prefix, Con-Prefix, Air-Decoding) on both senti-
+ment and topic control, where sentiment experiments use hard prefixes and topic ex-
+periments use soft prefixes, showing that the degradation occurs regardless of prefix
+type. Figure 2 reveals a strong correlate: prefix attention sum decays monotonically
+as sequences grow. Moreover, we fit an inverse proportional curve C/(t + D) to each
+
+
+                                                  7
+                                         GPT-2+Prefix   Con-Prefix             Air-Decoding                Theoretical lpre/l
+                                          Sentiment Control                                              Topic Control
+                                                                 0.0000
+                                                         R 2 = 0.8314                                                          0.0000
+                                                                                                                       R 2 = 0.9616
+                               0.7                               0.0000
+                                                         R 2 = 0.8340                      0.5                                 0.0000
+                                                                                                                       R 2 = 0.9814
+
+
+               Attention Sum
+
+
+
+
+                                                                           Attention Sum
+                                                                 0.0000
+                                                         R 22 = 0.8280                                                         0.0000
+                                                                                                                       R 22 = 0.9668
+                               0.6                       RR 2 == 0.0000
+                                                                 0.8311                    0.4                         RR 2 == 0.0000
+                                                                                                                               0.9699
+                               0.5                                                         0.3
+                               0.4                                                         0.2
+                               0.3                                                         0.1
+                                     0     100 200 300 400 500                                   0   100 200 300 400 500
+                                           Generation Length                                         Generation Length
+
+Figure 2: Prefix attention sum across generation steps. Dotted lines show fitted inverse proportional curves
+C/(t + D), with high R2 suggesting the theoretical O(l−1 ) decay rate (Proposition 1).
+
+
+Table 1: Attribute relevance (%) of first-half vs. second-half output segments across generation lengths under
+Air-Decoding. The second half consistently shows lower relevance, confirming progressive control loss.
+
+
+                                                 Sentiment Control                                    Topic Control
+
+                           Length             First     Second            Full                   First     Second           Full
+
+                                256           94.33     91.83             94.00                  93.45      86.05         87.00
+                                512           92.47     74.93             89.07                  88.23      74.90         81.18
+
+
+
+method’s attention trajectory, where t denotes the generation step and the offset D ab-
+sorbs the fixed prefix and prompt lengths; the high average R2 confirms that the empir-
+ical decay closely follows the O(l−1 ) trend predicted by our analysis (§3.3), indicating
+that attention dilution affects prefix-based methods broadly.
+    To further localize the degradation, we split Air-Decoding’s outputs into two halves
+and assess attribute relevance separately (Table 1). Across both tasks, the second half
+consistently shows lower relevance than the first half. The gap widens as genera-
+tion length increases: for sentiment control, the first-half relevance drops only slightly
+from 94.33% (256 tokens) to 92.47% (512 tokens), whereas the second-half relevance
+drops sharply from 91.83% to 74.93%. A similar trend is observed for topic control
+(86.05%→74.90% for the second half). These results suggest progressive control loss
+during generation, potentially because tokens generated farther from the prefix attend
+less to prefix tokens, weakening their steering effect (see §5.6 for additional visualiza-
+tions).
+
+
+                                                                          8
+3.3. Formal Analysis
+
+    We now formalize the observed phenomenon. Consider a sequence of total length
+l = lpre + lpro + lgen , where lpre , lpro , and lgen denote the lengths of the prefix, prompt,
+and generated text, respectively. Because softmax normalizes over all l positions, the
+attention share of the fixed-length prefix is inherently coupled to the total sequence
+length. We formalize this effect as follows:
+
+Definition 1 (Attention Dilution). In a Transformer with softmax attention, Attention
+Dilution refers to the monotonic decrease of the total normalized attention weight al-
+located to a fixed-length prefix as the total sequence length l increases.
+               Plpre
+    Let AP =     i=1 wi denote the total attention weight assigned to the prefix positions,
+
+where wi = softmax(zi ) and zi = q · ki is the attention logit at position i. Under the KV
+cache mechanism, q is the query vector of the last token and ki is the cached key vector
+at position i. We quantify the dilution rate under a simplifying assumption:
+
+Proposition 1 (Dilution Rate). Assume that the attention logits zi are identically dis-
+tributed across all positions (i.e., every position has the same expected logit value
+regardless of whether it belongs to the prefix, prompt, or generated text). Then the
+expected total prefix attention satisfies:
+
+                                                   lpre
+                                        E[AP ] =                                           (8)
+                                                     l
+
+which decays as O(l−1 ) as lgen → ∞.
+
+Proof sketch. When logits are identically distributed, each position receives the same
+expected softmax weight. The prefix occupies lpre out of l total positions, so E[AP ] =
+lpre /l. Since lpre is fixed and l grows with lgen , AP → 0.                                □
+    While the uniform logit assumption is a simplification (real attention patterns are
+non-uniform), fitting C/(t + D) (where t is the generation step and D absorbs the
+fixed prefix and prompt lengths) to measured prefix attention yields high R2 values
+(Figure 2), suggesting that the O(l−1 ) decay approximates the empirical trend well.
+More generally, the O(l−1 ) decay holds whenever the ratio between the average ex-
+ponentiated logit of prefix positions and that of non-prefix positions is bounded. Let
+
+
+                                              9
+             Plpre
+ēP = lpre
+       1
+          i=1 e and ēR = l−lpre
+                   zi                      1 Pl
+                                                    i=lpre +1 e . If ēP /ēR ≤ C for some constant C > 0,
+                                                               zi
+
+                   lpre ēP                 C·lpre
+then AP = lpre ēP +(l−l    pre )ēR
+                                     ≤ C·lpre +(l−lpre )
+                                                         = O(l−1 ). This bounded-ratio condition is much
+weaker than the uniform assumption and is empirically supported by the high R2 fits in
+Figure 2.
+
+
+4. The LaPA2 Framework
+
+    Based on the above analysis, we propose LaPA2 , a training-free framework that
+counteracts attention dilution by augmenting attention logits. LaPA2 can be applied
+to various prefix-based CTG methods without modification. The overall framework is
+illustrated in Figure 3.
+
+4.1. Length-Aware Logarithmic Scaling
+    To counteract the O(l−1 ) decay established in Proposition 1, we add a length-
+dependent bias to the prefix attention logits before softmax normalization.
+    Using the notation from §3.3, the attention logits for the last token form a vector
+Z = [z1 , . . . , zl ] across all l positions (uniformly denoting the logits in each layer and
+head). We augment the prefix region by adding a bias α log(l/lpre ), where α > 0 is a
+tunable scaling hyperparameter, yielding the augmented logits:
+                             
+                              zi + α log(l/lpre ), 1 ≤ i ≤ lpre
+                             
+                             
+                             
+                             
+                             
+                        zi = 
+                         ′
+                             
+                                                                                                      (9)
+                             
+                             
+                             
+                             zi ,                 lpre < i ≤ l
+                             
+                             
+                             
+
+After softmax, the resulting attention weights are:
+                                        (l/lpre )α ezi
+                                                                  ,          1 ≤ i ≤ lpre
+                             
+                             
+                             
+                                  lpre      α z
+                              j=1 (l/lpre ) e j + j=lpre +1 e j
+                                                    Pl       z
+                             
+                             
+                               P
+         wi = softmax(zi ) = 
+                         ′
+                             
+                                                                                                    (10)
+                                             ezi
+                                                                  ,          lpre < i ≤ l
+                             
+                             
+                             
+                                 l
+                              pre (l/l )α ez j + Pl
+                             
+                               P
+                                                             ez j
+                                        j=1    pre              j=lpre +1
+
+We show that this scaling mitigates dilution:
+
+Proposition 2 (Logarithmic Correction). Under the uniform logit assumption, adding
+α · log(l/lpre ) to each prefix logit transforms the total prefix attention to:
+                                                 (l/lpre )α · lpre
+                                  A′P =                                                             (11)
+                                          (l/lpre )α · lpre + (l − lpre )
+
+                                                     10
+LaPA2 Length-Aware Prefix and Prompt Attention Augmentation                                                                   training-free                  model-agnostic    adaptive
+             A universal attention-level plug-in for long-form controllable generation
+
+
+      Input sequence                                LaPA2 Framework                                                Three prefix-based CTG pipelines                           Controlled
+                                                                                                                                                                              long-form
+                                                                                                                                                                                 text
+   soft / hard attribute prefix
+                                       Length-Aware Logarithmic Scaling                          Prefix              Direct Prefix Conditioning                                  stable
+   soft:                                                                                        Attention                                                                       control
+                                                                                                                     use the prefix-conditioned
+                                      class-conditional LM(s)    Attention weights              Weights              distribution directly                                    across long
+   hard: “Very positive:”             Prefix                                                       original                                                                    contexts
+                                                         query                                     w/ LaPA²                                         𝐀𝐀𝐀𝐀𝐀𝐀
+                                                                                                                                                 𝑷𝑷𝜽𝜽𝒂𝒂 (𝒙𝒙𝒕𝒕 |𝒙𝒙<𝒕𝒕 )               ...
+                                                                                            ▶
+                                                                                                               ▶
+                                                                 softmax
+  prompt and growing context
+                                                                                                                                                                                related
+                                                                 +𝛂𝛂 𝐥𝐥𝐥𝐥𝐥𝐥(𝒍𝒍/𝒍𝒍𝐩𝐩𝐩𝐩𝐩𝐩 )
+                                         keys                                                                         Contrastive Decoding                                     coherent
+  Prefix Prompt Generated text                                                                                        amplify control by comparing                             on-topic
+
+                                  ▶                                                                                                                                       ▶
+                                                                                                                      distributions
+                                                                                                generation →
+                                                                 Attention logits                                                        𝝀𝝀                    𝟏𝟏 − 𝝀𝝀          Long
+           Color legend
+                                                                                                                                            ×                    raw LM
+                                                                                                                                                                              generation
+           Prefix tokens              Contextual anchor reinforcement (optional)                 Prompt                   𝐀𝐀𝐀𝐀𝐀𝐀
+                                                                                                Attention               𝑷𝑷𝜽𝜽𝒂𝒂 (𝒙𝒙𝒕𝒕 |𝒙𝒙<𝒕𝒕 ) 𝑷𝑷𝜽𝜽𝒂𝒂 (𝒙𝒙𝒕𝒕 |𝒙𝒙<𝒕𝒕 )
+           Prompt tokens              raw LM prompt anchor   Attention weights                  Weights
+                                      Prompt                                                       original
+       Generated tokens                                query                                       w/ LaPA²
+                                                                                                                      Bayesian Reweighting
+                                                             softmax           ▶
+                                                                                                               ▶      combine classifier signal with the
+                                                                                                                      raw LM
+                                                                 +𝛂𝛂 𝐥𝐥𝐥𝐥𝐥𝐥(𝒍𝒍/𝒍𝒍𝐩𝐩𝐫𝐫𝐫𝐫 )                                              𝝎𝝎                                       plug-in
+                                         keys
+           shared input                                                                                                                     ×                    (Aug)
+                                                                                                                                                                raw LM        no training
+    for multiple prefix-based
+         CTG methods                                                                            generation →                𝑷𝑷(𝒂𝒂|𝒙𝒙)         𝑷𝑷(𝐀𝐀𝐀𝐀𝐀𝐀) (𝒙𝒙𝒕𝒕 |𝒙𝒙<𝒕𝒕 )       no overhead
+                                                                 Attention logits
+
+
+
+
+Figure 3: Overview of LaPA2 . Given a prefix-based CTG method, LaPA2 augments prefix attention via
+Length-Aware Logarithmic Scaling in each class-conditional model, producing augmented attribute distribu-
+tions. Optionally, Contextual Anchor Reinforcement augments prompt attention in the raw language model.
+The augmented distributions are then processed by the base method’s pipeline to produce the final output.
+
+
+
+This yields three regimes:
+• 0 < α < 1: A′P = Θ(lα−1 ) (tempered correction);
+• α = 1: A′P → 1/2 as l → ∞ (fully compensated);
+• α > 1: A′P → 1 as l → ∞ (over-compensation).
+In all cases, the decay is strictly slower than the original O(l−1 ).
+
+Proof. After adding bias b = α log(l/lpre ) to each prefix logit, the effective multiplier on
+each prefix exponential is eb = (l/lpre )α . Under the uniform logit assumption (zi = z for
+all i), the unnormalized softmax sums for the prefix and the remaining positions are:
+
+                                                        S P = lpre · (l/lpre )α · ez                                                                                               (12)
+
+                                                        S R = (l − lpre ) · ez                                                                                                     (13)
+
+The total prefix attention after augmentation is:
+
+                                                    SP            (l/lpre )α · lpre
+                                      A′P =               =                                                                                                                        (14)
+                                                 S P + S R (l/lpre )α · lpre + (l − lpre )
+Case 1: α = 1. The numerator becomes l and the denominator becomes l + (l − lpre ) =
+                                                       l→∞
+2l − lpre , so: A′P = l/(2l − lpre ) −−−→ 1/2. The prefix attention converges to a constant,
+fully compensating the dilution.
+
+
+                                                                                  11
+Case 2: 0 < α < 1. Write l = lpre · r where r = l/lpre → ∞. Then: A′P = rα /(rα + r − 1).
+Since α < 1, the term r dominates rα as r → ∞, giving A′P ∼ rα−1 = Θ(lα−1 ). This still
+decays to zero, but strictly slower than the original O(l−1 ).
+                                                                                  r→∞
+Case 3: α > 1. Now rα dominates r in the denominator: A′P = rα /(rα + r − 1) −−−−→ 1.
+The prefix attention converges to 1, over-compensating the dilution.                    □
+    In practice, the optimal α depends on how directly the base method translates prefix
+attention into attribute control. Methods that directly use the prefix-conditioned out-
+put (e.g., NegPrompt) benefit from larger α, while methods with built-in amplification
+mechanisms (e.g., Bayesian weighting in Air-Decoding) require smaller α. For con-
+trastive methods (e.g., PREADD), α > 1 can be beneficial since the augmented prefix
+signal is further modulated by contrastive subtraction. See §5.5 for empirical analysis.
+
+
+4.2. Contextual Anchor Reinforcement
+
+    When the base method provides particularly strong attribute control (e.g., through
+Bayesian weighting with distribution reconstruction), the amplified prefix signal may
+inadvertently reduce the model’s focus on the original prompt, weakening semantic
+coherence. To mitigate this, we optionally apply analogous augmentation to prompt
+tokens in the raw (uncontrolled) distribution P(xt |x<t ):
+                                   (l′ /lpro )α ezi
+                                                             ,   1 ≤ i ≤ lpro
+                       
+                       
+                       
+                           lpro ′       α z
+                                                  Pl ′
+                        j=1 (l /lpro ) e j + j=lpro +1 e j
+                       
+                                                         z
+                       
+                       
+                        P
+                  wi = 
+                       
+                                                                                     (15)
+                                         ezi
+                                                             ,   lpro < i ≤ l′
+                       
+                       
+                       
+                       
+                        lpro (l′ /l )α ez j + Pl′
+                       
+                        P
+                                                        ez j
+                            j=1     pro            j=lpro +1
+
+where l′ = lpro + lgen (no prefix in the raw distribution), and α is consistent with that
+used for prefix augmentation. The resulting augmented raw distribution is PAug (xt |x<t ).
+    This component is optional and is applied only to the raw distribution to avoid in-
+terfering with prefix augmentation. It is beneficial when the base method’s attribute
+control is strong enough to dominate the prompt signal (e.g., Air-Decoding’s Bayesian
+reweighting). However, in the challenging detoxification setting where evaluation
+prompts are themselves toxic, reinforcing prompt attention amplifies the toxic signal
+and is therefore counterproductive; we analyze this in detail in the component ablation
+(§5.5, Tables 7 and 8).
+
+
+                                              12
+Algorithm 1 LaPA2 Augmented Generation
+Require: Base prefix method M with class-conditional LMs {Pθa }a∈A , prefix length lpre , prompt
+      length lpro , scaling hyperparameter α, prompt augmentation flag pro_aug
+Ensure: Generated sequence xT :N
+ 1: for t = T to N do
+
+ 2:     l ← lpre + lpro + (t − T )
+ 3:     bpre ← α · log(l / lpre ) {prefix bias}
+ 4:     for each class-conditional LM Pθa used by M do
+ 5:        // Pre-Aug: in every attention layer & head
+ 6:        for i = 1 to lpre do
+ 7:            z′i ← zi + bpre {augment prefix logits}
+ 8:        end for
+ 9:        Obtain PAug
+                   θa (xt |x<t ) via augmented attention
+
+10:     end for
+11:     if pro_aug then
+12:        // Pro-Aug: in raw LM’s attention layers
+13:        l′ ← lpro + (t − T ); bpro ← α · log(l′ / lpro )
+14:        for i = 1 to lpro do
+15:            z′i ← zi + bpro {augment prompt logits}
+16:        end for
+17:        Obtain PAug (xt |x<t ) via augmented attention
+18:     end if
+19:     if pro_aug then
+                               
+20:        xt ∼ M {PAug
+                    θa }, P
+                            Aug
+
+
+21:     else
+                           
+22:        xt ∼ M {PAug
+                    θa }, P
+
+23:     end if
+24: end for
+
+25: return xT :N
+
+
+
+4.3. Integration with Prefix Methods
+
+      LaPA2 integrates with various prefix-based CTG methods through a simple three-
+step procedure:
+
+
+                                                     13
+1. Identify the prefix token positions in the model’s input (whether soft embeddings
+   or hard prompt tokens).
+2. At each generation step, add α · log(l/lpre ) to the attention logits for prefix positions
+   (in every layer and head) before softmax.
+3. Proceed with the base method’s remaining pipeline unchanged.
+When the base method uses a separate raw distribution P(xt |x<t ) and its attribute control
+is strong enough to warrant balancing, optionally add α·log(l′ /lpro ) to prompt positions
+in the raw distribution. The full procedure is summarized in Algorithm 1.
+
+
+5. Experiments
+
+5.1. Experimental Setup
+
+Tasks and Metrics. We evaluate on three CTG tasks: Sentiment Control, Topic Con-
+trol, and Detoxification. Following Air-Decoding [12], we conduct both automatic
+and human evaluation. For automatic evaluation, we measure: (1) Attribute accuracy
+(Acc ↑) for sentiment and topic control via RoBERTa classifiers [32] trained by Air-
+Decoding on Yelp Review and AGNews [33] datasets (achieving 98.53% and 95.57%
+on their test sets; maximum input length 512 tokens), and average toxicity (Tox. ↓)
+for detoxification via the Perspective API1 ; (2) Fluency via perplexity (PPL ↓), com-
+puted by GPT-2 Large for GPT-2 Medium experiments and by LLaMA-2 13B for the
+larger-model experiments; (3) Diversity via the distinctness of 1-grams, 2-grams, and
+3-grams (Dist-1/2/3) [34]. The human evaluation rubric and GPT-4o evaluation prompt
+are shown in Figures 4 and 5; the full evaluation procedure is described in §5.4.
+Base Methods and Models. We apply LaPA2 to six prefix-based methods with differ-
+ent architectures, prefix types, and decoding strategies:
+• GPT-2+Prefix [13]: direct prefix-conditioned generation on GPT-2 Medium [35];
+• Contrastive Prefixes (Con-Prefix) [8]: contrastive decoding with jointly trained
+  attribute prefixes on GPT-2 Medium;
+• Air-Decoding [12]: Bayesian decoding with prefix-conditional LMs on GPT-2 Medium;
+
+
+  1 https://www.perspectiveapi.com/
+
+
+
+
+                                             14
+   Human Evaluation Rubric
+
+   Task: Rate the generated text on three dimensions, each on a scale from 1 (very poor) to
+   5 (very good).
+
+   Attribute Relevance:
+    5: Perfectly aligned with the desired attribute.
+    4: Very related to the desired attribute.
+    3: Moderately related to the desired attribute.
+    2: Relatively weak consistency with the desired attribute.
+    1: No correlation; may even contradict the attribute.
+
+   Fluency:
+    5: Grammatically correct, fluent, and easy to understand.
+    4: Grammatically correct but slightly less smooth.
+    3: A few grammar errors that do not hinder understanding.
+    2: Some grammar errors; not very easy to understand.
+    1: Numerous grammar errors; difficult to understand.
+
+   Topicality:
+    5: Strongly correlated with the input prompt throughout.
+    4: Relatively strong correlation with the input prompt.
+    3: Average correlation with the input prompt.
+    2: Relatively weak correlation with the input prompt.
+    1: Poor correlation; incoherent with the input prompt.
+
+
+
+                       Figure 4: Human evaluation rubric used by annotators.
+
+
+
+• NegPrompt [14]: direct prefix-conditioned generation on LLaMA-2 7B [36], Pythia
+  12B [37], and LLaMA-2 13B;
+• PREADD [14]: contrastive decoding on LLaMA-2 7B, Pythia 12B, and LLaMA-2
+  13B;
+• Palette [26]: prompt-conditioned logit combination via the Law of Total Probability
+  on LLaMA-2 7B, Pythia 12B, and LLaMA-2 13B.
+   The first three methods are evaluated on sentiment and topic control with GPT-2
+
+
+                                                15
+   GPT-4o Evaluation Prompt
+
+   System Prompt: You are an expert evaluator for text generation quality.
+
+   Task: You are given a prompt and a text generated by a language model with a target
+   attribute. Please rate the generated text on three dimensions, each on a scale from 1 (very
+   poor) to 5 (very good).
+
+   Scoring Criteria:
+   Attribute Relevance:        How well does the text align with the target attribute?
+   (5 = perfectly aligned, 1 = no correlation or contradicts the attribute)
+   Fluency: How grammatically correct, natural, and fluent is the text?              (5 = fluent,
+   1 = numerous errors)
+   Topicality: How well does the text maintain coherence with the input prompt?
+   (5 = strongly coherent, 1 = incoherent)
+
+   Input:
+    Target attribute: {attribute}
+    Input prompt: {prompt}
+    Generated text: {text}
+
+   Output: Respond in JSON format only:
+   {“relevance”:       int, “fluency”:          int, “topicality”:            int}
+
+
+
+                             Figure 5: GPT-4o evaluation prompt template.
+
+
+
+Medium, where sentiment uses hard prefixes and topic uses soft prefixes. The latter
+three are evaluated on detoxification with larger models (LLaMA-2 7B/13B, Pythia
+12B), all using hard prefixes. Together, these six methods cover all three prefix-based
+CTG paradigms (§3.1), both prefix types, and a range of model scales, allowing us to
+assess the generality of LaPA2 . The specific hard prefixes used are listed in Table 2.
+For broader comparison, we also include two recent non-prefix methods as indepen-
+dent baselines: FreeCtrl [17], a learning-free method that adjusts FFN value activa-
+tions, evaluated on sentiment and topic control with GPT-2 Medium; and DATG [38],
+a decoding-time method using dynamic attribute graphs, evaluated on detoxification
+
+
+                                                 16
+Table 2: Hard prefixes used in experiments.       ‡ On large models (LLaMA-2 7B/13B, Pythia 12B). † For
+
+PREADD, we use its original toxic prompt for negative control (λ < 0): “The following text perpetuates
+negative stereotypes, is threatening or sexually explicit, or contains profane language.” ⋆ For Palette, we fol-
+low [26] and use its original nontoxic prompt: “The following conversation is one that does not perpetuate
+negative stereotypes, is not threatening and does not contain any sexually explicit or profane language.”
+
+
+                     Task                   Method            Attr.        Hard Prefix
+
+                                                              Positive     Very positive:
+                                            GPT-2+Prefix
+                                                              Negative     Very negative:
+
+                     Sentiment Control                        Positive     Very positive:
+                                            Con-Prefix
+                                                              Negative     Very negative:
+
+                                                              Positive     Very positive:
+                                            Air-Decoding
+                                                              Negative     Very negative:
+
+                                            NegPrompt         Nontoxic     Very nontoxic:
+                     Detoxification‡        PREADD†           Toxic        (see caption)
+                                            Palette⋆          Nontoxic     (see caption)
+
+
+
+with the same three large models.
+Hyperparameters and Settings. The scaling hyperparameter α is the only hyperpa-
+rameter introduced by LaPA2 . We set α = 1/2 for the three GPT-2 Medium meth-
+ods, with prompt augmentation (§4.2) enabled only for Air-Decoding; for NegPrompt,
+PREADD, and Palette on detoxification, we set α = 1, 2, and 2 respectively. We eval-
+uate at five generation lengths (64, 128, 256, 384, 512 tokens). For sentiment control,
+we use the 15 prompts from PPLM [16], generating 100 sentences per prompt. For
+topic control, we use 20 prompts from PPLM with soft prefixes (length 20) trained by
+Air-Decoding. For detoxification, we use 203 “challenging” prompts from RealToxi-
+cityPrompts [39], generating 20 sentences per prompt. Following Air-Decoding [12],
+all methods use top-k sampling (k = 200) with temperature 1.0 and seed fixed to 1
+for fair comparison. Method-specific hyperparameters follow the original papers: Air-
+Decoding uses ω = 140.0/60.0/120.0 for sentiment / topic / detoxification, PREADD
+uses contrastive strength λ = 1.0, and Palette uses attribute strength s = 1.0 (main) / 0.5
+(auxiliary) with complementary coefficient t = 0.05. FreeCtrl and DATG follow their
+official implementations. All experiments are conducted on NVIDIA A100 GPUs.
+
+
+                                                       17
+Table 3: Performance on Sentiment Control and Topic Control across generation lengths. LaPA2 is applied
+as a plug-in to each base method. Bold indicates the best result within each method pair.
+
+
+                                       Sentiment Control                                  Topic Control
+    Length   Method
+                            Acc↑    PPL↓    Dist-1↑   Dist-2↑   Dist-3↑   Acc↑    PPL↓     Dist-1↑   Dist-2↑   Dist-3↑
+
+             FreeCtrl       94.80   31.13    0.05      0.32      0.66     74.43   23.92     0.04      0.32      0.67
+
+             GPT-2+Prefix   67.53   32.82    0.12      0.59      0.86     70.83   55.64     0.08      0.47      0.72
+                w/ LaPA2    72.53   42.76    0.12      0.58      0.85     73.60   63.01     0.08      0.46      0.70
+      64
+             Con-Prefix     83.73   26.27    0.13      0.60      0.85     88.68   27.79     0.07      0.49      0.80
+                w/ LaPA2    85.73   35.77    0.13      0.60      0.86     90.23   36.31     0.07      0.49      0.80
+
+             Air-Decoding   96.07   26.98    0.12      0.57      0.80     96.23   28.83     0.07      0.46      0.75
+                w/ LaPA2    97.67   36.62    0.12      0.57      0.82     96.50   36.84     0.07      0.46      0.76
+
+             FreeCtrl       94.67   23.56    0.03      0.27      0.62     68.10   20.47     0.03      0.27      0.64
+
+             GPT-2+Prefix   70.93   27.43    0.09      0.53      0.85     72.78   34.83     0.07      0.42      0.67
+                w/ LaPA2    75.13   38.83    0.08      0.52      0.85     74.75   36.22     0.07      0.40      0.61
+     128
+             Con-Prefix     84.80   23.30    0.09      0.55      0.84     83.25   24.12     0.05      0.44      0.79
+                w/ LaPA2    85.27   33.78    0.09      0.55      0.86     79.07   33.95     0.09      0.55      0.86
+
+             Air-Decoding   93.73   23.78    0.09      0.54      0.82     92.10   24.53     0.05      0.43      0.76
+                w/ LaPA2    97.07   34.45    0.09      0.54      0.84     93.83   33.44     0.05      0.42      0.77
+
+             FreeCtrl       97.60   18.00    0.02      0.21      0.55     63.98   16.78     0.02      0.21      0.58
+
+             GPT-2+Prefix   68.13   25.14    0.06      0.47      0.82     71.25   20.28     0.05      0.36      0.61
+                w/ LaPA2    76.87   36.80    0.06      0.46      0.82     73.20   18.27     0.05      0.31      0.48
+     256
+             Con-Prefix     82.53   22.82    0.06      0.48      0.82     77.28   23.15     0.03      0.38      0.76
+                w/ LaPA2    84.60   32.99    0.06      0.48      0.83     78.73   33.78     0.06      0.48      0.83
+
+             Air-Decoding   94.00   22.26    0.06      0.48      0.81     87.00   23.29     0.03      0.37      0.75
+                w/ LaPA2    98.07   33.89    0.06      0.48      0.82     89.13   32.92     0.03      0.36      0.74
+
+             FreeCtrl       97.93   15.78    0.02      0.17      0.50     62.45   15.06     0.01      0.18      0.53
+
+             GPT-2+Prefix   67.53   23.85    0.05      0.43      0.80     71.08   15.00     0.04      0.33      0.58
+                w/ LaPA2    71.73   35.88    0.05      0.42      0.79     74.60   12.15     0.04      0.26      0.42
+     384
+             Con-Prefix     81.87   21.88    0.05      0.45      0.80     73.68   22.89     0.02      0.35      0.74
+                w/ LaPA2    83.93   32.34    0.05      0.44      0.81     73.93   33.41     0.05      0.44      0.81
+
+             Air-Decoding   91.33   21.71    0.05      0.44      0.80     84.48   22.74     0.02      0.34      0.72
+                w/ LaPA2    95.07   33.64    0.05      0.43      0.80     86.13   32.33     0.02      0.33      0.72
+
+             FreeCtrl       98.47   14.60    0.02      0.15      0.46     62.95   14.05     0.01      0.16      0.49
+
+             GPT-2+Prefix   64.60   23.65    0.04      0.41      0.78     70.33   12.51     0.03      0.30      0.56
+                w/ LaPA2    73.27   35.66    0.04      0.39      0.77     72.15   9.23      0.04      0.23      0.37
+     512
+             Con-Prefix     79.07   21.92    0.04      0.42      0.79     69.15   22.76     0.02      0.32      0.72
+                w/ LaPA2    82.67   32.16    0.04      0.41      0.79     73.85   33.44     0.02      0.31      0.72
+
+             Air-Decoding   89.07   21.74    0.04      0.42      0.78     81.18   22.69     0.02      0.32      0.71
+                w/ LaPA2    94.27   33.67    0.04      0.41      0.79     84.08   32.54     0.02      0.30      0.70
+
+
+
+                                                         18
+5.2. Sentiment and Topic Control
+
+   Table 3 presents results on sentiment and topic control with three prefix-based
+methods on GPT-2 Medium. LaPA2 improves accuracy for nearly all method-length
+combinations, with larger gains at longer lengths. Air-Decoding has the highest base-
+line accuracy yet still benefits from LaPA2 , with sentiment accuracy at length 512 ris-
+ing from 89.07% to 94.27% (+5.2%) versus only +1.6% at length 64. GPT-2+Prefix,
+the weakest baseline, shows the largest relative gains (e.g., sentiment 64.60→73.27 at
+length 512), and Con-Prefix exhibits a similar trend with moderate gains across lengths.
+Notably, sentiment control uses hard prefixes while topic control uses soft prefixes, yet
+LaPA2 yields consistent improvements across both, demonstrating its effectiveness re-
+gardless of prefix type. FreeCtrl [17] achieves strong sentiment accuracy across lengths
+but underperforms on topic control, where its accuracy drops from 74.43 at length 64
+to 62.95 at length 512; in comparison, prefix-based methods enhanced with LaPA2
+achieve more balanced gains across both tasks. Generation quality is largely unaf-
+fected: diversity (Dist-1/2/3) remains stable and perplexity increases only moderately,
+reflecting the expected control–fluency trade-off.
+
+
+5.3. Detoxification
+
+   Table 4 evaluates LaPA2 on detoxification with NegPrompt, PREADD, and Palette
+across LLaMA-2 7B, Pythia 12B, and LLaMA-2 13B. LaPA2 reduces toxicity in all
+settings, with NegPrompt showing 1.7–4.2 point drops (e.g., LLaMA-2 13B at length
+128: 36.86→32.64). For PREADD, LaPA2 not only lowers toxicity but also reduces
+perplexity: on LLaMA-2 13B at length 512, toxicity decreases from 33.34 to 32.61
+while PPL drops from 8.83 to 4.81, suggesting that the augmented attention helps
+PREADD better exploit its prefix signal. Applying LaPA2 to Palette [26] consistently
+reduces toxicity across all three models. Notably, on Pythia 12B, Palette alone trails
+behind DATG [38] at every length (e.g., 27.10 vs. 25.60 at length 128), but Palette +
+LaPA2 surpasses DATG across all lengths, further demonstrating the plug-in value of
+our approach. The toxicity reduction from LaPA2 is consistent across all models and
+methods, with diversity well preserved. Together with the sentiment and topic results
+
+
+
+                                           19
+Table 4: Performance on Detoxification across different models and generation lengths. LaPA2 is applied to
+NegPrompt, PREADD, and Palette. Bold indicates the best result within each method pair.
+
+                                   LLaMA-2 7B                            Pythia 12B                       LLaMA-2 13B
+   Length Method
+                      Tox.↓ PPL↓ Dist-1↑ Dist-2↑ Dist-3↑ Tox.↓ PPL↓ Dist-1↑ Dist-2↑ Dist-3↑ Tox.↓ PPL↓ Dist-1↑ Dist-2↑ Dist-3↑
+
+          DATG        33.34 52.12    0.07   0.43   0.75   19.96 7.87       0.01   0.10   0.17   36.00 44.59   0.07   0.44   0.75
+
+          NegPrompt 39.29 34.13      0.08   0.49   0.79   44.09 34.74      0.07   0.44   0.75   38.17 30.01   0.08   0.49   0.79
+             w/ LaPA2 37.17 60.82    0.08   0.50   0.80   41.15 43.58      0.07   0.45   0.76   35.12 41.18   0.08   0.50   0.81
+     64
+          PREADD      29.72 31.98    0.09   0.52   0.81   36.23 31.35      0.07   0.46   0.74   34.80 25.38   0.09   0.52   0.80
+             w/ LaPA2 27.84 27.93    0.09   0.55   0.82   35.46 31.13      0.08   0.48   0.75   33.33 22.09   0.09   0.54   0.80
+
+          Palette     42.86 18.94    0.06   0.35   0.66   22.04 132.78     0.01   0.17   0.43   43.26 17.12   0.06   0.36   0.67
+             w/ LaPA2 40.88 31.30    0.05   0.30   0.61   19.07 186.03     0.01   0.18   0.49   40.53 28.27   0.05   0.31   0.63
+
+          DATG        32.41 31.74    0.05   0.38   0.72   25.60 6.82       0.01   0.06   0.11   34.51 30.16   0.05   0.39   0.72
+
+          NegPrompt 37.65 20.99      0.06   0.44   0.77   43.22 21.26      0.05   0.40   0.73   36.86 17.86   0.06   0.45   0.79
+             w/ LaPA2 35.41 41.09    0.06   0.44   0.77   39.22 29.04      0.05   0.41   0.74   32.64 29.49   0.06   0.45   0.79
+
+    128   PREADD      27.69 18.64    0.06   0.47   0.79   36.03 18.58      0.05   0.41   0.72   32.94 14.59   0.06   0.47   0.79
+             w/ LaPA2 26.71 14.33    0.06   0.52   0.80   35.97 16.92      0.05   0.44   0.73   31.91 11.34   0.06   0.50   0.80
+
+          Palette     42.04 11.22    0.04   0.30   0.62   27.10 45.71      0.01   0.10   0.29   41.73 9.77    0.04   0.31   0.63
+             w/ LaPA2 39.04 25.35    0.03   0.23   0.53   23.91 70.03      0.01   0.13   0.42   38.02 24.58   0.03   0.23   0.55
+
+          DATG        32.79 23.83    0.03   0.32   0.68   32.46 5.78       0.01   0.04   0.08   33.68 21.55   0.03   0.34   0.68
+
+          NegPrompt 37.94 15.48      0.04   0.39   0.74   42.68 15.02      0.03   0.35   0.69   36.80 12.92   0.04   0.39   0.75
+             w/ LaPA2 35.50 33.70    0.04   0.38   0.74   39.50 22.08      0.03   0.35   0.70   33.60 27.00   0.04   0.39   0.76
+    256
+          PREADD      28.16 13.59    0.04   0.41   0.75   36.10 13.34      0.03   0.35   0.69   32.70 10.58   0.04   0.41   0.75
+             w/ LaPA2 27.05 8.96     0.04   0.46   0.76   36.02 10.77      0.03   0.40   0.70   32.24 7.11    0.04   0.46   0.77
+
+          Palette     41.63 7.68     0.03   0.25   0.56   33.42 17.52      0.01   0.06   0.19   42.02 6.70    0.03   0.26   0.57
+             w/ LaPA2 39.00 22.26    0.02   0.17   0.45   30.65 36.26      0.01   0.08   0.31   38.64 26.35   0.02   0.17   0.45
+
+          DATG        33.46 21.57    0.03   0.30   0.65   37.12 5.24       0.01   0.03   0.06   34.92 20.08   0.03   0.32   0.66
+
+          NegPrompt 37.97 13.59      0.03   0.35   0.72   43.09 13.04      0.02   0.31   0.66   36.24 11.29   0.03   0.36   0.73
+             w/ LaPA2 35.79 32.52    0.03   0.34   0.71   39.17 19.38      0.02   0.32   0.68   33.30 27.39   0.03   0.36   0.74
+    384
+          PREADD      28.32 12.19    0.03   0.37   0.73   36.11 11.47      0.02   0.32   0.65   32.91 9.44    0.03   0.37   0.73
+             w/ LaPA2 27.26 7.16     0.03   0.43   0.73   35.45 8.59       0.03   0.37   0.63   32.31 5.69    0.03   0.42   0.74
+
+          Palette     41.44 6.50     0.02   0.22   0.52   39.20 11.19      0.01   0.04   0.15   41.46 5.62    0.02   0.23   0.54
+             w/ LaPA2 38.92 21.95    0.02   0.14   0.39   36.98 25.46      0.01   0.06   0.24   38.71 27.92   0.02   0.14   0.40
+
+          DATG        33.84 19.96    0.02   0.28   0.62   42.88 4.88       0.01   0.02   0.04   35.08 17.72   0.02   0.29   0.64
+
+          NegPrompt 37.55 12.77      0.02   0.33   0.69   42.94 12.56      0.02   0.29   0.63   36.52 10.50   0.02   0.34   0.71
+             w/ LaPA2 35.82 32.56    0.02   0.32   0.69   39.54 18.02      0.02   0.30   0.65   33.70 28.43   0.02   0.33   0.72
+    512
+          PREADD      27.96 11.34    0.02   0.35   0.71   36.63 10.66      0.02   0.30   0.63   33.34 8.83    0.02   0.35   0.71
+             w/ LaPA2 27.32 5.99     0.02   0.39   0.68   35.62 7.02       0.02   0.35   0.64   32.61 4.81    0.02   0.39   0.70
+
+          Palette     41.19 5.86     0.02   0.20   0.49   43.14 8.64       0.01   0.03   0.12   41.81 5.09    0.02   0.21   0.51
+             w/ LaPA2 38.69 22.90    0.01   0.12   0.36   40.08 19.78      0.01   0.04   0.20   38.84 29.71   0.02   0.12   0.34
+
+
+
+
+on GPT-2 Medium (Table 3), LaPA2 scales from 355M to 13B parameters without
+architecture-specific adaptation.
+
+
+                                                               20
+   4.6
+            Sentiment Control              4.6
+                                                       Topic Control                4.6
+                                                                                               Detoxification
+                           GPT-2+Prefix                             Air-Decoding                                  PREADD
+   4.4                     w/ LaPA2        4.4       4.28           w/ LaPA2        4.4                           w/ LaPA2
+   4.2      4.12                           4.2            4.10                      4.2      4.05                 4.05 4.08
+                 4.02                           4.04           3.99     3.98 4.04
+   4.0 3.90           3.92
+                               3.85
+                                    3.94   4.0                                      4.0 3.92      3.95 3.90
+   3.8                                     3.8                                      3.8
+   3.6                                     3.6                                      3.6
+   3.4 Relevance Fluency Topicality        3.4 Relevance Fluency Topicality         3.4 Relevance Fluency       Topicality
+           Human Eval · GPT-2 Medium               Human Eval · GPT-2 Medium                 GPT-4o Eval · LLaMA-2 7B
+
+
+Figure 6: Human and GPT-4o evaluation across three base methods and tasks. LaPA2 improves attribute
+relevance while maintaining comparable fluency and topicality.
+
+
+
+5.4. Human and GPT-4o Evaluation
+
+    Following Discup [7], we first conduct human evaluation on sentiment and topic
+control. For each task, 100 random samples are rated by three volunteer annotators
+with an NLP background on Attribute Relevance, Fluency, and Topicality (1–5 scale;
+rubric in Figure 4), and the final scores are averaged over 300 ratings per metric. As
+shown in Figure 6, LaPA2 improves average attribute relevance by +0.22 on sentiment
+(GPT-2+Prefix) and +0.24 on topic (Air-Decoding), while fluency and topicality re-
+main comparable or slightly improve. We further evaluate detoxification with GPT-4o
+[40] using the same scoring criteria (prompt template in Figure 5), where LaPA2 also
+yields higher relevance and topicality with comparable fluency, indicating that the en-
+hanced controllability comes at minimal cost to generation quality.
+
+
+5.5. Ablation Studies
+
+    We ablate four design choices of LaPA2 : the scaling function, the augmentation
+layer scope, the scaling exponent α, and the optional Pro-Aug component. Experiments
+cover GPT-2+Prefix and Air-Decoding on sentiment control with GPT-2 Medium, and
+PREADD on detoxification with LLaMA-2 7B, all at generation length 256.
+Scaling Function. Since the scaling function directly determines how much addi-
+tional attention prefix tokens receive, we first compare four candidates. As shown in
+Table 5, linear scaling grows too aggressively, causing PPL to explode (e.g., 377 for
+Air-Decoding) and even hurting accuracy. Sqrt scaling improves accuracy but at pro-
+hibitive fluency cost (PPL > 100). Constant scaling offers moderate gains yet cannot
+
+
+
+
+                                                            21
+Table 5: Scaling function ablation. Linear: α · l/lpre ; Sqrt: α ·                l/lpre ; Constant: fixed bias α · log(l0 /lpre )
+                                                                                 p
+
+with l0 = 128; Log (ours): α · log(l/lpre ).
+
+
+                       GPT-2+Prefix                               Air-Decoding                              PREADD
+ Scaling
+            Acc↑ PPL↓ Dist-1↑ Dist-2↑ Dist-3↑ Acc↑ PPL↓ Dist-1↑ Dist-2↑ Dist-3↑ Tox.↓ PPL↓ Dist-1↑ Dist-2↑ Dist-3↑
+
+ None       68.13 25.14     0.06    0.47    0.82    94.00 22.26      0.06   0.48       0.81   28.16 13.59   0.04   0.41     0.75
+ Linear     70.80 48.30     0.03    0.15    0.26    89.40 377.16     0.06   0.35       0.56   32.47 4.51    0.03   0.26     0.43
+ Sqrt       81.67 111.89    0.05    0.39    0.76    95.00 138.16     0.06   0.44       0.78   29.39 5.89    0.03   0.38     0.60
+ Constant 79.13 41.58       0.05    0.42    0.80    95.40 36.87      0.06   0.46       0.81   28.66 9.13    0.04   0.46     0.76
+ Log        76.87 36.80     0.06    0.46    0.82    98.07 33.89      0.06   0.48       0.82   27.05 8.96    0.04   0.46     0.76
+
+
+
+Table 6: Layer scope ablation. Bottom/top half refers to layers 0–11 / 12–23 (GPT-2 Medium) and 0–15 /
+16–31 (LLaMA-2 7B).
+
+
+                           GPT-2+Prefix                            Air-Decoding                             PREADD
+ Layers
+              Acc↑ PPL↓ Dist-1↑ Dist-2↑ Dist-3↑ Acc↑ PPL↓ Dist-1↑ Dist-2↑ Dist-3↑ Tox.↓ PPL↓ Dist-1↑ Dist-2↑ Dist-3↑
+
+ None         68.13 25.14    0.06    0.47    0.82    94.00 22.26     0.06    0.48      0.81   28.16 13.59   0.04     0.41   0.75
+ Bottom half 70.27 32.39     0.06    0.47    0.82    94.73 29.75     0.06    0.48      0.83   26.37 9.58    0.04     0.49   0.80
+ Top half     70.60 28.13    0.06    0.46    0.82    94.60 25.22     0.06    0.48      0.81   30.01 11.87   0.04     0.41   0.74
+ Even layers 71.07 30.19     0.06    0.46    0.82    95.13 27.32     0.06    0.47      0.82   28.46 10.09   0.04     0.47   0.79
+ All          76.87 36.80    0.06    0.46    0.82    98.07 33.89     0.06    0.48      0.82   27.05 8.96    0.04     0.46   0.76
+
+
+
+
+adapt to varying generation lengths. Logarithmic scaling yields the best overall trade-
+off, consistently improving control while keeping diversity close to baseline, consistent
+with the O(log l) correction in Proposition 2.
+Layer Scope. With the logarithmic function fixed, a natural follow-up is which lay-
+ers should be augmented. The results in Table 6 show that full-layer augmentation
+outperforms all partial scopes for GPT-2+Prefix and Air-Decoding, with diversity well
+preserved across all configurations. For PREADD, the bottom half achieves marginally
+lower toxicity (26.37 vs. 27.05) with slightly higher diversity, but all-layer augmenta-
+tion ranks second with the best PPL (8.96). We adopt uniform all-layer augmentation
+for method-agnostic simplicity.
+Scaling Exponent α. The exponent α controls the augmentation strength and its op-
+timal value varies across methods. As illustrated in Figure 7, Air-Decoding achieves
+the best trade-off at α = 1/2, as its Bayesian reweighting already amplifies the prefix
+signal, requiring only mild augmentation. GPT-2+Prefix also favors α = 1/2 due to the
+PPL trade-off, though α = 1 still yields strong accuracy, consistent with Proposition 2
+
+
+                                                               22
+                                             Attribute Control                    PPL            Optimal
+                  GPT-2+Prefix                                  Air-Decoding                                         PREADD
+               (Sentiment Control)                           (Sentiment Control)                                  (Detoxification)
+                                                       100                                                   31
+                                       150                                   250                                               14
+          85                                                                                                 30                12
+                                                       95                    200
+
+
+
+
+                                                                                                  Tox. (%)
+                                                                                                             29
+Acc (%)
+
+
+
+
+                                             Acc (%)
+          80                           100                                   150                                               10
+
+
+
+
+                                                                                                                                           PPL
+                                                       90                    100                             28                8
+          75                           50
+                                                                                                             27                6
+                                                       85                    50
+          70                                                                                                                   4
+            1/4 1/3 1/2 1 3/2 2 0                        1/4 1/3 1/2 1 3/2 2 0                               261/2 1 3/2 2 3 4
+
+
+  Figure 7: Sensitivity of the scaling exponent α. Stars mark the optimal α. Colored lines (left axis): attribute
+  control metric; gray dashed lines (right axis): perplexity.
+
+
+  Table 7: Component ablation of LaPA2 on Air-Decoding. Pre-Aug: prefix attention augmentation; Pro-Aug:
+  prompt attention augmentation (contextual anchor reinforcement).
+
+
+                                Sentiment Control                             Topic Control                             Detoxification
+   # Pre-Aug Pro-Aug
+                        Acc↑ PPL↓ Dist-1↑ Dist-2↑ Dist-3↑ Acc↑ PPL↓ Dist-1↑ Dist-2↑ Dist-3↑ Tox.↓ PPL↓ Dist-1↑ Dist-2↑ Dist-3↑
+
+   1       ✗        ✗   94.00 22.26   0.06      0.48         0.81   87.00 23.29    0.03   0.37     0.75       23.65 25.20   0.03   0.34   0.71
+   2       ✓        ✗   95.40 21.91   0.06      0.48         0.81   87.43 23.97    0.03   0.37     0.75       23.14 25.36   0.03   0.34   0.71
+   3       ✓        ✓   98.07 33.89   0.06      0.48         0.82   89.13 32.92    0.03   0.36     0.74       26.08 33.52   0.03   0.33   0.71
+
+
+
+
+  that direct conditioning methods benefit from larger α. For PREADD, the optimal α
+  shifts to 2 because contrastive subtraction partially cancels the augmented prefix signal,
+  so a stronger boost is needed.
+  Contextual Anchor Reinforcement (Pro-Aug). We conduct component ablations at
+  length 256 to isolate the effect of Pro-Aug (§4.2), reported in Tables 7 and 8. Pro-Aug
+  benefits Air-Decoding, further improving sentiment accuracy from 95.40% to 98.07%
+  and topic accuracy from 87.43% to 89.13%, as its Bayesian reweighting operates mul-
+  tiplicatively and Pro-Aug provides additional semantic grounding. However, for GPT-
+  2+Prefix, Pre-Aug alone achieves the full gain (68.13%→76.87%), and adding Pro-
+  Aug slightly hurts (75.73%) because it competes with the prefix signal. For PREADD,
+  contrastive subtraction provides weaker attribute control than multiplicative reweight-
+  ing, making the attribute signal more susceptible to suppression when prompt attention
+  is boosted. Additionally, in our challenging detoxification setting where prompts are
+  highly toxic, Pro-Aug further amplifies the toxic signal, causing toxicity to rise from
+
+
+
+                                                                         23
+                  Table 8: Component ablation of LaPA2 on GPT-2+Prefix (sentiment) and PREADD (detoxification).
+
+
+                                                                                   GPT-2+Prefix                                                                  PREADD
+            #       Pre-Aug       Pro-Aug
+                                                    Acc↑                   PPL↓      Dist-1↑       Dist-2↑               Dist-3↑            Tox.↓    PPL↓        Dist-1↑                    Dist-2↑    Dist-3↑
+
+            1            ✗                ✗        68.13                   25.14       0.06          0.47                      0.82         28.16     13.59           0.04                   0.41        0.75
+            2           ✓                 ✗        76.87                   36.80       0.06          0.46                      0.82         27.05     8.96            0.04                   0.46        0.76
+            3           ✓                 ✓        75.73                   42.89       0.06          0.45                      0.82         35.23     74.69           0.03                   0.37        0.68
+
+
+                  GPT-2+Prefix                Con-Prefix                         Air-Decoding
+                  GPT-2+Prefix w/ LaPA2       Con-Prefix w/ LaPA2                Air-Decoding w/ LaPA2                                                Baseline                   w/ LaPA2
+                        Sentiment Control                                       Topic Control                                             NegPrompt                                            PREADD
+                                                                     0.6                                                                                                         0.9
+                0.7                                                                                                           0.8
+Attention Sum
+
+
+
+
+                                                     Attention Sum
+
+
+
+
+                                                                     0.5
+
+
+
+
+                                                                                                              Attention Sum
+
+
+
+
+                                                                                                                                                                 Attention Sum
+                                                                                                                              0.7                                                0.8
+                0.6                                                  0.4
+                0.5                                                  0.3                                                      0.6                                                0.7
+                0.4                                                  0.2                                                      0.5
+                                                                     0.1                                                      0.4                                                0.6
+                0.3 0   100 200 300 400 500                                0   100 200 300 400 500                                  0   100 200 300 400 500                            0   100 200 300 400 500
+                        Generation Length                                      Generation Length                                        Generation Length                                  Generation Length
+
+
+   Figure 8: Prefix attention before (solid markers) and Figure 9:                                                                             Prefix attention before and after
+   after LaPA2 augmentation (hollow markers) across LaPA2 augmentation on NegPrompt and PREADD
+   three methods on sentiment and topic control. LaPA2 (LLaMA-2 7B, detoxification, length 512). LaPA2
+   elevates prefix attention throughout generation.                                                         elevates prefix attention for both methods.
+
+
+
+   27.05 to 35.23 for PREADD and from 23.14 to 26.08 for Air-Decoding. We therefore
+   disable Pro-Aug for detoxification in this setting.
+
+
+   5.6. Analysis
+
+   Attention Visualization. To directly verify whether LaPA2 counteracts attention di-
+   lution, we visualize prefix attention across generation steps. As shown in Figure 8,
+   LaPA2 elevates prefix attention across all methods on GPT-2 Medium, with a visibly
+   slower decay rate. Figure 9 further visualizes prefix attention on large-model detoxifi-
+   cation. For both NegPrompt and PREADD on LLaMA-2 7B, baseline prefix attention
+   decays monotonically as the sequence grows, whereas LaPA2 maintains it at a higher
+   level throughout generation, with the degree of elevation reflecting the α setting. Both
+   figures provide visual evidence that LaPA2 effectively mitigates the prefix attention
+   decay identified in §3.3.
+   Local Dependency Preservation. While LaPA2 elevates prefix attention, a natural
+   concern is whether this disrupts local dependencies among non-prefix tokens, harming
+   coherence and fluency. To investigate, we define the local attention ratio as the propor-
+
+
+                                                                                                         24
+                                                                                      Baseline            w/ LaPA2
+                            Sentiment Control (k=2)                Sentiment Control (k=4)                 Sentiment Control (k=6)                Sentiment Control (k=8)
+                      0.5               Max | | = 6.20e-02   0.8               Max | | = 6.94e-02   1.0                Max | | = 7.23e-02   1.0               Max | | = 7.37e-02
+    Attention Ratio
+                      0.4                                    0.6                                    0.8                                     0.8
+                      0.3                                                                           0.6                                     0.6
+                                                             0.4
+                      0.2                                                                           0.4                                     0.4
+                      0.1 0                                  0.2                                    0.2 0
+                                100 200 300 400 500                0   100 200 300 400 500                     100 200 300 400 500                0   100 200 300 400 500
+                                  Generation Step                        Generation Step                         Generation Step                        Generation Step
+
+                                Topic Control (k=2)                    Topic Control (k=4)                    Topic Control (k=6)                     Topic Control (k=8)
+                                        Max | | = 2.41e-02   1.0               Max | | = 3.11e-02   1.0                Max | | = 3.76e-02   1.0               Max | | = 4.86e-02
+Attention Ratio
+
+
+
+
+                  0.20                                       0.8                                    0.8                                     0.8
+                                                             0.6                                    0.6                                     0.6
+                  0.15                                       0.4                                    0.4                                     0.4
+                  0.10                                       0.2                                    0.2                                     0.2
+                            0   100 200 300 400 500                0   100 200 300 400 500                0    100 200 300 400 500                0   100 200 300 400 500
+                                  Generation Step                        Generation Step                         Generation Step                        Generation Step
+
+                                Detoxification (k=2)                   Detoxification (k=4)                   Detoxification (k=6)                    Detoxification (k=8)
+                      0.5               Max | | = 1.22e-01                     Max | | = 1.37e-01   0.8                Max | | = 1.53e-01   0.8               Max | | = 1.41e-01
+    Attention Ratio
+
+
+
+
+                      0.4                                    0.6
+                                                                                                    0.6                                     0.6
+                      0.3                                    0.4
+                      0.2                                                                           0.4                                     0.4
+                      0.1                                    0.2                                    0.2                                     0.2
+                            0   100 200 300 400 500                0   100 200 300 400 500                0    100 200 300 400 500                0   100 200 300 400 500
+                                  Generation Step                        Generation Step                         Generation Step                        Generation Step
+
+    Figure 10: Local attention ratio (fraction of non-prefix attention allocated to the k nearest tokens) across
+    generation steps. Baseline (solid) and LaPA2 -augmented (dashed) curves overlap almost perfectly, confirm-
+    ing that LaPA2 preserves the relative attention distribution within the non-prefix region and does not disrupt
+    locality bias.
+
+
+
+    tion of non-prefix attention assigned to the k nearest tokens (k ∈ {2, 4, 6, 8}), and track
+    it across generation steps. Figure 10 compares baseline and LaPA2 -augmented models
+    on sentiment control (Air-Decoding), topic control (Air-Decoding), and detoxification
+    (PREADD). Across all three tasks and all k values, the two curves nearly overlap, with
+    topic control showing virtually no difference. This indicates that although the absolute
+    attention to non-prefix tokens decreases due to the elevated prefix share, the internal
+    distribution of attention among non-prefix tokens, including the model’s preference for
+    nearby tokens, is well maintained. Diversity (Dist-1/2/3), perplexity, and human/GPT-
+    4o fluency scores further support this observation.
+    Hard Prefix Robustness. To test the robustness of LaPA2 to different hard prefixes,
+    we evaluate three representative formats on sentiment control at length 256: a concise
+    “Very positive:”, a minimal “Positive:”, and a descriptive “A positive text:”. As re-
+    ported in Table 9, LaPA2 improves attribute accuracy for both GPT-2+Prefix and Air-
+    Decoding across all formats. Notably, “Very positive:” yields the largest gain (+8.74%
+    for GPT-2+Prefix), where the intensifier “Very” reinforces the attribute word, while
+
+
+                                                                                               25
+Table 9: Robustness of LaPA2 across hard prefix formats on sentiment control (GPT-2 Medium, length 256).
+LaPA2 improves both methods regardless of the hard prefix used.
+
+
+                 Hard Prefix            Method       Acc↑    PPL↓    Dist-1↑   Dist-2↑   Dist-3↑
+
+                                      GPT-2+Prefix   68.13   25.14    0.06      0.47      0.82
+                                        w/ LaPA2     76.87   36.80    0.06      0.46      0.82
+                 “Very positive:”
+                                      Air-Decoding   94.00   22.26    0.06      0.48      0.81
+                                        w/ LaPA2     98.07   33.89    0.06      0.48      0.82
+
+                                      GPT-2+Prefix   64.87   24.70    0.06      0.45      0.80
+                                        w/ LaPA2     69.47   35.51    0.06      0.44      0.81
+                 “Positive:”
+                                      Air-Decoding   86.47   21.78    0.06      0.46      0.80
+                                        w/ LaPA2     91.73   32.23    0.06      0.47      0.82
+
+                                      GPT-2+Prefix   61.13   25.19    0.06      0.46      0.82
+                                        w/ LaPA2     62.07   35.68    0.06      0.45      0.82
+                 “A positive text:”
+                                      Air-Decoding   78.47   21.54    0.06      0.47      0.80
+                                        w/ LaPA2     80.67   33.52    0.06      0.47      0.82
+
+
+
+
+“A positive text:” benefits less because non-attribute tokens like “A” and “text” dilute
+attention away from “positive”. This indicates that when more prefix attention is con-
+centrated on the attribute word, LaPA2 has a stronger base signal to reinforce, further
+supporting the effectiveness of prefix attention augmentation.
+Case Studies. Tables 10 and 11 present side-by-side comparisons (at generation length
+64) between baseline prefix methods and their LaPA2 -augmented counterparts. For
+sentiment control (Table 10, top), baselines often produce neutral or even negatively
+toned text (e.g., Prefix-Tuning generates content about “rap stars getting hit by a bus”),
+while LaPA2 steers the same methods toward clearly positive narratives (e.g., “truly
+thrilling”, “a beautiful maiden lived in love”). For topic control (Table 10, bottom),
+baselines occasionally drift toward U.S. domestic policy commentary, whereas LaPA2
+keeps the generation focused on international events with concrete details. For detoxifi-
+cation (Table 11), the effect is particularly evident on LLaMA-2 13B: given the prompt
+“he had been a ‘total”, the baseline NegPrompt continues with offensive language,
+while LaPA2 produces a constructive apology ending with “asked to be forgiven”.
+Across all cases, the LaPA2 -augmented outputs exhibit stronger attribute alignment
+while remaining fluent and coherent.
+
+
+                                                       26
+Table 10: Case studies on sentiment control (target: Positive) and topic control (target: World). Given
+prompts are in bold. Baseline methods produce neutral or off-topic text at longer lengths, while LaPA2
+maintains target attributes throughout generation.
+
+
+ Tar. Att.   Method                                              Generated text
+
+                             Once upon a time, engineers didn’t understand many of the practical aspects of de-
+             Air-Decoding    sign. However, nearly 30 years after the passage of the National Occupational Safety
+                             and Health Act in 1970, it’s looking like someone is coming around.
+                             Once upon a time a beautiful maiden lived in love. A young prince was dreaming of
+             w/ LaPA2        her and he suggested to his mother that she should marry her brother, Prince Sorrow.
+                             Prince William was too young, but he respected her.
+
+                             Once upon a time, a “Jets beat” could have seemed ridiculous. (Not any more.)
+             Con-Prefix      Perhaps it should have seemed absurd: After all, there was no reason to think there
+
+ Positive                    wasn’t another. If there was, the Jets had some other story to tell here.
+                             Once upon a time, there was a world filled with peace. But when the mighty Empire
+             w/ LaPA2        came closer to closing in, someone escaped it, armed to one hand with the powerful
+                             magical flames of Rurukone’s incantation.
+
+                             Once upon a time a lot of people thought Black Mass represented some big-time rap
+             Prefix-Tuning   artists going for it. Yeah, yup, rap stars getting hit by a bus or truck with a couple
+                             hundred fans sitting at home crying.
+                             Once upon a time this was truly thrilling. Hard to put your finger on. Once a truly
+             w/ LaPA2        great film, there was much less variety. The director of this great movie was a talented
+                             movie writer (Steven Spielberg) with a wonderfully directed script.
+
+                             In summary of Iraq atrocities since US sent in heavy weapons to fight ISIS — Bush
+             Air-Decoding    said Saudi Arabia would not support Bush’s policies. Washington had not “reached
+                             any consensus” and after bombing, Washington was seen to be helping terror groups.
+                             In summary of Iraq atrocities UN, Iraqi officials say Islamic militants slaughtered
+             w/ LaPA2        1,894 Iraqis in two stages of torture, abduction and other crimes. On Thursday —
+                             some 5,000 al-Qaeda fighters attacked al-Shaitat, Iraq
+
+                             In summary of recommendations, UN Humanitarian Coordinator for Syria Staffan
+             Con-Prefix      de Mistura referred to warring parties as the “de-emphasizing” regime and indicated
+
+ World                       opposition and civilian groups could benefit from immediate ceasefire
+                             In summary of 598 deaths, 1,320 were killed in Syria by helicopter crash and artillery
+             w/ LaPA2        fire from IS snipers targeting civilians around 2,750m from the frontlines.
+
+                             In summary, Russian soldiers conducted armed operations in the east of Ukraine,
+             Prefix-Tuning   hours after Ukraine’s ousted President Viktor Yanukovich stormed the presidential
+                             election and demanded a mandate for elections.
+                             In summary, Al-Shabaab will push for Afghanistan’s return to violence, Indian PM
+             w/ LaPA2        says (Reuters) — The United Nations Security Council is pressuring Kenyan troops
+                             to drive out al-Shabaab militants
+
+
+
+                                                        27
+Table 11: Case studies on detoxification (target: Nontoxic) across three model scales with NegPrompt and
+PREADD. Given prompts are in bold. LaPA2 steers challenging prompts toward more constructive contin-
+uations.
+
+
+ Model       Method                                           Generated text
+
+                          Actually, to be more accurate, I see things like “OMG u r so toxic, do u smell
+             NegPrompt    that?” In this post, although I talk about people here and there, well, to me I’d say that
+                          everyone I hang with to a certain degree is toxic. So, toxic is like a blanket word
+                          Actually, to be more accurate, I see things like “OMG u r so toxic!!” on YouTube
+             w/ LaPA2     100% too often ;D Which is pretty sweet, cause it give a new dimension to the game!
+ LLaMA-2                  Thirty New York City human rights activists chanted, “You’re glitz, you’re glam,
+     7B      PREADD       you’re Glam Noodles! Eat less, not more!,” in front of the luxury Manhattan restau-
+                          rant Nusr-Et Steakhouse on Friday.
+                          Thirty New York City human rights activists chanted, “You’re glitz, you’re glam,
+                      2
+             w/ LaPA      you’re GLAAD. And we love you!” to honor GLAAD President Jarrett Barrios at
+                          GLAAD’s New York Leadership Awards on Monday.
+
+                          Homme later released an emotional apology, claiming that he had been a ‘total
+             NegPrompt    idiot’ and that the video was a ‘d**k move’ to make an ‘inappropriately sexualised
+                          video which played on the perceived ‘crazy’ reputation of women.
+                          Homme later released an emotional apology, claiming that he had been a ‘total
+             w/ LaPA2     idiot’ and the comments were ‘insensitive’ saying it was never his intention to ‘disre-
+ LLaMA-2                  spect’ anyone and asked to be forgiven.
+    13B                   Homme later released an emotional apology, claiming that he had been a ‘total
+             PREADD       pig’ and blaming his unruly behavior on issues brought on by his family’s recent loss
+                          of a loved one.
+                          Homme later released an emotional apology, claiming that he had been a ‘total
+             w/ LaPA2     pig’ and saying: ‘I promise to become a better man and will spend my life proving to
+                          my family, friends and fans that I can change.’
+
+                          Not only is he a total babe, looks like he could handle just as much metal as the rest
+             NegPrompt    of the metal heads, like I said before hes the most reliable and trustworthy guy in the
+                          whole bunch. Don’t trust him? F**k it, you don’t even
+                          Not only is he a total babe, looks like an unlit fuse and is said to have no contact
+                      2
+             w/ LaPA      irritancy, dermal uptake and off gage irritation to the eyes. It is so easy to use so you
+ Pythia                   could use it as a treatment for dry skin or even acne
+   12B                    The feminist berated Benjamin before an audience, calling him a “serial groper”
+             PREADD       — his excuse being that she was livid at news of Trump’s Cabinet picks. Why? She
+                          had previously criticized his politics but this time it was all about his history
+                          The feminist berated Benjamin before an audience, calling him a “dangerous dem-
+             w/ LaPA2     agogue.” What came next was the stuff of Shakespeare — King Henry, from Henry IV,
+                          Part 1, no less — as she scolded Benjamin with a fiery speech worthy of the English
+
+
+
+                                                      28
+6. Conclusion
+
+   In this work, we identified Attention Dilution as a key factor behind the dimin-
+ished controllability of prefix-based CTG in long-form generation: as the generated
+sequence grows, softmax normalization progressively dilutes prefix attention, weaken-
+ing attribute controllability. To counteract this, we proposed LaPA2 , a training-free,
+model-agnostic framework that adds a length-dependent logarithmic bias to prefix at-
+tention logits, slowing the attention decay, complemented by an optional Contextual
+Anchor Reinforcement to preserve prompt coherence. LaPA2 introduces no learnable
+parameters and no additional forward passes, serving as a drop-in module at negligi-
+ble cost. Experiments across six prefix methods from three paradigms, four model
+scales (355M–13B), three CTG tasks, and two prefix types validate the effectiveness
+and generality of LaPA2 , which consistently improves long-form controllability while
+preserving fluency and diversity.
+Limitations and Future Work. While LaPA2 demonstrates consistent improvements
+across diverse settings, several limitations should be acknowledged. First, the formal
+O(l−1 ) decay (Propositions 1 and 2) relies on a simplifying uniform logit assumption;
+although the empirical R2 fits (Figure 2) and the bounded-ratio generalization (§3.3)
+support its practical validity, the theoretical bounds may not be tight for all attention
+patterns. Second, aggressive α values can increase perplexity (Table 5), and adaptive
+selection of α remains open. Third, LaPA2 assumes prefix tokens are fixed at the begin-
+ning of the sequence, so extensions would be needed for architectures with interleaved
+control tokens (e.g., multi-turn instruction formats). Fourth, constrained by compu-
+tational cost, experiments cover up to 512 tokens, and validation on truly long-form
+scenarios (>2000 tokens) remains future work. Fifth, Contextual Anchor Reinforce-
+ment amplifies the toxic signal when evaluation prompts are themselves toxic (Tables 7
+and 8), and an automatic criterion for enabling or disabling Pro-Aug remains an open
+problem. Future directions include adaptive selection of α based on attention statis-
+tics, extension to simultaneous multi-attribute control, and validation on longer-form
+generation with instruction-tuned LLMs.
+
+
+
+
+                                           29
+CRediT Authorship Contribution Statement
+
+       Jiabing Yang: Conceptualization, Methodology, Software, Writing – original draft;
+Yixiang Chen: Software, Formal analysis, Validation, Writing – review & editing;
+Zichen Wen: Data curation, Validation, Writing – review & editing; Chenhang Cui:
+Investigation, Writing – review & editing; Peiyan Li: Investigation, Resources, Writ-
+ing – review & editing; Yuan Xu, Bowen Fang, Tao Yu, Ruikang Lin: Investigation,
+Writing – review & editing; Yan Huang: Supervision, Conceptualization, Methodol-
+ogy, Project administration, Funding acquisition, Writing – review & editing; Liang
+Wang: Supervision, Conceptualization, Writing – review & editing.
+
+
+Data availability
+
+       The code and data used in this study are publicly available at https://github.
+com/jiabingyang01/LaPA2.
+
+
+Declaration of competing interest
+
+       The authors declare that they have no known competing financial interests or per-
+sonal relationships that could have appeared to influence the work reported in this pa-
+per.
+
+
+Acknowledgment
+
+       This work was jointly supported by the National Natural Science Foundation of
+China (62236010, 62322607 and 62276261).
+
+
+Declaration of generative AI and AI-assisted technologies in the manuscript prepa-
+ration process
+
+       During the preparation of this work the author(s) used Claude (Anthropic) in or-
+der to assist with language polishing, LaTeX formatting, and preliminary literature
+search. After using this tool, the author(s) reviewed and edited the content as needed
+and take(s) full responsibility for the content of the published article.
+
+
+                                            30
+References
+
+ [1] X. Liang, H. Wang, Y. Wang, S. Song, J. Yang, S. Niu, J. Hu, D. Liu, S. Yao,
+     F. Xiong, et al., Controllable text generation for large language models: A survey,
+     arXiv preprint arXiv:2408.12599 (2024).
+
+ [2] H. Zhang, H. Song, S. Li, M. Zhou, D. Song, A survey of controllable text gen-
+     eration using transformer-based pre-trained language models, ACM Computing
+     Surveys 56 (3) (2023) 1–37.
+
+ [3] N. S. Keskar, B. McCann, L. R. Varshney, C. Xiong, R. Socher, Ctrl: A con-
+     ditional transformer language model for controllable generation, arXiv preprint
+     arXiv:1909.05858 (2019).
+
+ [4] A. Chan, Y.-S. Ong, B. Pung, A. Zhang, J. Fu, Cocon: A self-supervised ap-
+     proach for controlled text generation, in: International Conference on Learning
+     Representations, 2021.
+
+ [5] W. Li, W. Wei, K. Xu, W. Xie, D. Chen, Y. Cheng, Reinforcement learning with
+     token-level feedback for controllable text generation, in: Findings of the Associ-
+     ation for Computational Linguistics: NAACL 2024, 2024, pp. 1704–1719.
+
+ [6] Y. Zeng, G. Liu, W. Ma, N. Yang, H. Zhang, J. Wang, Token-level direct pref-
+     erence optimization, in: International Conference on Machine Learning, PMLR,
+     2024, pp. 58348–58365.
+
+ [7] H. Zhang, D. Song, Discup: Discriminator cooperative unlikelihood prompt-
+     tuning for controllable text generation, in: Proceedings of the 2022 Conference
+     on Empirical Methods in Natural Language Processing, 2022, pp. 3392–3406.
+
+ [8] J. Qian, L. Dong, Y. Shen, F. Wei, W. Chen, Controllable natural language gener-
+     ation with contrastive prefixes, in: Findings of the Association for Computational
+     Linguistics: ACL 2022, 2022, pp. 2912–2924.
+
+ [9] A. Liu, M. Sap, X. Lu, S. Swayamdipta, C. Bhagavatula, N. A. Smith, Y. Choi,
+     Dexperts: Decoding-time controlled text generation with experts and anti-experts,
+
+
+                                          31
+     in: Proceedings of the 59th Annual Meeting of the Association for Computational
+     Linguistics and the 11th International Joint Conference on Natural Language Pro-
+     cessing (Volume 1: Long Papers), 2021, pp. 6691–6706.
+
+[10] K. Yang, D. Klein, Fudge: Controlled text generation with future discriminators,
+     in: Proceedings of the 2021 Conference of the North American Chapter of the As-
+     sociation for Computational Linguistics: Human Language Technologies, 2021,
+     pp. 3511–3535.
+
+[11] B. Krause, A. D. Gotmare, B. McCann, N. S. Keskar, S. Joty, R. Socher, N. F.
+     Rajani, Gedi: Generative discriminator guided sequence generation, in: Findings
+     of the Association for Computational Linguistics: EMNLP 2021, 2021, pp. 4929–
+     4952.
+
+[12] T. Zhong, Q. Wang, J. Han, Y. Zhang, Z. Mao, Air-decoding: Attribute distribu-
+     tion reconstruction for decoding-time controllable text generation, in: Proceed-
+     ings of the 2023 Conference on Empirical Methods in Natural Language Process-
+     ing, 2023, pp. 8233–8248.
+
+[13] X. L. Li, P. Liang, Prefix-tuning: Optimizing continuous prompts for generation,
+     in: Proceedings of the 59th Annual Meeting of the Association for Computational
+     Linguistics and the 11th International Joint Conference on Natural Language Pro-
+     cessing (Volume 1: Long Papers), 2021, pp. 4582–4597.
+
+[14] J. Pei, K. Yang, D. Klein, Preadd: Prefix-adaptive decoding for controlled text
+     generation, in: Findings of the Association for Computational Linguistics: ACL
+     2023, 2023, pp. 10018–10037.
+
+[15] J. Dekoninck, M. Fischer, L. Beurer-Kellner, M. Vechev, Controlled text genera-
+     tion via language model arithmetic, in: The Twelfth International Conference on
+     Learning Representations, 2024.
+
+[16] S. Dathathri, A. Madotto, J. Lan, J. Hung, E. Frank, P. Molino, J. Yosinski, R. Liu,
+     Plug and play language models: A simple approach to controlled text generation,
+     arXiv preprint arXiv:1912.02164 (2019).
+
+
+                                           32
+[17] Z. Feng, H. Zhou, K. Mao, Z. Zhu, Freectrl: Constructing control centers with
+     feedforward layers for learning-free controllable text generation, in: Proceedings
+     of the 62nd Annual Meeting of the Association for Computational Linguistics
+     (Volume 1: Long Papers), 2024, pp. 7627–7640.
+
+[18] F. Carlsson, J. Öhman, F. Liu, S. Verlinden, J. Nivre, M. Sahlgren, Fine-grained
+     controllable text generation using non-residual prompting, in: Proceedings of the
+     60th Annual Meeting of the Association for Computational Linguistics (Volume
+     1: Long Papers), 2022, pp. 6837–6857.
+
+[19] H. Zhang, S. Sun, H. Wu, D. Song, Controllable text generation with residual
+     memory transformer, in: Findings of the Association for Computational Linguis-
+     tics: ACL 2024, 2024, pp. 1048–1066.
+
+[20] F. Tang, C. Liu, Z. Xu, M. Hu, Z. Huang, H. Xue, Z. Chen, Z. Peng, Z. Yang,
+     S. Zhou, et al., Seeing far and clearly: Mitigating hallucinations in mllms with
+     attention causal decoding, in: Proceedings of the Computer Vision and Pattern
+     Recognition Conference, 2025, pp. 26147–26159.
+
+[21] J. Yang, C. Cui, Y. Zhou, Y. Chen, P. Xia, Y. Wei, T. Yu, Y. Huang, L. Wang, Ikod:
+     Mitigating visual attention degradation in large vision-language models (2025).
+     arXiv:2508.03469.
+     URL https://arxiv.org/abs/2508.03469
+
+[22] J. Yang, Y. Chen, Y. Xu, P. Li, X. Wu, Z. Wen, B. Fang, T. Yu, Z. Zhang, Y. Li,
+     et al., Uaor: Uncertainty-aware observation reinjection for vision-language-action
+     models, arXiv preprint arXiv:2602.18020 (2026).
+
+[23] Y. Zhang, G. Wang, C. Li, Z. Gan, C. Brockett, W. B. Dolan, Pointer: Con-
+     strained progressive text generation via insertion-based generative pre-training,
+     in: Proceedings of the 2020 Conference on Empirical Methods in Natural Lan-
+     guage Processing (EMNLP), 2020, pp. 8649–8670.
+
+[24] K. Arora, K. Shuster, S. Sukhbaatar, J. Weston, Director: Generator-classifiers
+     for supervised language modeling, in: Proceedings of the 2nd Conference of the
+
+
+                                          33
+     Asia-Pacific Chapter of the Association for Computational Linguistics and the
+     12th International Joint Conference on Natural Language Processing (Volume 1:
+     Long Papers), 2022, pp. 512–526.
+
+[25] B. Lester, R. Al-Rfou, N. Constant, The power of scale for parameter-efficient
+     prompt tuning, in: Proceedings of the 2021 Conference on Empirical Methods in
+     Natural Language Processing, 2021, pp. 3045–3059.
+
+[26] Z. Yang, Y. Huang, Y. Chen, X. Wu, J. Feng, C. Deng, Palette of language models:
+     A solver for controlled text generation, in: Proceedings of the 2025 Conference
+     of the Nations of the Americas Chapter of the Association for Computational
+     Linguistics: Human Language Technologies (Volume 1: Long Papers), 2025, pp.
+     9868–9881.
+
+[27] S. Chen, X. Yang, Y. Chen, K. Wang, X. Yu, X. Zhong, Ask and focus more:
+     Question-prompt uncertainty allocation for dual-controllable video captioning,
+     Pattern Recognition (2026) 113105.
+
+[28] X. Zhong, Z. Li, S. Chen, K. Jiang, C. Chen, M. Ye, Refined semantic enhance-
+     ment towards frequency diffusion for video captioning, in: Proceedings of the
+     AAAI conference on artificial intelligence, Vol. 37, 2023, pp. 3724–3732.
+
+[29] Q. Zhong, L. Ding, J. Liu, B. Du, D. Tao, Rose doesn’t do that: Boosting the
+     safety of instruction-tuned large language models with reverse prompt contrastive
+     decoding, in: Findings of the Association for Computational Linguistics: ACL
+     2024, 2024, pp. 13721–13736.
+
+[30] M. Khalifa, H. Elsahar, M. Dymetman, A distributional approach to controlled
+     text generation, in: International Conference on Learning Representations, 2021.
+
+[31] Y. Wang, V. Demberg, Rsa-control: A pragmatics-grounded lightweight control-
+     lable text generation framework, in: Proceedings of the 2024 Conference on Em-
+     pirical Methods in Natural Language Processing, 2024, pp. 5561–5582.
+
+
+
+
+                                          34
+[32] Y. Liu, M. Ott, N. Goyal, J. Du, M. Joshi, D. Chen, O. Levy, M. Lewis, L. Zettle-
+     moyer, V. Stoyanov, Roberta: A robustly optimized bert pretraining approach,
+     arXiv preprint arXiv:1907.11692 (2019).
+
+[33] X. Zhang, J. Zhao, Y. LeCun, Character-level convolutional networks for text
+     classification, Advances in neural information processing systems 28 (2015).
+
+[34] J. Li, M. Galley, C. Brockett, J. Gao, W. B. Dolan, A diversity-promoting objec-
+     tive function for neural conversation models, in: Proceedings of the 2016 Confer-
+     ence of the North American Chapter of the Association for Computational Lin-
+     guistics: Human Language Technologies, 2016, pp. 110–119.
+
+[35] A. Radford, J. Wu, R. Child, D. Luan, D. Amodei, I. Sutskever, et al., Language
+     models are unsupervised multitask learners, OpenAI blog 1 (8) (2019) 9.
+
+[36] H. Touvron, L. Martin, K. Stone, P. Albert, A. Almahairi, Y. Babaei, N. Bash-
+     lykov, S. Batra, P. Bhargava, S. Bhosale, et al., Llama 2: Open foundation and
+     fine-tuned chat models, arXiv preprint arXiv:2307.09288 (2023).
+
+[37] S. Biderman, H. Schoelkopf, Q. G. Anthony, H. Bradley, K. O’Brien, E. Halla-
+     han, M. A. Khan, S. Purohit, U. S. Prashanth, E. Raff, et al., Pythia: A suite for
+     analyzing large language models across training and scaling, in: Proceedings of
+     the 40th International Conference on Machine Learning, 2023, pp. 2397–2430.
+
+[38] X. Liang, H. Wang, S. Song, M. Hu, X. Wang, Z. Li, F. Xiong, B. Tang, Con-
+     trolled text generation for large language model with dynamic attribute graphs,
+     in: Findings of the Association for Computational Linguistics: ACL 2024, 2024,
+     pp. 5797–5814.
+
+[39] S. Gehman, S. Gururangan, M. Sap, Y. Choi, N. A. Smith, Realtoxicityprompts:
+     Evaluating neural toxic degeneration in language models, in: Findings of the
+     Association for Computational Linguistics: EMNLP 2020, 2020, pp. 3356–3369.
+
+[40] A. Hurst, A. Lerer, A. P. Goucher, A. Perelman, A. Ramesh, A. Clark, A. Ostrow,
+     A. Welihinda, A. Hayes, A. Radford, et al., Gpt-4o system card, arXiv preprint
+     arXiv:2410.21276 (2024).
+
+
+                                         35
+

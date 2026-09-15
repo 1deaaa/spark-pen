@@ -85,7 +85,7 @@ def load_project_task(
     正式装配入口必须显式传入 ``--scriptwriter-inputs`` 生成的索引。
     """
     seed_dir = SCRIPT_DIR / "workspace" / "seeds" / project["project_seed_id"]
-    if not seed_dir.is_dir():
+    if scriptwriter_inputs is None and not seed_dir.is_dir():
         raise FileNotFoundError(f"项目种子目录不存在：{relative_path(seed_dir)}")
 
     commission_id = str(commission.get("id") or "")
@@ -160,6 +160,7 @@ def assemble_record(
     scriptwriter_inputs: dict[str, dict] | None = None,
     author_entry: str = "v2",
     label_recipe: str = "legacy",
+    model: str = "gemini-3.7-flash-high",
 ) -> tuple[dict, dict]:
     label_recipe = validate_label_recipe(label_recipe)
     path = candidate_path(project, commission)
@@ -261,7 +262,7 @@ def assemble_record(
             "source_kind": "synthetic_harness_native",
             "generator": f"AGY:sparkpen-literary-author-{author_entry}",
             "generator_config": {
-                "model": "gemini-3.7-flash-high",
+                "model": model,
                 "effort": "high",
                 "entry": f"sparkpen-literary-author-{author_entry}",
                 "session_id": session_id,
@@ -297,6 +298,11 @@ def main() -> None:
         choices=("v2", "v3"),
         default="v2",
         help="候选使用的 AGY 作者入口；默认 v2 以保持旧批次兼容。",
+    )
+    parser.add_argument(
+        "--model",
+        default="gemini-3.7-flash-high",
+        help="教师模型标识；默认保留历史批次的 3.7 provenance。",
     )
     parser.add_argument(
         "--label-recipe",
@@ -397,6 +403,7 @@ def main() -> None:
                 scriptwriter_inputs=scriptwriter_inputs,
                 author_entry=args.author_entry,
                 label_recipe=args.label_recipe,
+                model=args.model,
             )
             records.append(record)
             raw_verdicts.append(verdict)
