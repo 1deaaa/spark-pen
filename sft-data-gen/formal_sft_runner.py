@@ -33,11 +33,13 @@ PROJECT_ROOT = p3.PROJECT_ROOT
 SCRIPT_DIR = Path(__file__).resolve().parent
 LABEL_RECIPE = "final_only_v1"
 RUNNER_VERSION = "formal-sft-int8-lora-v1"
-EVAL_RUNNER_VERSION = "checkpoint-eval-int8-lora-v1"
+EVAL_RUNNER_VERSION = "checkpoint-eval-int8-lora-v2"
 DEFAULT_EPOCHS = 2
 DEFAULT_STEPS = 56
 DEFAULT_CHECKPOINT_EVERY = 28
-DEFAULT_EVAL_MAX_NEW_TOKENS = 6144
+# 与冻结的 GGUF benchmark 保持一致。该值只是防止无限生成的安全上限，
+# 不是目标正文长度，也不能用更小的本地性能围栏替代。
+DEFAULT_EVAL_MAX_NEW_TOKENS = 12_288
 EVAL_ATTENTION_BACKENDS = ("auto", "efficient-expanded-gqa")
 
 
@@ -368,6 +370,7 @@ def build_config(args: argparse.Namespace) -> dict[str, Any]:
         "learning_rate": float(args.learning_rate),
         "checkpoint_every": int(args.checkpoint_every),
         "eval_max_new_tokens": int(args.eval_max_new_tokens),
+        "eval_batch_size": int(args.eval_batch_size),
         "resume_adapter": str(_path(args.resume_adapter)) if args.resume_adapter else None,
         "resume_state": str(_path(args.resume_state)) if args.resume_state else None,
         "cpu_offload": False,
@@ -802,6 +805,7 @@ def generate_eval(
         output_path.unlink()
     started = time.perf_counter()
     results: list[dict[str, Any]] = []
+    batch_observations: list[dict[str, Any]] = []
     peak_allocated_request: dict[str, Any] | None = None
     peak_reserved_request: dict[str, Any] | None = None
     model.eval()
@@ -815,6 +819,15 @@ def generate_eval(
             eos_ids.add(int(value))
     if not eos_ids:
         raise RuntimeError("评测 tokenizer/model 没有 eos_token_id，拒绝生成")
+    if isinstance(tokenizer_eos, (list, tuple, set)):
+        tokenizer_eos_ids = [int(item) for item in tokenizer_eos if item is not None]
+        pad_token_id = min(tokenizer_eos_ids) if tokenizer_eos_ids else min(eos_ids)
+    elif tokenizer_eos is not None:
+        pad_token_id = int(tokenizer_eos)
+    else:
+        pad_token_id = min(eos_ids)
+
+    requests: list[dict[str, Any]] = []
     for row in rows:
         task_id = str(row.get("task_id") or row.get("id"))
         messages = row["messages"]
@@ -824,14 +837,41 @@ def generate_eval(
         if len(prompt_ids) > args.eval_max_seq_length:
             raise ValueError(f"评测 {task_id} prompt 超过 eval_max_seq_length，拒绝截断")
         context_remaining = args.eval_max_seq_length - len(prompt_ids)
-        effective_max_new_tokens = min(args.eval_max_new_tokens, context_remaining)
-        if effective_max_new_tokens <= 0:
+        if min(args.eval_max_new_tokens, context_remaining) <= 0:
             raise RuntimeError(f"评测 {task_id} 没有可用 generation context")
-        device = next(model.parameters()).device
-        input_ids = torch.tensor([prompt_ids], dtype=torch.long, device=device)
-        attention_mask = torch.ones_like(input_ids)
+        requests.append({
+            "task_id": task_id,
+            "prompt_ids": prompt_ids,
+            "assistant_prefix": assistant_prefix,
+            "context_remaining": context_remaining,
+        })
+
+    requested_batch_size = int(getattr(args, "eval_batch_size", 1))
+    if requested_batch_size <= 0:
+        raise ValueError("eval_batch_size 必须为正")
+    device = next(model.parameters()).device
+    for batch_start in range(0, len(requests), requested_batch_size):
+        batch_index = len(batch_observations)
+        batch = requests[batch_start : batch_start + requested_batch_size]
+        padded_prompt_tokens = max(len(item["prompt_ids"]) for item in batch)
+        effective_max_new_tokens = min(
+            int(args.eval_max_new_tokens),
+            int(args.eval_max_seq_length) - padded_prompt_tokens,
+        )
+        if effective_max_new_tokens <= 0:
+            raise RuntimeError(f"评测 batch {batch_index} 没有可用 generation context")
+
+        padded_ids: list[list[int]] = []
+        attention_masks: list[list[int]] = []
+        for item in batch:
+            left_padding = padded_prompt_tokens - len(item["prompt_ids"])
+            padded_ids.append(([pad_token_id] * left_padding) + item["prompt_ids"])
+            attention_masks.append(([0] * left_padding) + ([1] * len(item["prompt_ids"])))
+        input_ids = torch.tensor(padded_ids, dtype=torch.long, device=device)
+        attention_mask = torch.tensor(attention_masks, dtype=torch.long, device=device)
         if torch.cuda.is_available():
             torch.cuda.reset_peak_memory_stats()
+        batch_started = time.perf_counter()
         with torch.inference_mode():
             output_ids = model.generate(
                 input_ids=input_ids,
@@ -839,70 +879,101 @@ def generate_eval(
                 max_new_tokens=effective_max_new_tokens,
                 do_sample=False,
                 use_cache=True,
+                pad_token_id=pad_token_id,
             )
         if torch.cuda.is_available():
             torch.cuda.synchronize()
+        batch_elapsed = time.perf_counter() - batch_started
         memory = p3.cuda_memory(torch)
-        if output_ids.ndim != 2 or output_ids.shape[0] != 1 or output_ids.shape[1] < input_ids.shape[1]:
-            raise RuntimeError(f"评测 {task_id} generate 返回形状异常：{tuple(output_ids.shape)}")
-        raw_generated_ids = output_ids[0, input_ids.shape[1]:].detach().cpu().tolist()
-        if len(raw_generated_ids) > effective_max_new_tokens:
-            raise RuntimeError(f"评测 {task_id} 生成超过有效上限：{len(raw_generated_ids)}>{effective_max_new_tokens}")
-        first_eos_index = next(
-            (index for index, token_id in enumerate(raw_generated_ids) if int(token_id) in eos_ids),
-            None,
-        )
-        if first_eos_index is not None:
-            generated_ids = raw_generated_ids[: first_eos_index + 1]
-            finish_reason = "stop"
-            generation_limit_hit = False
-            finish_reason_source = "first_eos"
-        else:
-            generated_ids = raw_generated_ids
-            generation_limit_hit = len(raw_generated_ids) >= effective_max_new_tokens
-            finish_reason = "length" if generation_limit_hit else "stop"
-            finish_reason_source = "generation_limit" if generation_limit_hit else "model_returned_without_eos"
-        prompt_plus_completion_tokens = len(prompt_ids) + len(generated_ids)
-        if prompt_plus_completion_tokens > args.eval_max_seq_length:
-            raise RuntimeError(f"评测 {task_id} prompt+generation 超过 eval_max_seq_length")
-        raw_continuation = tokenizer.decode(generated_ids, skip_special_tokens=True)
-        # generate() 只返回 generation prompt 之后的 token。Qwopus 模板把
-        # ``<think>\n`` 放在 generation prompt 内；若不补回，保存结果会只有
-        # ``</think>``，与 llama.cpp/OpenAI 风格的完整 assistant content 不同。
-        content = assistant_prefix + raw_continuation
-        result = {
-            "task_id": task_id,
-            "prompt_tokens": len(prompt_ids),
-            "completion_tokens": len(generated_ids),
-            "raw_completion_tokens": len(raw_generated_ids),
-            "prompt_plus_completion_tokens": prompt_plus_completion_tokens,
-            "context_remaining_tokens": context_remaining,
-            "requested_max_new_tokens": args.eval_max_new_tokens,
-            "effective_max_new_tokens": effective_max_new_tokens,
-            "generation_limit_hit": generation_limit_hit,
-            "eos_token_found": first_eos_index is not None,
-            "eos_index": first_eos_index,
-            "finish_reason_source": finish_reason_source,
-            "finish_reason": finish_reason,
-            "generated_chars": len(content),
-            "raw_continuation_chars": len(raw_continuation),
-            "assistant_prefix": assistant_prefix,
-            "memory": memory,
-            "content": content,
-            "raw_continuation": raw_continuation,
-        }
-        append_jsonl(output_path, result)
-        results.append({
-            key: value
-            for key, value in result.items()
-            if key not in {"content", "raw_continuation"}
-        })
+        if (
+            output_ids.ndim != 2
+            or output_ids.shape[0] != len(batch)
+            or output_ids.shape[1] < input_ids.shape[1]
+        ):
+            raise RuntimeError(
+                f"评测 batch {batch_index} generate 返回形状异常：{tuple(output_ids.shape)}"
+            )
+
+        batch_completion_tokens = 0
+        for row_index, item in enumerate(batch):
+            task_id = item["task_id"]
+            prompt_ids = item["prompt_ids"]
+            raw_generated_ids = output_ids[row_index, input_ids.shape[1]:].detach().cpu().tolist()
+            if len(raw_generated_ids) > effective_max_new_tokens:
+                raise RuntimeError(
+                    f"评测 {task_id} 生成超过有效上限："
+                    f"{len(raw_generated_ids)}>{effective_max_new_tokens}"
+                )
+            first_eos_index = next(
+                (index for index, token_id in enumerate(raw_generated_ids) if int(token_id) in eos_ids),
+                None,
+            )
+            if first_eos_index is not None:
+                generated_ids = raw_generated_ids[: first_eos_index + 1]
+                finish_reason = "stop"
+                generation_limit_hit = False
+                finish_reason_source = "first_eos"
+            else:
+                generated_ids = raw_generated_ids
+                generation_limit_hit = len(raw_generated_ids) >= effective_max_new_tokens
+                finish_reason = "length" if generation_limit_hit else "stop"
+                finish_reason_source = (
+                    "generation_limit" if generation_limit_hit else "model_returned_without_eos"
+                )
+            prompt_plus_completion_tokens = len(prompt_ids) + len(generated_ids)
+            if prompt_plus_completion_tokens > args.eval_max_seq_length:
+                raise RuntimeError(f"评测 {task_id} prompt+generation 超过 eval_max_seq_length")
+            raw_continuation = tokenizer.decode(generated_ids, skip_special_tokens=True)
+            # generate() 只返回 generation prompt 之后的 token。Qwopus 模板把
+            # ``<think>\n`` 放在 generation prompt 内；若不补回，保存结果会只有
+            # ``</think>``，与 llama.cpp/OpenAI 风格的完整 assistant content 不同。
+            content = item["assistant_prefix"] + raw_continuation
+            result = {
+                "task_id": task_id,
+                "batch_index": batch_index,
+                "batch_size": len(batch),
+                "prompt_tokens": len(prompt_ids),
+                "padded_prompt_tokens": padded_prompt_tokens,
+                "completion_tokens": len(generated_ids),
+                "raw_completion_tokens": len(raw_generated_ids),
+                "prompt_plus_completion_tokens": prompt_plus_completion_tokens,
+                "context_remaining_tokens": item["context_remaining"],
+                "requested_max_new_tokens": args.eval_max_new_tokens,
+                "effective_max_new_tokens": effective_max_new_tokens,
+                "generation_limit_hit": generation_limit_hit,
+                "eos_token_found": first_eos_index is not None,
+                "eos_index": first_eos_index,
+                "finish_reason_source": finish_reason_source,
+                "finish_reason": finish_reason,
+                "generated_chars": len(content),
+                "raw_continuation_chars": len(raw_continuation),
+                "assistant_prefix": item["assistant_prefix"],
+                "memory": memory,
+                "content": content,
+                "raw_continuation": raw_continuation,
+            }
+            append_jsonl(output_path, result)
+            results.append({
+                key: value
+                for key, value in result.items()
+                if key not in {"content", "raw_continuation"}
+            })
+            batch_completion_tokens += len(generated_ids)
+
         request_observation = {
-            "task_id": task_id,
-            "prompt_tokens": len(prompt_ids),
-            "completion_tokens": len(generated_ids),
+            "batch_index": batch_index,
+            "task_ids": [item["task_id"] for item in batch],
+            "batch_size": len(batch),
+            "padded_prompt_tokens": padded_prompt_tokens,
+            "effective_max_new_tokens": effective_max_new_tokens,
+            "elapsed_seconds": batch_elapsed,
+            "completion_tokens": batch_completion_tokens,
+            "completion_tokens_per_second": (
+                batch_completion_tokens / batch_elapsed if batch_elapsed else None
+            ),
             "memory": memory,
         }
+        batch_observations.append(request_observation)
         if peak_allocated_request is None or int(memory.get("peak_allocated") or 0) > int(
             peak_allocated_request["memory"].get("peak_allocated") or 0
         ):
@@ -930,16 +1001,30 @@ def generate_eval(
         "generation_limit_hits": sum(bool(item["generation_limit_hit"]) for item in results),
         "effective_max_new_tokens_min": min((item["effective_max_new_tokens"] for item in results), default=None),
         "effective_max_new_tokens_max": max((item["effective_max_new_tokens"] for item in results), default=None),
-        "inference_concurrency": 1,
+        "requested_inference_batch_size": requested_batch_size,
+        "effective_inference_batch_size": min(requested_batch_size, len(requests)),
+        "inference_concurrency": min(requested_batch_size, len(requests)),
+        "quality_comparison_authorized": requested_batch_size == 1,
+        "quality_equivalence_status": (
+            "serial_authoritative"
+            if requested_batch_size == 1
+            else "unverified_for_batched_generation"
+        ),
+        "padding_side": "left",
+        "pad_token_id": pad_token_id,
         "round_peak_memory": {
             "peak_allocated": round_peak_allocated,
             "peak_reserved": round_peak_reserved,
         },
         "peak_allocated_request": peak_allocated_request,
         "peak_reserved_request": peak_reserved_request,
+        "batches": batch_observations,
         "generations_path": str(output_path),
         "results": results,
-        "note": "仅保存原始生成和确定性 token/字符计数；文学 judge 需另行按盲评协议执行。",
+        "note": (
+            "仅保存原始生成和确定性 token/字符计数；文学 judge 需另行按盲评协议执行。"
+            "batch>1 当前只用于性能探针，未通过与串行逐题等价性验证，不得用于模型晋级。"
+        ),
     }
 
 
@@ -974,12 +1059,13 @@ def run_evaluate(args: argparse.Namespace) -> int:
         "run_dir": str(run_dir),
         "eval_max_seq_length": int(args.eval_max_seq_length),
         "eval_max_new_tokens": int(args.eval_max_new_tokens),
+        "eval_batch_size": int(args.eval_batch_size),
         "eval_attention_backend": args.eval_attention_backend,
         "seed": int(args.seed),
         "load_in_8bit": True,
         "load_in_4bit": False,
         "compute_dtype": "bfloat16",
-        "inference_concurrency": 1,
+        "inference_concurrency": int(args.eval_batch_size),
         "training_performed": False,
     }
     write_json(run_dir / "run_config.json", config)
@@ -1283,6 +1369,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         current.add_argument("--learning-rate", type=float, default=1e-4)
         current.add_argument("--checkpoint-every", type=int, default=DEFAULT_CHECKPOINT_EVERY)
         current.add_argument("--eval-max-new-tokens", type=int, default=DEFAULT_EVAL_MAX_NEW_TOKENS)
+        current.add_argument("--eval-batch-size", type=int, default=1)
         current.add_argument("--label-recipe", choices=(LABEL_RECIPE,), default=LABEL_RECIPE)
         current.add_argument("--resume-adapter", type=Path, default=None)
         current.add_argument("--resume-state", type=Path, default=None)
@@ -1302,19 +1389,20 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     evaluate.add_argument("--run-role", choices=("baseline", "sft"), required=True)
     evaluate.add_argument("--eval-max-seq-length", type=int, default=65536)
     evaluate.add_argument("--eval-max-new-tokens", type=int, default=DEFAULT_EVAL_MAX_NEW_TOKENS)
+    evaluate.add_argument("--eval-batch-size", type=int, default=1)
     evaluate.add_argument("--eval-attention-backend", choices=EVAL_ATTENTION_BACKENDS, default="auto")
     evaluate.add_argument("--seed", type=int, default=3407)
     evaluate.add_argument("--allow-existing", action="store_true")
     evaluate.add_argument("--execute", action="store_true", help="必须显式提供，防止误加载模型")
     args = parser.parse_args(argv)
     if args.command == "evaluate":
-        if args.eval_max_seq_length <= 0 or args.eval_max_new_tokens <= 0 or args.seed < 0:
-            parser.error("eval-max-seq-length/eval-max-new-tokens 必须为正，seed 不得为负")
+        if args.eval_max_seq_length <= 0 or args.eval_max_new_tokens <= 0 or args.eval_batch_size <= 0 or args.seed < 0:
+            parser.error("eval-max-seq-length/eval-max-new-tokens/eval-batch-size 必须为正，seed 不得为负")
         if not args.execute:
             parser.error("evaluate 会加载模型；必须显式使用 --execute")
     else:
-        if args.max_seq_length <= 0 or args.eval_max_seq_length <= 0 or args.batch_size <= 0 or args.steps < 0 or args.epochs <= 0 or args.seed < 0 or args.eval_max_new_tokens <= 0:
-            parser.error("max-seq-length/eval-max-seq-length/eval-max-new-tokens/epochs 必须为正，steps/seed 不得为负")
+        if args.max_seq_length <= 0 or args.eval_max_seq_length <= 0 or args.batch_size <= 0 or args.eval_batch_size <= 0 or args.steps < 0 or args.epochs <= 0 or args.seed < 0 or args.eval_max_new_tokens <= 0:
+            parser.error("max-seq-length/eval-max-seq-length/eval-max-new-tokens/eval-batch-size/epochs 必须为正，steps/seed 不得为负")
         if args.checkpoint_every < 0:
             parser.error("checkpoint-every 不得为负")
         if args.command == "prelaunch" and args.execute:

@@ -1,8 +1,56 @@
 # SparkPen 结果优先执行总计划
 
-> 当前版本：2026-09-14。本文是现阶段任务顺序和分支决策的唯一入口；动态事实见
+> 当前版本：2026-09-16。本文是现阶段任务顺序和分支决策的唯一入口；动态事实见
 > `HANDOFF.md`，命令级操作见 `workflows.md`。历史 200/600/1200、来源三臂、三种子、
 > DPO/RL 和 27B 方案仍是研究资产，但不再是首个有效结果之前的前置条件。
+
+## 0. 当前唯一执行入口：B10 终止锚点 112 条训练
+
+B9 step-48 与 final 均已失败。当前停止继续搜索纯学习率/步数甜点，进入结果优先的 B10
+救援配方。B10 已冻结：复用原 96 条，并加入此前隔离但硬门合格的 16 条 R2 短控制，形成
+112 条唯一正例；不调用 AGY、不 oversample、不修改 loss。16 条锚点为小说/剧本各 8 条，
+目标 `900 x 8 + 1200 x 8`，全部要求单 Story Unit 自然收束。
+
+本地门已通过：`data_audit=112/112`，真实模板下 deterministic/structure、mask、非空 target、
+EOS 监督均 `112/112`，最大完整序列 `12,954 < 16,384`，正文精确/高近重复均为 0；项目
+集合仍为原 29 个。冻结检查器、训练 runner、串行三题 HF runner 和本地 prelaunch 均已建立。
+
+训练固定为 `112 steps / 1 epoch / lr=5e-5 / batch 1 / 16K / INT8 LoRA + BF16`，保存
+step-56 与 final。训练入口不运行 baseline/dev、blind、merge 或 Q8。final 回传后先用
+`65K/12K、greedy、batch 1` 跑两个 3,600 故障题和一个 1,200 ARC 正对照；三题全部自然
+EOS、格式通过、零严重重复、零跨单元且至少 2/3 长度命中，才进入完整 8 题。
+
+B10 是成功率优先的候选搜索，不冒充严格因果消融。16 条锚点均为既有项目 `u04`，所以对
+自然 EOS/短输出切换是直接检验，对任意中间 Story Unit 边界只是间接证据。若 B10 只改善
+EOS 而不改善跨单元，下一轮补全新项目的中间单元边界正例；若 EOS 仍不改善，再单独研究
+EOS/收束段 loss 加权。详细预注册见
+`research/b10-stop-anchor-rescue-design-20260916.md`。
+
+HF batch=3 历史运行只形成性能证据，不形成质量证据：相同 step-48 的 batch 输出相对串行发生
+整段重启和格式漂移；峰值约 `23.56/24.57 GB`，有效吞吐只提升约 13.3%，wall time 只缩短
+约 1.4%。权威质量门恢复 batch=1；batch=4/5 必须另作后端等价性与 OOM 探针，不能混进
+模型价值判断。batch=5 依实测 reserved 增量外推接近物理上限，当前不授权。
+
+## 0.1 已完成：B9 step-48 三题零训练成本诊断
+
+B9 已完成 `96 steps / 1 epoch / lr=5e-5`。final 在正式 `65,536 / 12,288` HF 信封下
+两道 ARC 题严重循环，小说题虽自然结束却跨越当前 Story Unit，因此产品可用约为 `0/3`。
+final 不再运行完整 8 题、merge 或 Q8。B9 同时保存了尚未评测的 step-48，可在不训练的情况下
+判断较弱累计更新是否仍失败，这是当前信息增益/成本比最高的动作。
+
+使用 `autodl/run_b9_hf_sentinels_once.sh`，令 `SPARKPEN_ADAPTER` 指向
+`artifacts/b9-96-step96-lr5e5-20260916-official/sft/checkpoints/step-000048`，并设置
+`SPARKPEN_EVAL_BATCH_SIZE=3`。固定 `65,536` 总上下文、`12,288 max_new_tokens`、greedy、
+seed 3407；不跑 baseline、不读 blind、不训练、不 merge/Q8。
+
+这里的并发是单模型实例的 batch，不是多个进程重复加载权重。报告必须记录 requested/effective
+batch、每批 task IDs、批峰值显存和 completion tokens/s。三题最多只能形成 effective batch=3；
+若三题通过且显存有余，完整 8 题再真实试 batch=4。OOM 时保留失败证据并降低 batch，不改变
+上下文或 completion 上限来假装成功。
+
+分支决定：step-48 仍循环则停止纯学习率/步数路线，进入停止锚点、单元边界对照及损失配方的
+单变量修正；step-48 若意外通过，才运行完整 8 题并考虑 true merge/Q8。该 checkpoint 对照
+只作方向诊断，不冒充严格单因素消融。
 
 ## 1. 现在要证明什么
 
@@ -199,19 +247,57 @@ usable `6/8`；机器门通过，但 1 条 3,600 字符剧本题严重复读并�
 
 这是一轮纠错候选，不是严格数据成分消融。先判断能否得到有用模型，再支付消融成本。
 
-### B5：匹配后端部署验证（当前节点）
+### B5：96 条中期 SFT 与匹配后端验证
 
-1. 下次 AutoDL 仅加载已同步的 B1 final adapter 与同一基座，做 BF16 true merge；
-2. 强制通过 Qwen3.5 MTP 完整性门，直接转换 Q8_0 `--no-lazy`，再过有限值和真实
-   llama.cpp 加载门；
-3. 只同步 merged Q8、转换报告、模型指纹和必要日志；训练数据与 baseline 不重复上传运行；
-4. 本地使用冻结 baseline/A3 的同一 llama.cpp、chat template、greedy 参数、任务集和
-   生成预算跑 8 条 dev；
-5. 同后端仍达到第一产品价值门，才进入 C1。若 ARC/usable 回退或复读扩大，先归因转换与
-   停止稳定性，不扩到 80--200 条。
+**状态：2026-09-16 已完成，整体产品门失败。**96 条在 32GB AutoDL 完成 2 epoch /
+192 steps；final adapter 重载、BF16 true merge、Q8_0 `--no-lazy`、finite、MTP 和
+llama.cpp health 均通过。本地用冻结的 llama.cpp/Q8 条件跑完 8 条公开 dev。
 
-当前 HF 数字只能证明 adapter 候选具备部署验证资格。A3 使用 true merged Q8_0，B1 使用
-HF INT8+adapter；匹配比较前不得将二者差异归因为训练数据改进。
+final 的 hard pass 为 `8/8`、ARC 为 `4/4`，相对原版的 `3/8`、`0/4` 证明专有协议
+学习有效。但自然结束只有 `6/8`，长度命中与 usable 均为 `2/8`。两个 3,600 字符任务
+跨 ARC/小说一致触顶并高重复，1,800/2,600 档普遍欠写；Astra 文学抽样确认最长档属于
+机械循环，而非合理扩写。因此不进入 C1 扩证据。
+
+完整证据见 `research/r2-r3-b1-96-mid-sft-evaluation-20260916.md`。
+
+### B6：step-96 过训归因
+
+目的：用已经存在的 1-epoch checkpoint 判断 final 长端回归是否主要发生在第二个 epoch，
+避免在原因未明时继续付费训练或生成大批数据。
+
+执行顺序：
+
+1. 保持模型、模板、任务、greedy 参数和生成预算不变，只把 adapter 换为
+   `artifacts/r2-r3-b1-96-20260916-official/sft/checkpoints/step-000096`；
+2. 先跑 `dev_real_02_l3600` 与 `dev_real_07_l3600`，记录 EOS、实际字符、重复和触顶；
+3. 两题至少一题摆脱机械循环时，再跑 `dev_real_01_l1200` 正对照；
+4. 本地 HF INT8+adapter 可作低成本方向诊断，但不能冒充 true-merged Q8 同后端结论；
+5. 只有 step-96 显著优于 final，才下次开云只做 step-96 true merge/Q8 并完成 8 题复评。
+
+分支：
+
+| 结果 | 归因 | 下一步 |
+|---|---|---|
+| step-96 两个长题自然结束且无严重复读 | 第二 epoch 过训得到支持 | 转换 step-96 Q8，做 8 题同后端确认 |
+| step-96 任一长题仍机械循环 | 数据条件/EOS 缺陷更可信 | 不转换；审计长样本条件、真实正文长度和终止形态 |
+| HF step-96 与 final 差异不稳定 | 后端/量化仍是竞争解释 | 不作训练归因；只在必要时做 step-96 Q8 |
+| 1,200 正对照显著回退 | checkpoint 选择有协议/短输出代价 | 不直接采用 step-96，先报告权衡 |
+
+B6 已于 2026-09-16 完成 HF 方向诊断：`dev_real_02_l3600` 在 3,072 tokens 触顶并
+机械循环，`dev_real_07_l3600` 自然 EOS，1,200 正对照自然 EOS 但仅 675 字符。由于一个
+长题仍明确失败，step-96 不是可直接转换的候选；同时 HF/3,072 与 final Q8/12,288 不是
+受控对照，不能把差异归因于第二 epoch。当前进入 B7，继续冻结正式扩产、DPO/RL、27B、
+blind 和 README 收益主张。
+
+### B7：长条件与 EOS 监督审计（当前节点）
+
+这是只读数据归因，不调用 AGY、不训练、不启动 AutoDL。对 96 条冻结训练行按目标字符、
+模式、来源批次和项目聚合：真实正文字符、target/actual 比、完整序列 token、assistant token、
+EOS 监督位置、结束段形态、重复率与近重复。重点检查所有 3,600/4,800 条件是否配了明显
+偏短正文，以及长样本是否用高度同质的收束模板。
+
+审计后只允许选择一个主要修正：数据标签/正文不一致则先清洗或重标；EOS 收束形态不足则
+补少量终止对照；若数据分布正常，再设计等后端 checkpoint 对照。B7 不直接授权新一轮训练。
 
 ### B4.1 长度目标解释（2026-09-15 结果优先决定）
 

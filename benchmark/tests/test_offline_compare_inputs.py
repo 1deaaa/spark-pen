@@ -1,4 +1,5 @@
 import hashlib
+import inspect
 import json
 import sys
 from pathlib import Path
@@ -11,11 +12,17 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from benchmark.independent_eval.offline_compare import (  # noqa: E402
+    compare,
     load_eval_manifest,
     load_generation_rows,
     score_generations,
     sha256_generation_input,
 )
+
+
+def test_offline_scoring_defaults_to_full_eval_context() -> None:
+    assert inspect.signature(score_generations).parameters["max_seq_length"].default == 65_536
+    assert inspect.signature(compare).parameters["max_seq_length"].default == 65_536
 
 
 def test_load_run_eval_directory(tmp_path: Path) -> None:

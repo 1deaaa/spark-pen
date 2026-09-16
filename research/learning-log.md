@@ -1715,3 +1715,481 @@ R2-380 已完成 16 个项目、64 个专有模式候选的最终装配。需要
 - Astra 分层阅读 8/16 个 R3 样本并核对全部首尾，决定其达到中期协议/长度 SFT 底线；同时
   记录伪精确工程参数、说明书化、煽情模板和个别现实性疑问。基于结果优先原则，放行 96 条
   进入中期训练工程准备，但不宣称文学增强，不进入正式大规模训练、DPO/RL 或 27B。
+
+## 2026-09-16：96 条正式 AutoDL 训练通过，BF16 true merge 因磁盘门失败
+
+角色：Luna（低成本执行）。
+
+### 输入与行动
+
+- 使用冻结入口 `autodl/run_r2_r3_b1_96_once.sh --execute`，远端为单张 RTX 4080 SUPER
+  32760 MiB；固定 96 条、2 epoch、192 steps、batch 1、16,384 context、BitsAndBytes
+  INT8 LoRA、BF16 compute、learning rate `1e-4`、checkpoint `96`、`final_only_v1`。
+- 训练完成后，以本轮 `training_report.status=PASS` 与 `reload_report.status=PASS` 为唯一
+  后处理前置，直接调用 `sft-data-gen/p3_training_smoke.py --merge-only` 执行 BF16 true
+  merge；未读取或伪造旧 `PROCEED_CLOUD_MERGE` 决定，未运行 baseline/dev/blind。
+
+### 已验证事实与证据
+
+- 训练报告 `status=PASS`、`effective_steps=192`、`effective_epochs=2.0`；训练本体耗时
+  `1626.637s`，总 runner elapsed `1797.156s`，处理 `1,971,344` tokens，训练吞吐
+  `1211.914 tokens/s`，assistant target 吞吐 `299.736 tokens/s`。
+- 训练峰值 `peak_allocated=28,325,429,760` bytes、`peak_reserved=33,179,041,792` bytes；
+  `step-000096` 与 final adapter 均生成，final adapter tree SHA256 为
+  `6012522450d19d5fdabe5915d533a0ca21be824d60958c7ec590ed6d36ca2a40`。
+- final adapter 独立重载 `status=PASS`、有限哨兵生成 `32` tokens；训练结束 runner
+  `exit_code=0`。final adapter 文件 SHA256 为
+  `16225832160d39fea52a1c4176fd46717a1d8a33649ba9b6eca0afd8d6e7f547`，step-96 adapter
+  文件 SHA256 为 `58d4ff0b5231e5a94fba67db6f751103227ada1be7d5f3e7a28bbf46fc0ac022`。
+- BF16 merge 报告 `deployment/bf16-merge/merge_report.json` 为 `status=FAIL`，异常为
+  `SafetensorError: I/O error: No space left on device (os error 28)`；失败发生在写出
+  10 个 merged safetensors shard 的第 4 个后。`/root/autodl-tmp` 为 50G，失败时剩余约
+  868M；未继续 Q8 转换、GGUF finite gate 或 llama.cpp `/health`。
+
+### 停止条件与待处理事实
+
+- 未下载任何产物、未写 completion manifest、未执行 shutdown；远端训练/merge 日志与
+  部分 merged 文件保留，未删除既有远端数据或旧输出。
+- 待 Astra/负责人判断：在用户明确授权清理或更换远端存储后，是否恢复本轮后处理；当前
+  训练变量与训练证据不因该 I/O 失败改写，Q8/health 与本机同步状态仍未验证。
+
+## 2026-09-16：授权清理后完成 96 条部署链与本机同步
+
+角色：Luna（低成本执行）。
+
+### 已验证事实
+
+- Astra 核验旧 Q8 与旧 B1 adapter 已在本机留存后，授权删除三个精确远端目录；执行前
+  `realpath` 均与目标完全相等且位于 `/root/autodl-tmp/unsloth/outputs/`。删除后磁盘从
+  剩余 `868M` 恢复为 `30G`，本轮 `sft` 与基座模型保护检查仍为 PRESENT。
+- 复用本轮 final adapter 重新执行 BF16 true merge，`merge_report.status=PASS`；
+  `export_gate.status=PASS`、`quantization_config_present=false`、
+  `quantized_tensor_count=0`、`nonfinite_values=0`。
+- 直接执行 `convert_hf_to_gguf.py --outtype q8_0 --no-lazy`，Q8 转换退出码 0；GGUF
+  `q8-gguf-integrity.status=PASS`、`finite_status=PASS`、`nonfinite_value_count=0`、
+  Qwen35 结构与 MTP 层检查 PASS。Q8 SHA256 为
+  `7fa56bc288c6e463c7cde961c04ab1a207dee8d931e173d6232914b887f80020`。
+- llama.cpp `/health` 使用 `ctx-size=1024`、`parallel=1`、`n-gpu-layers=99`、
+  `flash-attn=on` 返回 200，`q8-llama-load-smoke.status=PASS`，模型 SHA256 与 finite
+  报告一致。
+- 远端 `deployment/SHA256SUMS` 共 36 条；本机
+  `artifacts/r2-r3-b1-96-20260916-official` 对应 36/36 条复算一致，包含 Q8、final
+  adapter、step-000096 adapter、训练/reload/freeze/merge/finite/health 报告和日志。
+- 远端 completion manifest 已写入并同步；随后执行 `shutdown -h now`，SSH 命令退出码 0。
+  平台计费状态未由 SSH 证明，仍以 AutoDL 控制台为准。
+
+## 2026-09-16：96 条 final 同后端评测暴露长端系统性回归
+
+角色：Luna 完成本地确定性评测与比较；Astra 负责隐藏身份文学抽样和阶段决策。
+
+### 本地评测事实
+
+- 使用本轮 true-merged Q8_0、llama.cpp build 10566、`ctx-size=65536`、全 GPU layers、
+  Jinja、`reasoning-format=none`、Flash Attention、greedy 和 12,288 completion-token
+  上限，在本地 RTX 4070 Ti SUPER 跑完冻结公开 dev 8 题；请求错误 0，blind 未读取。
+- final 为 hard pass `8/8`、ARC `4/4`、小说 `4/4`、自然结束 `6/8`、长度 +/-30%
+  `2/8`、usable `2/8`、触顶 `2/8`。相对原版的 hard pass `3/8`、ARC `0/4`，专有
+  协议学习明确阳性；相对原版和旧 B1 的长度 `4/8`，长度控制回退。
+- 1,200 档两题实际 1,104/996 字符且自然结束；1,800/2,600 档四题实际
+  1,021/1,185/1,447/1,739 字符，均自然结束但普遍欠写；3,600 档两题实际
+  11,970/14,074 字符，均在 12,288 tokens 触顶。
+- 两个最长档 n-gram 重复率为 `0.9532/0.8522`，段落重复率为 `0.954/0.894`。跨 ARC
+  与小说同时出现同类错误，不能按单题偶然波动处理。
+
+### 文学观察与决策
+
+- Astra 在揭盲前阅读了与旧 B1 配对的六组代表性输出。1,200 档有局部结构与聚焦改善；
+  ARC 1,800 未见明确优势；小说 2,600 出现重复台词、无必要角色扩展和说明书化。
+- ARC 3,600 反复循环同三段“测量夹角”，小说 3,600 将“刻痕—铁门—回廊”循环约
+  28 次。最长档是停止、逻辑推进与文学质量共同退化，不是单纯字数误差。
+- 阶段结论为“协议学习有效，整体产品门失败”。不得单独宣传 `8/8 hard pass`，也不得
+  声称通用文学能力提升。正式扩产、DPO/RL、27B 与 README 成果图继续冻结。
+- 下一最小实验改为现有 `step-000096` checkpoint 诊断。它只改变训练步数，能以最低成本
+  检验第二 epoch 过训；若同样循环，再转向长条件/正文分布与 EOS 收束形态审计。
+
+### 本轮得到的工程经验
+
+1. 中期训练不应只看格式总分。协议、自然 EOS、长度、重复和文学可用性必须并列报告，
+   否则 `hard_pass=8/8` 会掩盖不可交付的循环正文。
+2. checkpoint 必须保留一个信息明确的中点。本轮 step-96 使“是否过训”可以不重训就回答。
+3. 云端 true merge 需要在启动前预算基座、BF16 merged、Q8、adapter 与日志的同时占用；
+   50 GiB 数据盘在保留旧产物时不足。以后开机前先做精确磁盘 preflight，不能等 merge 写盘
+   中途才发现空间不足。
+4. 匹配部署后端是必要的。上一阶段 HF INT8+adapter 的 `6/8 usable` 没有在本轮
+   true-merged Q8 final 上复现；没有同后端对照就会把推理信封、量化与训练收益混在一起。
+
+完整报告见 `research/r2-r3-b1-96-mid-sft-evaluation-20260916.md`。
+
+## 2026-09-16：B6 step-96 HF adapter 公开 dev 诊断执行记录
+
+### 输入与边界
+
+- 本轮只读取冻结公开源 `benchmark/tasks/independent_eval_v1/dev.jsonl`，源 SHA256 为
+  `0c37308680969d867b0c8d0cf3d8aea39b1067a4c6a21b5ed441e1196c7c55e9`；
+  `freeze_eval.py validate --split dev` 校验 `8/8 PASS`。没有读取 blind、没有训练、没有
+  启动 AutoDL，也没有执行 merge 或 Q8 转换。
+- 基座为 `D:\unsloth-workspace\models\qwopus-v3`，adapter 为
+  `artifacts/r2-r3-b1-96-20260916-official/sft/checkpoints/step-000096`。三次 HF 运行共用
+  adapter tree SHA256 `d714cc252e545957ee3d9a0b6a34f1b29319324db6d72d50cd6bbe215cf13604`，
+  model config SHA256 `a5897339262b7c6a0bc3a98f3f048bceff701c59ea2900c5bf593bd4f5f243e4`。
+- 运行配置为 `load_in_8bit=true`、BF16 compute、`eval_max_seq_length=65536`、
+  `eval_max_new_tokens=3072`、`efficient-expanded-gqa`、greedy、seed `3407`、单并发；
+  `training_performed=false`。环境为 Python 3.12、Torch `2.11.0+cu130`、Transformers
+  `5.5.0`、PEFT `0.20.0`、BitsAndBytes `0.50.1`、Unsloth `2026.8.19`，GPU 为
+  NVIDIA GeForce RTX 4070 Ti SUPER。
+
+### 公开 dev 结果
+
+| 任务 | completion / 字符 | EOS / 截断 | n-gram / 段落重复 | validator / gate |
+|---|---:|---|---:|---|
+| `dev_real_02_l3600` | `3072` / `1412` | `false` / `true` | `0.5256` / `0.5634` | `PASS` / `STOP_TRAINING_PATH_REPRODUCED` |
+| `dev_real_07_l3600` | `2965` / `2507` | `true` / `false` | `0.0061` / `0.0476` | `PASS` / `PROCEED_POSITIVE_CONTROL` |
+| `dev_real_01_l1200` 正对照 | `1753` / `675` | `true` / `false` | `0.0000` / `0.3725` | `PASS` / `PROCEED_CLOUD_MERGE` |
+
+- `dev_real_02_l3600` 的 `finish_reason=length`，`mechanical_loop=true`；其 wall time 为
+  `2968.639s`，generation time 为 `2928.883s`，峰值 allocated/reserved 为
+  `15690291712/17767071744` bytes。
+- `dev_real_07_l3600` 的 wall time 为 `698.361s`，generation time 为 `648.371s`，峰值
+  allocated/reserved 为 `15473346560/16997416960` bytes。
+- 正对照的 wall time 为 `471.699s`，generation time 为 `432.098s`，峰值
+  allocated/reserved 为 `14183167488/15248392192` bytes。
+- 长题汇总文件 `00-long-sentinels-summary.json` 在正对照启动前写入，因此其中
+  `positive_control` 保留为 `PENDING`；正对照最终结果另存于
+  `02-positive-control-decision.json` 和 `03-positive-control-summary.json`，两者内容一致。
+
+### 代码验证与环境限制
+
+- `D:\APP\conda\envs\unsloth\python.exe -m pytest benchmark\tests\test_adapter_diagnostic_gate.py benchmark\tests\test_freeze_eval.py -q`：`7 passed`。
+- `D:\APP\conda\envs\unsloth\python.exe -m compileall -q benchmark\independent_eval`：退出码 `0`。
+- 完整 `benchmark\\tests` 未在单一现有解释器中完成收集：3.12 的 `unsloth` 环境缺少
+  `fastapi`，3.13 的项目 `base` 环境缺少 `torch`；把两个环境的 site-packages 混用会触发
+  NumPy C 扩展版本不兼容，因此没有安装依赖或继续混用。
+
+### 待 Astra 判断的事实问题
+
+- 同一 step-96 HF INT8+adapter 在两道 `l3600` 公开题上分别出现机械循环和自然 EOS；该差异
+  是否足以支持“训练步数”归因，还是需要按任务条件、正文分布与 EOS 形态继续审计，尚未判断。
+- gate 文件出现 `PROCEED_CLOUD_MERGE` 仅是本地诊断输出；本节点没有获得或执行云端
+  BF16 merge/Q8 操作，HF 结果也没有被当作 true-merged Q8 同后端结果。
+- 完整 benchmark suite 的统一可运行解释器仍未确认；当前可复现验证范围是上述 7 个相关测试
+  与 `compileall`。
+
+### Astra 验收与授权边界修正
+
+- B6 不是严格的 checkpoint 消融：step-96 使用 HF INT8+adapter 与 3,072-token 上限，final
+  使用 true-merged Q8 与 12,288-token 上限。一个长题改善、一个长题仍循环，只能排除
+  “step-96 整体健康、final 单纯过训”这一强假设，不能把剩余差异归因于第二 epoch。
+- 正对照单题沿用旧 A1 gate 得到 `PROCEED_CLOUD_MERGE`，与多长题诊断的整体失败冲突。
+  这是机器授权语义缺陷，不能靠日志中的“不授权”文字规避。gate 已增加 local-only 状态和
+  `cloud_merge_authorized` 布尔字段；多长题模式默认 local-only，云端校验同时要求显式授权。
+- 最终决定：step-96 不转换、不继续完整 dev。下一步 B7 只读审计 96 条冻结数据的长度标签、
+  真实正文、EOS 监督与收束形态，再选择一个主要修正变量。
+
+## 2026-09-16：B7 只读审计 96 条冻结数据的长度、EOS 与结束形态
+
+角色：Luna 完成本地确定性审计；Astra 负责后续归因判断与修正变量选择。
+
+### 输入与边界
+
+- 使用冻结目录 `.tmp/r2-380-production/final/combined-108-20260915/` 下的 96 条
+  `r2_r3_b1_20260915_96.jsonl`、委任、`source_map`、`data_audit` 和真实 tokenizer/context
+  preflight。审计命令为
+  `D:\APP\conda\python.exe benchmark\independent_eval\b7_length_eos_audit.py`，使用脚本默认输入
+  与输出路径。
+- 输入 SHA256：data=`e4f8e4f48cc6c0d9c1f0b07b27b635118fca75af6c585716a92612b756bbaea8`；
+  commissions=`f012073194813fa7631e612659ba5dcc7f80c66e4281db0935d91576bf810ce6`；
+  source map=`123a7553088599905db547a35e900654a4dc5a7b7b62121b62aaa6bf43436ed0`；
+  data audit=`c38f78d031caa2f086f1219672b98ed4b49d236c34773f505a5c467317cbaf28`；
+  context preflight=`443340f51fb703a6f531412eff0d6696c68743b28599a800775770c81f591526`。
+- 本轮未读取 blind，未加载模型、训练、调用 AGY、启动 AutoDL、执行 merge/Q8，也未修改
+  训练 JSONL。报告只做确定性计数、字段核对和重复诊断，不做文学质量裁决。
+
+### 已验证事实
+
+- 共 `96` 条、`29` 个项目；来源为 R2 `48`、R3 `16`、B1 `32`，模式为 novel `52`、
+  script `44`。target 分布为 `1200:4`、`1800:28`、`2600:30`、`3600:30`、`4800:4`；
+  3,600 与 4,800 条件均真实存在。
+- SparkArc 正文计数、data audit、assembly 回执、length_spec、commission 和 source map
+  全部一致。完整序列为 `7,851--12,954` tokens，`0/96` 超过 `16,384`；prompt 全 mask、
+  assistant target 非空、EOS 在 assistant target 内受监督、parser 截断均为 `96/96` 通过。
+- 长条件（target >= 3,600）共 `34` 条，没有 `<70% target` 的偏短样本，`34/34` 在
+  `+/-30%` 范围内。全体结束段 exact fingerprint 重复为 `0`，最后 300 字 n-gram 重复
+  最大值为 `0.003534`，跨样本结束段最大 8-gram Jaccard 为 `0.010676`。
+- 同项目严格递增 target 的长度 inversion 共 `3` 个项目：
+  `r3_380_novel_coastal_019`（2600 实际 `3242` > 3600 实际 `3122`）、
+  `r3_380_script_orbit_022`（3600 实际 `4042` > 4800 实际 `3885`）、
+  `w200_train_script_profession_001`（2600 实际 `3054` > 3600 实际 `2944`）。
+- 长条件按来源的完整正文 n-gram 最大值为 R2 `0.015815`、B1 `0.001653`、R3
+  `0.000966`；这些是确定性重复指标，不作文学结论。
+- EOS 为最后有效 label 目前只能依据 `final_only_v1` 契约推断 `96/96`；冻结 preflight
+  没有保存 label 数组或 EOS index，因此原始 index 直接观测为 `0/96`，不能把推断写成
+  直接观测。
+
+### 产物、验证与风险
+
+- 产物为 `.tmp/r2-380-production/final/combined-108-20260915/b7-length-eos-audit/` 下的
+  `b7-length-eos-audit.json` 与 `b7-length-eos-audit.md`。SHA256 分别为
+  `607F834E5E71422F9984D2D550D38E7F16F6248FA178D19C8D5039C16982A05F` 与
+  `65F45279F3E4904F5F461A3C14299B3E71C97B722C9DB897D7B451935D2C25CF`。
+- B7 聚焦联合测试为 `11 passed`，审计脚本 `compileall` 通过。完整 benchmark 测试套件
+  尚未在单一环境中完成；本条记录不把局部验证扩写成全套通过。
+- 主要风险是 EOS 最后 label 缺少原始 index 级证据；若要补证，应单独扩充 preflight
+  schema，不在本轮改写训练数据。结束段和 n-gram 指标也只能作为数据诊断信号，不能替代
+  step-96 与 final 的严格同后端生成对照或 Astra 的文学判断。
+
+### 待 Astra 判断的事实问题
+
+- 长条件的长度分布、3 个同项目 inversion、结束段相似度及 EOS 监督现状，是否足以支持
+  数据条件/EOS 归因，仍需结合 step-96 与 final 的严格同后端对照判断。
+- 本轮只完成审计，没有选择后续修正变量；正式扩产、DPO/RL、27B 和 README 成果图继续
+  维持既有冻结状态。
+
+## 2026-09-16：B8 低训练强度对照冻结完成，AutoDL SSH 端点阻塞
+
+角色：Astra 冻结实验与验收入口；Luna Max 负责低频连接等待和无人值守执行。
+
+### 决定与工程准备
+
+- B7 未发现足以解释长端循环的简单数据/EOS 故障。为了以最低成本区分训练强度假设，
+  B8 复用同一 96 条冻结数据、Qwopus3.5-9B-v3、INT8 LoRA/BF16 compute、16,384
+  context、batch 1、rank/alpha 16、seed 3407 与 `lr=1e-4`，唯一主要变量为
+  `max_steps: 192 -> 48`；checkpoint 为 24，effective epoch 为 0.5。
+- 新增 B8 独立冻结检查器、独立 runner 和聚焦测试，避免覆盖或误调用旧 192-step 入口。
+  runner 默认 dry-run，adapter-only，禁止云端 baseline/dev、merge/Q8 与 blind。
+- 新鲜验证：B8 与既有 96 条冻结门联合测试 `4 passed`；检查器 `compileall`、Shell
+  `bash -n`、完整 dry-run 和 `git diff --check` 均退出 0。dry-run 实际打印 48-step、
+  checkpoint-24 命令和 B8 配方。
+
+### 外部阻塞事实
+
+- 用户提供 `ssh -p 27104 root@connect.nmb1.seetacloud.com` 并表示实例已开机。第一名
+  Luna 低频等待约 45 分钟，第二名 Luna 从 05:00:11 至 09:00:36 再探测 118 次、间隔
+  约 120 秒；全部在 SSH banner 阶段返回 `Connection refused`，从未到达密钥认证。
+- 因端点不可达，本轮未上传文件、未启动训练、未生成远端产物、未读取或覆盖远端数据，
+  也无法执行 `shutdown -h now`。普通 AutoDL 实例没有官方公开的状态/开关机 API，不能
+  靠稳定官方接口发现新的 SSH 端口。
+- 下一动作只需从 AutoDL 控制台取得当前完整 SSH 命令后继续 B8。这个阻塞不改变实验设计，
+  也不能被误写成训练失败。
+
+## 2026-09-16：B8 48-step 训练完成，并明确本地两种 8-bit 推理边界
+
+角色：Luna Max 执行云端训练、同步、哈希与关机；Astra 核验报告并冻结评测资源分工。
+
+### B8 云端训练事实
+
+- AutoDL 恢复后使用 `/root/.unsloth/studio/unsloth_studio/bin/python` 执行同一 96 条的
+  48-step 对照：requested epochs 2、effective epochs 0.5、batch 1、16,384 context、
+  INT8 LoRA/BF16、`lr=1e-4`、seed 3407、checkpoint 24、`final_only_v1`。
+- runner exit 0，training/reload 为 PASS，merge 为 SKIPPED，eval 为 NOT_RUN。训练耗时
+  `501.992s`，处理 `494,799` tokens，吞吐 `985.672 tokens/s`；峰值 allocated/reserved
+  为 `28,146,298,368/32,067,551,232` bytes。
+- 本地 `artifacts/b8-96-step48-20260916-official` 对远端 SHA256 清单复算
+  `1,656/1,656` 一致。远端执行 `shutdown -h now` 返回 0，随后 SSH 拒绝连接。
+
+### Windows 推理资源边界
+
+- 本地 true-merged GGUF `Q8_0` + llama.cpp 已用 65,536 context 跑完公开 dev，可作为
+  15GB 左右可用显存上的常规 64K 推理与最终 benchmark 路径。
+- 同机 HF Transformers + BitsAndBytes INT8 + LoRA 并不具有相同显存曲线。B6 长题诊断
+  基座加载约 allocated/reserved `11.54/11.58` GB，挂 adapter 后约 `11.71/11.93` GB，
+  生成峰值约 `15.69/17.77` GB；B8 final 同信封运行时，`nvidia-smi` 现场达到
+  `16,038/16,376 MiB` 和 100% 利用率，进程 private memory 约 22.2GB。
+- 这不是“INT8 等于 BF16”或量化失效的证据。HF 路径额外持有量化元数据、非量化层、
+  adapter、CUDA/PyTorch 运行时、KV cache 和 attention workspace；Windows WDDM 会在物理
+  显存耗尽时借用共享系统内存，使任务能继续但吞吐显著降低。
+
+### 后续操作结论
+
+- 本地 64K 完整回归优先使用 true-merged GGUF `Q8_0` + llama.cpp。
+- HF INT8 + adapter 在本地仅用于少量串行哨兵；多题长评测或对吞吐有要求时使用 32GB
+  Linux GPU。两条路径必须分别记录，不能因为都叫“8 bit/Q8”而互换显存和性能结论。
+- B8 final 的三题 HF 诊断结果见下一节；本节只记录资源现场。
+
+## 2026-09-16：B8 final HF INT8 三题评测完成但后端门失败
+
+角色：Luna Max 执行 AutoDL 公开 dev 哨兵、证据同步、哈希复核与关机；本条只记录已验证事实，不替 Astra 做文学或路线判断。
+
+### 输入与执行事实
+
+- 远端 GPU 为 `NVIDIA GeForce RTX 4080 SUPER`，显存 `32760 MiB`；启动前未发现同类训练或评测进程。系统盘可用约 `3.6G`，数据盘可用约 `1.5G`。
+- 模型为 `/root/autodl-tmp/unsloth/models/qwopus-v3`，adapter 为
+  `/root/sparkpen-b8-96-step48-20260916-official/sft/checkpoints/adapter`；模型
+  `model_type=qwen3_5`、架构为 `Qwen3_5ForConditionalGeneration`。评测报告记录了模型配置、
+  分片、tokenizer 与 processor 的逐文件 SHA256；adapter tree SHA256 为
+  `97acc72b1d1054eef8ce585243694d975ed0a49eb93d44b9fd98abe41b7fa21c`。
+- 入口为 `autodl/run_b8_hf_sentinels_once.sh`。远端 `bash -n` 与 dry-run 均 PASS，三题顺序为
+  `dev_real_02_l3600`、`dev_real_07_l3600`、`dev_real_01_l1200`；固定 `65536` 总窗口、
+  每题 `3072` completion tokens、greedy、seed `3407`、`efficient-expanded-gqa`，单次加载、
+  不训练、不读 blind、不跑 baseline、不 merge/Q8。
+- formal runner 与 offline scorer 的本地/远端 SHA256 一致；远端旧版 `freeze_eval.py` 先备份为
+  `freeze_eval.py.bak.7d098af48775a40018d7237d885c88226c7aa617f9fe974d9e5369144129c9bf`，
+  再上传本地安全修订。公开 dev SHA256 为
+  `0c37308680969d867b0c8d0cf3d8aea39b1067a4c6a21b5ed441e1196c7c55e9`。
+
+### 已验证结果
+
+- 模型加载成功，`training_performed=false`、`load_in_8bit=true`、adapter 只读加载；三题实际
+  均完成 `3072` tokens，生成总耗时 `1863.350069s`，吞吐 `4.9459305 tokens/s`，峰值 allocated/
+  reserved 为 `15638765056/15967715328` bytes。
+- 三题生成均为 `eos_token_found=false`、`generation_limit_hit=true`、`finish_reason=length`：
+  `dev_real_02_l3600` 正文 `2464` 字符、`ngram_repeat=0.6856`、`dup_para_ratio=0.7987`；
+  `dev_real_07_l3600` 正文 `2423` 字符、`ngram_repeat=0.2269`、`dup_para_ratio=0.2258`；
+  `dev_real_01_l1200` 正文 `1887` 字符、`ngram_repeat=0.3724`、`dup_para_ratio=0.6811`。
+  三题离线 score 的 `hard_pass`、`format_pass`、`length_fit_30` 均为 false；score-only 本身
+  status 为 PASS，未读取 blind。
+- runner 顶层 `eval_report.status=FAIL`，唯一错误为请求的
+  `efficient-expanded-gqa` 已安装但 `engaged_prefill_calls=0`，未命中任何 GQA prefill；
+  没有 OOM、训练或重复生成。该硬门失败使本轮不能登记为通过的评测结果。
+
+### 证据与边界
+
+- 外部总日志与退出码已复制到远端输出 `evidence/`；实际 runner exit code 为 `1`。远端输出
+  `SHA256SUMS` 覆盖 `669` 个普通文件（不含清单自身），远端 `sha256sum -c` 全部通过。
+- 已同步至本地 `artifacts/b8-hf-sentinels-20260916-failure/`；本机复核结果为
+  `listed=checked=actual_files=669`，`extras=missing=bad=0`，清单 SHA256 为
+  `e1996aa86de0147894ab2b7cfc29212d2508d80189dbc41e5fb547f5edafc517`。
+- 本轮未修改模型或 adapter，未训练、未读取 blind、未跑 baseline、未 merge/Q8，未因触顶重跑。
+- 已执行 `shutdown -h now`；PowerShell 记录该 SSH 调用退出码为 `-1`（远端主动关闭连接），随后唯一一次确认以 SSH 退出码 `255` 返回 `Connection refused`。AutoDL 平台计费状态仍以控制台为准。
+
+## 2026-09-16：推理围栏复核与 B9 低学习率实验冻结
+
+角色：Astra 复核 B8 证据、推理资源边界与下一实验；本节不改写 B8 原始产物。
+
+- B8 三题的重复证据与停止证据必须分开解释。`dev_real_02_l3600` 和
+  `dev_real_01_l1200` 在可见的 3,072-token continuation 内已出现高段落重复，足以判定
+  机械循环；三题均未 EOS 则受人为生成上限污染，只能表述为“在 3,072 预算内未结束”。
+- 3,072 来自本地 HF fail-fast 诊断，不是 32GB 云端的显存边界。云端 B8 HF 推理峰值仅为
+  allocated/reserved `15.64/15.97 GB`；继续沿用本地围栏会制造停止能力假阴性。
+- 当前资源分工冻结为三档：本地 GGUF Q8_0 使用 65,536 总上下文；HF INT8+adapter 长题
+  评测放 32GB 云端；INT8 LoRA 训练继续使用已实测峰值约 30GB 的 16K/batch 1 配方。
+- 活跃 HF 评测默认值统一为 `65,536 context / 12,288 max_new_tokens`；12,288 只防无限循环，
+  触顶仍登记为基础设施截断。离线评分器默认上下文同步为 65,536。32-token reload、
+  1,024-context load health 和 AGY 30 分钟卡死保护不承担质量评测，继续保留。
+- B8 只覆盖半个 epoch，连 1,200 字符正对照也循环；96-step 与 192-step 又显示训练强度升高
+  后长端回归。下一实验 B9 固定同一 96 条及其余训练变量，使用
+  `96 steps / 1 epoch / lr=5e-5`。B5 step-96 属于 192-step 调度中点，故 B9 比较只能称
+  高价值配方对照，不能称严格单因素学习率消融。
+- B9 训练入口、冻结检查器、三题云端 HF 入口和回归测试已建立；不授权 baseline 重跑、
+  blind、扩数据、DPO/RL 或 27B。
+
+## 2026-09-16：B9 final 正式 HF 评测失败，建立单实例 batch 诊断路径
+
+角色：Luna Max 执行训练、评测、同步与关机；Astra 复核文学/单元边界并决定下一分支。
+
+### B9 已验证结果
+
+- B9 使用同一 96 条、`96 steps / 1 epoch / lr=5e-5`、INT8 LoRA + BF16 compute、16K、
+  batch 1、seed 3407 与 `final_only_v1`。训练耗时 `1103.40s`，吞吐 `1103.32 tokens/s`，
+  峰值 allocated/reserved 为 `28,325,428,736/31,744,589,824` bytes；step-48、final 与
+  adapter 独立重载均通过，本地同步清单 `42/42 MATCH`。
+- final 三题使用 HF INT8+LoRA、65,536 总上下文、12,288 completion-token、greedy。
+  `dev_real_02_l3600` 与 `dev_real_01_l1200` 均生成满 12,288 tokens，正文分别为
+  `11,915/11,173` 字符，n-gram/段落重复分别为 `0.8738/0.9214` 和 `0.9339/0.9503`；
+  两者均为明显 ARC 块机械复制。
+- `dev_real_07_l3600` 在 3,766 tokens 自然 EOS，正文 3,671 字符，重复率仅
+  `0.0206/0.0152`；但人工阅读发现它越过当前 Story Unit 写到 Level 1，违反停止边界。
+  因此机器 `hard=3/3、format=3/3、usable=1/3` 不能代表产品可用，真实可用接近 `0/3`。
+- HF 生成耗时 `5232.11s`、总计 28,342 completion tokens、吞吐 `5.4169 tokens/s`；
+  单路峰值 allocated/reserved 为约 `15.64/15.97 GB`。final 已淘汰，不支付完整 8 题、
+  merge 或 Q8 成本。
+
+### 为什么 checkpoint 诊断使用 HF INT8，而最终门使用 Q8
+
+- 中间 checkpoint 是 LoRA adapter。HF INT8 可以直接在同一基座上切换 adapter，适合低成本
+  判断“问题是否已经存在于训练产物”；若每个 checkpoint 都做 true merge + GGUF Q8，会重复
+  支付合并、转换、磁盘和整模传输成本，并把训练差异与量化/后端差异混在一起。
+- GGUF Q8_0 + llama.cpp 是实际部署形态，所以只有候选通过 HF 快速门后，才用 true-merged
+  Q8 做最终同后端价值判断。两者不是谁更高级，而是分别承担训练归因和部署验收。
+
+### 并发提速与下一节点
+
+- `formal_sft_runner.py` 新增 `--eval-batch-size`。实现为单模型实例、左填充、EOS 作为 padding、
+  attention mask 屏蔽 padding，并按每条结果的首个 EOS 独立截止；报告新增 requested/effective
+  batch、每批 task IDs、批耗时、completion tokens/s 与批峰值显存。
+- 无 GPU/CPU 假模型回归覆盖三条不同 prompt 长度、单次 generate、独立 EOS 和触顶语义；
+  相关聚焦测试 `18 passed`，Python 编译与 B9 Bash 语法检查通过。
+- 下一步使用 B9 `step-000048` 跑同三题，`SPARKPEN_EVAL_BATCH_SIZE=3`。只有三题通过且
+  峰值留有余量，完整 8 题才真正使用 batch=4；三题设置 4 只能得到 effective batch=3，
+  不能宣称“四路已验证”。若 step-48 仍失败，停止纯超参路线，转数据/损失单变量修正。
+
+## 2026-09-16：B9 step-48 串行失败，batch=3 只形成性能证据
+
+### 两次运行必须分开解释
+
+- 第一次运行实际使用 `checkpoint-eval-int8-lora-v1`、`inference_concurrency=1`，是权威串行
+  质量结果，不是 batch=3。三题总生成 16,002 completion tokens，耗时 `2931.66s`，吞吐
+  `5.4583 tok/s`，峰值 allocated/reserved 为 `15.64/15.97 GB`。
+- 串行 step-48 的结果为：`dev_real_02_l3600` 生成满 12,288 tokens、正文 10,081 字符并
+  严重循环；`dev_real_07_l3600` 自然 EOS，但正文仅 1,502/3,600 字符且写到 Level 1；
+  `dev_real_01_l1200` 自然 EOS，但正文仅 347 字符且 ARC 解析为空。汇总为
+  `format=1/3、length=0/3、usable=0/3`。这已经足以淘汰 step-48。
+- 第二次才使用 runner v2、requested/effective batch=3。峰值 allocated/reserved 为
+  `23.56/24.57 GB`，现场约余 8.5GB；三条有效 completion 共 17,875 tokens，耗时
+  `2891.25s`，有效吞吐 `6.1825 tok/s`。
+
+### batch 输出漂移与效率结论
+
+- batch=3 相比串行在相同 greedy/seed 下发生了不可忽略的输出漂移。两个较短序列在一段完整
+  正文之后再次输出 `</think><conception>...` 并从头重启，最终评分 `format=0/3`；这不是
+  可接受的逐题数值微差。当前 Qwen3.5 + HF INT8 + 左填充 batch 路径不能当作权威质量后端。
+- 有效 completion 吞吐仅提升约 13.3%，wall time 仅缩短约 1.4%。原因是三题长度差异大且
+  一道循环题始终跑满 12,288，整个 batch 受最长序列支配；较短序列 EOS 后仍伴随整批解码，
+  所以 batch 并未带来接近三倍的计费效率。
+- 从基座+adapter reserved `11.90GB` 到 batch=3 峰值 `24.57GB` 的增量粗略外推，batch=4
+  可能约 28--29GB，batch=5 接近 33GB。该估算未覆盖题长变化、allocator 碎片和瞬时 workspace，
+  因而“现场还剩 8.5GB”不等于 batch=5 稳定可用。候选已失败，本轮没有继续压测价值。
+
+### 路线决定
+
+- step-48 表现为协议未学稳、欠写和局部循环；final 表现为协议学会但长 ARC 严重循环，小说
+  越过当前 Story Unit。停止继续只调学习率/步数，不跑完整 8 题或 batch=4/5。
+- 下一阶段进入 B10 设计门。优先补充少量短 ARC 自然终止锚点与明确 Story Unit 停止边界，
+  再在数据增量、短样本 oversampling、EOS/收束段 loss 加权中只选择一个主要变量。
+- 本轮产物位于 `artifacts/b9-step48-hf-batch3-20260916-official-20260916/`（串行）和
+  `artifacts/b9-step48-hf-batch3-20260916-official-rerun-20260916/`（batch=3）。远端已执行
+  关机；未读取 blind、未训练、未 merge/Q8、未启动 27B。
+## 2026-09-16：从单变量洁癖转为 B10 成功率优先终止锚点配方
+
+角色：Astra 负责证据复核、假设冻结和实验设计；本节点没有调用 AGY、训练、启动 AutoDL、
+读取 blind、merge/Q8 或进入 DPO/RL/27B。
+
+### 触发事件与路线转折
+
+- B9 step-48 与 final 在同一 96 条上没有出现可用甜点：弱 checkpoint 协议未稳且已有长端
+  循环，final 学会格式后两个 ARC 严重循环，小说越过当前 Story Unit。继续只调步数或学习率
+  的信息增益已经很低。
+- 用户明确项目首先服务面试、简历和后续应用论文，应先以最高成功率获得首个大致有效路线，
+  再做严格消融和小幅精修。研究流程因此从“每轮只改极窄单变量”调整为“探索阶段允许同一
+  机制链的低风险组合配方；候选成功后再拆变量”。
+
+### 新发现与输入证据
+
+- 原组合目录保留了 `excluded_short_control_r2_16.jsonl`。逐行核验确认其不是失败样本，而是
+  因中长专项被隔离的 16 条合规 `u04`：16 个既有项目、小说/剧本各 8 条、目标
+  `900 x 8 + 1200 x 8`，格式、长度与单 Story Unit 硬门全部通过。
+- 将其与原 96 条机械组合后共 112 个唯一 ID，项目集合仍为原 29 个；目标分布为
+  `900:8 / 1200:12 / 1800:28 / 2600:30 / 3600:30 / 4800:4`，模式为小说 60、剧本 52。
+- 新鲜全量门：data audit `112/112 PASS`；真实 chat template 下 deterministic/structure、
+  prompt mask、非空 assistant target、EOS 监督均 `112/112 PASS`；最大完整序列
+  `12,954 < 16,384`；正文精确重复和 8-gram Jaccard >=0.85 的高近重复均为 0。
+- formal runner 本地 prelaunch 为 `READY`，准确识别 112 rows、112 steps、1 epoch、
+  checkpoint 56、`lr=5e-5`，`model_load_performed=false`、eval `NOT_RUN`。
+
+### 研究决定
+
+- B10 固定为 `96 replay + 16 unique stop anchors`，训练配方为 112 steps、1 epoch、
+  `lr=5e-5`、batch 1、16K、INT8 LoRA/BF16。禁止 oversampling 和自定义 loss，以免同时
+  引入第二种高风险机制。
+- 主假设是提高合规短单元自然终止 step 的曝光率，可以保留协议能力并改善自然 EOS、长度响应
+  与单元停止。因为 16 条全部是 `u04`，该设计直接检验自然 EOS/短输出切换，对任意中间
+  Story Unit 边界只提供间接证据。
+- B10 是候选搜索，不是严格消融：样本增加同时带来 16 个 optimizer steps，成功后只能先将
+  收益归于“终止锚点配方”。首个候选过门后再拆锚点位置、唯一增量、oversampling 与 loss。
+
+### 影响文件与下一动作
+
+- 新增冻结构建器、冻结检查器、训练 runner、串行三题 runner、对应测试和
+  `research/b10-stop-anchor-rescue-design-20260916.md`；更新执行计划、决策、交接与 Agent 入口。
+- 下一动作是在 32GB AutoDL 同步 B10 冻结包后先 dry-run，再执行训练。final 只先跑三个公开
+  哨兵，全部自然 EOS、格式通过、零严重重复、零跨单元且至少 2/3 长度命中才扩完整 8 题。
+  任一长题复现历史同型机械循环即淘汰并关机，不为失败候选支付 merge/Q8 成本。

@@ -129,6 +129,28 @@ conda env config vars list -n unsloth
 6. 训练前后的对比只能证明 INT8 路线有效，不能替代 BF16 非劣对照；
 7. GGUF `Q8_0` 基线与合并后 `Q8_0` 产物必须使用同一推理后端、模板、采样参数和输出上限。
 
+### 7.1 推理资源分工（2026-09-16 实测）
+
+本机约 15.3 GiB 可用独显不能把两种“8 bit”推理视为同一资源档：
+
+- true-merged GGUF `Q8_0` + llama.cpp 已在 `ctx-size=65,536`、全 GPU layers、Flash
+  Attention 条件下稳定完成 8 条公开 dev，适合作为本地 64K 基线、候选回归和最终部署
+  benchmark 主路径。
+- HF Transformers + BitsAndBytes `load_in_8bit=True` + LoRA 在 65,536 总窗口、约
+  19K--20K prompt 和 3,072 completion-token 的长题诊断中，会吃满本机独显并进入 Windows
+  WDDM 共享内存/分页。B6 实测基座加载后 allocated/reserved 为
+  `11,539,681,280/11,582,570,496` bytes，挂 adapter 后为
+  `11,712,794,624/11,928,600,576` bytes；单题峰值达到
+  `15,690,291,712/17,767,071,744` bytes。B8 final 诊断运行中，`nvidia-smi` 现场为
+  `16,038/16,376 MiB`、GPU 利用率 100%。
+- 上述 HF INT8 峰值不等于权重被整体按 BF16 加载。额外占用来自量化元数据、非量化层、
+  LoRA、PyTorch/CUDA 运行时、KV cache 与注意力临时工作区；reserved 超过物理显存时也
+  不能宣称“纯 16GB VRAM 可稳定承载”。
+
+因此，本机默认只承担 GGUF `Q8_0` 的 64K 完整 benchmark。HF INT8 + adapter 只保留为
+少量串行、可容忍低吞吐的方向哨兵；需要多道长题或稳定吞吐时使用 32GB Linux GPU。不要因
+两者都带 `8 bit/Q8` 字样而外推相同显存需求，也不要用 HF/WDDM 数据替代 GGUF 部署显存。
+
 ## 8. Qwen3.5 LoRA 转 GGUF 的强制门禁
 
 2026-09-14 的首次转换发现：llama.cpp `convert_lora_to_gguf.py` 默认 lazy 路径可在

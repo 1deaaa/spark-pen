@@ -136,6 +136,14 @@ SparkPen 不复制 SparkArc 的运行协议。每个数据版本和评测版本�
 
 ## 6. 首轮最小验证规模
 
+**2026-09-16 当前入口：**B9 step-48 与 final 均未产生可用甜点，当前执行 B10 终止锚点
+救援配方。B10 使用原 96 条加此前隔离的 16 条唯一短控制，共 112 条；固定 1 epoch、
+112 steps、`lr=5e-5`、batch 1、16K、INT8 LoRA/BF16，不 oversample、不改 loss。数据、
+mask/EOS、tokenizer/context 与去重门已通过，入口为
+`autodl/run_b10_stop_anchor_112_once.sh`。训练后先做三题串行 HF 哨兵；通过才扩完整 dev。
+这是一轮成功率优先候选搜索，不得写成严格单因素消融；解释边界见
+`research/b10-stop-anchor-rescue-design-20260916.md`。
+
 **2026-09-15 当前状态：**B1 已完成 32 条、64 steps 的 INT8 LoRA 单候选训练，final
 adapter 独立重载通过。HF 原始评测曾因 generation prompt 已消费 `<think>` 开头而被误判
 为 `0/8`；保留原始 continuation 并补回模板前缀后，机器结果为严格 ARC `4/4`、小说格式

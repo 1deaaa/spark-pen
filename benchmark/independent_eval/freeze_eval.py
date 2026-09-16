@@ -300,13 +300,21 @@ def build_frozen_tasks(source_path: Path, train_batch_path: Path) -> tuple[list[
     return all_tasks, manifest
 
 
-def validate_frozen_files(out_root: Path, manifest_path: Path) -> dict[str, Any]:
+def validate_frozen_files(
+    out_root: Path,
+    manifest_path: Path,
+    *,
+    splits: tuple[str, ...] = ("dev", "blind"),
+) -> dict[str, Any]:
     from sparkbench.prompts import build_messages
 
+    unknown_splits = set(splits) - set(ASSIGNMENTS)
+    if unknown_splits:
+        raise ValueError(f"未知冻结 split：{sorted(unknown_splits)}")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     failures: list[str] = []
     checked_rows = 0
-    for split in ("dev", "blind"):
+    for split in splits:
         task_path = out_root / f"{split}.jsonl"
         if not task_path.is_file():
             failures.append(f"missing:{task_path}")
@@ -338,7 +346,7 @@ def validate_frozen_files(out_root: Path, manifest_path: Path) -> dict[str, Any]
         "failures": failures,
         "task_sha256": {
             split: sha256_file(out_root / f"{split}.jsonl") if (out_root / f"{split}.jsonl").is_file() else None
-            for split in ("dev", "blind")
+            for split in splits
         },
     }
 
@@ -371,17 +379,23 @@ def main() -> int:
     parser.add_argument("--source", type=Path, default=DEFAULT_SOURCE)
     parser.add_argument("--train-batch", type=Path, default=DEFAULT_TRAIN_BATCH)
     parser.add_argument("--out-root", type=Path, default=DEFAULT_OUT_ROOT)
+    parser.add_argument(
+        "--split",
+        choices=("dev", "blind"),
+        default=None,
+        help="validate 时只读取指定 split；默认校验 dev 与 blind",
+    )
     args = parser.parse_args()
     if str(BENCH_ROOT) not in sys.path:
         sys.path.insert(0, str(BENCH_ROOT))
     if args.command == "freeze":
         result = freeze(args.out_root, args.source, args.train_batch)
     else:
-        result = {"validation": validate_frozen_files(args.out_root, args.out_root / "manifest.json")}
+        splits = (args.split,) if args.split else ("dev", "blind")
+        result = {"validation": validate_frozen_files(args.out_root, args.out_root / "manifest.json", splits=splits)}
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0 if result["validation"]["status"] == "PASS" else 1
 
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

@@ -135,6 +135,46 @@ def test_evaluate_accepts_explicit_eval_attention_backend() -> None:
     assert args.eval_attention_backend == "efficient-expanded-gqa"
 
 
+def test_evaluate_default_budget_matches_frozen_benchmark() -> None:
+    args = RUNNER.parse_args([
+        "evaluate",
+        "--model", "model",
+        "--eval-data", "dev.jsonl",
+        "--run-dir", "run",
+        "--run-role", "sft",
+        "--execute",
+    ])
+    assert args.eval_max_seq_length == 65_536
+    assert args.eval_max_new_tokens == 12_288
+    assert args.eval_batch_size == 1
+
+
+def test_evaluate_accepts_explicit_eval_batch_size() -> None:
+    args = RUNNER.parse_args([
+        "evaluate",
+        "--model", "model",
+        "--eval-data", "dev.jsonl",
+        "--run-dir", "run",
+        "--run-role", "sft",
+        "--eval-batch-size", "3",
+        "--execute",
+    ])
+    assert args.eval_batch_size == 3
+
+
+def test_evaluate_rejects_non_positive_eval_batch_size() -> None:
+    with pytest.raises(SystemExit):
+        RUNNER.parse_args([
+            "evaluate",
+            "--model", "model",
+            "--eval-data", "dev.jsonl",
+            "--run-dir", "run",
+            "--run-role", "sft",
+            "--eval-batch-size", "0",
+            "--execute",
+        ])
+
+
 def test_assistant_generation_prefix_restores_qwopus_think_opening() -> None:
     class FakeTokenizer:
         def apply_chat_template(self, messages, *, tokenize, add_generation_prompt):
@@ -214,3 +254,110 @@ def test_configure_offline_environment_only_creates_cache_paths(tmp_path: Path, 
     assert values["HF_HUB_OFFLINE"] == "1"
     assert (tmp_path / "cache" / "huggingface" / "hub").is_dir()
     assert not (tmp_path / "1").exists()
+
+
+def test_generate_eval_batches_with_left_padding_and_independent_eos(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import torch as real_torch
+
+    prompt_ids = {
+        "a": [1, 2],
+        "bb": [3, 4, 5],
+        "ccc": [6, 7, 8, 9],
+    }
+    monkeypatch.setattr(
+        RUNNER.p3,
+        "tokenizer_ids",
+        lambda _tokenizer, messages, **_kwargs: prompt_ids[messages[-1]["content"]],
+    )
+    monkeypatch.setattr(
+        RUNNER.p3,
+        "cuda_memory",
+        lambda _torch: {"peak_allocated": 123, "peak_reserved": 456},
+    )
+
+    class FakeCuda:
+        @staticmethod
+        def is_available() -> bool:
+            return False
+
+    fake_torch = SimpleNamespace(
+        tensor=real_torch.tensor,
+        long=real_torch.long,
+        inference_mode=real_torch.inference_mode,
+        cuda=FakeCuda(),
+    )
+
+    class FakeTokenizer:
+        eos_token_id = 99
+
+        def apply_chat_template(self, messages, *, tokenize, add_generation_prompt):
+            assert tokenize is False
+            assert add_generation_prompt is True
+            return f"<|im_start|>user\n{messages[-1]['content']}<|im_end|>\n<|im_start|>assistant\n<think>\n"
+
+        def decode(self, token_ids, *, skip_special_tokens):
+            assert skip_special_tokens is True
+            return " ".join(str(token_id) for token_id in token_ids if token_id != 99)
+
+    class FakeModel:
+        generation_config = SimpleNamespace(eos_token_id=99)
+
+        def eval(self):
+            return self
+
+        def parameters(self):
+            yield real_torch.tensor(0)
+
+        def generate(self, *, input_ids, attention_mask, max_new_tokens, **kwargs):
+            assert input_ids.tolist() == [
+                [99, 99, 1, 2],
+                [99, 3, 4, 5],
+                [6, 7, 8, 9],
+            ]
+            assert attention_mask.tolist() == [
+                [0, 0, 1, 1],
+                [0, 1, 1, 1],
+                [1, 1, 1, 1],
+            ]
+            assert max_new_tokens == 4
+            assert kwargs["pad_token_id"] == 99
+            completions = real_torch.tensor([
+                [10, 99, 99, 99],
+                [11, 12, 99, 99],
+                [13, 14, 15, 16],
+            ])
+            return real_torch.cat((input_ids, completions), dim=1)
+
+    rows = [
+        {"task_id": task_id, "messages": [{"role": "user", "content": task_id}]}
+        for task_id in ("a", "bb", "ccc")
+    ]
+    args = SimpleNamespace(
+        eval_max_seq_length=8,
+        eval_max_new_tokens=4,
+        eval_batch_size=3,
+    )
+    report = RUNNER.generate_eval(
+        FakeModel(),
+        FakeTokenizer(),
+        rows,
+        args,
+        tmp_path,
+        fake_torch,
+        output_name="batch.jsonl",
+    )
+
+    assert report["requested_inference_batch_size"] == 3
+    assert report["effective_inference_batch_size"] == 3
+    assert report["inference_concurrency"] == 3
+    assert report["quality_comparison_authorized"] is False
+    assert report["quality_equivalence_status"] == "unverified_for_batched_generation"
+    assert report["padding_side"] == "left"
+    assert report["generation_limit_hits"] == 1
+    assert [item["completion_tokens"] for item in report["results"]] == [2, 3, 4]
+    assert [item["eos_token_found"] for item in report["results"]] == [True, True, False]
+    assert report["batches"][0]["task_ids"] == ["a", "bb", "ccc"]
+    assert report["batches"][0]["memory"]["peak_reserved"] == 456

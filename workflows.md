@@ -6,6 +6,25 @@
 
 ## 0. 执行原则
 
+### 0.0 当前入口（2026-09-16）
+
+当前执行 `B10`，不是下方历史 A1/B1 流程：
+
+```text
+112 条冻结门
+  -> AutoDL 训练 112 steps / 1 epoch
+  -> final adapter 独立重载
+  -> HF INT8 三题串行哨兵
+       ├─ 历史同型循环/跨单元/格式失败 -> 淘汰并关机
+       └─ 三题通过 -> 完整 8 题 -> 候选过门后才 true merge/Q8
+```
+
+训练入口：`autodl/run_b10_stop_anchor_112_once.sh`。评测入口：
+`autodl/run_b10_hf_sentinels_once.sh`。两者默认 dry-run；执行者必须使用全新输出目录。
+训练 runner 不自动评测或关机，编排者必须在训练验收后接三题门，并在本轮终态执行关机。
+禁止云端重跑 baseline、读取 blind、使用 batch>1 晋级、直接扩完整 8 题、merge/Q8、DPO/RL
+或 27B。B10 的阈值与解释边界见 `research/b10-stop-anchor-rescue-design-20260916.md`。
+
 ### 0.1 目标
 
 用最短、可审计的实验得到会改变下一步的证据。当前顺序固定为：

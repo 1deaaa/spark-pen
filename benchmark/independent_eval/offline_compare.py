@@ -361,7 +361,7 @@ def score_generations(
     output: Path,
     *,
     eval_manifest: Path | None = None,
-    max_seq_length: int = 16384,
+    max_seq_length: int = 65_536,
 ) -> dict[str, Any]:
     """只评分一个 checkpoint，不要求在付费云端重复 baseline。"""
 
@@ -445,7 +445,7 @@ def compare(
     output: Path,
     *,
     eval_manifest: Path | None = None,
-    max_seq_length: int = 16384,
+    max_seq_length: int = 65_536,
 ) -> dict[str, Any]:
     tasks_path = tasks_path.resolve()
     baseline_path = baseline_path.resolve()
@@ -517,7 +517,7 @@ def main() -> int:
     parser.add_argument("--sft", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--eval-manifest", type=Path, default=None)
-    parser.add_argument("--max-seq-length", type=int, default=16384)
+    parser.add_argument("--max-seq-length", type=int, default=65_536)
     args = parser.parse_args()
     if args.score_only:
         if args.baseline is not None:
