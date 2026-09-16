@@ -31,7 +31,14 @@ def make_inputs(tmp_path: Path) -> tuple[Path, Path]:
     return model, adapter
 
 
-def make_report(tmp_path: Path, task_id: str, *, limit_hit: bool, eos_found: bool) -> Path:
+def make_report(
+    tmp_path: Path,
+    task_id: str,
+    *,
+    limit_hit: bool,
+    eos_found: bool,
+    diagnostics: dict | None = None,
+) -> Path:
     report = tmp_path / f"{task_id}-report.json"
     write_json(
         report,
@@ -47,6 +54,7 @@ def make_report(tmp_path: Path, task_id: str, *, limit_hit: bool, eos_found: boo
                         "generation_limit_hit": limit_hit,
                         "eos_token_found": eos_found,
                         "finish_reason": "length" if limit_hit else "stop",
+                        **(diagnostics or {}),
                     }
                 ]
             },
@@ -89,6 +97,7 @@ def test_positive_eos_authorizes_matching_cloud_inputs(tmp_path: Path) -> None:
         adapter,
     )
     assert decision["status"] == "PROCEED_CLOUD_MERGE"
+    assert decision["cloud_merge_authorized"] is True
     verified = MODULE.verify_cloud_input(decision_path, model, adapter)
     assert verified["status"] == "PASS"
 
@@ -107,6 +116,73 @@ def test_cloud_verification_rejects_changed_adapter(tmp_path: Path) -> None:
     (adapter / "adapter_model.safetensors").write_bytes(b"changed")
     with pytest.raises(ValueError, match="adapter"):
         MODULE.verify_cloud_input(decision_path, model, adapter)
+
+
+def test_local_only_positive_control_never_authorizes_cloud(tmp_path: Path) -> None:
+    model, adapter = make_inputs(tmp_path)
+    decision_path = tmp_path / "decision.json"
+    decision = MODULE.evaluate_gate(
+        make_report(tmp_path, "dev_good", limit_hit=False, eos_found=True),
+        "dev_good",
+        "positive",
+        decision_path,
+        model,
+        adapter,
+        allow_cloud_merge=False,
+    )
+
+    assert decision["status"] == "PASS_LOCAL_POSITIVE_CONTROL"
+    assert decision["cloud_merge_authorized"] is False
+    with pytest.raises(ValueError, match="未授权云端 merge"):
+        MODULE.verify_cloud_input(decision_path, model, adapter)
+
+
+def test_gate_records_repeat_chars_and_performance(tmp_path: Path) -> None:
+    model, adapter = make_inputs(tmp_path)
+    report = tmp_path / "report.json"
+    write_json(
+        report,
+        {
+            "status": "PASS",
+            "elapsed_seconds": 12.5,
+            "memory_after_base_load": {"allocated": 10},
+            "generation": {
+                "elapsed_seconds": 11.2,
+                "round_peak_memory": {"peak_allocated": 20, "peak_reserved": 30},
+                "results": [
+                    {
+                        "task_id": "dev_long",
+                        "completion_tokens": 100,
+                        "requested_max_new_tokens": 1024,
+                        "effective_max_new_tokens": 1024,
+                        "generation_limit_hit": False,
+                        "eos_token_found": True,
+                        "finish_reason": "stop",
+                        "actual_chars": 4200,
+                        "body_chars": 4200,
+                        "ngram_repeat": 0.8,
+                        "dup_para_ratio": 0.0,
+                    }
+                ],
+            },
+        },
+    )
+
+    decision = MODULE.evaluate_gate(
+        report,
+        "dev_long",
+        "loop",
+        tmp_path / "decision.json",
+        model,
+        adapter,
+    )
+
+    assert decision["task"]["actual_chars"] == 4200
+    assert decision["task"]["ngram_repeat"] == 0.8
+    assert decision["task"]["mechanical_loop"] is True
+    assert decision["task"]["truncated"] is False
+    assert decision["performance"]["wall_time_seconds"] == 12.5
+    assert decision["performance"]["round_peak_memory"]["peak_reserved"] == 30
 
 
 def test_adapter_tree_hash_orders_by_explicit_posix_relative_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -1,5 +1,111 @@
 # SparkPen 全局进度与执行队列
 
+## 2026-09-16 最新节点：B10 112 条终止锚点配方已冻结，等待 AutoDL
+
+- B10 复用原 96 条，并加入此前因中长专项而隔离的 16 条 R2 短控制，组成 112 条唯一正例。
+  锚点为 16 个既有项目的 `u04`，小说/剧本各 8 条，目标 `900 x 8 + 1200 x 8`；没有调用
+  AGY、没有 oversampling、没有自定义 loss，也没有新增 split 项目。
+- 本地全量门通过：data audit `112/112`，真实模板下 deterministic/structure、prompt mask、
+  非空 assistant target、EOS 监督均 `112/112`，最大完整序列 `12,954 < 16,384`，精确重复
+  与高近重复均为 0。正式 prelaunch 已识别 `112 train / 112 steps / checkpoint 56`。
+- 训练配方固定为 `1 epoch / 112 steps / lr=5e-5 / batch 1 / 16K / INT8 LoRA + BF16`；
+  step-56 和 final 均保存。入口：`autodl/run_b10_stop_anchor_112_once.sh`。
+- final 训练后先运行 `autodl/run_b10_hf_sentinels_once.sh`，固定三题、65K/12K、greedy、
+  seed 3407、权威串行 batch 1。三题全部自然 EOS、格式通过、零严重重复、零跨单元且至少
+  2/3 长度命中才进入完整 8 题；不再用 batch>1 做晋级判断。
+- 解释边界：16 条锚点均为 `u04`，直接检验自然 EOS/短输出切换，对任意中间 Story Unit
+  边界只提供间接证据。B10 是候选搜索；成功后再做严格消融，失败后才考虑中间边界新数据或
+  EOS/收束段 loss。设计见 `research/b10-stop-anchor-rescue-design-20260916.md`。
+- 当前不读 blind、不进入 DPO/RL/27B。AutoDL 开机后先同步冻结包与当前代码，再 dry-run，
+  通过后立即训练；无需在云端重复 baseline。
+
+## 2026-09-16 历史节点：B9 step-48 亦失败，转数据/损失单变量修正
+
+- B9 step-48 的权威串行三题结果为 `format=1/3、length=0/3、usable=0/3`：一个 ARC 长题
+  12,288 tokens 触顶机械循环，另一个 ARC 虽自然 EOS 但严格解析失败且正文只有 347 字符；
+  小说自然 EOS但仅 1,502/3,600 字符，并越过当前 Story Unit。step-48 不具备晋级价值。
+- 同 checkpoint 的 batch=3 性能实验出现显著输出漂移和序列重启，不能作为串行 greedy 的
+  质量等价后端。其峰值 allocated/reserved 为 `23.56/24.57 GB`，现场余约 8.5GB；有效吞吐
+  仅从 `5.458` 提高到 `6.182 tok/s`，wall time 仅缩短约 1.4%，远非三倍加速。
+- batch=5 按 reserved 增量粗略外推已接近 32.76GiB 物理上限，不能因一次余量就宣称安全；
+  batch=4 也没有必要为已失败候选继续付费验证。HF batch 暂只允许独立性能试验，权威质量门
+  保持 batch=1，直到完成逐题等价性验证。
+- step-48 协议尚未学稳且偏短，final 协议学会却严重循环/越界，说明当前纯步数和学习率路线
+  没有产生可用甜点。下一阶段停止 B9，设计数据/损失的单变量修正：优先短 ARC 自然终止锚点
+  与 Story Unit 明确边界对照，再决定是否需要 EOS/收束段加权或短样本 oversampling。
+- AutoDL 已执行 `shutdown -h now`；平台计费状态仍以控制台为准。本轮不读 blind、不 merge/Q8、
+  不训练、不启动 27B。
+
+## 2026-09-16 历史节点：B9 final 已淘汰，转 step-48 零训练成本归因
+
+- B9 已完成同一 96 条的 `96 steps / 1 epoch / lr=5e-5` 训练；训练、step-48、final adapter
+  与独立重载均通过。训练耗时 `1103.40s`，峰值 allocated/reserved 为约 `28.33/31.74 GB`。
+- B9 final 在正式 HF INT8+adapter、65,536 context、12,288 completion-token 信封下完成三题：
+  两道 ARC 题均触顶并出现严重机械循环；小说题自然 EOS、长度命中且低重复，但语义上越过
+  当前 Story Unit。机器 `hard/format=3/3` 不能代表产品可用，人工边界复核后约为 `0/3`。
+- final 已淘汰：不跑完整 8 题、不 merge、不转 Q8，也不继续只调学习率或训练步数。下一步先
+  评测已存在的 `sft/checkpoints/step-000048`，用同三题判断较弱累计更新是否仍循环；这是低成本
+  方向诊断，不包装成严格单变量消融。
+- HF INT8+adapter 用于直接读取任意 LoRA checkpoint，避免每个 checkpoint 都支付 BF16 merge、
+  GGUF 转换和整模传输成本；最终候选仍必须用 true-merged GGUF Q8_0 + llama.cpp 做部署同后端门。
+- formal HF runner 已支持单模型实例左填充 batch；下一次 step-48 三题指定 batch=3，并记录每批
+  任务、吞吐和峰值显存。三道题无法真实验证 batch=4；只有 step-48 三题过门、进入完整 8 题时，
+  才在显存证据允许下使用 batch=4。不得启动三个或四个独立模型进程。
+- 若 step-48 仍失败，停止纯超参路线，进入数据/损失修正：补少量短 ARC 停止锚点与单元边界
+  终止对照，并在 EOS/短样本 oversampling 等方案中一次只选一个主要变量。
+- 最近端点 `connect.nmb1.seetacloud.com:13117` 已返回 `Connection refused`，符合关机状态；
+  batch=3 的 GPU 峰值与吞吐尚未实测，不能把 CPU 假模型回归写成云端性能结论。
+
+## 2026-09-16 历史节点：B8 已完成，B9 已冻结
+
+- B8 已完成 `48 steps / 0.5 epoch / lr=1e-4`。云端 HF INT8 三题均触及历史 3,072-token
+  诊断围栏；两个输出已出现明确机械循环，B8 不具备部署价值。由于围栏来自本地 fail-fast，
+  三题未 EOS 不能外推为正式 12,288-token 预算下仍不会结束。
+- 当前推理资源边界已经分开：本地 GGUF Q8_0 可稳定使用 65,536 总上下文；HF INT8+adapter
+  在本地会进入 WDDM 共享内存，在 32GB 云端仅占约 16GB；训练配方峰值约 28.1GB allocated、
+  32.1GB reserved。训练继续使用 16K/batch 1，云端 HF 评测使用 65K/12K 正式信封。
+- B9 已冻结为同一 96 条、`96 steps / 1 epoch / lr=5e-5`，其余训练变量不变；保存 step-48
+  与 final。入口为 `autodl/run_b9_96_step96_lr5e5_once.sh`，训练通过后运行
+  `autodl/run_b9_hf_sentinels_once.sh` 三题公开 dev，不跑 baseline、不读 blind。
+- formal HF 默认生成预算已从 6,144 统一为 12,288；离线评分默认上下文已从 16,384 统一
+  为 65,536。B8 的 3,072 脚本只用于历史复现，不得作为当前云端价值门。
+- 该节点的 SSH 阻塞后来已经解除，B9 训练与 final 三题评测均已完成；以本文件顶部最新节点为准。
+
+## 2026-09-16 已完成节点：step-96 仍有长端循环，转数据/EOS 审计
+
+- B6 已在本地完成 step-96 的 HF INT8+adapter 诊断。`dev_real_02_l3600` 在 3,072
+  completion tokens 触顶，实际正文 1,412 字符，n-gram/段落重复率 `0.5256/0.5634`；
+  `dev_real_07_l3600` 在 2,965 tokens 自然 EOS，正文 2,507 字符，重复率低。
+- 1,200 正对照自然 EOS，但正文只有 675 字符。原始单题 gate 沿用旧 A1 语义写出过
+  `PROCEED_CLOUD_MERGE`；该状态已判为不适用于 B6，多题诊断现强制 local-only，并以
+  `cloud_merge_authorized=false` 作为机器边界。不得用旧单题 JSON启动云端部署。
+- B6 没有形成“第二 epoch 过训”的受控证据：step-96 使用 HF/3,072，final 使用
+  Q8/12,288，且 step-96 自身仍有一题机械循环。step-96 不进入云端 merge/Q8。
+- **当前唯一执行入口：B7。**只读审计 96 条冻结数据的长条件/真实正文长度、完整 token、
+  EOS 监督与结束段形态；不调用 AGY、不训练、不开 AutoDL、不读取 blind。审计后只选择
+  一个主要修正变量。
+
+## 2026-09-16 已完成节点：96 条 final 协议阳性，但长端回归
+
+- 96 条中期 SFT 已完成：INT8 LoRA、BF16 compute、rank/alpha 16、16K、batch 1、
+  2 epoch / 192 steps。训练本体 1,626.637 秒，final adapter 重载 PASS；BF16 true merge、
+  Q8_0 `--no-lazy`、finite、Qwen3.5 MTP 与 llama.cpp health 均 PASS。
+- 官方产物位于 `artifacts/r2-r3-b1-96-20260916-official/`；本机复算远端 SHA256 为
+  36/36 MATCH。Q8 SHA256 为
+  `7fa56bc288c6e463c7cde961c04ab1a207dee8d931e173d6232914b887f80020`。
+- 远端已经执行 `shutdown -h now` 且 SSH 拒绝连接；平台是否停止计费只以 AutoDL 控制台
+  为准。
+- 本地相同 llama.cpp/Q8 后端的公开 dev 已完成：hard pass `8/8`、ARC `4/4`、自然结束
+  `6/8`、长度 +/-30% `2/8`、usable `2/8`。相对原版 `3/8`、ARC `0/4`，协议学习
+  明确阳性；相对原版和旧 B1 的长度 `4/8`，长度/停止回退。
+- 两个 3,600 字符任务都触及 12,288-token 上限并机械复读；正文为 11,970/14,074 字符，
+  n-gram 重复率为 `0.9532/0.8522`。1,800/2,600 档普遍过短。Astra 文学抽样不支持通用
+  文学能力提升，最长档明确退化。
+- **当前唯一执行入口：**不要扩数据、重训 final、进入 RL、读取 blind 或启动 27B。先用
+  已同步的 `sft/checkpoints/step-000096` 跑两个 3,600 故障题和一个 1,200 正对照。若
+  step-96 不循环，再决定是否支付云端 true merge/Q8；若仍循环，转数据长度条件/EOS 审计。
+- 正式报告：`research/r2-r3-b1-96-mid-sft-evaluation-20260916.md`。
+
 ## 2026-09-15 最新节点：R3 缺口闭合，96 条中期 SFT 有条件放行
 
 - `gemini-3.8-flash-high` 连续在完整种子任务末尾返回服务端 503；按负责人授权，本轮临时
