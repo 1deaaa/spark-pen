@@ -59,6 +59,10 @@ sft-data-gen/workspace/
 # benchmark 运行产物（目录内另有 .gitignore 双保险）
 benchmark/reports/
 
+# 公开仓库不提交盲测题目与临时审计结果
+benchmark/tasks/independent_eval_v1/blind.jsonl
+workspace_audit_temp.jsonl
+
 # length_smoke 任务清单为确定性生成物（build-tasks 可字节级再生，268KB 零消费者）；
 # 冻结语义由 tasks/*.manifest.json 的 sha256 + reports/contract_snapshot.json 真相源哈希保证
 benchmark/tasks/*.jsonl
