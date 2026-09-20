@@ -1,0 +1,174 @@
+{
+  "status": "success",
+  "results_count": 10,
+  "papers": [
+    {
+      "id": "2506.18841v3",
+      "title": "LongWriter-Zero: Mastering Ultra-Long Text Generation via Reinforcement Learning",
+      "pdf_url": "https://arxiv.org/pdf/2506.18841v3",
+      "summary": "Ultra-long generation by large language models (LLMs) is a widely demanded scenario, yet it remains a significant challenge due to their maximum generation length limit and overall quality degradation as sequence length increases. Previous approaches, exemplified by LongWriter, typically rely on ''teaching'', which involves supervised fine-tuning (SFT) on synthetic long-form outputs. However, this strategy heavily depends on synthetic SFT data, which is difficult and costly to construct, often lacks coherence and consistency, and tends to be overly artificial and structurally monotonous. In this work, we propose an incentivization-based approach that, starting entirely from scratch and without relying on any annotated or synthetic data, leverages reinforcement learning (RL) to foster the emergence of ultra-long, high-quality text generation capabilities in LLMs. We perform RL training starting from a base model, similar to R1-Zero, guiding it to engage in reasoning that facilitates planning and refinement during the writing process. To support this, we employ specialized reward models that steer the LLM towards improved length control, writing quality, and structural formatting. Experimental evaluations show that our LongWriter-Zero model, trained from Qwen2.5-32B, consistently outperforms traditional SFT methods on long-form writing tasks, achieving state-of-the-art results across all metrics on WritingBench and Arena-Write, and even surpassing 100B+ models such as DeepSeek R1 and Qwen3-235B. We open-source our data and model checkpoints under https://huggingface.co/THU-KEG/LongWriter-Zero-32B",
+      "published": "2025-06-23T16:59:02Z",
+      "comment": "ICLR 2026 Oral",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Yuhao Wu",
+        "Yushi Bai",
+        "Zhiqiang Hu",
+        "Roy Ka-Wei Lee",
+        "Juanzi Li"
+      ]
+    },
+    {
+      "id": "2306.02334v1",
+      "title": "Long Text Generation Challenge",
+      "pdf_url": "https://arxiv.org/pdf/2306.02334v1",
+      "summary": "We propose a shared task of human-like long text generation, LTG Challenge, that asks models to output a consistent human-like long text (a Harry Potter generic audience fanfic in English), given a prompt of about 1000 tokens. We suggest a novel statistical metric of the text structuredness, GloVe Autocorrelations Power/ Exponential Law Mean Absolute Percentage Error Ratio (GAPELMAPER) and a human evaluation protocol. We hope that LTG can open new avenues for researchers to investigate sampling approaches, prompting strategies, autoregressive and non-autoregressive text generation architectures and break the barrier to generate consistent long (40K+ token) texts.",
+      "published": "2023-06-04T11:52:36Z",
+      "comment": "Submitted to INLG 2023",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Nikolay Mikhaylovskiy"
+      ]
+    },
+    {
+      "id": "1709.08624v2",
+      "title": "Long Text Generation via Adversarial Training with Leaked Information",
+      "pdf_url": "https://arxiv.org/pdf/1709.08624v2",
+      "summary": "Automatically generating coherent and semantically meaningful text has many applications in machine translation, dialogue systems, image captioning, etc. Recently, by combining with policy gradient, Generative Adversarial Nets (GAN) that use a discriminative model to guide the training of the generative model as a reinforcement learning policy has shown promising results in text generation. However, the scalar guiding signal is only available after the entire text has been generated and lacks intermediate information about text structure during the generative process. As such, it limits its success when the length of the generated text samples is long (more than 20 words). In this paper, we propose a new framework, called LeakGAN, to address the problem for long text generation. We allow the discriminative net to leak its own high-level extracted features to the generative net to further help the guidance. The generator incorporates such informative signals into all generation steps through an additional Manager module, which takes the extracted features of current generated words and outputs a latent vector to guide the Worker module for next-word generation. Our extensive experiments on synthetic data and various real-world tasks with Turing test demonstrate that LeakGAN is highly effective in long text generation and also improves the performance in short text generation scenarios. More importantly, without any supervision, LeakGAN would be able to implicitly learn sentence structures only through the interaction between Manager and Worker.",
+      "published": "2017-09-24T13:35:08Z",
+      "comment": "14 pages, AAAI 2018",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Jiaxian Guo",
+        "Sidi Lu",
+        "Han Cai",
+        "Weinan Zhang",
+        "Yong Yu",
+        "Jun Wang"
+      ]
+    },
+    {
+      "id": "2009.13282v1",
+      "title": "Graph-based Multi-hop Reasoning for Long Text Generation",
+      "pdf_url": "https://arxiv.org/pdf/2009.13282v1",
+      "summary": "Long text generation is an important but challenging task.The main problem lies in learning sentence-level semantic dependencies which traditional generative models often suffer from. To address this problem, we propose a Multi-hop Reasoning Generation (MRG) approach that incorporates multi-hop reasoning over a knowledge graph to learn semantic dependencies among sentences. MRG consists of twoparts, a graph-based multi-hop reasoning module and a path-aware sentence realization module. The reasoning module is responsible for searching skeleton paths from a knowledge graph to imitate the imagination process in the human writing for semantic transfer. Based on the inferred paths, the sentence realization module then generates a complete sentence. Unlike previous black-box models, MRG explicitly infers the skeleton path, which provides explanatory views tounderstand how the proposed model works. We conduct experiments on three representative tasks, including story generation, review generation, and product description generation. Automatic and manual evaluation show that our proposed method can generate more informative and coherentlong text than strong baselines, such as pre-trained models(e.g. GPT-2) and knowledge-enhanced models.",
+      "published": "2020-09-28T12:47:59Z",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Liang Zhao",
+        "Jingjing Xu",
+        "Junyang Lin",
+        "Yichang Zhang",
+        "Hongxia Yang",
+        "Xu Sun"
+      ]
+    },
+    {
+      "id": "2409.16191v1",
+      "title": "HelloBench: Evaluating Long Text Generation Capabilities of Large Language Models",
+      "pdf_url": "https://arxiv.org/pdf/2409.16191v1",
+      "summary": "In recent years, Large Language Models (LLMs) have demonstrated remarkable capabilities in various tasks (e.g., long-context understanding), and many benchmarks have been proposed. However, we observe that long text generation capabilities are not well investigated. Therefore, we introduce the Hierarchical Long Text Generation Benchmark (HelloBench), a comprehensive, in-the-wild, and open-ended benchmark to evaluate LLMs' performance in generating long text. Based on Bloom's Taxonomy, HelloBench categorizes long text generation tasks into five subtasks: open-ended QA, summarization, chat, text completion, and heuristic text generation. Besides, we propose Hierarchical Long Text Evaluation (HelloEval), a human-aligned evaluation method that significantly reduces the time and effort required for human evaluation while maintaining a high correlation with human evaluation. We have conducted extensive experiments across around 30 mainstream LLMs and observed that the current LLMs lack long text generation capabilities. Specifically, first, regardless of whether the instructions include explicit or implicit length constraints, we observe that most LLMs cannot generate text that is longer than 4000 words. Second, we observe that while some LLMs can generate longer text, many issues exist (e.g., severe repetition and quality degradation). Third, to demonstrate the effectiveness of HelloEval, we compare HelloEval with traditional metrics (e.g., ROUGE, BLEU, etc.) and LLM-as-a-Judge methods, which show that HelloEval has the highest correlation with human evaluation. We release our code in https://github.com/Quehry/HelloBench.",
+      "published": "2024-09-24T15:38:11Z",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Haoran Que",
+        "Feiyu Duan",
+        "Liqun He",
+        "Yutao Mou",
+        "Wangchunshu Zhou",
+        "Jiaheng Liu",
+        "Wenge Rong",
+        "Zekun Moore Wang",
+        "Jian Yang",
+        "Ge Zhang",
+        "Junran Peng",
+        "Zhaoxiang Zhang",
+        "Songyang Zhang",
+        "Kai Chen"
+      ]
+    },
+    {
+      "id": "2105.08963v1",
+      "title": "Long Text Generation by Modeling Sentence-Level and Discourse-Level Coherence",
+      "pdf_url": "https://arxiv.org/pdf/2105.08963v1",
+      "summary": "Generating long and coherent text is an important but challenging task, particularly for open-ended language generation tasks such as story generation. Despite the success in modeling intra-sentence coherence, existing generation models (e.g., BART) still struggle to maintain a coherent event sequence throughout the generated text. We conjecture that this is because of the difficulty for the decoder to capture the high-level semantics and discourse structures in the context beyond token-level co-occurrence. In this paper, we propose a long text generation model, which can represent the prefix sentences at sentence level and discourse level in the decoding process. To this end, we propose two pretraining objectives to learn the representations by predicting inter-sentence semantic similarity and distinguishing between normal and shuffled sentence orders. Extensive experiments show that our model can generate more coherent texts than state-of-the-art baselines.",
+      "published": "2021-05-19T07:29:08Z",
+      "comment": "ACL 2021 Long Paper",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Jian Guan",
+        "Xiaoxi Mao",
+        "Changjie Fan",
+        "Zitao Liu",
+        "Wenbiao Ding",
+        "Minlie Huang"
+      ]
+    },
+    {
+      "id": "2010.02301v1",
+      "title": "PAIR: Planning and Iterative Refinement in Pre-trained Transformers for Long Text Generation",
+      "pdf_url": "https://arxiv.org/pdf/2010.02301v1",
+      "summary": "Pre-trained Transformers have enabled impressive breakthroughs in generating long and fluent text, yet their outputs are often \"rambling\" without coherently arranged content. In this work, we present a novel content-controlled text generation framework, PAIR, with planning and iterative refinement, which is built upon a large model, BART. We first adapt the BERT model to automatically construct the content plans, consisting of keyphrase assignments and their corresponding sentence-level positions. The BART model is employed for generation without modifying its structure. We then propose a refinement algorithm to gradually enhance the generation quality within the sequence-to-sequence framework. Evaluation with automatic metrics shows that adding planning consistently improves the generation quality on three distinct domains, with an average of 20 BLEU points and 12 METEOR points improvements. In addition, human judges rate our system outputs to be more relevant and coherent than comparisons without planning.",
+      "published": "2020-10-05T19:45:03Z",
+      "comment": "Accepted at EMNLP 2020 as a long paper",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Xinyu Hua",
+        "Lu Wang"
+      ]
+    },
+    {
+      "id": "2108.07998v1",
+      "title": "GGP: A Graph-based Grouping Planner for Explicit Control of Long Text Generation",
+      "pdf_url": "https://arxiv.org/pdf/2108.07998v1",
+      "summary": "Existing data-driven methods can well handle short text generation. However, when applied to the long-text generation scenarios such as story generation or advertising text generation in the commercial scenario, these methods may generate illogical and uncontrollable texts. To address these aforementioned issues, we propose a graph-based grouping planner(GGP) following the idea of first-plan-then-generate. Specifically, given a collection of key phrases, GGP firstly encodes these phrases into an instance-level sequential representation and a corpus-level graph-based representation separately. With these two synergic representations, we then regroup these phrases into a fine-grained plan, based on which we generate the final long text. We conduct our experiments on three long text generation datasets and the experimental results reveal that GGP significantly outperforms baselines, which proves that GGP can control the long text generation by knowing how to say and in what order.",
+      "published": "2021-08-18T06:55:55Z",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Xuming Lin",
+        "Shaobo Cui",
+        "Zhongzhou Zhao",
+        "Wei Zhou",
+        "Ji Zhang",
+        "Haiqing Chen"
+      ]
+    },
+    {
+      "id": "2604.06812v2",
+      "title": "AGSC: Adaptive Granularity and Semantic Clustering for Uncertainty Quantification in Long-text Generation",
+      "pdf_url": "https://arxiv.org/pdf/2604.06812v2",
+      "summary": "Large Language Models (LLMs) have demonstrated impressive capabilities in long-form generation, yet their application is hindered by the hallucination problem. While Uncertainty Quantification (UQ) is essential for assessing reliability, the complex structure makes reliable aggregation across heterogeneous themes difficult, in addition, existing methods often overlook the nuance of neutral information and suffer from the high computational cost of fine-grained decomposition. To address these challenges, we propose AGSC (Adaptive Granularity and GMM-based Semantic Clustering), a UQ framework tailored for long-form generation. AGSC first uses NLI neutral probabilities as triggers to distinguish irrelevance from uncertainty, reducing unnecessary computation. It then applies Gaussian Mixture Model (GMM) soft clustering to model latent semantic themes and assign topic-aware weights for downstream aggregation. Experiments on BIO and LongFact show that AGSC achieves state-of-the-art correlation with factuality while reducing inference time by about 60% compared to full atomic decomposition.",
+      "published": "2026-04-08T08:25:01Z",
+      "comment": "Accepted to the Main Conference of ACL 2026",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Guanran Luo",
+        "Wentao Qiu",
+        "Wanru Zhao",
+        "Wenhan Lv",
+        "Zhongquan Jian",
+        "Meihong Wang",
+        "Qingqiang Wu"
+      ]
+    },
+    {
+      "id": "2503.00751v1",
+      "title": "RAPID: Efficient Retrieval-Augmented Long Text Generation with Writing Planning and Information Discovery",
+      "pdf_url": "https://arxiv.org/pdf/2503.00751v1",
+      "summary": "Generating knowledge-intensive and comprehensive long texts, such as encyclopedia articles, remains significant challenges for Large Language Models. It requires not only the precise integration of facts but also the maintenance of thematic coherence throughout the article. Existing methods, such as direct generation and multi-agent discussion, often struggle with issues like hallucinations, topic incoherence, and significant latency. To address these challenges, we propose RAPID, an efficient retrieval-augmented long text generation framework. RAPID consists of three main modules: (1) Retrieval-augmented preliminary outline generation to reduce hallucinations, (2) Attribute-constrained search for efficient information discovery, (3) Plan-guided article generation for enhanced coherence. Extensive experiments on our newly compiled benchmark dataset, FreshWiki-2024, demonstrate that RAPID significantly outperforms state-of-the-art methods across a wide range of evaluation metrics (e.g. long-text generation, outline quality, latency, etc). Our work provides a robust and efficient solution to the challenges of automated long-text generation.",
+      "published": "2025-03-02T06:11:29Z",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Hongchao Gu",
+        "Dexun Li",
+        "Kuicai Dong",
+        "Hao Zhang",
+        "Hang Lv",
+        "Hao Wang",
+        "Defu Lian",
+        "Yong Liu",
+        "Enhong Chen"
+      ]
+    }
+  ]
+}

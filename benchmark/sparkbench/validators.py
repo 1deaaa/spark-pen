@@ -221,6 +221,7 @@ def validate_output(task: dict, content: str, usage: dict, finish_reason: str | 
 
     completion_tokens = int((usage or {}).get("completion_tokens") or 0)
     think_chars = len(re.sub(r"\s+", "", think))
+    visible_text = _visible_text(submission, mode, scenes, novel_parser)
 
     return {
         "task_id": task["task_id"],
@@ -244,8 +245,8 @@ def validate_output(task: dict, content: str, usage: dict, finish_reason: str | 
         "truncated": truncated,
         "had_think": had_think,
         "conception_count": conception_count,
-        "ngram_repeat": round(ngram_repeat_ratio(_visible_text(submission, mode, scenes, novel_parser)), 4),
-        "dup_para_ratio": round(duplicate_paragraph_ratio(submission), 4),
+        "ngram_repeat": round(ngram_repeat_ratio(visible_text), 4),
+        "dup_para_ratio": round(duplicate_paragraph_ratio(visible_text), 4),
         "hard_pass": not failures,
         "failures": failures,
         "diagnostics": diagnostics,

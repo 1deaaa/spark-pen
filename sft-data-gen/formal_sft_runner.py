@@ -14,6 +14,7 @@ import argparse
 import hashlib
 import json
 import logging
+import math
 import os
 import random
 import shutil
@@ -27,6 +28,7 @@ if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import p3_training_smoke as p3
+import b11_loss as b11
 
 
 PROJECT_ROOT = p3.PROJECT_ROOT
@@ -41,6 +43,11 @@ DEFAULT_CHECKPOINT_EVERY = 28
 # 不是目标正文长度，也不能用更小的本地性能围栏替代。
 DEFAULT_EVAL_MAX_NEW_TOKENS = 12_288
 EVAL_ATTENTION_BACKENDS = ("auto", "efficient-expanded-gqa")
+EVAL_TEMPERATURE_MIN = 0.0
+EVAL_TEMPERATURE_MAX = 2.0
+EVAL_TOP_P_MIN = 0.0
+EVAL_TOP_P_MAX = 1.0
+LOSS_SCHEMES = b11.LOSS_SCHEMES
 
 
 def utc_now() -> str:
@@ -352,7 +359,33 @@ def prepare_run_dir(run_dir: Path, *, allow_existing: bool) -> None:
         (run_dir / name).mkdir(parents=True, exist_ok=True)
 
 
+def build_eval_sampling_config(temperature: float, top_p: float) -> dict[str, Any]:
+    """校验并规范化评测解码参数，保证默认路径仍是 greedy。"""
+
+    temperature = float(temperature)
+    top_p = float(top_p)
+    if not math.isfinite(temperature) or not EVAL_TEMPERATURE_MIN <= temperature <= EVAL_TEMPERATURE_MAX:
+        raise ValueError(
+            f"temperature 必须在 [{EVAL_TEMPERATURE_MIN}, {EVAL_TEMPERATURE_MAX}] 内且为有限数"
+        )
+    if not math.isfinite(top_p) or not EVAL_TOP_P_MIN < top_p <= EVAL_TOP_P_MAX:
+        raise ValueError(f"top_p 必须在 ({EVAL_TOP_P_MIN}, {EVAL_TOP_P_MAX}] 内且为有限数")
+    do_sample = temperature > EVAL_TEMPERATURE_MIN
+    return {
+        "temperature": temperature,
+        "top_p": top_p,
+        "do_sample": do_sample,
+        "mode": "sampling" if do_sample else "greedy",
+    }
+
+
 def build_config(args: argparse.Namespace) -> dict[str, Any]:
+    loss_config = b11.validate_loss_config(
+        args.loss_scheme,
+        eos_weight=args.eos_weight,
+        tail_tokens=args.tail_tokens,
+        tail_weight=args.tail_weight,
+    )
     return {
         "runner_version": RUNNER_VERSION,
         "label_recipe": args.label_recipe,
@@ -371,6 +404,7 @@ def build_config(args: argparse.Namespace) -> dict[str, Any]:
         "checkpoint_every": int(args.checkpoint_every),
         "eval_max_new_tokens": int(args.eval_max_new_tokens),
         "eval_batch_size": int(args.eval_batch_size),
+        "loss": loss_config,
         "resume_adapter": str(_path(args.resume_adapter)) if args.resume_adapter else None,
         "resume_state": str(_path(args.resume_state)) if args.resume_state else None,
         "cpu_offload": False,
@@ -401,6 +435,7 @@ def write_run_header(run_dir: Path, config: dict[str, Any], *, status: str) -> N
                 f"- 训练计划：{config['epochs_requested']} epoch / {config['steps_requested']} steps；"
                 f"checkpoint_every={config['checkpoint_every']}。",
                 "- 不启用 CPU offload 或 smart gradient checkpointing。",
+                f"- loss：`{config['loss']['scheme']}`；加权方案仅在显式选择时生效。",
                 "- 评测只保存原始生成和确定性计数，不生成文学 judge。",
                 "",
                 "详细配置见 `run_config.json`。",
@@ -476,6 +511,7 @@ def run_prelaunch(args: argparse.Namespace) -> int:
         "effective_steps": args.steps if args.steps > 0 else len(train_rows) * args.epochs,
         "checkpoint_every": args.checkpoint_every,
         "eval_max_new_tokens": args.eval_max_new_tokens,
+        "loss": config["loss"],
         "max_seq_length": args.max_seq_length,
         "eval_max_seq_length": args.eval_max_seq_length,
         "seed": args.seed,
@@ -644,7 +680,18 @@ def train_examples(
     model_processor: Any,
     torch: Any,
     batch_size: int = 1,
+    loss_scheme: str = "uniform",
+    eos_weight: float = 1.0,
+    tail_tokens: int = 0,
+    tail_weight: float = 1.0,
+    eos_token_id: int | None = None,
 ) -> dict[str, Any]:
+    loss_config = b11.validate_loss_config(
+        loss_scheme,
+        eos_weight=eos_weight,
+        tail_tokens=tail_tokens,
+        tail_weight=tail_weight,
+    )
     order = list(range(len(examples)))
     rng = random.Random(seed)
     metrics_path = run_dir / "logs" / "training_metrics.jsonl"
@@ -689,8 +736,39 @@ def train_examples(
             torch.cuda.reset_peak_memory_stats()
         optimizer.zero_grad(set_to_none=True)
         with torch.autocast(device_type="cuda", dtype=torch.bfloat16):
-            outputs = model(input_ids=input_ids, attention_mask=attention_mask, labels=labels, use_cache=False)
-            loss = outputs.loss
+            if loss_scheme == "uniform":
+                # 保持历史 runner 的默认路径和模型内置 CE 完全一致。
+                outputs = model(
+                    input_ids=input_ids,
+                    attention_mask=attention_mask,
+                    labels=labels,
+                    use_cache=False,
+                )
+                loss = outputs.loss
+                loss_stats = {
+                    "scheme": "uniform",
+                    "normalization": "model_builtin_mean_ce",
+                    "valid_target_tokens": int(labels.ne(-100).sum().detach().cpu()),
+                }
+            else:
+                outputs = model(
+                    input_ids=input_ids,
+                    attention_mask=attention_mask,
+                    labels=None,
+                    use_cache=False,
+                )
+                logits = getattr(outputs, "logits", None)
+                if logits is None:
+                    raise RuntimeError("加权 loss 路径需要模型输出 logits")
+                loss, loss_stats = b11.weighted_causal_lm_loss(
+                    logits,
+                    labels,
+                    eos_token_id=eos_token_id,
+                    scheme=loss_scheme,
+                    eos_weight=loss_config["eos_weight"],
+                    tail_tokens=loss_config["tail_tokens"],
+                    tail_weight=loss_config["tail_weight"],
+                )
         if not bool(torch.isfinite(loss.detach()).item()):
             raise FloatingPointError(f"step {step} loss 非有限：{float(loss.detach().float().cpu())}")
         loss.backward()
@@ -737,6 +815,11 @@ def train_examples(
             "assistant_target_tokens": sum(item["assistant_target_tokens"] for item in batch),
             "batch_size": batch_size,
             "loss": float(loss.detach().float().cpu()),
+            "loss_weighting": {
+                key: value
+                for key, value in loss_stats.items()
+                if key != "rows"
+            },
             "gradient_tensor_count": len(grads),
             "gradient_norm_clipped": grad_norm,
             "elapsed_seconds": elapsed,
@@ -752,6 +835,7 @@ def train_examples(
         "steps": steps,
         "samples": len(examples),
         "batch_size": batch_size,
+        "loss": loss_config,
         "total_tokens": total_tokens,
         "total_assistant_target_tokens": total_target_tokens,
         "elapsed_seconds": elapsed,
@@ -799,10 +883,19 @@ def generate_eval(
     torch: Any,
     *,
     output_name: str,
+    sentinel_mode: bool = False,
+    sentinel_min_short_chars: int = 840,
 ) -> dict[str, Any]:
+    sampling = build_eval_sampling_config(
+        getattr(args, "temperature", EVAL_TEMPERATURE_MIN),
+        getattr(args, "top_p", EVAL_TOP_P_MAX),
+    )
     output_path = run_dir / "eval" / output_name
+    sentinel_scores_path = run_dir / "eval" / "sentinel_scores.jsonl"
     if output_path.exists():
         output_path.unlink()
+    if sentinel_scores_path.exists():
+        sentinel_scores_path.unlink()
     started = time.perf_counter()
     results: list[dict[str, Any]] = []
     batch_observations: list[dict[str, Any]] = []
@@ -841,6 +934,7 @@ def generate_eval(
             raise RuntimeError(f"评测 {task_id} 没有可用 generation context")
         requests.append({
             "task_id": task_id,
+            "task": row,
             "prompt_ids": prompt_ids,
             "assistant_prefix": assistant_prefix,
             "context_remaining": context_remaining,
@@ -849,7 +943,10 @@ def generate_eval(
     requested_batch_size = int(getattr(args, "eval_batch_size", 1))
     if requested_batch_size <= 0:
         raise ValueError("eval_batch_size 必须为正")
+    if sentinel_mode and requested_batch_size != 1:
+        raise ValueError("B11 哨兵必须使用串行 batch 1")
     device = next(model.parameters()).device
+    sentinel_stop: dict[str, Any] | None = None
     for batch_start in range(0, len(requests), requested_batch_size):
         batch_index = len(batch_observations)
         batch = requests[batch_start : batch_start + requested_batch_size]
@@ -872,15 +969,23 @@ def generate_eval(
         if torch.cuda.is_available():
             torch.cuda.reset_peak_memory_stats()
         batch_started = time.perf_counter()
-        with torch.inference_mode():
-            output_ids = model.generate(
-                input_ids=input_ids,
-                attention_mask=attention_mask,
-                max_new_tokens=effective_max_new_tokens,
-                do_sample=False,
-                use_cache=True,
-                pad_token_id=pad_token_id,
+        generation_kwargs = {
+            "input_ids": input_ids,
+            "attention_mask": attention_mask,
+            "max_new_tokens": effective_max_new_tokens,
+            "do_sample": sampling["do_sample"],
+            "use_cache": True,
+            "pad_token_id": pad_token_id,
+        }
+        if sampling["do_sample"]:
+            generation_kwargs.update(
+                {
+                    "temperature": sampling["temperature"],
+                    "top_p": sampling["top_p"],
+                }
             )
+        with torch.inference_mode():
+            output_ids = model.generate(**generation_kwargs)
         if torch.cuda.is_available():
             torch.cuda.synchronize()
         batch_elapsed = time.perf_counter() - batch_started
@@ -952,13 +1057,32 @@ def generate_eval(
                 "content": content,
                 "raw_continuation": raw_continuation,
             }
+            sentinel_score = None
+            if sentinel_mode:
+                benchmark_root = str(PROJECT_ROOT / "benchmark")
+                if benchmark_root not in sys.path:
+                    sys.path.insert(0, benchmark_root)
+                from independent_eval.b11_sentinel import score_sentinel
+
+                sentinel_score = score_sentinel(
+                    item["task"],
+                    result,
+                    max_seq_length=args.eval_max_seq_length,
+                    short_min_chars=sentinel_min_short_chars,
+                )
+                result["sentinel"] = sentinel_score
             append_jsonl(output_path, result)
+            if sentinel_score is not None:
+                append_jsonl(sentinel_scores_path, sentinel_score)
             results.append({
                 key: value
                 for key, value in result.items()
                 if key not in {"content", "raw_continuation"}
             })
             batch_completion_tokens += len(generated_ids)
+            if sentinel_score is not None and sentinel_score["status"] != "PASS":
+                sentinel_stop = sentinel_score
+                break
 
         request_observation = {
             "batch_index": batch_index,
@@ -982,6 +1106,8 @@ def generate_eval(
             peak_reserved_request["memory"].get("peak_reserved") or 0
         ):
             peak_reserved_request = request_observation
+        if sentinel_stop is not None:
+            break
     elapsed = time.perf_counter() - started
     completion_tokens = sum(item["completion_tokens"] for item in results)
     round_peak_allocated = max(
@@ -993,7 +1119,7 @@ def generate_eval(
         default=0,
     )
     return {
-        "status": "PASS",
+        "status": "EARLY_STOP" if sentinel_stop is not None else "PASS",
         "task_count": len(results),
         "elapsed_seconds": elapsed,
         "completion_tokens": completion_tokens,
@@ -1021,6 +1147,11 @@ def generate_eval(
         "batches": batch_observations,
         "generations_path": str(output_path),
         "results": results,
+        "stopped_early": bool(sentinel_stop),
+        "stop_reason": sentinel_stop,
+        "sentinel_mode": sentinel_mode,
+        "sentinel_scores_path": str(sentinel_scores_path) if sentinel_mode else None,
+        "sampling": sampling,
         "note": (
             "仅保存原始生成和确定性 token/字符计数；文学 judge 需另行按盲评协议执行。"
             "batch>1 当前只用于性能探针，未通过与串行逐题等价性验证，不得用于模型晋级。"
@@ -1061,6 +1192,9 @@ def run_evaluate(args: argparse.Namespace) -> int:
         "eval_max_new_tokens": int(args.eval_max_new_tokens),
         "eval_batch_size": int(args.eval_batch_size),
         "eval_attention_backend": args.eval_attention_backend,
+        "sampling": build_eval_sampling_config(args.temperature, args.top_p),
+        "sentinel_mode": bool(args.sentinel_mode),
+        "sentinel_min_short_chars": int(args.sentinel_min_short_chars),
         "seed": int(args.seed),
         "load_in_8bit": True,
         "load_in_4bit": False,
@@ -1126,13 +1260,18 @@ def run_evaluate(args: argparse.Namespace) -> int:
             run_dir,
             torch,
             output_name=f"{args.run_role}_generations.jsonl",
+            sentinel_mode=args.sentinel_mode,
+            sentinel_min_short_chars=args.sentinel_min_short_chars,
         )
         if (
             args.eval_attention_backend == "efficient-expanded-gqa"
             and report["attention_backend"]["engaged_prefill_calls"] <= 0
         ):
             raise RuntimeError("请求了 efficient-expanded-gqa，但评测中没有命中任何 GQA prefill")
-        report["status"] = "PASS"
+        generation_status = (report.get("generation") or {}).get("status")
+        if generation_status not in {"PASS", "EARLY_STOP"}:
+            raise RuntimeError(f"评测生成状态异常：{generation_status!r}")
+        report["status"] = generation_status
     except Exception as exc:
         report["error"] = p3.exception_record(exc)
         if type(exc).__name__ in {"OutOfMemoryError", "CUDAOutOfMemoryError"} or "out of memory" in str(exc).lower():
@@ -1152,7 +1291,7 @@ def run_evaluate(args: argparse.Namespace) -> int:
         report["elapsed_seconds"] = time.perf_counter() - started
         write_json(run_dir / "eval_report.json", report)
     print(json.dumps({"status": report["status"], "run_dir": str(run_dir), "error": report.get("error")}, ensure_ascii=False, indent=2))
-    return 0 if report["status"] == "PASS" else 1
+    return 0 if report["status"] in {"PASS", "EARLY_STOP"} else 1
 
 
 def run_execute(args: argparse.Namespace) -> int:
@@ -1271,6 +1410,11 @@ def run_execute(args: argparse.Namespace) -> int:
             model_processor=loaded_processor,
             torch=torch,
             batch_size=args.batch_size,
+            loss_scheme=args.loss_scheme,
+            eos_weight=args.eos_weight,
+            tail_tokens=args.tail_tokens,
+            tail_weight=args.tail_weight,
+            eos_token_id=getattr(loaded_processor.tokenizer, "eos_token_id", None),
         )
         report["adapter_save"] = _save_checkpoint(model, loaded_processor, optimizer, run_dir, -1, torch)
         if eval_rows:
@@ -1371,6 +1515,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         current.add_argument("--eval-max-new-tokens", type=int, default=DEFAULT_EVAL_MAX_NEW_TOKENS)
         current.add_argument("--eval-batch-size", type=int, default=1)
         current.add_argument("--label-recipe", choices=(LABEL_RECIPE,), default=LABEL_RECIPE)
+        current.add_argument(
+            "--loss-scheme",
+            choices=LOSS_SCHEMES,
+            default="uniform",
+            help="默认 uniform；eos/tail 仅用于显式的 B11 加权 loss 实验",
+        )
+        current.add_argument("--eos-weight", type=float, default=1.0)
+        current.add_argument("--tail-tokens", type=int, default=0)
+        current.add_argument("--tail-weight", type=float, default=1.0)
         current.add_argument("--resume-adapter", type=Path, default=None)
         current.add_argument("--resume-state", type=Path, default=None)
         current.add_argument(
@@ -1391,13 +1544,41 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     evaluate.add_argument("--eval-max-new-tokens", type=int, default=DEFAULT_EVAL_MAX_NEW_TOKENS)
     evaluate.add_argument("--eval-batch-size", type=int, default=1)
     evaluate.add_argument("--eval-attention-backend", choices=EVAL_ATTENTION_BACKENDS, default="auto")
+    evaluate.add_argument(
+        "--temperature",
+        type=float,
+        default=EVAL_TEMPERATURE_MIN,
+        help="评测 temperature；0 保持 greedy，正值启用采样（范围 [0, 2]）",
+    )
+    evaluate.add_argument(
+        "--top-p",
+        type=float,
+        default=EVAL_TOP_P_MAX,
+        help="采样评测的 nucleus top-p（范围 (0, 1]；greedy 时只记录不透传）",
+    )
+    evaluate.add_argument(
+        "--sentinel-mode",
+        action="store_true",
+        help="逐题调用正式离线验证器；首个 B11 哨兵失败后停止生成",
+    )
+    evaluate.add_argument("--sentinel-min-short-chars", type=int, default=840)
     evaluate.add_argument("--seed", type=int, default=3407)
     evaluate.add_argument("--allow-existing", action="store_true")
     evaluate.add_argument("--execute", action="store_true", help="必须显式提供，防止误加载模型")
     args = parser.parse_args(argv)
     if args.command == "evaluate":
-        if args.eval_max_seq_length <= 0 or args.eval_max_new_tokens <= 0 or args.eval_batch_size <= 0 or args.seed < 0:
-            parser.error("eval-max-seq-length/eval-max-new-tokens/eval-batch-size 必须为正，seed 不得为负")
+        if (
+            args.eval_max_seq_length <= 0
+            or args.eval_max_new_tokens <= 0
+            or args.eval_batch_size <= 0
+            or args.sentinel_min_short_chars <= 0
+            or args.seed < 0
+        ):
+            parser.error("eval-max-seq-length/eval-max-new-tokens/eval-batch-size/sentinel-min-short-chars 必须为正，seed 不得为负")
+        try:
+            build_eval_sampling_config(args.temperature, args.top_p)
+        except ValueError as exc:
+            parser.error(str(exc))
         if not args.execute:
             parser.error("evaluate 会加载模型；必须显式使用 --execute")
     else:
@@ -1405,6 +1586,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
             parser.error("max-seq-length/eval-max-seq-length/eval-max-new-tokens/eval-batch-size/epochs 必须为正，steps/seed 不得为负")
         if args.checkpoint_every < 0:
             parser.error("checkpoint-every 不得为负")
+        try:
+            b11.validate_loss_config(
+                args.loss_scheme,
+                eos_weight=args.eos_weight,
+                tail_tokens=args.tail_tokens,
+                tail_weight=args.tail_weight,
+            )
+        except ValueError as exc:
+            parser.error(str(exc))
         if args.command == "prelaunch" and args.execute:
             parser.error("prelaunch 永远是 dry-run；请在 launch 上显式使用 --execute")
     return args

@@ -1,0 +1,1012 @@
+{
+  "status": "success",
+  "results_count": 1,
+  "papers": [
+    {
+      "id": "2509.04903v3",
+      "title": "ACE-RL: Adaptive Constraint-Enhanced Reward for Long-form Generation Reinforcement Learning",
+      "pdf_url": "https://arxiv.org/pdf/2509.04903v3",
+      "summary": "Long-form generation has become a critical and challenging application for Large Language Models (LLMs). Existing studies are limited by their reliance on scarce, high-quality long-form response data and their focus on coarse-grained, general-purpose metrics (e.g., coherence and helpfulness), overlooking the nuanced, scenario-specific requirements of real-world tasks. To address these limitations, we propose a framework utilizing Adaptive Constraint-Enhanced reward for long-form generation Reinforcement Learning (ACE-RL). ACE-RL first decomposes each instruction into a set of fine-grained, adaptive constraint criteria spanning key dimensions of long-form generation tasks. Subsequently, we design a reward mechanism to quantify the response quality based on their satisfaction over corresponding constraints, converting subjective quality evaluation into constraint verification. Finally, we leverage reinforcement learning to optimize LLMs using these fine-grained signals. Experimental results show that ACE-RL significantly outperforms existing SFT and RL baselines by 18.63% and 7.61% on WritingBench, and our top-performing model even surpasses proprietary systems like GPT-4o by 8.76%, providing a more effective training paradigm in long-form generation scenarios.",
+      "published": "2025-09-05T08:21:41Z",
+      "comment": "Under review",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Jianghao Chen",
+        "Wei Sun",
+        "Qixiang Yin",
+        "Zhixing Tan",
+        "Jiajun Zhang"
+      ]
+    }
+  ]
+}
+{
+  "status": "success",
+  "results_count": 2,
+  "papers": [
+    {
+      "id": "2509.04903v3",
+      "title": "ACE-RL: Adaptive Constraint-Enhanced Reward for Long-form Generation Reinforcement Learning",
+      "pdf_url": "https://arxiv.org/pdf/2509.04903v3",
+      "summary": "Long-form generation has become a critical and challenging application for Large Language Models (LLMs). Existing studies are limited by their reliance on scarce, high-quality long-form response data and their focus on coarse-grained, general-purpose metrics (e.g., coherence and helpfulness), overlooking the nuanced, scenario-specific requirements of real-world tasks. To address these limitations, we propose a framework utilizing Adaptive Constraint-Enhanced reward for long-form generation Reinforcement Learning (ACE-RL). ACE-RL first decomposes each instruction into a set of fine-grained, adaptive constraint criteria spanning key dimensions of long-form generation tasks. Subsequently, we design a reward mechanism to quantify the response quality based on their satisfaction over corresponding constraints, converting subjective quality evaluation into constraint verification. Finally, we leverage reinforcement learning to optimize LLMs using these fine-grained signals. Experimental results show that ACE-RL significantly outperforms existing SFT and RL baselines by 18.63% and 7.61% on WritingBench, and our top-performing model even surpasses proprietary systems like GPT-4o by 8.76%, providing a more effective training paradigm in long-form generation scenarios.",
+      "published": "2025-09-05T08:21:41Z",
+      "comment": "Under review",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Jianghao Chen",
+        "Wei Sun",
+        "Qixiang Yin",
+        "Zhixing Tan",
+        "Jiajun Zhang"
+      ]
+    },
+    {
+      "id": "2605.26958v2",
+      "title": "Tournament-GRPO: Group-Wise Tournament Rewards for Reinforcement Learning in Open-Ended Long-Form Generation",
+      "pdf_url": "https://arxiv.org/pdf/2605.26958v2",
+      "summary": "Reinforcement learning in open-ended long-form generation is challenging because reliable reference answers and automatic metrics are often unavailable. Existing rubric-based methods typically rely on pointwise LLM-as-a-judge scoring, but absolute scores are difficult to calibrate across complex responses, may provide weak discrimination among same-query rollouts, and can become saturated during optimization. We propose Tournament-GRPO, a group-wise reward framework that converts rubric-guided LLM judgments into relative rewards through repeated multi-round tournaments among same-query rollouts. Tournament-GRPO compares candidates within groups, accumulates tournament outcomes, and normalizes them into group-wise rewards for GRPO training. Experiments on Deep Research Bench show that Tournament-GRPO consistently outperforms existing reward-design baselines, achieving a 4.52-point overall-score improvement over the strongest baseline. Further analyses show that tournament rewards provide a favorable effectiveness--efficiency trade-off and that tournament design affects training dynamics. These results suggest that rubric-guided tournament comparison provides an effective reward signal for reinforcement learning in open-ended long-form generation.",
+      "published": "2026-05-26T12:49:19Z",
+      "comment": "Accepted to EMNLP 2026 Main Conference",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Zixuan Yang",
+        "Yiqun Chen",
+        "Wei Yang",
+        "Erhan Zhang",
+        "Zihan Shen",
+        "Xiaochi Wei",
+        "Yan Gao",
+        "Yi Wu",
+        "Yao Hu",
+        "Jiaxin Mao"
+      ]
+    }
+  ]
+}
+{
+  "status": "success",
+  "results_count": 3,
+  "papers": [
+    {
+      "id": "2509.04903v3",
+      "title": "ACE-RL: Adaptive Constraint-Enhanced Reward for Long-form Generation Reinforcement Learning",
+      "pdf_url": "https://arxiv.org/pdf/2509.04903v3",
+      "summary": "Long-form generation has become a critical and challenging application for Large Language Models (LLMs). Existing studies are limited by their reliance on scarce, high-quality long-form response data and their focus on coarse-grained, general-purpose metrics (e.g., coherence and helpfulness), overlooking the nuanced, scenario-specific requirements of real-world tasks. To address these limitations, we propose a framework utilizing Adaptive Constraint-Enhanced reward for long-form generation Reinforcement Learning (ACE-RL). ACE-RL first decomposes each instruction into a set of fine-grained, adaptive constraint criteria spanning key dimensions of long-form generation tasks. Subsequently, we design a reward mechanism to quantify the response quality based on their satisfaction over corresponding constraints, converting subjective quality evaluation into constraint verification. Finally, we leverage reinforcement learning to optimize LLMs using these fine-grained signals. Experimental results show that ACE-RL significantly outperforms existing SFT and RL baselines by 18.63% and 7.61% on WritingBench, and our top-performing model even surpasses proprietary systems like GPT-4o by 8.76%, providing a more effective training paradigm in long-form generation scenarios.",
+      "published": "2025-09-05T08:21:41Z",
+      "comment": "Under review",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Jianghao Chen",
+        "Wei Sun",
+        "Qixiang Yin",
+        "Zhixing Tan",
+        "Jiajun Zhang"
+      ]
+    },
+    {
+      "id": "2605.26958v2",
+      "title": "Tournament-GRPO: Group-Wise Tournament Rewards for Reinforcement Learning in Open-Ended Long-Form Generation",
+      "pdf_url": "https://arxiv.org/pdf/2605.26958v2",
+      "summary": "Reinforcement learning in open-ended long-form generation is challenging because reliable reference answers and automatic metrics are often unavailable. Existing rubric-based methods typically rely on pointwise LLM-as-a-judge scoring, but absolute scores are difficult to calibrate across complex responses, may provide weak discrimination among same-query rollouts, and can become saturated during optimization. We propose Tournament-GRPO, a group-wise reward framework that converts rubric-guided LLM judgments into relative rewards through repeated multi-round tournaments among same-query rollouts. Tournament-GRPO compares candidates within groups, accumulates tournament outcomes, and normalizes them into group-wise rewards for GRPO training. Experiments on Deep Research Bench show that Tournament-GRPO consistently outperforms existing reward-design baselines, achieving a 4.52-point overall-score improvement over the strongest baseline. Further analyses show that tournament rewards provide a favorable effectiveness--efficiency trade-off and that tournament design affects training dynamics. These results suggest that rubric-guided tournament comparison provides an effective reward signal for reinforcement learning in open-ended long-form generation.",
+      "published": "2026-05-26T12:49:19Z",
+      "comment": "Accepted to EMNLP 2026 Main Conference",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Zixuan Yang",
+        "Yiqun Chen",
+        "Wei Yang",
+        "Erhan Zhang",
+        "Zihan Shen",
+        "Xiaochi Wei",
+        "Yan Gao",
+        "Yi Wu",
+        "Yao Hu",
+        "Jiaxin Mao"
+      ]
+    },
+    {
+      "id": "2505.23912v2",
+      "title": "LoVeC: Reinforcement Learning for Better Verbalized Confidence in Long-Form Generations",
+      "pdf_url": "https://arxiv.org/pdf/2505.23912v2",
+      "summary": "Hallucination remains a major challenge for the safe and trustworthy deployment of large language models (LLMs) in factual content generation. Prior work has explored confidence estimation as an effective approach to hallucination detection, but often relies on post-hoc self-consistency methods that require computationally expensive sampling. Verbalized confidence offers a more efficient alternative, but existing approaches are largely limited to short-form question answering (QA) tasks and do not generalize well to open-ended generation. In this paper, we propose LoVeC (Long-form Verbalized Confidence), a novel reinforcement learning based method that trains LLMs to append an on-the-fly numerical confidence score to each generated statement during long-form generation. The confidence score serves as a direct and interpretable signal of the factuality of generation. We introduce two evaluation settings, free-form tagging and iterative tagging, to assess different verbalized confidence estimation methods. Experiments on three long-form QA datasets show that our RL-trained models achieve better calibration and generalize robustly across domains. Also, our method is highly efficient, being 20 times faster than traditional self-consistency methods while achieving better calibration.",
+      "published": "2025-05-29T18:05:20Z",
+      "comment": "ACL 2026 Main",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Caiqi Zhang",
+        "Xiaochen Zhu",
+        "Chengzu Li",
+        "Nigel Collier",
+        "Andreas Vlachos"
+      ]
+    }
+  ]
+}
+{
+  "status": "success",
+  "results_count": 4,
+  "papers": [
+    {
+      "id": "2509.04903v3",
+      "title": "ACE-RL: Adaptive Constraint-Enhanced Reward for Long-form Generation Reinforcement Learning",
+      "pdf_url": "https://arxiv.org/pdf/2509.04903v3",
+      "summary": "Long-form generation has become a critical and challenging application for Large Language Models (LLMs). Existing studies are limited by their reliance on scarce, high-quality long-form response data and their focus on coarse-grained, general-purpose metrics (e.g., coherence and helpfulness), overlooking the nuanced, scenario-specific requirements of real-world tasks. To address these limitations, we propose a framework utilizing Adaptive Constraint-Enhanced reward for long-form generation Reinforcement Learning (ACE-RL). ACE-RL first decomposes each instruction into a set of fine-grained, adaptive constraint criteria spanning key dimensions of long-form generation tasks. Subsequently, we design a reward mechanism to quantify the response quality based on their satisfaction over corresponding constraints, converting subjective quality evaluation into constraint verification. Finally, we leverage reinforcement learning to optimize LLMs using these fine-grained signals. Experimental results show that ACE-RL significantly outperforms existing SFT and RL baselines by 18.63% and 7.61% on WritingBench, and our top-performing model even surpasses proprietary systems like GPT-4o by 8.76%, providing a more effective training paradigm in long-form generation scenarios.",
+      "published": "2025-09-05T08:21:41Z",
+      "comment": "Under review",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Jianghao Chen",
+        "Wei Sun",
+        "Qixiang Yin",
+        "Zhixing Tan",
+        "Jiajun Zhang"
+      ]
+    },
+    {
+      "id": "2605.26958v2",
+      "title": "Tournament-GRPO: Group-Wise Tournament Rewards for Reinforcement Learning in Open-Ended Long-Form Generation",
+      "pdf_url": "https://arxiv.org/pdf/2605.26958v2",
+      "summary": "Reinforcement learning in open-ended long-form generation is challenging because reliable reference answers and automatic metrics are often unavailable. Existing rubric-based methods typically rely on pointwise LLM-as-a-judge scoring, but absolute scores are difficult to calibrate across complex responses, may provide weak discrimination among same-query rollouts, and can become saturated during optimization. We propose Tournament-GRPO, a group-wise reward framework that converts rubric-guided LLM judgments into relative rewards through repeated multi-round tournaments among same-query rollouts. Tournament-GRPO compares candidates within groups, accumulates tournament outcomes, and normalizes them into group-wise rewards for GRPO training. Experiments on Deep Research Bench show that Tournament-GRPO consistently outperforms existing reward-design baselines, achieving a 4.52-point overall-score improvement over the strongest baseline. Further analyses show that tournament rewards provide a favorable effectiveness--efficiency trade-off and that tournament design affects training dynamics. These results suggest that rubric-guided tournament comparison provides an effective reward signal for reinforcement learning in open-ended long-form generation.",
+      "published": "2026-05-26T12:49:19Z",
+      "comment": "Accepted to EMNLP 2026 Main Conference",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Zixuan Yang",
+        "Yiqun Chen",
+        "Wei Yang",
+        "Erhan Zhang",
+        "Zihan Shen",
+        "Xiaochi Wei",
+        "Yan Gao",
+        "Yi Wu",
+        "Yao Hu",
+        "Jiaxin Mao"
+      ]
+    },
+    {
+      "id": "2505.23912v2",
+      "title": "LoVeC: Reinforcement Learning for Better Verbalized Confidence in Long-Form Generations",
+      "pdf_url": "https://arxiv.org/pdf/2505.23912v2",
+      "summary": "Hallucination remains a major challenge for the safe and trustworthy deployment of large language models (LLMs) in factual content generation. Prior work has explored confidence estimation as an effective approach to hallucination detection, but often relies on post-hoc self-consistency methods that require computationally expensive sampling. Verbalized confidence offers a more efficient alternative, but existing approaches are largely limited to short-form question answering (QA) tasks and do not generalize well to open-ended generation. In this paper, we propose LoVeC (Long-form Verbalized Confidence), a novel reinforcement learning based method that trains LLMs to append an on-the-fly numerical confidence score to each generated statement during long-form generation. The confidence score serves as a direct and interpretable signal of the factuality of generation. We introduce two evaluation settings, free-form tagging and iterative tagging, to assess different verbalized confidence estimation methods. Experiments on three long-form QA datasets show that our RL-trained models achieve better calibration and generalize robustly across domains. Also, our method is highly efficient, being 20 times faster than traditional self-consistency methods while achieving better calibration.",
+      "published": "2025-05-29T18:05:20Z",
+      "comment": "ACL 2026 Main",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Caiqi Zhang",
+        "Xiaochen Zhu",
+        "Chengzu Li",
+        "Nigel Collier",
+        "Andreas Vlachos"
+      ]
+    },
+    {
+      "id": "2410.14309v4",
+      "title": "LoGU: Long-form Generation with Uncertainty Expressions",
+      "pdf_url": "https://arxiv.org/pdf/2410.14309v4",
+      "summary": "While Large Language Models (LLMs) demonstrate impressive capabilities, they still struggle with generating factually incorrect content (i.e., hallucinations). A promising approach to mitigate this issue is enabling models to express uncertainty when unsure. Previous research on uncertainty modeling has primarily focused on short-form QA, but realworld applications often require much longer responses. In this work, we introduce the task of Long-form Generation with Uncertainty(LoGU). We identify two key challenges: Uncertainty Suppression, where models hesitate to express uncertainty, and Uncertainty Misalignment, where models convey uncertainty inaccurately. To tackle these challenges, we propose a refinement-based data collection framework and a two-stage training pipeline. Our framework adopts a divide-and-conquer strategy, refining uncertainty based on atomic claims. The collected data are then used in training through supervised fine-tuning (SFT) and direct preference optimization (DPO) to enhance uncertainty expression. Extensive experiments on three long-form instruction following datasets show that our method significantly improves accuracy, reduces hallucinations, and maintains the comprehensiveness of responses.",
+      "published": "2024-10-18T09:15:35Z",
+      "comment": "ACL 2025 Main",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Ruihan Yang",
+        "Caiqi Zhang",
+        "Zhisong Zhang",
+        "Xinting Huang",
+        "Sen Yang",
+        "Nigel Collier",
+        "Dong Yu",
+        "Deqing Yang"
+      ]
+    }
+  ]
+}
+{
+  "status": "success",
+  "results_count": 5,
+  "papers": [
+    {
+      "id": "2509.04903v3",
+      "title": "ACE-RL: Adaptive Constraint-Enhanced Reward for Long-form Generation Reinforcement Learning",
+      "pdf_url": "https://arxiv.org/pdf/2509.04903v3",
+      "summary": "Long-form generation has become a critical and challenging application for Large Language Models (LLMs). Existing studies are limited by their reliance on scarce, high-quality long-form response data and their focus on coarse-grained, general-purpose metrics (e.g., coherence and helpfulness), overlooking the nuanced, scenario-specific requirements of real-world tasks. To address these limitations, we propose a framework utilizing Adaptive Constraint-Enhanced reward for long-form generation Reinforcement Learning (ACE-RL). ACE-RL first decomposes each instruction into a set of fine-grained, adaptive constraint criteria spanning key dimensions of long-form generation tasks. Subsequently, we design a reward mechanism to quantify the response quality based on their satisfaction over corresponding constraints, converting subjective quality evaluation into constraint verification. Finally, we leverage reinforcement learning to optimize LLMs using these fine-grained signals. Experimental results show that ACE-RL significantly outperforms existing SFT and RL baselines by 18.63% and 7.61% on WritingBench, and our top-performing model even surpasses proprietary systems like GPT-4o by 8.76%, providing a more effective training paradigm in long-form generation scenarios.",
+      "published": "2025-09-05T08:21:41Z",
+      "comment": "Under review",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Jianghao Chen",
+        "Wei Sun",
+        "Qixiang Yin",
+        "Zhixing Tan",
+        "Jiajun Zhang"
+      ]
+    },
+    {
+      "id": "2605.26958v2",
+      "title": "Tournament-GRPO: Group-Wise Tournament Rewards for Reinforcement Learning in Open-Ended Long-Form Generation",
+      "pdf_url": "https://arxiv.org/pdf/2605.26958v2",
+      "summary": "Reinforcement learning in open-ended long-form generation is challenging because reliable reference answers and automatic metrics are often unavailable. Existing rubric-based methods typically rely on pointwise LLM-as-a-judge scoring, but absolute scores are difficult to calibrate across complex responses, may provide weak discrimination among same-query rollouts, and can become saturated during optimization. We propose Tournament-GRPO, a group-wise reward framework that converts rubric-guided LLM judgments into relative rewards through repeated multi-round tournaments among same-query rollouts. Tournament-GRPO compares candidates within groups, accumulates tournament outcomes, and normalizes them into group-wise rewards for GRPO training. Experiments on Deep Research Bench show that Tournament-GRPO consistently outperforms existing reward-design baselines, achieving a 4.52-point overall-score improvement over the strongest baseline. Further analyses show that tournament rewards provide a favorable effectiveness--efficiency trade-off and that tournament design affects training dynamics. These results suggest that rubric-guided tournament comparison provides an effective reward signal for reinforcement learning in open-ended long-form generation.",
+      "published": "2026-05-26T12:49:19Z",
+      "comment": "Accepted to EMNLP 2026 Main Conference",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Zixuan Yang",
+        "Yiqun Chen",
+        "Wei Yang",
+        "Erhan Zhang",
+        "Zihan Shen",
+        "Xiaochi Wei",
+        "Yan Gao",
+        "Yi Wu",
+        "Yao Hu",
+        "Jiaxin Mao"
+      ]
+    },
+    {
+      "id": "2505.23912v2",
+      "title": "LoVeC: Reinforcement Learning for Better Verbalized Confidence in Long-Form Generations",
+      "pdf_url": "https://arxiv.org/pdf/2505.23912v2",
+      "summary": "Hallucination remains a major challenge for the safe and trustworthy deployment of large language models (LLMs) in factual content generation. Prior work has explored confidence estimation as an effective approach to hallucination detection, but often relies on post-hoc self-consistency methods that require computationally expensive sampling. Verbalized confidence offers a more efficient alternative, but existing approaches are largely limited to short-form question answering (QA) tasks and do not generalize well to open-ended generation. In this paper, we propose LoVeC (Long-form Verbalized Confidence), a novel reinforcement learning based method that trains LLMs to append an on-the-fly numerical confidence score to each generated statement during long-form generation. The confidence score serves as a direct and interpretable signal of the factuality of generation. We introduce two evaluation settings, free-form tagging and iterative tagging, to assess different verbalized confidence estimation methods. Experiments on three long-form QA datasets show that our RL-trained models achieve better calibration and generalize robustly across domains. Also, our method is highly efficient, being 20 times faster than traditional self-consistency methods while achieving better calibration.",
+      "published": "2025-05-29T18:05:20Z",
+      "comment": "ACL 2026 Main",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Caiqi Zhang",
+        "Xiaochen Zhu",
+        "Chengzu Li",
+        "Nigel Collier",
+        "Andreas Vlachos"
+      ]
+    },
+    {
+      "id": "2410.14309v4",
+      "title": "LoGU: Long-form Generation with Uncertainty Expressions",
+      "pdf_url": "https://arxiv.org/pdf/2410.14309v4",
+      "summary": "While Large Language Models (LLMs) demonstrate impressive capabilities, they still struggle with generating factually incorrect content (i.e., hallucinations). A promising approach to mitigate this issue is enabling models to express uncertainty when unsure. Previous research on uncertainty modeling has primarily focused on short-form QA, but realworld applications often require much longer responses. In this work, we introduce the task of Long-form Generation with Uncertainty(LoGU). We identify two key challenges: Uncertainty Suppression, where models hesitate to express uncertainty, and Uncertainty Misalignment, where models convey uncertainty inaccurately. To tackle these challenges, we propose a refinement-based data collection framework and a two-stage training pipeline. Our framework adopts a divide-and-conquer strategy, refining uncertainty based on atomic claims. The collected data are then used in training through supervised fine-tuning (SFT) and direct preference optimization (DPO) to enhance uncertainty expression. Extensive experiments on three long-form instruction following datasets show that our method significantly improves accuracy, reduces hallucinations, and maintains the comprehensiveness of responses.",
+      "published": "2024-10-18T09:15:35Z",
+      "comment": "ACL 2025 Main",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Ruihan Yang",
+        "Caiqi Zhang",
+        "Zhisong Zhang",
+        "Xinting Huang",
+        "Sen Yang",
+        "Nigel Collier",
+        "Dong Yu",
+        "Deqing Yang"
+      ]
+    },
+    {
+      "id": "2602.18437v1",
+      "title": "FineRef: Fine-Grained Error Reflection and Correction for Long-Form Generation with Citations",
+      "pdf_url": "https://arxiv.org/pdf/2602.18437v1",
+      "summary": "Generating with citations is crucial for trustworthy Large Language Models (LLMs), yet even advanced LLMs often produce mismatched or irrelevant citations. Existing methods over-optimize citation fidelity while overlooking relevance to the user query, which degrades answer quality and robustness in real-world settings with noisy or irrelevant retrieved content. Moreover, the prevailing single-pass paradigm struggles to deliver optimal answers in long-form generation that requiring multiple citations. To address these limitations, we propose FineRef, a framework based on Fine-grained error Reflection, which explicitly teaches the model to self-identify and correct two key citation errors, mismatch and irrelevance, on a per-citation basis. FineRef follows a two-stage training strategy. The first stage instills an \"attempt-reflect-correct\" behavioral pattern via supervised fine-tuning, using fine-grained and controllable reflection data constructed by specialized lightweight models. An online self-reflective bootstrapping strategy is designed to improve generalization by iteratively enriching training data with verified, self-improving examples. To further enhance the self-reflection and correction capability, the second stage applies process-level reinforcement learning with a multi-dimensional reward scheme that promotes reflection accuracy, answer quality, and correction gain. Experiments on the ALCE benchmark demonstrate that FineRef significantly improves both citation performance and answer accuracy. Our 7B model outperforms GPT-4 by up to 18% in Citation F1 and 4% in EM Recall, while also surpassing the state-of-the-art model across key evaluation metrics. FineRef also exhibits strong generalization and robustness in domain transfer settings and noisy retrieval scenarios.",
+      "published": "2025-11-18T09:35:12Z",
+      "comment": "9 pages, 4figures, AAAI2026",
+      "primary_category": "cs.IR",
+      "authors": [
+        "Yixing Peng",
+        "Licheng Zhang",
+        "Shancheng Fang",
+        "Yi Liu",
+        "Peijian Gu",
+        "Quan Wang"
+      ]
+    }
+  ]
+}
+{
+  "status": "success",
+  "results_count": 6,
+  "papers": [
+    {
+      "id": "2509.04903v3",
+      "title": "ACE-RL: Adaptive Constraint-Enhanced Reward for Long-form Generation Reinforcement Learning",
+      "pdf_url": "https://arxiv.org/pdf/2509.04903v3",
+      "summary": "Long-form generation has become a critical and challenging application for Large Language Models (LLMs). Existing studies are limited by their reliance on scarce, high-quality long-form response data and their focus on coarse-grained, general-purpose metrics (e.g., coherence and helpfulness), overlooking the nuanced, scenario-specific requirements of real-world tasks. To address these limitations, we propose a framework utilizing Adaptive Constraint-Enhanced reward for long-form generation Reinforcement Learning (ACE-RL). ACE-RL first decomposes each instruction into a set of fine-grained, adaptive constraint criteria spanning key dimensions of long-form generation tasks. Subsequently, we design a reward mechanism to quantify the response quality based on their satisfaction over corresponding constraints, converting subjective quality evaluation into constraint verification. Finally, we leverage reinforcement learning to optimize LLMs using these fine-grained signals. Experimental results show that ACE-RL significantly outperforms existing SFT and RL baselines by 18.63% and 7.61% on WritingBench, and our top-performing model even surpasses proprietary systems like GPT-4o by 8.76%, providing a more effective training paradigm in long-form generation scenarios.",
+      "published": "2025-09-05T08:21:41Z",
+      "comment": "Under review",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Jianghao Chen",
+        "Wei Sun",
+        "Qixiang Yin",
+        "Zhixing Tan",
+        "Jiajun Zhang"
+      ]
+    },
+    {
+      "id": "2605.26958v2",
+      "title": "Tournament-GRPO: Group-Wise Tournament Rewards for Reinforcement Learning in Open-Ended Long-Form Generation",
+      "pdf_url": "https://arxiv.org/pdf/2605.26958v2",
+      "summary": "Reinforcement learning in open-ended long-form generation is challenging because reliable reference answers and automatic metrics are often unavailable. Existing rubric-based methods typically rely on pointwise LLM-as-a-judge scoring, but absolute scores are difficult to calibrate across complex responses, may provide weak discrimination among same-query rollouts, and can become saturated during optimization. We propose Tournament-GRPO, a group-wise reward framework that converts rubric-guided LLM judgments into relative rewards through repeated multi-round tournaments among same-query rollouts. Tournament-GRPO compares candidates within groups, accumulates tournament outcomes, and normalizes them into group-wise rewards for GRPO training. Experiments on Deep Research Bench show that Tournament-GRPO consistently outperforms existing reward-design baselines, achieving a 4.52-point overall-score improvement over the strongest baseline. Further analyses show that tournament rewards provide a favorable effectiveness--efficiency trade-off and that tournament design affects training dynamics. These results suggest that rubric-guided tournament comparison provides an effective reward signal for reinforcement learning in open-ended long-form generation.",
+      "published": "2026-05-26T12:49:19Z",
+      "comment": "Accepted to EMNLP 2026 Main Conference",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Zixuan Yang",
+        "Yiqun Chen",
+        "Wei Yang",
+        "Erhan Zhang",
+        "Zihan Shen",
+        "Xiaochi Wei",
+        "Yan Gao",
+        "Yi Wu",
+        "Yao Hu",
+        "Jiaxin Mao"
+      ]
+    },
+    {
+      "id": "2505.23912v2",
+      "title": "LoVeC: Reinforcement Learning for Better Verbalized Confidence in Long-Form Generations",
+      "pdf_url": "https://arxiv.org/pdf/2505.23912v2",
+      "summary": "Hallucination remains a major challenge for the safe and trustworthy deployment of large language models (LLMs) in factual content generation. Prior work has explored confidence estimation as an effective approach to hallucination detection, but often relies on post-hoc self-consistency methods that require computationally expensive sampling. Verbalized confidence offers a more efficient alternative, but existing approaches are largely limited to short-form question answering (QA) tasks and do not generalize well to open-ended generation. In this paper, we propose LoVeC (Long-form Verbalized Confidence), a novel reinforcement learning based method that trains LLMs to append an on-the-fly numerical confidence score to each generated statement during long-form generation. The confidence score serves as a direct and interpretable signal of the factuality of generation. We introduce two evaluation settings, free-form tagging and iterative tagging, to assess different verbalized confidence estimation methods. Experiments on three long-form QA datasets show that our RL-trained models achieve better calibration and generalize robustly across domains. Also, our method is highly efficient, being 20 times faster than traditional self-consistency methods while achieving better calibration.",
+      "published": "2025-05-29T18:05:20Z",
+      "comment": "ACL 2026 Main",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Caiqi Zhang",
+        "Xiaochen Zhu",
+        "Chengzu Li",
+        "Nigel Collier",
+        "Andreas Vlachos"
+      ]
+    },
+    {
+      "id": "2410.14309v4",
+      "title": "LoGU: Long-form Generation with Uncertainty Expressions",
+      "pdf_url": "https://arxiv.org/pdf/2410.14309v4",
+      "summary": "While Large Language Models (LLMs) demonstrate impressive capabilities, they still struggle with generating factually incorrect content (i.e., hallucinations). A promising approach to mitigate this issue is enabling models to express uncertainty when unsure. Previous research on uncertainty modeling has primarily focused on short-form QA, but realworld applications often require much longer responses. In this work, we introduce the task of Long-form Generation with Uncertainty(LoGU). We identify two key challenges: Uncertainty Suppression, where models hesitate to express uncertainty, and Uncertainty Misalignment, where models convey uncertainty inaccurately. To tackle these challenges, we propose a refinement-based data collection framework and a two-stage training pipeline. Our framework adopts a divide-and-conquer strategy, refining uncertainty based on atomic claims. The collected data are then used in training through supervised fine-tuning (SFT) and direct preference optimization (DPO) to enhance uncertainty expression. Extensive experiments on three long-form instruction following datasets show that our method significantly improves accuracy, reduces hallucinations, and maintains the comprehensiveness of responses.",
+      "published": "2024-10-18T09:15:35Z",
+      "comment": "ACL 2025 Main",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Ruihan Yang",
+        "Caiqi Zhang",
+        "Zhisong Zhang",
+        "Xinting Huang",
+        "Sen Yang",
+        "Nigel Collier",
+        "Dong Yu",
+        "Deqing Yang"
+      ]
+    },
+    {
+      "id": "2602.18437v1",
+      "title": "FineRef: Fine-Grained Error Reflection and Correction for Long-Form Generation with Citations",
+      "pdf_url": "https://arxiv.org/pdf/2602.18437v1",
+      "summary": "Generating with citations is crucial for trustworthy Large Language Models (LLMs), yet even advanced LLMs often produce mismatched or irrelevant citations. Existing methods over-optimize citation fidelity while overlooking relevance to the user query, which degrades answer quality and robustness in real-world settings with noisy or irrelevant retrieved content. Moreover, the prevailing single-pass paradigm struggles to deliver optimal answers in long-form generation that requiring multiple citations. To address these limitations, we propose FineRef, a framework based on Fine-grained error Reflection, which explicitly teaches the model to self-identify and correct two key citation errors, mismatch and irrelevance, on a per-citation basis. FineRef follows a two-stage training strategy. The first stage instills an \"attempt-reflect-correct\" behavioral pattern via supervised fine-tuning, using fine-grained and controllable reflection data constructed by specialized lightweight models. An online self-reflective bootstrapping strategy is designed to improve generalization by iteratively enriching training data with verified, self-improving examples. To further enhance the self-reflection and correction capability, the second stage applies process-level reinforcement learning with a multi-dimensional reward scheme that promotes reflection accuracy, answer quality, and correction gain. Experiments on the ALCE benchmark demonstrate that FineRef significantly improves both citation performance and answer accuracy. Our 7B model outperforms GPT-4 by up to 18% in Citation F1 and 4% in EM Recall, while also surpassing the state-of-the-art model across key evaluation metrics. FineRef also exhibits strong generalization and robustness in domain transfer settings and noisy retrieval scenarios.",
+      "published": "2025-11-18T09:35:12Z",
+      "comment": "9 pages, 4figures, AAAI2026",
+      "primary_category": "cs.IR",
+      "authors": [
+        "Yixing Peng",
+        "Licheng Zhang",
+        "Shancheng Fang",
+        "Yi Liu",
+        "Peijian Gu",
+        "Quan Wang"
+      ]
+    },
+    {
+      "id": "2604.12046v1",
+      "title": "Think Through Uncertainty: Improving Long-Form Generation Factuality via Reasoning Calibration",
+      "pdf_url": "https://arxiv.org/pdf/2604.12046v1",
+      "summary": "Large language models (LLMs) often hallucinate in long-form generation. Existing approaches mainly improve factuality through post-hoc revision or reinforcement learning (RL) with correctness-based rewards, but they do not teach the model to estimate which parts of its generation are reliable. As a result, models may still state incorrect claims confidently in their responses. Recent advances in reasoning have significantly improved LLM performance, and have been leveraged to estimate confidence by incorporating calibration into RL objectives. However, existing approaches remain limited to a single scalar confidence for the entire response, which is insufficient for long-form generation where uncertainty varies across individual claims. To mitigate this problem, we propose CURE, a framework that improves long-form factuality by teaching LLMs to reason about uncertainty at the claim level. We first introduce a Claim-Aware Reasoning Protocol, which structures outputs into atomic claims paired with explicit confidence estimates. We then develop a multi-stage training pipeline that aligns model confidence with claims' correctness and then optimizes on factuality. The resulting calibrated confidence further enables selective prediction, allowing the model to abstain from uncertain claims at inference time. Experiments on four long-form factuality benchmarks show that CURE consistently improves factual accuracy over competitive supervised and RL baselines, while maintaining factual recall. In particular, it improves claim-level accuracy by up to 39.9% on Biography generation. These gains are accompanied by improved calibration, as reflected by a 16.0% increase in AUROC on FactBench.",
+      "published": "2026-04-13T20:38:36Z",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Xin Liu",
+        "Lu Wang"
+      ]
+    }
+  ]
+}
+{
+  "status": "success",
+  "results_count": 7,
+  "papers": [
+    {
+      "id": "2509.04903v3",
+      "title": "ACE-RL: Adaptive Constraint-Enhanced Reward for Long-form Generation Reinforcement Learning",
+      "pdf_url": "https://arxiv.org/pdf/2509.04903v3",
+      "summary": "Long-form generation has become a critical and challenging application for Large Language Models (LLMs). Existing studies are limited by their reliance on scarce, high-quality long-form response data and their focus on coarse-grained, general-purpose metrics (e.g., coherence and helpfulness), overlooking the nuanced, scenario-specific requirements of real-world tasks. To address these limitations, we propose a framework utilizing Adaptive Constraint-Enhanced reward for long-form generation Reinforcement Learning (ACE-RL). ACE-RL first decomposes each instruction into a set of fine-grained, adaptive constraint criteria spanning key dimensions of long-form generation tasks. Subsequently, we design a reward mechanism to quantify the response quality based on their satisfaction over corresponding constraints, converting subjective quality evaluation into constraint verification. Finally, we leverage reinforcement learning to optimize LLMs using these fine-grained signals. Experimental results show that ACE-RL significantly outperforms existing SFT and RL baselines by 18.63% and 7.61% on WritingBench, and our top-performing model even surpasses proprietary systems like GPT-4o by 8.76%, providing a more effective training paradigm in long-form generation scenarios.",
+      "published": "2025-09-05T08:21:41Z",
+      "comment": "Under review",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Jianghao Chen",
+        "Wei Sun",
+        "Qixiang Yin",
+        "Zhixing Tan",
+        "Jiajun Zhang"
+      ]
+    },
+    {
+      "id": "2605.26958v2",
+      "title": "Tournament-GRPO: Group-Wise Tournament Rewards for Reinforcement Learning in Open-Ended Long-Form Generation",
+      "pdf_url": "https://arxiv.org/pdf/2605.26958v2",
+      "summary": "Reinforcement learning in open-ended long-form generation is challenging because reliable reference answers and automatic metrics are often unavailable. Existing rubric-based methods typically rely on pointwise LLM-as-a-judge scoring, but absolute scores are difficult to calibrate across complex responses, may provide weak discrimination among same-query rollouts, and can become saturated during optimization. We propose Tournament-GRPO, a group-wise reward framework that converts rubric-guided LLM judgments into relative rewards through repeated multi-round tournaments among same-query rollouts. Tournament-GRPO compares candidates within groups, accumulates tournament outcomes, and normalizes them into group-wise rewards for GRPO training. Experiments on Deep Research Bench show that Tournament-GRPO consistently outperforms existing reward-design baselines, achieving a 4.52-point overall-score improvement over the strongest baseline. Further analyses show that tournament rewards provide a favorable effectiveness--efficiency trade-off and that tournament design affects training dynamics. These results suggest that rubric-guided tournament comparison provides an effective reward signal for reinforcement learning in open-ended long-form generation.",
+      "published": "2026-05-26T12:49:19Z",
+      "comment": "Accepted to EMNLP 2026 Main Conference",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Zixuan Yang",
+        "Yiqun Chen",
+        "Wei Yang",
+        "Erhan Zhang",
+        "Zihan Shen",
+        "Xiaochi Wei",
+        "Yan Gao",
+        "Yi Wu",
+        "Yao Hu",
+        "Jiaxin Mao"
+      ]
+    },
+    {
+      "id": "2505.23912v2",
+      "title": "LoVeC: Reinforcement Learning for Better Verbalized Confidence in Long-Form Generations",
+      "pdf_url": "https://arxiv.org/pdf/2505.23912v2",
+      "summary": "Hallucination remains a major challenge for the safe and trustworthy deployment of large language models (LLMs) in factual content generation. Prior work has explored confidence estimation as an effective approach to hallucination detection, but often relies on post-hoc self-consistency methods that require computationally expensive sampling. Verbalized confidence offers a more efficient alternative, but existing approaches are largely limited to short-form question answering (QA) tasks and do not generalize well to open-ended generation. In this paper, we propose LoVeC (Long-form Verbalized Confidence), a novel reinforcement learning based method that trains LLMs to append an on-the-fly numerical confidence score to each generated statement during long-form generation. The confidence score serves as a direct and interpretable signal of the factuality of generation. We introduce two evaluation settings, free-form tagging and iterative tagging, to assess different verbalized confidence estimation methods. Experiments on three long-form QA datasets show that our RL-trained models achieve better calibration and generalize robustly across domains. Also, our method is highly efficient, being 20 times faster than traditional self-consistency methods while achieving better calibration.",
+      "published": "2025-05-29T18:05:20Z",
+      "comment": "ACL 2026 Main",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Caiqi Zhang",
+        "Xiaochen Zhu",
+        "Chengzu Li",
+        "Nigel Collier",
+        "Andreas Vlachos"
+      ]
+    },
+    {
+      "id": "2410.14309v4",
+      "title": "LoGU: Long-form Generation with Uncertainty Expressions",
+      "pdf_url": "https://arxiv.org/pdf/2410.14309v4",
+      "summary": "While Large Language Models (LLMs) demonstrate impressive capabilities, they still struggle with generating factually incorrect content (i.e., hallucinations). A promising approach to mitigate this issue is enabling models to express uncertainty when unsure. Previous research on uncertainty modeling has primarily focused on short-form QA, but realworld applications often require much longer responses. In this work, we introduce the task of Long-form Generation with Uncertainty(LoGU). We identify two key challenges: Uncertainty Suppression, where models hesitate to express uncertainty, and Uncertainty Misalignment, where models convey uncertainty inaccurately. To tackle these challenges, we propose a refinement-based data collection framework and a two-stage training pipeline. Our framework adopts a divide-and-conquer strategy, refining uncertainty based on atomic claims. The collected data are then used in training through supervised fine-tuning (SFT) and direct preference optimization (DPO) to enhance uncertainty expression. Extensive experiments on three long-form instruction following datasets show that our method significantly improves accuracy, reduces hallucinations, and maintains the comprehensiveness of responses.",
+      "published": "2024-10-18T09:15:35Z",
+      "comment": "ACL 2025 Main",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Ruihan Yang",
+        "Caiqi Zhang",
+        "Zhisong Zhang",
+        "Xinting Huang",
+        "Sen Yang",
+        "Nigel Collier",
+        "Dong Yu",
+        "Deqing Yang"
+      ]
+    },
+    {
+      "id": "2602.18437v1",
+      "title": "FineRef: Fine-Grained Error Reflection and Correction for Long-Form Generation with Citations",
+      "pdf_url": "https://arxiv.org/pdf/2602.18437v1",
+      "summary": "Generating with citations is crucial for trustworthy Large Language Models (LLMs), yet even advanced LLMs often produce mismatched or irrelevant citations. Existing methods over-optimize citation fidelity while overlooking relevance to the user query, which degrades answer quality and robustness in real-world settings with noisy or irrelevant retrieved content. Moreover, the prevailing single-pass paradigm struggles to deliver optimal answers in long-form generation that requiring multiple citations. To address these limitations, we propose FineRef, a framework based on Fine-grained error Reflection, which explicitly teaches the model to self-identify and correct two key citation errors, mismatch and irrelevance, on a per-citation basis. FineRef follows a two-stage training strategy. The first stage instills an \"attempt-reflect-correct\" behavioral pattern via supervised fine-tuning, using fine-grained and controllable reflection data constructed by specialized lightweight models. An online self-reflective bootstrapping strategy is designed to improve generalization by iteratively enriching training data with verified, self-improving examples. To further enhance the self-reflection and correction capability, the second stage applies process-level reinforcement learning with a multi-dimensional reward scheme that promotes reflection accuracy, answer quality, and correction gain. Experiments on the ALCE benchmark demonstrate that FineRef significantly improves both citation performance and answer accuracy. Our 7B model outperforms GPT-4 by up to 18% in Citation F1 and 4% in EM Recall, while also surpassing the state-of-the-art model across key evaluation metrics. FineRef also exhibits strong generalization and robustness in domain transfer settings and noisy retrieval scenarios.",
+      "published": "2025-11-18T09:35:12Z",
+      "comment": "9 pages, 4figures, AAAI2026",
+      "primary_category": "cs.IR",
+      "authors": [
+        "Yixing Peng",
+        "Licheng Zhang",
+        "Shancheng Fang",
+        "Yi Liu",
+        "Peijian Gu",
+        "Quan Wang"
+      ]
+    },
+    {
+      "id": "2604.12046v1",
+      "title": "Think Through Uncertainty: Improving Long-Form Generation Factuality via Reasoning Calibration",
+      "pdf_url": "https://arxiv.org/pdf/2604.12046v1",
+      "summary": "Large language models (LLMs) often hallucinate in long-form generation. Existing approaches mainly improve factuality through post-hoc revision or reinforcement learning (RL) with correctness-based rewards, but they do not teach the model to estimate which parts of its generation are reliable. As a result, models may still state incorrect claims confidently in their responses. Recent advances in reasoning have significantly improved LLM performance, and have been leveraged to estimate confidence by incorporating calibration into RL objectives. However, existing approaches remain limited to a single scalar confidence for the entire response, which is insufficient for long-form generation where uncertainty varies across individual claims. To mitigate this problem, we propose CURE, a framework that improves long-form factuality by teaching LLMs to reason about uncertainty at the claim level. We first introduce a Claim-Aware Reasoning Protocol, which structures outputs into atomic claims paired with explicit confidence estimates. We then develop a multi-stage training pipeline that aligns model confidence with claims' correctness and then optimizes on factuality. The resulting calibrated confidence further enables selective prediction, allowing the model to abstain from uncertain claims at inference time. Experiments on four long-form factuality benchmarks show that CURE consistently improves factual accuracy over competitive supervised and RL baselines, while maintaining factual recall. In particular, it improves claim-level accuracy by up to 39.9% on Biography generation. These gains are accompanied by improved calibration, as reflected by a 16.0% increase in AUROC on FactBench.",
+      "published": "2026-04-13T20:38:36Z",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Xin Liu",
+        "Lu Wang"
+      ]
+    },
+    {
+      "id": "2603.12963v1",
+      "title": "Long-form RewardBench: Evaluating Reward Models for Long-form Generation",
+      "pdf_url": "https://arxiv.org/pdf/2603.12963v1",
+      "summary": "The widespread adoption of reinforcement learning-based alignment highlights the growing importance of reward models. Various benchmarks have been built to evaluate reward models in various domains and scenarios. However, a significant gap remains in assessing reward models for long-form generation, despite its critical role in real-world applications. To bridge this, we introduce Long-form RewardBench, the first reward modeling testbed specifically designed for long-form generation. Our benchmark encompasses five key subtasks: QA, RAG, Chat, Writing, and Reasoning. We collected instruction and preference data through a meticulously designed multi-stage data collection process, and conducted extensive experiments on 20+ mainstream reward models, including both classifiers and generative models. Our findings reveal that current models still lack long-form reward modeling capabilities. Furthermore, we designed a novel Long-form Needle-in-a-Haystack Test, which revealed a correlation between reward modeling performance and the error's position within a response, as well as the overall response length, with distinct characteristics observed between classification and generative models. Finally, we demonstrate that classifiers exhibit better generalizability compared to generative models trained on the same data. As the first benchmark for long-form reward modeling, this work aims to offer a robust platform for visualizing progress in this crucial area.",
+      "published": "2026-03-13T13:05:17Z",
+      "comment": "Accepted by AAAI2026",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Hui Huang",
+        "Yancheng He",
+        "Wei Liu",
+        "Muyun Yang",
+        "Jiaheng Liu",
+        "Kehai Chen",
+        "Bing Xu",
+        "Conghui Zhu",
+        "Hailong Cao",
+        "Tiejun Zhao"
+      ]
+    }
+  ]
+}
+{
+  "status": "success",
+  "results_count": 8,
+  "papers": [
+    {
+      "id": "2509.04903v3",
+      "title": "ACE-RL: Adaptive Constraint-Enhanced Reward for Long-form Generation Reinforcement Learning",
+      "pdf_url": "https://arxiv.org/pdf/2509.04903v3",
+      "summary": "Long-form generation has become a critical and challenging application for Large Language Models (LLMs). Existing studies are limited by their reliance on scarce, high-quality long-form response data and their focus on coarse-grained, general-purpose metrics (e.g., coherence and helpfulness), overlooking the nuanced, scenario-specific requirements of real-world tasks. To address these limitations, we propose a framework utilizing Adaptive Constraint-Enhanced reward for long-form generation Reinforcement Learning (ACE-RL). ACE-RL first decomposes each instruction into a set of fine-grained, adaptive constraint criteria spanning key dimensions of long-form generation tasks. Subsequently, we design a reward mechanism to quantify the response quality based on their satisfaction over corresponding constraints, converting subjective quality evaluation into constraint verification. Finally, we leverage reinforcement learning to optimize LLMs using these fine-grained signals. Experimental results show that ACE-RL significantly outperforms existing SFT and RL baselines by 18.63% and 7.61% on WritingBench, and our top-performing model even surpasses proprietary systems like GPT-4o by 8.76%, providing a more effective training paradigm in long-form generation scenarios.",
+      "published": "2025-09-05T08:21:41Z",
+      "comment": "Under review",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Jianghao Chen",
+        "Wei Sun",
+        "Qixiang Yin",
+        "Zhixing Tan",
+        "Jiajun Zhang"
+      ]
+    },
+    {
+      "id": "2605.26958v2",
+      "title": "Tournament-GRPO: Group-Wise Tournament Rewards for Reinforcement Learning in Open-Ended Long-Form Generation",
+      "pdf_url": "https://arxiv.org/pdf/2605.26958v2",
+      "summary": "Reinforcement learning in open-ended long-form generation is challenging because reliable reference answers and automatic metrics are often unavailable. Existing rubric-based methods typically rely on pointwise LLM-as-a-judge scoring, but absolute scores are difficult to calibrate across complex responses, may provide weak discrimination among same-query rollouts, and can become saturated during optimization. We propose Tournament-GRPO, a group-wise reward framework that converts rubric-guided LLM judgments into relative rewards through repeated multi-round tournaments among same-query rollouts. Tournament-GRPO compares candidates within groups, accumulates tournament outcomes, and normalizes them into group-wise rewards for GRPO training. Experiments on Deep Research Bench show that Tournament-GRPO consistently outperforms existing reward-design baselines, achieving a 4.52-point overall-score improvement over the strongest baseline. Further analyses show that tournament rewards provide a favorable effectiveness--efficiency trade-off and that tournament design affects training dynamics. These results suggest that rubric-guided tournament comparison provides an effective reward signal for reinforcement learning in open-ended long-form generation.",
+      "published": "2026-05-26T12:49:19Z",
+      "comment": "Accepted to EMNLP 2026 Main Conference",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Zixuan Yang",
+        "Yiqun Chen",
+        "Wei Yang",
+        "Erhan Zhang",
+        "Zihan Shen",
+        "Xiaochi Wei",
+        "Yan Gao",
+        "Yi Wu",
+        "Yao Hu",
+        "Jiaxin Mao"
+      ]
+    },
+    {
+      "id": "2505.23912v2",
+      "title": "LoVeC: Reinforcement Learning for Better Verbalized Confidence in Long-Form Generations",
+      "pdf_url": "https://arxiv.org/pdf/2505.23912v2",
+      "summary": "Hallucination remains a major challenge for the safe and trustworthy deployment of large language models (LLMs) in factual content generation. Prior work has explored confidence estimation as an effective approach to hallucination detection, but often relies on post-hoc self-consistency methods that require computationally expensive sampling. Verbalized confidence offers a more efficient alternative, but existing approaches are largely limited to short-form question answering (QA) tasks and do not generalize well to open-ended generation. In this paper, we propose LoVeC (Long-form Verbalized Confidence), a novel reinforcement learning based method that trains LLMs to append an on-the-fly numerical confidence score to each generated statement during long-form generation. The confidence score serves as a direct and interpretable signal of the factuality of generation. We introduce two evaluation settings, free-form tagging and iterative tagging, to assess different verbalized confidence estimation methods. Experiments on three long-form QA datasets show that our RL-trained models achieve better calibration and generalize robustly across domains. Also, our method is highly efficient, being 20 times faster than traditional self-consistency methods while achieving better calibration.",
+      "published": "2025-05-29T18:05:20Z",
+      "comment": "ACL 2026 Main",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Caiqi Zhang",
+        "Xiaochen Zhu",
+        "Chengzu Li",
+        "Nigel Collier",
+        "Andreas Vlachos"
+      ]
+    },
+    {
+      "id": "2410.14309v4",
+      "title": "LoGU: Long-form Generation with Uncertainty Expressions",
+      "pdf_url": "https://arxiv.org/pdf/2410.14309v4",
+      "summary": "While Large Language Models (LLMs) demonstrate impressive capabilities, they still struggle with generating factually incorrect content (i.e., hallucinations). A promising approach to mitigate this issue is enabling models to express uncertainty when unsure. Previous research on uncertainty modeling has primarily focused on short-form QA, but realworld applications often require much longer responses. In this work, we introduce the task of Long-form Generation with Uncertainty(LoGU). We identify two key challenges: Uncertainty Suppression, where models hesitate to express uncertainty, and Uncertainty Misalignment, where models convey uncertainty inaccurately. To tackle these challenges, we propose a refinement-based data collection framework and a two-stage training pipeline. Our framework adopts a divide-and-conquer strategy, refining uncertainty based on atomic claims. The collected data are then used in training through supervised fine-tuning (SFT) and direct preference optimization (DPO) to enhance uncertainty expression. Extensive experiments on three long-form instruction following datasets show that our method significantly improves accuracy, reduces hallucinations, and maintains the comprehensiveness of responses.",
+      "published": "2024-10-18T09:15:35Z",
+      "comment": "ACL 2025 Main",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Ruihan Yang",
+        "Caiqi Zhang",
+        "Zhisong Zhang",
+        "Xinting Huang",
+        "Sen Yang",
+        "Nigel Collier",
+        "Dong Yu",
+        "Deqing Yang"
+      ]
+    },
+    {
+      "id": "2602.18437v1",
+      "title": "FineRef: Fine-Grained Error Reflection and Correction for Long-Form Generation with Citations",
+      "pdf_url": "https://arxiv.org/pdf/2602.18437v1",
+      "summary": "Generating with citations is crucial for trustworthy Large Language Models (LLMs), yet even advanced LLMs often produce mismatched or irrelevant citations. Existing methods over-optimize citation fidelity while overlooking relevance to the user query, which degrades answer quality and robustness in real-world settings with noisy or irrelevant retrieved content. Moreover, the prevailing single-pass paradigm struggles to deliver optimal answers in long-form generation that requiring multiple citations. To address these limitations, we propose FineRef, a framework based on Fine-grained error Reflection, which explicitly teaches the model to self-identify and correct two key citation errors, mismatch and irrelevance, on a per-citation basis. FineRef follows a two-stage training strategy. The first stage instills an \"attempt-reflect-correct\" behavioral pattern via supervised fine-tuning, using fine-grained and controllable reflection data constructed by specialized lightweight models. An online self-reflective bootstrapping strategy is designed to improve generalization by iteratively enriching training data with verified, self-improving examples. To further enhance the self-reflection and correction capability, the second stage applies process-level reinforcement learning with a multi-dimensional reward scheme that promotes reflection accuracy, answer quality, and correction gain. Experiments on the ALCE benchmark demonstrate that FineRef significantly improves both citation performance and answer accuracy. Our 7B model outperforms GPT-4 by up to 18% in Citation F1 and 4% in EM Recall, while also surpassing the state-of-the-art model across key evaluation metrics. FineRef also exhibits strong generalization and robustness in domain transfer settings and noisy retrieval scenarios.",
+      "published": "2025-11-18T09:35:12Z",
+      "comment": "9 pages, 4figures, AAAI2026",
+      "primary_category": "cs.IR",
+      "authors": [
+        "Yixing Peng",
+        "Licheng Zhang",
+        "Shancheng Fang",
+        "Yi Liu",
+        "Peijian Gu",
+        "Quan Wang"
+      ]
+    },
+    {
+      "id": "2604.12046v1",
+      "title": "Think Through Uncertainty: Improving Long-Form Generation Factuality via Reasoning Calibration",
+      "pdf_url": "https://arxiv.org/pdf/2604.12046v1",
+      "summary": "Large language models (LLMs) often hallucinate in long-form generation. Existing approaches mainly improve factuality through post-hoc revision or reinforcement learning (RL) with correctness-based rewards, but they do not teach the model to estimate which parts of its generation are reliable. As a result, models may still state incorrect claims confidently in their responses. Recent advances in reasoning have significantly improved LLM performance, and have been leveraged to estimate confidence by incorporating calibration into RL objectives. However, existing approaches remain limited to a single scalar confidence for the entire response, which is insufficient for long-form generation where uncertainty varies across individual claims. To mitigate this problem, we propose CURE, a framework that improves long-form factuality by teaching LLMs to reason about uncertainty at the claim level. We first introduce a Claim-Aware Reasoning Protocol, which structures outputs into atomic claims paired with explicit confidence estimates. We then develop a multi-stage training pipeline that aligns model confidence with claims' correctness and then optimizes on factuality. The resulting calibrated confidence further enables selective prediction, allowing the model to abstain from uncertain claims at inference time. Experiments on four long-form factuality benchmarks show that CURE consistently improves factual accuracy over competitive supervised and RL baselines, while maintaining factual recall. In particular, it improves claim-level accuracy by up to 39.9% on Biography generation. These gains are accompanied by improved calibration, as reflected by a 16.0% increase in AUROC on FactBench.",
+      "published": "2026-04-13T20:38:36Z",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Xin Liu",
+        "Lu Wang"
+      ]
+    },
+    {
+      "id": "2603.12963v1",
+      "title": "Long-form RewardBench: Evaluating Reward Models for Long-form Generation",
+      "pdf_url": "https://arxiv.org/pdf/2603.12963v1",
+      "summary": "The widespread adoption of reinforcement learning-based alignment highlights the growing importance of reward models. Various benchmarks have been built to evaluate reward models in various domains and scenarios. However, a significant gap remains in assessing reward models for long-form generation, despite its critical role in real-world applications. To bridge this, we introduce Long-form RewardBench, the first reward modeling testbed specifically designed for long-form generation. Our benchmark encompasses five key subtasks: QA, RAG, Chat, Writing, and Reasoning. We collected instruction and preference data through a meticulously designed multi-stage data collection process, and conducted extensive experiments on 20+ mainstream reward models, including both classifiers and generative models. Our findings reveal that current models still lack long-form reward modeling capabilities. Furthermore, we designed a novel Long-form Needle-in-a-Haystack Test, which revealed a correlation between reward modeling performance and the error's position within a response, as well as the overall response length, with distinct characteristics observed between classification and generative models. Finally, we demonstrate that classifiers exhibit better generalizability compared to generative models trained on the same data. As the first benchmark for long-form reward modeling, this work aims to offer a robust platform for visualizing progress in this crucial area.",
+      "published": "2026-03-13T13:05:17Z",
+      "comment": "Accepted by AAAI2026",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Hui Huang",
+        "Yancheng He",
+        "Wei Liu",
+        "Muyun Yang",
+        "Jiaheng Liu",
+        "Kehai Chen",
+        "Bing Xu",
+        "Conghui Zhu",
+        "Hailong Cao",
+        "Tiejun Zhao"
+      ]
+    },
+    {
+      "id": "2404.00474v2",
+      "title": "Linguistic Calibration of Long-Form Generations",
+      "pdf_url": "https://arxiv.org/pdf/2404.00474v2",
+      "summary": "Language models (LMs) may lead their users to make suboptimal downstream decisions when they confidently hallucinate. This issue can be mitigated by having the LM verbally convey the probability that its claims are correct, but existing models cannot produce long-form text with calibrated confidence statements. Through the lens of decision-making, we define linguistic calibration for long-form generations: an LM is linguistically calibrated if its generations enable its users to make calibrated probabilistic predictions. This definition enables a training framework where a supervised finetuning step bootstraps an LM to emit long-form generations with confidence statements such as \"I estimate a 30% chance of...\" or \"I am certain that...\", followed by a reinforcement learning step which rewards generations that enable a user to provide calibrated answers to related questions. We linguistically calibrate Llama 2 7B and find in automated and human evaluations of long-form generations that it is significantly more calibrated than strong finetuned factuality baselines with comparable accuracy. These findings generalize under significant domain shifts to scientific and biomedical questions and to an entirely held-out person biography generation task. Our results demonstrate that long-form generations may be calibrated end-to-end by constructing an objective in the space of the predictions that users make in downstream decision-making.",
+      "published": "2024-03-30T20:47:55Z",
+      "comment": "ICML 2024. Code available at https://github.com/tatsu-lab/linguistic_calibration",
+      "primary_category": "cs.LG",
+      "authors": [
+        "Neil Band",
+        "Xuechen Li",
+        "Tengyu Ma",
+        "Tatsunori Hashimoto"
+      ]
+    }
+  ]
+}
+{
+  "status": "success",
+  "results_count": 9,
+  "papers": [
+    {
+      "id": "2509.04903v3",
+      "title": "ACE-RL: Adaptive Constraint-Enhanced Reward for Long-form Generation Reinforcement Learning",
+      "pdf_url": "https://arxiv.org/pdf/2509.04903v3",
+      "summary": "Long-form generation has become a critical and challenging application for Large Language Models (LLMs). Existing studies are limited by their reliance on scarce, high-quality long-form response data and their focus on coarse-grained, general-purpose metrics (e.g., coherence and helpfulness), overlooking the nuanced, scenario-specific requirements of real-world tasks. To address these limitations, we propose a framework utilizing Adaptive Constraint-Enhanced reward for long-form generation Reinforcement Learning (ACE-RL). ACE-RL first decomposes each instruction into a set of fine-grained, adaptive constraint criteria spanning key dimensions of long-form generation tasks. Subsequently, we design a reward mechanism to quantify the response quality based on their satisfaction over corresponding constraints, converting subjective quality evaluation into constraint verification. Finally, we leverage reinforcement learning to optimize LLMs using these fine-grained signals. Experimental results show that ACE-RL significantly outperforms existing SFT and RL baselines by 18.63% and 7.61% on WritingBench, and our top-performing model even surpasses proprietary systems like GPT-4o by 8.76%, providing a more effective training paradigm in long-form generation scenarios.",
+      "published": "2025-09-05T08:21:41Z",
+      "comment": "Under review",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Jianghao Chen",
+        "Wei Sun",
+        "Qixiang Yin",
+        "Zhixing Tan",
+        "Jiajun Zhang"
+      ]
+    },
+    {
+      "id": "2605.26958v2",
+      "title": "Tournament-GRPO: Group-Wise Tournament Rewards for Reinforcement Learning in Open-Ended Long-Form Generation",
+      "pdf_url": "https://arxiv.org/pdf/2605.26958v2",
+      "summary": "Reinforcement learning in open-ended long-form generation is challenging because reliable reference answers and automatic metrics are often unavailable. Existing rubric-based methods typically rely on pointwise LLM-as-a-judge scoring, but absolute scores are difficult to calibrate across complex responses, may provide weak discrimination among same-query rollouts, and can become saturated during optimization. We propose Tournament-GRPO, a group-wise reward framework that converts rubric-guided LLM judgments into relative rewards through repeated multi-round tournaments among same-query rollouts. Tournament-GRPO compares candidates within groups, accumulates tournament outcomes, and normalizes them into group-wise rewards for GRPO training. Experiments on Deep Research Bench show that Tournament-GRPO consistently outperforms existing reward-design baselines, achieving a 4.52-point overall-score improvement over the strongest baseline. Further analyses show that tournament rewards provide a favorable effectiveness--efficiency trade-off and that tournament design affects training dynamics. These results suggest that rubric-guided tournament comparison provides an effective reward signal for reinforcement learning in open-ended long-form generation.",
+      "published": "2026-05-26T12:49:19Z",
+      "comment": "Accepted to EMNLP 2026 Main Conference",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Zixuan Yang",
+        "Yiqun Chen",
+        "Wei Yang",
+        "Erhan Zhang",
+        "Zihan Shen",
+        "Xiaochi Wei",
+        "Yan Gao",
+        "Yi Wu",
+        "Yao Hu",
+        "Jiaxin Mao"
+      ]
+    },
+    {
+      "id": "2505.23912v2",
+      "title": "LoVeC: Reinforcement Learning for Better Verbalized Confidence in Long-Form Generations",
+      "pdf_url": "https://arxiv.org/pdf/2505.23912v2",
+      "summary": "Hallucination remains a major challenge for the safe and trustworthy deployment of large language models (LLMs) in factual content generation. Prior work has explored confidence estimation as an effective approach to hallucination detection, but often relies on post-hoc self-consistency methods that require computationally expensive sampling. Verbalized confidence offers a more efficient alternative, but existing approaches are largely limited to short-form question answering (QA) tasks and do not generalize well to open-ended generation. In this paper, we propose LoVeC (Long-form Verbalized Confidence), a novel reinforcement learning based method that trains LLMs to append an on-the-fly numerical confidence score to each generated statement during long-form generation. The confidence score serves as a direct and interpretable signal of the factuality of generation. We introduce two evaluation settings, free-form tagging and iterative tagging, to assess different verbalized confidence estimation methods. Experiments on three long-form QA datasets show that our RL-trained models achieve better calibration and generalize robustly across domains. Also, our method is highly efficient, being 20 times faster than traditional self-consistency methods while achieving better calibration.",
+      "published": "2025-05-29T18:05:20Z",
+      "comment": "ACL 2026 Main",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Caiqi Zhang",
+        "Xiaochen Zhu",
+        "Chengzu Li",
+        "Nigel Collier",
+        "Andreas Vlachos"
+      ]
+    },
+    {
+      "id": "2410.14309v4",
+      "title": "LoGU: Long-form Generation with Uncertainty Expressions",
+      "pdf_url": "https://arxiv.org/pdf/2410.14309v4",
+      "summary": "While Large Language Models (LLMs) demonstrate impressive capabilities, they still struggle with generating factually incorrect content (i.e., hallucinations). A promising approach to mitigate this issue is enabling models to express uncertainty when unsure. Previous research on uncertainty modeling has primarily focused on short-form QA, but realworld applications often require much longer responses. In this work, we introduce the task of Long-form Generation with Uncertainty(LoGU). We identify two key challenges: Uncertainty Suppression, where models hesitate to express uncertainty, and Uncertainty Misalignment, where models convey uncertainty inaccurately. To tackle these challenges, we propose a refinement-based data collection framework and a two-stage training pipeline. Our framework adopts a divide-and-conquer strategy, refining uncertainty based on atomic claims. The collected data are then used in training through supervised fine-tuning (SFT) and direct preference optimization (DPO) to enhance uncertainty expression. Extensive experiments on three long-form instruction following datasets show that our method significantly improves accuracy, reduces hallucinations, and maintains the comprehensiveness of responses.",
+      "published": "2024-10-18T09:15:35Z",
+      "comment": "ACL 2025 Main",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Ruihan Yang",
+        "Caiqi Zhang",
+        "Zhisong Zhang",
+        "Xinting Huang",
+        "Sen Yang",
+        "Nigel Collier",
+        "Dong Yu",
+        "Deqing Yang"
+      ]
+    },
+    {
+      "id": "2602.18437v1",
+      "title": "FineRef: Fine-Grained Error Reflection and Correction for Long-Form Generation with Citations",
+      "pdf_url": "https://arxiv.org/pdf/2602.18437v1",
+      "summary": "Generating with citations is crucial for trustworthy Large Language Models (LLMs), yet even advanced LLMs often produce mismatched or irrelevant citations. Existing methods over-optimize citation fidelity while overlooking relevance to the user query, which degrades answer quality and robustness in real-world settings with noisy or irrelevant retrieved content. Moreover, the prevailing single-pass paradigm struggles to deliver optimal answers in long-form generation that requiring multiple citations. To address these limitations, we propose FineRef, a framework based on Fine-grained error Reflection, which explicitly teaches the model to self-identify and correct two key citation errors, mismatch and irrelevance, on a per-citation basis. FineRef follows a two-stage training strategy. The first stage instills an \"attempt-reflect-correct\" behavioral pattern via supervised fine-tuning, using fine-grained and controllable reflection data constructed by specialized lightweight models. An online self-reflective bootstrapping strategy is designed to improve generalization by iteratively enriching training data with verified, self-improving examples. To further enhance the self-reflection and correction capability, the second stage applies process-level reinforcement learning with a multi-dimensional reward scheme that promotes reflection accuracy, answer quality, and correction gain. Experiments on the ALCE benchmark demonstrate that FineRef significantly improves both citation performance and answer accuracy. Our 7B model outperforms GPT-4 by up to 18% in Citation F1 and 4% in EM Recall, while also surpassing the state-of-the-art model across key evaluation metrics. FineRef also exhibits strong generalization and robustness in domain transfer settings and noisy retrieval scenarios.",
+      "published": "2025-11-18T09:35:12Z",
+      "comment": "9 pages, 4figures, AAAI2026",
+      "primary_category": "cs.IR",
+      "authors": [
+        "Yixing Peng",
+        "Licheng Zhang",
+        "Shancheng Fang",
+        "Yi Liu",
+        "Peijian Gu",
+        "Quan Wang"
+      ]
+    },
+    {
+      "id": "2604.12046v1",
+      "title": "Think Through Uncertainty: Improving Long-Form Generation Factuality via Reasoning Calibration",
+      "pdf_url": "https://arxiv.org/pdf/2604.12046v1",
+      "summary": "Large language models (LLMs) often hallucinate in long-form generation. Existing approaches mainly improve factuality through post-hoc revision or reinforcement learning (RL) with correctness-based rewards, but they do not teach the model to estimate which parts of its generation are reliable. As a result, models may still state incorrect claims confidently in their responses. Recent advances in reasoning have significantly improved LLM performance, and have been leveraged to estimate confidence by incorporating calibration into RL objectives. However, existing approaches remain limited to a single scalar confidence for the entire response, which is insufficient for long-form generation where uncertainty varies across individual claims. To mitigate this problem, we propose CURE, a framework that improves long-form factuality by teaching LLMs to reason about uncertainty at the claim level. We first introduce a Claim-Aware Reasoning Protocol, which structures outputs into atomic claims paired with explicit confidence estimates. We then develop a multi-stage training pipeline that aligns model confidence with claims' correctness and then optimizes on factuality. The resulting calibrated confidence further enables selective prediction, allowing the model to abstain from uncertain claims at inference time. Experiments on four long-form factuality benchmarks show that CURE consistently improves factual accuracy over competitive supervised and RL baselines, while maintaining factual recall. In particular, it improves claim-level accuracy by up to 39.9% on Biography generation. These gains are accompanied by improved calibration, as reflected by a 16.0% increase in AUROC on FactBench.",
+      "published": "2026-04-13T20:38:36Z",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Xin Liu",
+        "Lu Wang"
+      ]
+    },
+    {
+      "id": "2603.12963v1",
+      "title": "Long-form RewardBench: Evaluating Reward Models for Long-form Generation",
+      "pdf_url": "https://arxiv.org/pdf/2603.12963v1",
+      "summary": "The widespread adoption of reinforcement learning-based alignment highlights the growing importance of reward models. Various benchmarks have been built to evaluate reward models in various domains and scenarios. However, a significant gap remains in assessing reward models for long-form generation, despite its critical role in real-world applications. To bridge this, we introduce Long-form RewardBench, the first reward modeling testbed specifically designed for long-form generation. Our benchmark encompasses five key subtasks: QA, RAG, Chat, Writing, and Reasoning. We collected instruction and preference data through a meticulously designed multi-stage data collection process, and conducted extensive experiments on 20+ mainstream reward models, including both classifiers and generative models. Our findings reveal that current models still lack long-form reward modeling capabilities. Furthermore, we designed a novel Long-form Needle-in-a-Haystack Test, which revealed a correlation between reward modeling performance and the error's position within a response, as well as the overall response length, with distinct characteristics observed between classification and generative models. Finally, we demonstrate that classifiers exhibit better generalizability compared to generative models trained on the same data. As the first benchmark for long-form reward modeling, this work aims to offer a robust platform for visualizing progress in this crucial area.",
+      "published": "2026-03-13T13:05:17Z",
+      "comment": "Accepted by AAAI2026",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Hui Huang",
+        "Yancheng He",
+        "Wei Liu",
+        "Muyun Yang",
+        "Jiaheng Liu",
+        "Kehai Chen",
+        "Bing Xu",
+        "Conghui Zhu",
+        "Hailong Cao",
+        "Tiejun Zhao"
+      ]
+    },
+    {
+      "id": "2404.00474v2",
+      "title": "Linguistic Calibration of Long-Form Generations",
+      "pdf_url": "https://arxiv.org/pdf/2404.00474v2",
+      "summary": "Language models (LMs) may lead their users to make suboptimal downstream decisions when they confidently hallucinate. This issue can be mitigated by having the LM verbally convey the probability that its claims are correct, but existing models cannot produce long-form text with calibrated confidence statements. Through the lens of decision-making, we define linguistic calibration for long-form generations: an LM is linguistically calibrated if its generations enable its users to make calibrated probabilistic predictions. This definition enables a training framework where a supervised finetuning step bootstraps an LM to emit long-form generations with confidence statements such as \"I estimate a 30% chance of...\" or \"I am certain that...\", followed by a reinforcement learning step which rewards generations that enable a user to provide calibrated answers to related questions. We linguistically calibrate Llama 2 7B and find in automated and human evaluations of long-form generations that it is significantly more calibrated than strong finetuned factuality baselines with comparable accuracy. These findings generalize under significant domain shifts to scientific and biomedical questions and to an entirely held-out person biography generation task. Our results demonstrate that long-form generations may be calibrated end-to-end by constructing an objective in the space of the predictions that users make in downstream decision-making.",
+      "published": "2024-03-30T20:47:55Z",
+      "comment": "ICML 2024. Code available at https://github.com/tatsu-lab/linguistic_calibration",
+      "primary_category": "cs.LG",
+      "authors": [
+        "Neil Band",
+        "Xuechen Li",
+        "Tengyu Ma",
+        "Tatsunori Hashimoto"
+      ]
+    },
+    {
+      "id": "2509.23765v3",
+      "title": "Knowledge-Level Consistency Reinforcement Learning: Dual-Fact Alignment for Long-Form Factuality",
+      "pdf_url": "https://arxiv.org/pdf/2509.23765v3",
+      "summary": "Hallucination in large language models (LLMs) during long-form generation remains difficult to address under existing reinforcement learning from human feedback (RLHF) frameworks, as their preference rewards often overlook the model's own knowledge boundaries. In this paper, we propose the $\\textbf{K}$nowledge-$\\textbf{L}$evel $\\textbf{C}$onsistency Reinforcement Learning $\\textbf{F}$ramework ($\\textbf{KLCF}$), which re-examines this problem from a distribution alignment perspective. KLCF formalizes long-form factuality as a bidirectional distribution matching objective between the policy model's expressed knowledge distribution and the base model's parametric knowledge distribution: under the constraint that generation must not exceed the support set of the base knowledge, the objective maximizes coverage of high-probability facts, thereby jointly optimizing precision and recall. To achieve this, we design a Dual-Fact Alignment mechanism that approximates the recall term using a factual checklist constructed by sampling from the base model, and constrains hallucinations with a lightweight truthfulness reward model. Both components are jointly optimized and require no external retrieval throughout training. Experimental results demonstrate that KLCF consistently improves factuality metrics across multiple long-form benchmarks and model scales, effectively alleviating hallucination and over-conservatism while maintaining efficiency and scalability.",
+      "published": "2025-09-28T09:23:06Z",
+      "comment": "32 pages",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Junliang Li",
+        "Yucheng Wang",
+        "Yan Chen",
+        "Yu Ran",
+        "Ruiqing Zhang",
+        "Jing Liu",
+        "Hua Wu",
+        "Haifeng Wang"
+      ]
+    }
+  ]
+}
+{
+  "status": "success",
+  "results_count": 10,
+  "papers": [
+    {
+      "id": "2509.04903v3",
+      "title": "ACE-RL: Adaptive Constraint-Enhanced Reward for Long-form Generation Reinforcement Learning",
+      "pdf_url": "https://arxiv.org/pdf/2509.04903v3",
+      "summary": "Long-form generation has become a critical and challenging application for Large Language Models (LLMs). Existing studies are limited by their reliance on scarce, high-quality long-form response data and their focus on coarse-grained, general-purpose metrics (e.g., coherence and helpfulness), overlooking the nuanced, scenario-specific requirements of real-world tasks. To address these limitations, we propose a framework utilizing Adaptive Constraint-Enhanced reward for long-form generation Reinforcement Learning (ACE-RL). ACE-RL first decomposes each instruction into a set of fine-grained, adaptive constraint criteria spanning key dimensions of long-form generation tasks. Subsequently, we design a reward mechanism to quantify the response quality based on their satisfaction over corresponding constraints, converting subjective quality evaluation into constraint verification. Finally, we leverage reinforcement learning to optimize LLMs using these fine-grained signals. Experimental results show that ACE-RL significantly outperforms existing SFT and RL baselines by 18.63% and 7.61% on WritingBench, and our top-performing model even surpasses proprietary systems like GPT-4o by 8.76%, providing a more effective training paradigm in long-form generation scenarios.",
+      "published": "2025-09-05T08:21:41Z",
+      "comment": "Under review",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Jianghao Chen",
+        "Wei Sun",
+        "Qixiang Yin",
+        "Zhixing Tan",
+        "Jiajun Zhang"
+      ]
+    },
+    {
+      "id": "2605.26958v2",
+      "title": "Tournament-GRPO: Group-Wise Tournament Rewards for Reinforcement Learning in Open-Ended Long-Form Generation",
+      "pdf_url": "https://arxiv.org/pdf/2605.26958v2",
+      "summary": "Reinforcement learning in open-ended long-form generation is challenging because reliable reference answers and automatic metrics are often unavailable. Existing rubric-based methods typically rely on pointwise LLM-as-a-judge scoring, but absolute scores are difficult to calibrate across complex responses, may provide weak discrimination among same-query rollouts, and can become saturated during optimization. We propose Tournament-GRPO, a group-wise reward framework that converts rubric-guided LLM judgments into relative rewards through repeated multi-round tournaments among same-query rollouts. Tournament-GRPO compares candidates within groups, accumulates tournament outcomes, and normalizes them into group-wise rewards for GRPO training. Experiments on Deep Research Bench show that Tournament-GRPO consistently outperforms existing reward-design baselines, achieving a 4.52-point overall-score improvement over the strongest baseline. Further analyses show that tournament rewards provide a favorable effectiveness--efficiency trade-off and that tournament design affects training dynamics. These results suggest that rubric-guided tournament comparison provides an effective reward signal for reinforcement learning in open-ended long-form generation.",
+      "published": "2026-05-26T12:49:19Z",
+      "comment": "Accepted to EMNLP 2026 Main Conference",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Zixuan Yang",
+        "Yiqun Chen",
+        "Wei Yang",
+        "Erhan Zhang",
+        "Zihan Shen",
+        "Xiaochi Wei",
+        "Yan Gao",
+        "Yi Wu",
+        "Yao Hu",
+        "Jiaxin Mao"
+      ]
+    },
+    {
+      "id": "2505.23912v2",
+      "title": "LoVeC: Reinforcement Learning for Better Verbalized Confidence in Long-Form Generations",
+      "pdf_url": "https://arxiv.org/pdf/2505.23912v2",
+      "summary": "Hallucination remains a major challenge for the safe and trustworthy deployment of large language models (LLMs) in factual content generation. Prior work has explored confidence estimation as an effective approach to hallucination detection, but often relies on post-hoc self-consistency methods that require computationally expensive sampling. Verbalized confidence offers a more efficient alternative, but existing approaches are largely limited to short-form question answering (QA) tasks and do not generalize well to open-ended generation. In this paper, we propose LoVeC (Long-form Verbalized Confidence), a novel reinforcement learning based method that trains LLMs to append an on-the-fly numerical confidence score to each generated statement during long-form generation. The confidence score serves as a direct and interpretable signal of the factuality of generation. We introduce two evaluation settings, free-form tagging and iterative tagging, to assess different verbalized confidence estimation methods. Experiments on three long-form QA datasets show that our RL-trained models achieve better calibration and generalize robustly across domains. Also, our method is highly efficient, being 20 times faster than traditional self-consistency methods while achieving better calibration.",
+      "published": "2025-05-29T18:05:20Z",
+      "comment": "ACL 2026 Main",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Caiqi Zhang",
+        "Xiaochen Zhu",
+        "Chengzu Li",
+        "Nigel Collier",
+        "Andreas Vlachos"
+      ]
+    },
+    {
+      "id": "2410.14309v4",
+      "title": "LoGU: Long-form Generation with Uncertainty Expressions",
+      "pdf_url": "https://arxiv.org/pdf/2410.14309v4",
+      "summary": "While Large Language Models (LLMs) demonstrate impressive capabilities, they still struggle with generating factually incorrect content (i.e., hallucinations). A promising approach to mitigate this issue is enabling models to express uncertainty when unsure. Previous research on uncertainty modeling has primarily focused on short-form QA, but realworld applications often require much longer responses. In this work, we introduce the task of Long-form Generation with Uncertainty(LoGU). We identify two key challenges: Uncertainty Suppression, where models hesitate to express uncertainty, and Uncertainty Misalignment, where models convey uncertainty inaccurately. To tackle these challenges, we propose a refinement-based data collection framework and a two-stage training pipeline. Our framework adopts a divide-and-conquer strategy, refining uncertainty based on atomic claims. The collected data are then used in training through supervised fine-tuning (SFT) and direct preference optimization (DPO) to enhance uncertainty expression. Extensive experiments on three long-form instruction following datasets show that our method significantly improves accuracy, reduces hallucinations, and maintains the comprehensiveness of responses.",
+      "published": "2024-10-18T09:15:35Z",
+      "comment": "ACL 2025 Main",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Ruihan Yang",
+        "Caiqi Zhang",
+        "Zhisong Zhang",
+        "Xinting Huang",
+        "Sen Yang",
+        "Nigel Collier",
+        "Dong Yu",
+        "Deqing Yang"
+      ]
+    },
+    {
+      "id": "2602.18437v1",
+      "title": "FineRef: Fine-Grained Error Reflection and Correction for Long-Form Generation with Citations",
+      "pdf_url": "https://arxiv.org/pdf/2602.18437v1",
+      "summary": "Generating with citations is crucial for trustworthy Large Language Models (LLMs), yet even advanced LLMs often produce mismatched or irrelevant citations. Existing methods over-optimize citation fidelity while overlooking relevance to the user query, which degrades answer quality and robustness in real-world settings with noisy or irrelevant retrieved content. Moreover, the prevailing single-pass paradigm struggles to deliver optimal answers in long-form generation that requiring multiple citations. To address these limitations, we propose FineRef, a framework based on Fine-grained error Reflection, which explicitly teaches the model to self-identify and correct two key citation errors, mismatch and irrelevance, on a per-citation basis. FineRef follows a two-stage training strategy. The first stage instills an \"attempt-reflect-correct\" behavioral pattern via supervised fine-tuning, using fine-grained and controllable reflection data constructed by specialized lightweight models. An online self-reflective bootstrapping strategy is designed to improve generalization by iteratively enriching training data with verified, self-improving examples. To further enhance the self-reflection and correction capability, the second stage applies process-level reinforcement learning with a multi-dimensional reward scheme that promotes reflection accuracy, answer quality, and correction gain. Experiments on the ALCE benchmark demonstrate that FineRef significantly improves both citation performance and answer accuracy. Our 7B model outperforms GPT-4 by up to 18% in Citation F1 and 4% in EM Recall, while also surpassing the state-of-the-art model across key evaluation metrics. FineRef also exhibits strong generalization and robustness in domain transfer settings and noisy retrieval scenarios.",
+      "published": "2025-11-18T09:35:12Z",
+      "comment": "9 pages, 4figures, AAAI2026",
+      "primary_category": "cs.IR",
+      "authors": [
+        "Yixing Peng",
+        "Licheng Zhang",
+        "Shancheng Fang",
+        "Yi Liu",
+        "Peijian Gu",
+        "Quan Wang"
+      ]
+    },
+    {
+      "id": "2604.12046v1",
+      "title": "Think Through Uncertainty: Improving Long-Form Generation Factuality via Reasoning Calibration",
+      "pdf_url": "https://arxiv.org/pdf/2604.12046v1",
+      "summary": "Large language models (LLMs) often hallucinate in long-form generation. Existing approaches mainly improve factuality through post-hoc revision or reinforcement learning (RL) with correctness-based rewards, but they do not teach the model to estimate which parts of its generation are reliable. As a result, models may still state incorrect claims confidently in their responses. Recent advances in reasoning have significantly improved LLM performance, and have been leveraged to estimate confidence by incorporating calibration into RL objectives. However, existing approaches remain limited to a single scalar confidence for the entire response, which is insufficient for long-form generation where uncertainty varies across individual claims. To mitigate this problem, we propose CURE, a framework that improves long-form factuality by teaching LLMs to reason about uncertainty at the claim level. We first introduce a Claim-Aware Reasoning Protocol, which structures outputs into atomic claims paired with explicit confidence estimates. We then develop a multi-stage training pipeline that aligns model confidence with claims' correctness and then optimizes on factuality. The resulting calibrated confidence further enables selective prediction, allowing the model to abstain from uncertain claims at inference time. Experiments on four long-form factuality benchmarks show that CURE consistently improves factual accuracy over competitive supervised and RL baselines, while maintaining factual recall. In particular, it improves claim-level accuracy by up to 39.9% on Biography generation. These gains are accompanied by improved calibration, as reflected by a 16.0% increase in AUROC on FactBench.",
+      "published": "2026-04-13T20:38:36Z",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Xin Liu",
+        "Lu Wang"
+      ]
+    },
+    {
+      "id": "2603.12963v1",
+      "title": "Long-form RewardBench: Evaluating Reward Models for Long-form Generation",
+      "pdf_url": "https://arxiv.org/pdf/2603.12963v1",
+      "summary": "The widespread adoption of reinforcement learning-based alignment highlights the growing importance of reward models. Various benchmarks have been built to evaluate reward models in various domains and scenarios. However, a significant gap remains in assessing reward models for long-form generation, despite its critical role in real-world applications. To bridge this, we introduce Long-form RewardBench, the first reward modeling testbed specifically designed for long-form generation. Our benchmark encompasses five key subtasks: QA, RAG, Chat, Writing, and Reasoning. We collected instruction and preference data through a meticulously designed multi-stage data collection process, and conducted extensive experiments on 20+ mainstream reward models, including both classifiers and generative models. Our findings reveal that current models still lack long-form reward modeling capabilities. Furthermore, we designed a novel Long-form Needle-in-a-Haystack Test, which revealed a correlation between reward modeling performance and the error's position within a response, as well as the overall response length, with distinct characteristics observed between classification and generative models. Finally, we demonstrate that classifiers exhibit better generalizability compared to generative models trained on the same data. As the first benchmark for long-form reward modeling, this work aims to offer a robust platform for visualizing progress in this crucial area.",
+      "published": "2026-03-13T13:05:17Z",
+      "comment": "Accepted by AAAI2026",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Hui Huang",
+        "Yancheng He",
+        "Wei Liu",
+        "Muyun Yang",
+        "Jiaheng Liu",
+        "Kehai Chen",
+        "Bing Xu",
+        "Conghui Zhu",
+        "Hailong Cao",
+        "Tiejun Zhao"
+      ]
+    },
+    {
+      "id": "2404.00474v2",
+      "title": "Linguistic Calibration of Long-Form Generations",
+      "pdf_url": "https://arxiv.org/pdf/2404.00474v2",
+      "summary": "Language models (LMs) may lead their users to make suboptimal downstream decisions when they confidently hallucinate. This issue can be mitigated by having the LM verbally convey the probability that its claims are correct, but existing models cannot produce long-form text with calibrated confidence statements. Through the lens of decision-making, we define linguistic calibration for long-form generations: an LM is linguistically calibrated if its generations enable its users to make calibrated probabilistic predictions. This definition enables a training framework where a supervised finetuning step bootstraps an LM to emit long-form generations with confidence statements such as \"I estimate a 30% chance of...\" or \"I am certain that...\", followed by a reinforcement learning step which rewards generations that enable a user to provide calibrated answers to related questions. We linguistically calibrate Llama 2 7B and find in automated and human evaluations of long-form generations that it is significantly more calibrated than strong finetuned factuality baselines with comparable accuracy. These findings generalize under significant domain shifts to scientific and biomedical questions and to an entirely held-out person biography generation task. Our results demonstrate that long-form generations may be calibrated end-to-end by constructing an objective in the space of the predictions that users make in downstream decision-making.",
+      "published": "2024-03-30T20:47:55Z",
+      "comment": "ICML 2024. Code available at https://github.com/tatsu-lab/linguistic_calibration",
+      "primary_category": "cs.LG",
+      "authors": [
+        "Neil Band",
+        "Xuechen Li",
+        "Tengyu Ma",
+        "Tatsunori Hashimoto"
+      ]
+    },
+    {
+      "id": "2509.23765v3",
+      "title": "Knowledge-Level Consistency Reinforcement Learning: Dual-Fact Alignment for Long-Form Factuality",
+      "pdf_url": "https://arxiv.org/pdf/2509.23765v3",
+      "summary": "Hallucination in large language models (LLMs) during long-form generation remains difficult to address under existing reinforcement learning from human feedback (RLHF) frameworks, as their preference rewards often overlook the model's own knowledge boundaries. In this paper, we propose the $\\textbf{K}$nowledge-$\\textbf{L}$evel $\\textbf{C}$onsistency Reinforcement Learning $\\textbf{F}$ramework ($\\textbf{KLCF}$), which re-examines this problem from a distribution alignment perspective. KLCF formalizes long-form factuality as a bidirectional distribution matching objective between the policy model's expressed knowledge distribution and the base model's parametric knowledge distribution: under the constraint that generation must not exceed the support set of the base knowledge, the objective maximizes coverage of high-probability facts, thereby jointly optimizing precision and recall. To achieve this, we design a Dual-Fact Alignment mechanism that approximates the recall term using a factual checklist constructed by sampling from the base model, and constrains hallucinations with a lightweight truthfulness reward model. Both components are jointly optimized and require no external retrieval throughout training. Experimental results demonstrate that KLCF consistently improves factuality metrics across multiple long-form benchmarks and model scales, effectively alleviating hallucination and over-conservatism while maintaining efficiency and scalability.",
+      "published": "2025-09-28T09:23:06Z",
+      "comment": "32 pages",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Junliang Li",
+        "Yucheng Wang",
+        "Yan Chen",
+        "Yu Ran",
+        "Ruiqing Zhang",
+        "Jing Liu",
+        "Hua Wu",
+        "Haifeng Wang"
+      ]
+    },
+    {
+      "id": "2605.12227v3",
+      "title": "A Recipe for Long-Context Reasoning in Large Language Models via On-Policy Optimization and Distillation",
+      "pdf_url": "https://arxiv.org/pdf/2605.12227v3",
+      "summary": "Existing approaches to post-train models for long-context tasks face complementary limitations: (i) supervised fine-tuning (SFT) provides stable supervision but suffers from exposure bias; (ii) reinforcement learning methods such as Group Relative Policy Optimization (GRPO) train on model-generated trajectories but struggle with long-horizon credit assignment and sparse rewards; and (iii) on-policy distillation (OPD) provides dense token-level guidance but does not directly optimize task rewards. We study these complementary strategies for long-context alignment and derive a recipe that combines GRPO with OPD-style teacher guidance: the student learns from its own rollouts using outcome-level rewards, while a stronger teacher provides dense token-level regularization in place of the standard reference policy. This is especially useful when process-level supervision is difficult to obtain. To support this study, we introduce LongBlocks, a synthetic multilingual dataset spanning multi-hop reasoning, contextual grounding, and long-form generation. Through controlled ablations, we isolate the roles of cold-start initialization, teacher anchoring, and data mixing, showing that our recipe yields a more stable and effective path to long-context reasoning than GRPO or OPD while preserving short-context capabilities.",
+      "published": "2026-05-12T15:04:18Z",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Miguel Moura Ramos",
+        "Duarte M. Alves",
+        "Andr\u00e9 F. T. Martins"
+      ]
+    }
+  ]
+}

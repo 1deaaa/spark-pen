@@ -1,0 +1,886 @@
+{
+  "status": "success",
+  "results_count": 1,
+  "papers": [
+    {
+      "id": "2412.11937v1",
+      "title": "Precise Length Control in Large Language Models",
+      "pdf_url": "https://arxiv.org/pdf/2412.11937v1",
+      "summary": "Large Language Models (LLMs) are increasingly used in production systems, powering applications such as chatbots, summarization, and question answering. Despite their success, controlling the length of their response remains a significant challenge, particularly for tasks requiring structured outputs or specific levels of detail. In this work, we propose a method to adapt pre-trained decoder-only LLMs for precise control of response length. Our approach incorporates a secondary length-difference positional encoding (LDPE) into the input embeddings, which counts down to a user-set response termination length. Fine-tuning with LDPE allows the model to learn to terminate responses coherently at the desired length, achieving mean token errors of less than 3 tokens. We also introduce Max New Tokens++, an extension that enables flexible upper-bound length control, rather than an exact target. Experimental results on tasks such as question answering and document summarization demonstrate that our method enables precise length control without compromising response quality.",
+      "published": "2024-12-16T16:22:27Z",
+      "primary_category": "cs.CL",
+      "journal_ref": "Precise length control for large language models, Natural language processing Vol 11 (2025)",
+      "doi": "10.1016/j.nlp.2025.100143",
+      "authors": [
+        "Bradley Butcher",
+        "Michael O'Keefe",
+        "James Titchener"
+      ]
+    }
+  ]
+}
+{
+  "status": "success",
+  "results_count": 2,
+  "papers": [
+    {
+      "id": "2412.11937v1",
+      "title": "Precise Length Control in Large Language Models",
+      "pdf_url": "https://arxiv.org/pdf/2412.11937v1",
+      "summary": "Large Language Models (LLMs) are increasingly used in production systems, powering applications such as chatbots, summarization, and question answering. Despite their success, controlling the length of their response remains a significant challenge, particularly for tasks requiring structured outputs or specific levels of detail. In this work, we propose a method to adapt pre-trained decoder-only LLMs for precise control of response length. Our approach incorporates a secondary length-difference positional encoding (LDPE) into the input embeddings, which counts down to a user-set response termination length. Fine-tuning with LDPE allows the model to learn to terminate responses coherently at the desired length, achieving mean token errors of less than 3 tokens. We also introduce Max New Tokens++, an extension that enables flexible upper-bound length control, rather than an exact target. Experimental results on tasks such as question answering and document summarization demonstrate that our method enables precise length control without compromising response quality.",
+      "published": "2024-12-16T16:22:27Z",
+      "primary_category": "cs.CL",
+      "journal_ref": "Precise length control for large language models, Natural language processing Vol 11 (2025)",
+      "doi": "10.1016/j.nlp.2025.100143",
+      "authors": [
+        "Bradley Butcher",
+        "Michael O'Keefe",
+        "James Titchener"
+      ]
+    },
+    {
+      "id": "2412.14033v1",
+      "title": "Hansel: Output Length Controlling Framework for Large Language Models",
+      "pdf_url": "https://arxiv.org/pdf/2412.14033v1",
+      "summary": "Despite the great success of large language models (LLMs), efficiently controlling the length of the output sequence still remains a challenge. In this paper, we propose Hansel, an efficient framework for length control in LLMs without affecting its generation ability. Hansel utilizes periodically outputted hidden special tokens to keep track of the remaining target length of the output sequence. Together with techniques to avoid abrupt termination of the output, this seemingly simple method proved to be efficient and versatile, while not harming the coherency and fluency of the generated text. The framework can be applied to any pre-trained LLMs during the finetuning stage of the model, regardless of its original positional encoding method. We demonstrate this by finetuning four different LLMs with Hansel and show that the mean absolute error of the output sequence decreases significantly in every model and dataset compared to the prompt-based length control finetuning. Moreover, the framework showed a substantially improved ability to extrapolate to target lengths unseen during finetuning, such as long dialog responses or extremely short summaries. This indicates that the model learns the general means of length control, rather than learning to match output lengths to those seen during training.",
+      "published": "2024-12-18T16:52:38Z",
+      "comment": "13 pages, 6 figures; accepted to AAAI-25",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Seoha Song",
+        "Junhyun Lee",
+        "Hyeonmok Ko"
+      ]
+    }
+  ]
+}
+{
+  "status": "success",
+  "results_count": 3,
+  "papers": [
+    {
+      "id": "2412.11937v1",
+      "title": "Precise Length Control in Large Language Models",
+      "pdf_url": "https://arxiv.org/pdf/2412.11937v1",
+      "summary": "Large Language Models (LLMs) are increasingly used in production systems, powering applications such as chatbots, summarization, and question answering. Despite their success, controlling the length of their response remains a significant challenge, particularly for tasks requiring structured outputs or specific levels of detail. In this work, we propose a method to adapt pre-trained decoder-only LLMs for precise control of response length. Our approach incorporates a secondary length-difference positional encoding (LDPE) into the input embeddings, which counts down to a user-set response termination length. Fine-tuning with LDPE allows the model to learn to terminate responses coherently at the desired length, achieving mean token errors of less than 3 tokens. We also introduce Max New Tokens++, an extension that enables flexible upper-bound length control, rather than an exact target. Experimental results on tasks such as question answering and document summarization demonstrate that our method enables precise length control without compromising response quality.",
+      "published": "2024-12-16T16:22:27Z",
+      "primary_category": "cs.CL",
+      "journal_ref": "Precise length control for large language models, Natural language processing Vol 11 (2025)",
+      "doi": "10.1016/j.nlp.2025.100143",
+      "authors": [
+        "Bradley Butcher",
+        "Michael O'Keefe",
+        "James Titchener"
+      ]
+    },
+    {
+      "id": "2412.14033v1",
+      "title": "Hansel: Output Length Controlling Framework for Large Language Models",
+      "pdf_url": "https://arxiv.org/pdf/2412.14033v1",
+      "summary": "Despite the great success of large language models (LLMs), efficiently controlling the length of the output sequence still remains a challenge. In this paper, we propose Hansel, an efficient framework for length control in LLMs without affecting its generation ability. Hansel utilizes periodically outputted hidden special tokens to keep track of the remaining target length of the output sequence. Together with techniques to avoid abrupt termination of the output, this seemingly simple method proved to be efficient and versatile, while not harming the coherency and fluency of the generated text. The framework can be applied to any pre-trained LLMs during the finetuning stage of the model, regardless of its original positional encoding method. We demonstrate this by finetuning four different LLMs with Hansel and show that the mean absolute error of the output sequence decreases significantly in every model and dataset compared to the prompt-based length control finetuning. Moreover, the framework showed a substantially improved ability to extrapolate to target lengths unseen during finetuning, such as long dialog responses or extremely short summaries. This indicates that the model learns the general means of length control, rather than learning to match output lengths to those seen during training.",
+      "published": "2024-12-18T16:52:38Z",
+      "comment": "13 pages, 6 figures; accepted to AAAI-25",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Seoha Song",
+        "Junhyun Lee",
+        "Hyeonmok Ko"
+      ]
+    },
+    {
+      "id": "2406.11097v2",
+      "title": "InstructCMP: Length Control in Sentence Compression through Instruction-based Large Language Models",
+      "pdf_url": "https://arxiv.org/pdf/2406.11097v2",
+      "summary": "Extractive summarization can produce faithful summaries but often requires additional constraints such as a desired summary length. Traditional sentence compression models do not typically consider the constraints because of their restricted model abilities, which require model modifications for coping with them. To bridge this gap, we propose Instruction-based Compression (InstructCMP), an approach to the sentence compression task that can consider the length constraint through instructions by leveraging the zero-shot task-solving abilities of Large Language Models (LLMs). For this purpose, we created new evaluation datasets by transforming traditional sentence compression datasets into an instruction format. By using the datasets, we first reveal that the current LLMs still face challenges in accurately controlling the length for a compressed text. To address this issue, we propose an approach named \"length priming,\" that incorporates additional length information into the instructions without external resources. While the length priming effectively works in a zero-shot setting, a training dataset with the instructions would further improve the ability of length control. Thus, we additionally created a training dataset in an instruction format to fine-tune the model on it. Experimental results and analysis show that applying the length priming significantly improves performances of InstructCMP in both zero-shot and fine-tuning settings without the need of any model modifications.",
+      "published": "2024-06-16T23:00:47Z",
+      "comment": "8 pages, 3 figures, accepted to ACL 2024 Findings (Long Paper)",
+      "primary_category": "cs.CL",
+      "authors": [
+        " Juseon-Do",
+        "Jingun Kwon",
+        "Hidetaka Kamigaito",
+        "Manabu Okumura"
+      ]
+    }
+  ]
+}
+{
+  "status": "success",
+  "results_count": 4,
+  "papers": [
+    {
+      "id": "2412.11937v1",
+      "title": "Precise Length Control in Large Language Models",
+      "pdf_url": "https://arxiv.org/pdf/2412.11937v1",
+      "summary": "Large Language Models (LLMs) are increasingly used in production systems, powering applications such as chatbots, summarization, and question answering. Despite their success, controlling the length of their response remains a significant challenge, particularly for tasks requiring structured outputs or specific levels of detail. In this work, we propose a method to adapt pre-trained decoder-only LLMs for precise control of response length. Our approach incorporates a secondary length-difference positional encoding (LDPE) into the input embeddings, which counts down to a user-set response termination length. Fine-tuning with LDPE allows the model to learn to terminate responses coherently at the desired length, achieving mean token errors of less than 3 tokens. We also introduce Max New Tokens++, an extension that enables flexible upper-bound length control, rather than an exact target. Experimental results on tasks such as question answering and document summarization demonstrate that our method enables precise length control without compromising response quality.",
+      "published": "2024-12-16T16:22:27Z",
+      "primary_category": "cs.CL",
+      "journal_ref": "Precise length control for large language models, Natural language processing Vol 11 (2025)",
+      "doi": "10.1016/j.nlp.2025.100143",
+      "authors": [
+        "Bradley Butcher",
+        "Michael O'Keefe",
+        "James Titchener"
+      ]
+    },
+    {
+      "id": "2412.14033v1",
+      "title": "Hansel: Output Length Controlling Framework for Large Language Models",
+      "pdf_url": "https://arxiv.org/pdf/2412.14033v1",
+      "summary": "Despite the great success of large language models (LLMs), efficiently controlling the length of the output sequence still remains a challenge. In this paper, we propose Hansel, an efficient framework for length control in LLMs without affecting its generation ability. Hansel utilizes periodically outputted hidden special tokens to keep track of the remaining target length of the output sequence. Together with techniques to avoid abrupt termination of the output, this seemingly simple method proved to be efficient and versatile, while not harming the coherency and fluency of the generated text. The framework can be applied to any pre-trained LLMs during the finetuning stage of the model, regardless of its original positional encoding method. We demonstrate this by finetuning four different LLMs with Hansel and show that the mean absolute error of the output sequence decreases significantly in every model and dataset compared to the prompt-based length control finetuning. Moreover, the framework showed a substantially improved ability to extrapolate to target lengths unseen during finetuning, such as long dialog responses or extremely short summaries. This indicates that the model learns the general means of length control, rather than learning to match output lengths to those seen during training.",
+      "published": "2024-12-18T16:52:38Z",
+      "comment": "13 pages, 6 figures; accepted to AAAI-25",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Seoha Song",
+        "Junhyun Lee",
+        "Hyeonmok Ko"
+      ]
+    },
+    {
+      "id": "2406.11097v2",
+      "title": "InstructCMP: Length Control in Sentence Compression through Instruction-based Large Language Models",
+      "pdf_url": "https://arxiv.org/pdf/2406.11097v2",
+      "summary": "Extractive summarization can produce faithful summaries but often requires additional constraints such as a desired summary length. Traditional sentence compression models do not typically consider the constraints because of their restricted model abilities, which require model modifications for coping with them. To bridge this gap, we propose Instruction-based Compression (InstructCMP), an approach to the sentence compression task that can consider the length constraint through instructions by leveraging the zero-shot task-solving abilities of Large Language Models (LLMs). For this purpose, we created new evaluation datasets by transforming traditional sentence compression datasets into an instruction format. By using the datasets, we first reveal that the current LLMs still face challenges in accurately controlling the length for a compressed text. To address this issue, we propose an approach named \"length priming,\" that incorporates additional length information into the instructions without external resources. While the length priming effectively works in a zero-shot setting, a training dataset with the instructions would further improve the ability of length control. Thus, we additionally created a training dataset in an instruction format to fine-tune the model on it. Experimental results and analysis show that applying the length priming significantly improves performances of InstructCMP in both zero-shot and fine-tuning settings without the need of any model modifications.",
+      "published": "2024-06-16T23:00:47Z",
+      "comment": "8 pages, 3 figures, accepted to ACL 2024 Findings (Long Paper)",
+      "primary_category": "cs.CL",
+      "authors": [
+        " Juseon-Do",
+        "Jingun Kwon",
+        "Hidetaka Kamigaito",
+        "Manabu Okumura"
+      ]
+    },
+    {
+      "id": "2412.14656v1",
+      "title": "Length Controlled Generation for Black-box LLMs",
+      "pdf_url": "https://arxiv.org/pdf/2412.14656v1",
+      "summary": "Large language models (LLMs) have demonstrated impressive instruction following capabilities, while still struggling to accurately manage the length of the generated text, which is a fundamental requirement in many real-world applications. Existing length control methods involve fine-tuning the parameters of LLMs, which is inefficient and suboptimal for practical use. In this paper, we propose a novel iterative sampling framework for text length control, integrating the Metropolis-Hastings algorithm with an importance sampling acceleration strategy. This framework efficiently and reliably regulates LLMs to generate length-constrained text without modifying the underlying parameters, thereby preserving the original capabilities of LLMs. Experimental results demonstrate that our framework achieves almost 100\\% success rates of length control on Llama3.1 for tasks such as length-controlled abstractive summarization and length-constrained instruction following, with minimal additional computational overhead. This also highlights the significant potential of our method for precise length control across a broader range of applications, without compromising the versatility of LLMs.",
+      "published": "2024-12-19T09:07:38Z",
+      "comment": "Preprint",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Yuxuan Gu",
+        "Wenjie Wang",
+        "Xiaocheng Feng",
+        "Weihong Zhong",
+        "Kun Zhu",
+        "Lei Huang",
+        "Tat-Seng Chua",
+        "Bing Qin"
+      ]
+    }
+  ]
+}
+{
+  "status": "success",
+  "results_count": 5,
+  "papers": [
+    {
+      "id": "2412.11937v1",
+      "title": "Precise Length Control in Large Language Models",
+      "pdf_url": "https://arxiv.org/pdf/2412.11937v1",
+      "summary": "Large Language Models (LLMs) are increasingly used in production systems, powering applications such as chatbots, summarization, and question answering. Despite their success, controlling the length of their response remains a significant challenge, particularly for tasks requiring structured outputs or specific levels of detail. In this work, we propose a method to adapt pre-trained decoder-only LLMs for precise control of response length. Our approach incorporates a secondary length-difference positional encoding (LDPE) into the input embeddings, which counts down to a user-set response termination length. Fine-tuning with LDPE allows the model to learn to terminate responses coherently at the desired length, achieving mean token errors of less than 3 tokens. We also introduce Max New Tokens++, an extension that enables flexible upper-bound length control, rather than an exact target. Experimental results on tasks such as question answering and document summarization demonstrate that our method enables precise length control without compromising response quality.",
+      "published": "2024-12-16T16:22:27Z",
+      "primary_category": "cs.CL",
+      "journal_ref": "Precise length control for large language models, Natural language processing Vol 11 (2025)",
+      "doi": "10.1016/j.nlp.2025.100143",
+      "authors": [
+        "Bradley Butcher",
+        "Michael O'Keefe",
+        "James Titchener"
+      ]
+    },
+    {
+      "id": "2412.14033v1",
+      "title": "Hansel: Output Length Controlling Framework for Large Language Models",
+      "pdf_url": "https://arxiv.org/pdf/2412.14033v1",
+      "summary": "Despite the great success of large language models (LLMs), efficiently controlling the length of the output sequence still remains a challenge. In this paper, we propose Hansel, an efficient framework for length control in LLMs without affecting its generation ability. Hansel utilizes periodically outputted hidden special tokens to keep track of the remaining target length of the output sequence. Together with techniques to avoid abrupt termination of the output, this seemingly simple method proved to be efficient and versatile, while not harming the coherency and fluency of the generated text. The framework can be applied to any pre-trained LLMs during the finetuning stage of the model, regardless of its original positional encoding method. We demonstrate this by finetuning four different LLMs with Hansel and show that the mean absolute error of the output sequence decreases significantly in every model and dataset compared to the prompt-based length control finetuning. Moreover, the framework showed a substantially improved ability to extrapolate to target lengths unseen during finetuning, such as long dialog responses or extremely short summaries. This indicates that the model learns the general means of length control, rather than learning to match output lengths to those seen during training.",
+      "published": "2024-12-18T16:52:38Z",
+      "comment": "13 pages, 6 figures; accepted to AAAI-25",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Seoha Song",
+        "Junhyun Lee",
+        "Hyeonmok Ko"
+      ]
+    },
+    {
+      "id": "2406.11097v2",
+      "title": "InstructCMP: Length Control in Sentence Compression through Instruction-based Large Language Models",
+      "pdf_url": "https://arxiv.org/pdf/2406.11097v2",
+      "summary": "Extractive summarization can produce faithful summaries but often requires additional constraints such as a desired summary length. Traditional sentence compression models do not typically consider the constraints because of their restricted model abilities, which require model modifications for coping with them. To bridge this gap, we propose Instruction-based Compression (InstructCMP), an approach to the sentence compression task that can consider the length constraint through instructions by leveraging the zero-shot task-solving abilities of Large Language Models (LLMs). For this purpose, we created new evaluation datasets by transforming traditional sentence compression datasets into an instruction format. By using the datasets, we first reveal that the current LLMs still face challenges in accurately controlling the length for a compressed text. To address this issue, we propose an approach named \"length priming,\" that incorporates additional length information into the instructions without external resources. While the length priming effectively works in a zero-shot setting, a training dataset with the instructions would further improve the ability of length control. Thus, we additionally created a training dataset in an instruction format to fine-tune the model on it. Experimental results and analysis show that applying the length priming significantly improves performances of InstructCMP in both zero-shot and fine-tuning settings without the need of any model modifications.",
+      "published": "2024-06-16T23:00:47Z",
+      "comment": "8 pages, 3 figures, accepted to ACL 2024 Findings (Long Paper)",
+      "primary_category": "cs.CL",
+      "authors": [
+        " Juseon-Do",
+        "Jingun Kwon",
+        "Hidetaka Kamigaito",
+        "Manabu Okumura"
+      ]
+    },
+    {
+      "id": "2412.14656v1",
+      "title": "Length Controlled Generation for Black-box LLMs",
+      "pdf_url": "https://arxiv.org/pdf/2412.14656v1",
+      "summary": "Large language models (LLMs) have demonstrated impressive instruction following capabilities, while still struggling to accurately manage the length of the generated text, which is a fundamental requirement in many real-world applications. Existing length control methods involve fine-tuning the parameters of LLMs, which is inefficient and suboptimal for practical use. In this paper, we propose a novel iterative sampling framework for text length control, integrating the Metropolis-Hastings algorithm with an importance sampling acceleration strategy. This framework efficiently and reliably regulates LLMs to generate length-constrained text without modifying the underlying parameters, thereby preserving the original capabilities of LLMs. Experimental results demonstrate that our framework achieves almost 100\\% success rates of length control on Llama3.1 for tasks such as length-controlled abstractive summarization and length-constrained instruction following, with minimal additional computational overhead. This also highlights the significant potential of our method for precise length control across a broader range of applications, without compromising the versatility of LLMs.",
+      "published": "2024-12-19T09:07:38Z",
+      "comment": "Preprint",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Yuxuan Gu",
+        "Wenjie Wang",
+        "Xiaocheng Feng",
+        "Weihong Zhong",
+        "Kun Zhu",
+        "Lei Huang",
+        "Tat-Seng Chua",
+        "Bing Qin"
+      ]
+    },
+    {
+      "id": "2501.00233v2",
+      "title": "Zero-Shot Strategies for Length-Controllable Summarization",
+      "pdf_url": "https://arxiv.org/pdf/2501.00233v2",
+      "summary": "Large language models (LLMs) struggle with precise length control, particularly in zero-shot settings. We conduct a comprehensive study evaluating LLMs' length control capabilities across multiple measures and propose practical methods to improve controllability. Our experiments with LLaMA 3 reveal stark differences in length adherence across measures and highlight inherent biases of the model. To address these challenges, we introduce a set of methods: length approximation, target adjustment, sample filtering, and automated revisions. By combining these methods, we demonstrate substantial improvements in length compliance while maintaining or enhancing summary quality, providing highly effective zero-shot strategies for precise length control without the need for model fine-tuning or architectural changes. With our work, we not only advance our understanding of LLM behavior in controlled text generation but also pave the way for more reliable and adaptable summarization systems in real-world applications.",
+      "published": "2024-12-31T02:53:27Z",
+      "comment": "Accepted to NAACL 2025 Findings",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Fabian Retkowski",
+        "Alexander Waibel"
+      ]
+    }
+  ]
+}
+{
+  "status": "success",
+  "results_count": 6,
+  "papers": [
+    {
+      "id": "2412.11937v1",
+      "title": "Precise Length Control in Large Language Models",
+      "pdf_url": "https://arxiv.org/pdf/2412.11937v1",
+      "summary": "Large Language Models (LLMs) are increasingly used in production systems, powering applications such as chatbots, summarization, and question answering. Despite their success, controlling the length of their response remains a significant challenge, particularly for tasks requiring structured outputs or specific levels of detail. In this work, we propose a method to adapt pre-trained decoder-only LLMs for precise control of response length. Our approach incorporates a secondary length-difference positional encoding (LDPE) into the input embeddings, which counts down to a user-set response termination length. Fine-tuning with LDPE allows the model to learn to terminate responses coherently at the desired length, achieving mean token errors of less than 3 tokens. We also introduce Max New Tokens++, an extension that enables flexible upper-bound length control, rather than an exact target. Experimental results on tasks such as question answering and document summarization demonstrate that our method enables precise length control without compromising response quality.",
+      "published": "2024-12-16T16:22:27Z",
+      "primary_category": "cs.CL",
+      "journal_ref": "Precise length control for large language models, Natural language processing Vol 11 (2025)",
+      "doi": "10.1016/j.nlp.2025.100143",
+      "authors": [
+        "Bradley Butcher",
+        "Michael O'Keefe",
+        "James Titchener"
+      ]
+    },
+    {
+      "id": "2412.14033v1",
+      "title": "Hansel: Output Length Controlling Framework for Large Language Models",
+      "pdf_url": "https://arxiv.org/pdf/2412.14033v1",
+      "summary": "Despite the great success of large language models (LLMs), efficiently controlling the length of the output sequence still remains a challenge. In this paper, we propose Hansel, an efficient framework for length control in LLMs without affecting its generation ability. Hansel utilizes periodically outputted hidden special tokens to keep track of the remaining target length of the output sequence. Together with techniques to avoid abrupt termination of the output, this seemingly simple method proved to be efficient and versatile, while not harming the coherency and fluency of the generated text. The framework can be applied to any pre-trained LLMs during the finetuning stage of the model, regardless of its original positional encoding method. We demonstrate this by finetuning four different LLMs with Hansel and show that the mean absolute error of the output sequence decreases significantly in every model and dataset compared to the prompt-based length control finetuning. Moreover, the framework showed a substantially improved ability to extrapolate to target lengths unseen during finetuning, such as long dialog responses or extremely short summaries. This indicates that the model learns the general means of length control, rather than learning to match output lengths to those seen during training.",
+      "published": "2024-12-18T16:52:38Z",
+      "comment": "13 pages, 6 figures; accepted to AAAI-25",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Seoha Song",
+        "Junhyun Lee",
+        "Hyeonmok Ko"
+      ]
+    },
+    {
+      "id": "2406.11097v2",
+      "title": "InstructCMP: Length Control in Sentence Compression through Instruction-based Large Language Models",
+      "pdf_url": "https://arxiv.org/pdf/2406.11097v2",
+      "summary": "Extractive summarization can produce faithful summaries but often requires additional constraints such as a desired summary length. Traditional sentence compression models do not typically consider the constraints because of their restricted model abilities, which require model modifications for coping with them. To bridge this gap, we propose Instruction-based Compression (InstructCMP), an approach to the sentence compression task that can consider the length constraint through instructions by leveraging the zero-shot task-solving abilities of Large Language Models (LLMs). For this purpose, we created new evaluation datasets by transforming traditional sentence compression datasets into an instruction format. By using the datasets, we first reveal that the current LLMs still face challenges in accurately controlling the length for a compressed text. To address this issue, we propose an approach named \"length priming,\" that incorporates additional length information into the instructions without external resources. While the length priming effectively works in a zero-shot setting, a training dataset with the instructions would further improve the ability of length control. Thus, we additionally created a training dataset in an instruction format to fine-tune the model on it. Experimental results and analysis show that applying the length priming significantly improves performances of InstructCMP in both zero-shot and fine-tuning settings without the need of any model modifications.",
+      "published": "2024-06-16T23:00:47Z",
+      "comment": "8 pages, 3 figures, accepted to ACL 2024 Findings (Long Paper)",
+      "primary_category": "cs.CL",
+      "authors": [
+        " Juseon-Do",
+        "Jingun Kwon",
+        "Hidetaka Kamigaito",
+        "Manabu Okumura"
+      ]
+    },
+    {
+      "id": "2412.14656v1",
+      "title": "Length Controlled Generation for Black-box LLMs",
+      "pdf_url": "https://arxiv.org/pdf/2412.14656v1",
+      "summary": "Large language models (LLMs) have demonstrated impressive instruction following capabilities, while still struggling to accurately manage the length of the generated text, which is a fundamental requirement in many real-world applications. Existing length control methods involve fine-tuning the parameters of LLMs, which is inefficient and suboptimal for practical use. In this paper, we propose a novel iterative sampling framework for text length control, integrating the Metropolis-Hastings algorithm with an importance sampling acceleration strategy. This framework efficiently and reliably regulates LLMs to generate length-constrained text without modifying the underlying parameters, thereby preserving the original capabilities of LLMs. Experimental results demonstrate that our framework achieves almost 100\\% success rates of length control on Llama3.1 for tasks such as length-controlled abstractive summarization and length-constrained instruction following, with minimal additional computational overhead. This also highlights the significant potential of our method for precise length control across a broader range of applications, without compromising the versatility of LLMs.",
+      "published": "2024-12-19T09:07:38Z",
+      "comment": "Preprint",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Yuxuan Gu",
+        "Wenjie Wang",
+        "Xiaocheng Feng",
+        "Weihong Zhong",
+        "Kun Zhu",
+        "Lei Huang",
+        "Tat-Seng Chua",
+        "Bing Qin"
+      ]
+    },
+    {
+      "id": "2501.00233v2",
+      "title": "Zero-Shot Strategies for Length-Controllable Summarization",
+      "pdf_url": "https://arxiv.org/pdf/2501.00233v2",
+      "summary": "Large language models (LLMs) struggle with precise length control, particularly in zero-shot settings. We conduct a comprehensive study evaluating LLMs' length control capabilities across multiple measures and propose practical methods to improve controllability. Our experiments with LLaMA 3 reveal stark differences in length adherence across measures and highlight inherent biases of the model. To address these challenges, we introduce a set of methods: length approximation, target adjustment, sample filtering, and automated revisions. By combining these methods, we demonstrate substantial improvements in length compliance while maintaining or enhancing summary quality, providing highly effective zero-shot strategies for precise length control without the need for model fine-tuning or architectural changes. With our work, we not only advance our understanding of LLM behavior in controlled text generation but also pave the way for more reliable and adaptable summarization systems in real-world applications.",
+      "published": "2024-12-31T02:53:27Z",
+      "comment": "Accepted to NAACL 2025 Findings",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Fabian Retkowski",
+        "Alexander Waibel"
+      ]
+    },
+    {
+      "id": "2511.01807v1",
+      "title": "Plan-and-Write: Structure-Guided Length Control for LLMs without Model Retraining",
+      "pdf_url": "https://arxiv.org/pdf/2511.01807v1",
+      "summary": "Length control in Large Language Models (LLMs) is a crucial but under-addressed challenge, with applications ranging from voice interfaces requiring concise responses to research summaries needing comprehensive outputs. Current approaches to length control, including Regularized DPO, Length-Instruction Fine Tuning, and tool-augmented methods, typically require expensive model retraining or complex inference-time tooling. This paper presents a prompt engineering methodology that enables precise length control without model retraining. Our structure-guided approach implements deliberate planning and word counting mechanisms within the prompt, encouraging the model to carefully track and adhere to specified length constraints. Comprehensive evaluations across six state-of-the-art LLMs demonstrate that our method significantly improves length fidelity for several models compared to standard prompting when applied to document summarization tasks, particularly for shorter-to-medium length constraints. The proposed technique shows varying benefits across different model architectures, with some models demonstrating up to 37.6% improvement in length adherence. Quality evaluations further reveal that our approach maintains or enhances overall output quality compared to standard prompting techniques. Our approach provides an immediately deployable solution for applications requiring precise length control, particularly valuable for production environments where model retraining is impractical or cost-prohibitive.",
+      "published": "2025-11-03T18:10:42Z",
+      "comment": "Presented at Workshop on Prompt Optimization, KDD 2025, Toronto, Canada",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Adewale Akinfaderin",
+        "Shreyas Subramanian",
+        "Akarsha Sehwag"
+      ]
+    }
+  ]
+}
+{
+  "status": "success",
+  "results_count": 7,
+  "papers": [
+    {
+      "id": "2412.11937v1",
+      "title": "Precise Length Control in Large Language Models",
+      "pdf_url": "https://arxiv.org/pdf/2412.11937v1",
+      "summary": "Large Language Models (LLMs) are increasingly used in production systems, powering applications such as chatbots, summarization, and question answering. Despite their success, controlling the length of their response remains a significant challenge, particularly for tasks requiring structured outputs or specific levels of detail. In this work, we propose a method to adapt pre-trained decoder-only LLMs for precise control of response length. Our approach incorporates a secondary length-difference positional encoding (LDPE) into the input embeddings, which counts down to a user-set response termination length. Fine-tuning with LDPE allows the model to learn to terminate responses coherently at the desired length, achieving mean token errors of less than 3 tokens. We also introduce Max New Tokens++, an extension that enables flexible upper-bound length control, rather than an exact target. Experimental results on tasks such as question answering and document summarization demonstrate that our method enables precise length control without compromising response quality.",
+      "published": "2024-12-16T16:22:27Z",
+      "primary_category": "cs.CL",
+      "journal_ref": "Precise length control for large language models, Natural language processing Vol 11 (2025)",
+      "doi": "10.1016/j.nlp.2025.100143",
+      "authors": [
+        "Bradley Butcher",
+        "Michael O'Keefe",
+        "James Titchener"
+      ]
+    },
+    {
+      "id": "2412.14033v1",
+      "title": "Hansel: Output Length Controlling Framework for Large Language Models",
+      "pdf_url": "https://arxiv.org/pdf/2412.14033v1",
+      "summary": "Despite the great success of large language models (LLMs), efficiently controlling the length of the output sequence still remains a challenge. In this paper, we propose Hansel, an efficient framework for length control in LLMs without affecting its generation ability. Hansel utilizes periodically outputted hidden special tokens to keep track of the remaining target length of the output sequence. Together with techniques to avoid abrupt termination of the output, this seemingly simple method proved to be efficient and versatile, while not harming the coherency and fluency of the generated text. The framework can be applied to any pre-trained LLMs during the finetuning stage of the model, regardless of its original positional encoding method. We demonstrate this by finetuning four different LLMs with Hansel and show that the mean absolute error of the output sequence decreases significantly in every model and dataset compared to the prompt-based length control finetuning. Moreover, the framework showed a substantially improved ability to extrapolate to target lengths unseen during finetuning, such as long dialog responses or extremely short summaries. This indicates that the model learns the general means of length control, rather than learning to match output lengths to those seen during training.",
+      "published": "2024-12-18T16:52:38Z",
+      "comment": "13 pages, 6 figures; accepted to AAAI-25",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Seoha Song",
+        "Junhyun Lee",
+        "Hyeonmok Ko"
+      ]
+    },
+    {
+      "id": "2406.11097v2",
+      "title": "InstructCMP: Length Control in Sentence Compression through Instruction-based Large Language Models",
+      "pdf_url": "https://arxiv.org/pdf/2406.11097v2",
+      "summary": "Extractive summarization can produce faithful summaries but often requires additional constraints such as a desired summary length. Traditional sentence compression models do not typically consider the constraints because of their restricted model abilities, which require model modifications for coping with them. To bridge this gap, we propose Instruction-based Compression (InstructCMP), an approach to the sentence compression task that can consider the length constraint through instructions by leveraging the zero-shot task-solving abilities of Large Language Models (LLMs). For this purpose, we created new evaluation datasets by transforming traditional sentence compression datasets into an instruction format. By using the datasets, we first reveal that the current LLMs still face challenges in accurately controlling the length for a compressed text. To address this issue, we propose an approach named \"length priming,\" that incorporates additional length information into the instructions without external resources. While the length priming effectively works in a zero-shot setting, a training dataset with the instructions would further improve the ability of length control. Thus, we additionally created a training dataset in an instruction format to fine-tune the model on it. Experimental results and analysis show that applying the length priming significantly improves performances of InstructCMP in both zero-shot and fine-tuning settings without the need of any model modifications.",
+      "published": "2024-06-16T23:00:47Z",
+      "comment": "8 pages, 3 figures, accepted to ACL 2024 Findings (Long Paper)",
+      "primary_category": "cs.CL",
+      "authors": [
+        " Juseon-Do",
+        "Jingun Kwon",
+        "Hidetaka Kamigaito",
+        "Manabu Okumura"
+      ]
+    },
+    {
+      "id": "2412.14656v1",
+      "title": "Length Controlled Generation for Black-box LLMs",
+      "pdf_url": "https://arxiv.org/pdf/2412.14656v1",
+      "summary": "Large language models (LLMs) have demonstrated impressive instruction following capabilities, while still struggling to accurately manage the length of the generated text, which is a fundamental requirement in many real-world applications. Existing length control methods involve fine-tuning the parameters of LLMs, which is inefficient and suboptimal for practical use. In this paper, we propose a novel iterative sampling framework for text length control, integrating the Metropolis-Hastings algorithm with an importance sampling acceleration strategy. This framework efficiently and reliably regulates LLMs to generate length-constrained text without modifying the underlying parameters, thereby preserving the original capabilities of LLMs. Experimental results demonstrate that our framework achieves almost 100\\% success rates of length control on Llama3.1 for tasks such as length-controlled abstractive summarization and length-constrained instruction following, with minimal additional computational overhead. This also highlights the significant potential of our method for precise length control across a broader range of applications, without compromising the versatility of LLMs.",
+      "published": "2024-12-19T09:07:38Z",
+      "comment": "Preprint",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Yuxuan Gu",
+        "Wenjie Wang",
+        "Xiaocheng Feng",
+        "Weihong Zhong",
+        "Kun Zhu",
+        "Lei Huang",
+        "Tat-Seng Chua",
+        "Bing Qin"
+      ]
+    },
+    {
+      "id": "2501.00233v2",
+      "title": "Zero-Shot Strategies for Length-Controllable Summarization",
+      "pdf_url": "https://arxiv.org/pdf/2501.00233v2",
+      "summary": "Large language models (LLMs) struggle with precise length control, particularly in zero-shot settings. We conduct a comprehensive study evaluating LLMs' length control capabilities across multiple measures and propose practical methods to improve controllability. Our experiments with LLaMA 3 reveal stark differences in length adherence across measures and highlight inherent biases of the model. To address these challenges, we introduce a set of methods: length approximation, target adjustment, sample filtering, and automated revisions. By combining these methods, we demonstrate substantial improvements in length compliance while maintaining or enhancing summary quality, providing highly effective zero-shot strategies for precise length control without the need for model fine-tuning or architectural changes. With our work, we not only advance our understanding of LLM behavior in controlled text generation but also pave the way for more reliable and adaptable summarization systems in real-world applications.",
+      "published": "2024-12-31T02:53:27Z",
+      "comment": "Accepted to NAACL 2025 Findings",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Fabian Retkowski",
+        "Alexander Waibel"
+      ]
+    },
+    {
+      "id": "2511.01807v1",
+      "title": "Plan-and-Write: Structure-Guided Length Control for LLMs without Model Retraining",
+      "pdf_url": "https://arxiv.org/pdf/2511.01807v1",
+      "summary": "Length control in Large Language Models (LLMs) is a crucial but under-addressed challenge, with applications ranging from voice interfaces requiring concise responses to research summaries needing comprehensive outputs. Current approaches to length control, including Regularized DPO, Length-Instruction Fine Tuning, and tool-augmented methods, typically require expensive model retraining or complex inference-time tooling. This paper presents a prompt engineering methodology that enables precise length control without model retraining. Our structure-guided approach implements deliberate planning and word counting mechanisms within the prompt, encouraging the model to carefully track and adhere to specified length constraints. Comprehensive evaluations across six state-of-the-art LLMs demonstrate that our method significantly improves length fidelity for several models compared to standard prompting when applied to document summarization tasks, particularly for shorter-to-medium length constraints. The proposed technique shows varying benefits across different model architectures, with some models demonstrating up to 37.6% improvement in length adherence. Quality evaluations further reveal that our approach maintains or enhances overall output quality compared to standard prompting techniques. Our approach provides an immediately deployable solution for applications requiring precise length control, particularly valuable for production environments where model retraining is impractical or cost-prohibitive.",
+      "published": "2025-11-03T18:10:42Z",
+      "comment": "Presented at Workshop on Prompt Optimization, KDD 2025, Toronto, Canada",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Adewale Akinfaderin",
+        "Shreyas Subramanian",
+        "Akarsha Sehwag"
+      ]
+    },
+    {
+      "id": "2406.10278v1",
+      "title": "Prompt-Based Length Controlled Generation with Multiple Control Types",
+      "pdf_url": "https://arxiv.org/pdf/2406.10278v1",
+      "summary": "Large language models (LLMs) have attracted great attention given their strong performance on a wide range of NLP tasks. In practice, users often expect generated texts to fall within a specific length range, making length controlled generation an important topic, especially for GPT-style models. Existing length control methods mostly focus on a simple control type of \"equal to\" a target length. Different from them, we propose a prompt-based method to achieve length controlled generation under different control types with high accuracy. In particular, we adopt reinforcement learning (RL) and sample filtering with the reward signal given by rule-based reward models, which enhances the length control ability of models by rewarding outputs that follow certain control instructions. In addition, we introduce a standard prompt extractor to parse arbitrary users' input into standard control instructions. Experiments show that our method significantly improves the accuracy of prompt-based length control on popular summarization datasets like CNNDM and NYT under multiple control types. Moreover, both the standard prompt extractor and RL-tuned model show strong generalization to unseen control prompt templates.",
+      "published": "2024-06-12T01:49:54Z",
+      "comment": "Accepted by ACL 2024 findings. arXiv admin note: text overlap with arXiv:2308.12030",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Renlong Jie",
+        "Xiaojun Meng",
+        "Lifeng Shang",
+        "Xin Jiang",
+        "Qun Liu"
+      ]
+    }
+  ]
+}
+{
+  "status": "success",
+  "results_count": 8,
+  "papers": [
+    {
+      "id": "2412.11937v1",
+      "title": "Precise Length Control in Large Language Models",
+      "pdf_url": "https://arxiv.org/pdf/2412.11937v1",
+      "summary": "Large Language Models (LLMs) are increasingly used in production systems, powering applications such as chatbots, summarization, and question answering. Despite their success, controlling the length of their response remains a significant challenge, particularly for tasks requiring structured outputs or specific levels of detail. In this work, we propose a method to adapt pre-trained decoder-only LLMs for precise control of response length. Our approach incorporates a secondary length-difference positional encoding (LDPE) into the input embeddings, which counts down to a user-set response termination length. Fine-tuning with LDPE allows the model to learn to terminate responses coherently at the desired length, achieving mean token errors of less than 3 tokens. We also introduce Max New Tokens++, an extension that enables flexible upper-bound length control, rather than an exact target. Experimental results on tasks such as question answering and document summarization demonstrate that our method enables precise length control without compromising response quality.",
+      "published": "2024-12-16T16:22:27Z",
+      "primary_category": "cs.CL",
+      "journal_ref": "Precise length control for large language models, Natural language processing Vol 11 (2025)",
+      "doi": "10.1016/j.nlp.2025.100143",
+      "authors": [
+        "Bradley Butcher",
+        "Michael O'Keefe",
+        "James Titchener"
+      ]
+    },
+    {
+      "id": "2412.14033v1",
+      "title": "Hansel: Output Length Controlling Framework for Large Language Models",
+      "pdf_url": "https://arxiv.org/pdf/2412.14033v1",
+      "summary": "Despite the great success of large language models (LLMs), efficiently controlling the length of the output sequence still remains a challenge. In this paper, we propose Hansel, an efficient framework for length control in LLMs without affecting its generation ability. Hansel utilizes periodically outputted hidden special tokens to keep track of the remaining target length of the output sequence. Together with techniques to avoid abrupt termination of the output, this seemingly simple method proved to be efficient and versatile, while not harming the coherency and fluency of the generated text. The framework can be applied to any pre-trained LLMs during the finetuning stage of the model, regardless of its original positional encoding method. We demonstrate this by finetuning four different LLMs with Hansel and show that the mean absolute error of the output sequence decreases significantly in every model and dataset compared to the prompt-based length control finetuning. Moreover, the framework showed a substantially improved ability to extrapolate to target lengths unseen during finetuning, such as long dialog responses or extremely short summaries. This indicates that the model learns the general means of length control, rather than learning to match output lengths to those seen during training.",
+      "published": "2024-12-18T16:52:38Z",
+      "comment": "13 pages, 6 figures; accepted to AAAI-25",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Seoha Song",
+        "Junhyun Lee",
+        "Hyeonmok Ko"
+      ]
+    },
+    {
+      "id": "2406.11097v2",
+      "title": "InstructCMP: Length Control in Sentence Compression through Instruction-based Large Language Models",
+      "pdf_url": "https://arxiv.org/pdf/2406.11097v2",
+      "summary": "Extractive summarization can produce faithful summaries but often requires additional constraints such as a desired summary length. Traditional sentence compression models do not typically consider the constraints because of their restricted model abilities, which require model modifications for coping with them. To bridge this gap, we propose Instruction-based Compression (InstructCMP), an approach to the sentence compression task that can consider the length constraint through instructions by leveraging the zero-shot task-solving abilities of Large Language Models (LLMs). For this purpose, we created new evaluation datasets by transforming traditional sentence compression datasets into an instruction format. By using the datasets, we first reveal that the current LLMs still face challenges in accurately controlling the length for a compressed text. To address this issue, we propose an approach named \"length priming,\" that incorporates additional length information into the instructions without external resources. While the length priming effectively works in a zero-shot setting, a training dataset with the instructions would further improve the ability of length control. Thus, we additionally created a training dataset in an instruction format to fine-tune the model on it. Experimental results and analysis show that applying the length priming significantly improves performances of InstructCMP in both zero-shot and fine-tuning settings without the need of any model modifications.",
+      "published": "2024-06-16T23:00:47Z",
+      "comment": "8 pages, 3 figures, accepted to ACL 2024 Findings (Long Paper)",
+      "primary_category": "cs.CL",
+      "authors": [
+        " Juseon-Do",
+        "Jingun Kwon",
+        "Hidetaka Kamigaito",
+        "Manabu Okumura"
+      ]
+    },
+    {
+      "id": "2412.14656v1",
+      "title": "Length Controlled Generation for Black-box LLMs",
+      "pdf_url": "https://arxiv.org/pdf/2412.14656v1",
+      "summary": "Large language models (LLMs) have demonstrated impressive instruction following capabilities, while still struggling to accurately manage the length of the generated text, which is a fundamental requirement in many real-world applications. Existing length control methods involve fine-tuning the parameters of LLMs, which is inefficient and suboptimal for practical use. In this paper, we propose a novel iterative sampling framework for text length control, integrating the Metropolis-Hastings algorithm with an importance sampling acceleration strategy. This framework efficiently and reliably regulates LLMs to generate length-constrained text without modifying the underlying parameters, thereby preserving the original capabilities of LLMs. Experimental results demonstrate that our framework achieves almost 100\\% success rates of length control on Llama3.1 for tasks such as length-controlled abstractive summarization and length-constrained instruction following, with minimal additional computational overhead. This also highlights the significant potential of our method for precise length control across a broader range of applications, without compromising the versatility of LLMs.",
+      "published": "2024-12-19T09:07:38Z",
+      "comment": "Preprint",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Yuxuan Gu",
+        "Wenjie Wang",
+        "Xiaocheng Feng",
+        "Weihong Zhong",
+        "Kun Zhu",
+        "Lei Huang",
+        "Tat-Seng Chua",
+        "Bing Qin"
+      ]
+    },
+    {
+      "id": "2501.00233v2",
+      "title": "Zero-Shot Strategies for Length-Controllable Summarization",
+      "pdf_url": "https://arxiv.org/pdf/2501.00233v2",
+      "summary": "Large language models (LLMs) struggle with precise length control, particularly in zero-shot settings. We conduct a comprehensive study evaluating LLMs' length control capabilities across multiple measures and propose practical methods to improve controllability. Our experiments with LLaMA 3 reveal stark differences in length adherence across measures and highlight inherent biases of the model. To address these challenges, we introduce a set of methods: length approximation, target adjustment, sample filtering, and automated revisions. By combining these methods, we demonstrate substantial improvements in length compliance while maintaining or enhancing summary quality, providing highly effective zero-shot strategies for precise length control without the need for model fine-tuning or architectural changes. With our work, we not only advance our understanding of LLM behavior in controlled text generation but also pave the way for more reliable and adaptable summarization systems in real-world applications.",
+      "published": "2024-12-31T02:53:27Z",
+      "comment": "Accepted to NAACL 2025 Findings",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Fabian Retkowski",
+        "Alexander Waibel"
+      ]
+    },
+    {
+      "id": "2511.01807v1",
+      "title": "Plan-and-Write: Structure-Guided Length Control for LLMs without Model Retraining",
+      "pdf_url": "https://arxiv.org/pdf/2511.01807v1",
+      "summary": "Length control in Large Language Models (LLMs) is a crucial but under-addressed challenge, with applications ranging from voice interfaces requiring concise responses to research summaries needing comprehensive outputs. Current approaches to length control, including Regularized DPO, Length-Instruction Fine Tuning, and tool-augmented methods, typically require expensive model retraining or complex inference-time tooling. This paper presents a prompt engineering methodology that enables precise length control without model retraining. Our structure-guided approach implements deliberate planning and word counting mechanisms within the prompt, encouraging the model to carefully track and adhere to specified length constraints. Comprehensive evaluations across six state-of-the-art LLMs demonstrate that our method significantly improves length fidelity for several models compared to standard prompting when applied to document summarization tasks, particularly for shorter-to-medium length constraints. The proposed technique shows varying benefits across different model architectures, with some models demonstrating up to 37.6% improvement in length adherence. Quality evaluations further reveal that our approach maintains or enhances overall output quality compared to standard prompting techniques. Our approach provides an immediately deployable solution for applications requiring precise length control, particularly valuable for production environments where model retraining is impractical or cost-prohibitive.",
+      "published": "2025-11-03T18:10:42Z",
+      "comment": "Presented at Workshop on Prompt Optimization, KDD 2025, Toronto, Canada",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Adewale Akinfaderin",
+        "Shreyas Subramanian",
+        "Akarsha Sehwag"
+      ]
+    },
+    {
+      "id": "2406.10278v1",
+      "title": "Prompt-Based Length Controlled Generation with Multiple Control Types",
+      "pdf_url": "https://arxiv.org/pdf/2406.10278v1",
+      "summary": "Large language models (LLMs) have attracted great attention given their strong performance on a wide range of NLP tasks. In practice, users often expect generated texts to fall within a specific length range, making length controlled generation an important topic, especially for GPT-style models. Existing length control methods mostly focus on a simple control type of \"equal to\" a target length. Different from them, we propose a prompt-based method to achieve length controlled generation under different control types with high accuracy. In particular, we adopt reinforcement learning (RL) and sample filtering with the reward signal given by rule-based reward models, which enhances the length control ability of models by rewarding outputs that follow certain control instructions. In addition, we introduce a standard prompt extractor to parse arbitrary users' input into standard control instructions. Experiments show that our method significantly improves the accuracy of prompt-based length control on popular summarization datasets like CNNDM and NYT under multiple control types. Moreover, both the standard prompt extractor and RL-tuned model show strong generalization to unseen control prompt templates.",
+      "published": "2024-06-12T01:49:54Z",
+      "comment": "Accepted by ACL 2024 findings. arXiv admin note: text overlap with arXiv:2308.12030",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Renlong Jie",
+        "Xiaojun Meng",
+        "Lifeng Shang",
+        "Xin Jiang",
+        "Qun Liu"
+      ]
+    },
+    {
+      "id": "2308.12030v2",
+      "title": "Prompt-Based Length Controlled Generation with Reinforcement Learning",
+      "pdf_url": "https://arxiv.org/pdf/2308.12030v2",
+      "summary": "Large language models (LLMs) like ChatGPT and GPT-4 have attracted great attention given their surprising performance on a wide range of NLP tasks. Length controlled generation of LLMs emerges as an important topic, which enables users to fully leverage the capability of LLMs in more real-world scenarios like generating a proper answer or essay of a desired length. In addition, the autoregressive generation in LLMs is extremely time-consuming, while the ability of controlling this generated length can reduce the inference cost by limiting the length. Therefore, we propose a prompt-based length control method to achieve high-accuracy length controlled generation. In particular, we adopt reinforcement learning with the reward signal given by either trainable or rule-based reward models, which further enhances the length-control ability of LLMs by rewarding outputs that follows pre-defined control instruction. To enable rule-based inference, we also introduce standard prompt extractor to collect the standard control information from users' input. Experiments show that our method significantly improves the accuracy of prompt-based length control for summarization task on popular datasets like CNNDM and NYT. Both the standard prompt extractor and the RL-tuned model have show strong generalization ability to unseen control prompt templates.",
+      "published": "2023-08-23T09:43:10Z",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Renlong Jie",
+        "Xiaojun Meng",
+        "Lifeng Shang",
+        "Xin Jiang",
+        "Qun Liu"
+      ]
+    }
+  ]
+}
+{
+  "status": "success",
+  "results_count": 9,
+  "papers": [
+    {
+      "id": "2412.11937v1",
+      "title": "Precise Length Control in Large Language Models",
+      "pdf_url": "https://arxiv.org/pdf/2412.11937v1",
+      "summary": "Large Language Models (LLMs) are increasingly used in production systems, powering applications such as chatbots, summarization, and question answering. Despite their success, controlling the length of their response remains a significant challenge, particularly for tasks requiring structured outputs or specific levels of detail. In this work, we propose a method to adapt pre-trained decoder-only LLMs for precise control of response length. Our approach incorporates a secondary length-difference positional encoding (LDPE) into the input embeddings, which counts down to a user-set response termination length. Fine-tuning with LDPE allows the model to learn to terminate responses coherently at the desired length, achieving mean token errors of less than 3 tokens. We also introduce Max New Tokens++, an extension that enables flexible upper-bound length control, rather than an exact target. Experimental results on tasks such as question answering and document summarization demonstrate that our method enables precise length control without compromising response quality.",
+      "published": "2024-12-16T16:22:27Z",
+      "primary_category": "cs.CL",
+      "journal_ref": "Precise length control for large language models, Natural language processing Vol 11 (2025)",
+      "doi": "10.1016/j.nlp.2025.100143",
+      "authors": [
+        "Bradley Butcher",
+        "Michael O'Keefe",
+        "James Titchener"
+      ]
+    },
+    {
+      "id": "2412.14033v1",
+      "title": "Hansel: Output Length Controlling Framework for Large Language Models",
+      "pdf_url": "https://arxiv.org/pdf/2412.14033v1",
+      "summary": "Despite the great success of large language models (LLMs), efficiently controlling the length of the output sequence still remains a challenge. In this paper, we propose Hansel, an efficient framework for length control in LLMs without affecting its generation ability. Hansel utilizes periodically outputted hidden special tokens to keep track of the remaining target length of the output sequence. Together with techniques to avoid abrupt termination of the output, this seemingly simple method proved to be efficient and versatile, while not harming the coherency and fluency of the generated text. The framework can be applied to any pre-trained LLMs during the finetuning stage of the model, regardless of its original positional encoding method. We demonstrate this by finetuning four different LLMs with Hansel and show that the mean absolute error of the output sequence decreases significantly in every model and dataset compared to the prompt-based length control finetuning. Moreover, the framework showed a substantially improved ability to extrapolate to target lengths unseen during finetuning, such as long dialog responses or extremely short summaries. This indicates that the model learns the general means of length control, rather than learning to match output lengths to those seen during training.",
+      "published": "2024-12-18T16:52:38Z",
+      "comment": "13 pages, 6 figures; accepted to AAAI-25",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Seoha Song",
+        "Junhyun Lee",
+        "Hyeonmok Ko"
+      ]
+    },
+    {
+      "id": "2406.11097v2",
+      "title": "InstructCMP: Length Control in Sentence Compression through Instruction-based Large Language Models",
+      "pdf_url": "https://arxiv.org/pdf/2406.11097v2",
+      "summary": "Extractive summarization can produce faithful summaries but often requires additional constraints such as a desired summary length. Traditional sentence compression models do not typically consider the constraints because of their restricted model abilities, which require model modifications for coping with them. To bridge this gap, we propose Instruction-based Compression (InstructCMP), an approach to the sentence compression task that can consider the length constraint through instructions by leveraging the zero-shot task-solving abilities of Large Language Models (LLMs). For this purpose, we created new evaluation datasets by transforming traditional sentence compression datasets into an instruction format. By using the datasets, we first reveal that the current LLMs still face challenges in accurately controlling the length for a compressed text. To address this issue, we propose an approach named \"length priming,\" that incorporates additional length information into the instructions without external resources. While the length priming effectively works in a zero-shot setting, a training dataset with the instructions would further improve the ability of length control. Thus, we additionally created a training dataset in an instruction format to fine-tune the model on it. Experimental results and analysis show that applying the length priming significantly improves performances of InstructCMP in both zero-shot and fine-tuning settings without the need of any model modifications.",
+      "published": "2024-06-16T23:00:47Z",
+      "comment": "8 pages, 3 figures, accepted to ACL 2024 Findings (Long Paper)",
+      "primary_category": "cs.CL",
+      "authors": [
+        " Juseon-Do",
+        "Jingun Kwon",
+        "Hidetaka Kamigaito",
+        "Manabu Okumura"
+      ]
+    },
+    {
+      "id": "2412.14656v1",
+      "title": "Length Controlled Generation for Black-box LLMs",
+      "pdf_url": "https://arxiv.org/pdf/2412.14656v1",
+      "summary": "Large language models (LLMs) have demonstrated impressive instruction following capabilities, while still struggling to accurately manage the length of the generated text, which is a fundamental requirement in many real-world applications. Existing length control methods involve fine-tuning the parameters of LLMs, which is inefficient and suboptimal for practical use. In this paper, we propose a novel iterative sampling framework for text length control, integrating the Metropolis-Hastings algorithm with an importance sampling acceleration strategy. This framework efficiently and reliably regulates LLMs to generate length-constrained text without modifying the underlying parameters, thereby preserving the original capabilities of LLMs. Experimental results demonstrate that our framework achieves almost 100\\% success rates of length control on Llama3.1 for tasks such as length-controlled abstractive summarization and length-constrained instruction following, with minimal additional computational overhead. This also highlights the significant potential of our method for precise length control across a broader range of applications, without compromising the versatility of LLMs.",
+      "published": "2024-12-19T09:07:38Z",
+      "comment": "Preprint",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Yuxuan Gu",
+        "Wenjie Wang",
+        "Xiaocheng Feng",
+        "Weihong Zhong",
+        "Kun Zhu",
+        "Lei Huang",
+        "Tat-Seng Chua",
+        "Bing Qin"
+      ]
+    },
+    {
+      "id": "2501.00233v2",
+      "title": "Zero-Shot Strategies for Length-Controllable Summarization",
+      "pdf_url": "https://arxiv.org/pdf/2501.00233v2",
+      "summary": "Large language models (LLMs) struggle with precise length control, particularly in zero-shot settings. We conduct a comprehensive study evaluating LLMs' length control capabilities across multiple measures and propose practical methods to improve controllability. Our experiments with LLaMA 3 reveal stark differences in length adherence across measures and highlight inherent biases of the model. To address these challenges, we introduce a set of methods: length approximation, target adjustment, sample filtering, and automated revisions. By combining these methods, we demonstrate substantial improvements in length compliance while maintaining or enhancing summary quality, providing highly effective zero-shot strategies for precise length control without the need for model fine-tuning or architectural changes. With our work, we not only advance our understanding of LLM behavior in controlled text generation but also pave the way for more reliable and adaptable summarization systems in real-world applications.",
+      "published": "2024-12-31T02:53:27Z",
+      "comment": "Accepted to NAACL 2025 Findings",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Fabian Retkowski",
+        "Alexander Waibel"
+      ]
+    },
+    {
+      "id": "2511.01807v1",
+      "title": "Plan-and-Write: Structure-Guided Length Control for LLMs without Model Retraining",
+      "pdf_url": "https://arxiv.org/pdf/2511.01807v1",
+      "summary": "Length control in Large Language Models (LLMs) is a crucial but under-addressed challenge, with applications ranging from voice interfaces requiring concise responses to research summaries needing comprehensive outputs. Current approaches to length control, including Regularized DPO, Length-Instruction Fine Tuning, and tool-augmented methods, typically require expensive model retraining or complex inference-time tooling. This paper presents a prompt engineering methodology that enables precise length control without model retraining. Our structure-guided approach implements deliberate planning and word counting mechanisms within the prompt, encouraging the model to carefully track and adhere to specified length constraints. Comprehensive evaluations across six state-of-the-art LLMs demonstrate that our method significantly improves length fidelity for several models compared to standard prompting when applied to document summarization tasks, particularly for shorter-to-medium length constraints. The proposed technique shows varying benefits across different model architectures, with some models demonstrating up to 37.6% improvement in length adherence. Quality evaluations further reveal that our approach maintains or enhances overall output quality compared to standard prompting techniques. Our approach provides an immediately deployable solution for applications requiring precise length control, particularly valuable for production environments where model retraining is impractical or cost-prohibitive.",
+      "published": "2025-11-03T18:10:42Z",
+      "comment": "Presented at Workshop on Prompt Optimization, KDD 2025, Toronto, Canada",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Adewale Akinfaderin",
+        "Shreyas Subramanian",
+        "Akarsha Sehwag"
+      ]
+    },
+    {
+      "id": "2406.10278v1",
+      "title": "Prompt-Based Length Controlled Generation with Multiple Control Types",
+      "pdf_url": "https://arxiv.org/pdf/2406.10278v1",
+      "summary": "Large language models (LLMs) have attracted great attention given their strong performance on a wide range of NLP tasks. In practice, users often expect generated texts to fall within a specific length range, making length controlled generation an important topic, especially for GPT-style models. Existing length control methods mostly focus on a simple control type of \"equal to\" a target length. Different from them, we propose a prompt-based method to achieve length controlled generation under different control types with high accuracy. In particular, we adopt reinforcement learning (RL) and sample filtering with the reward signal given by rule-based reward models, which enhances the length control ability of models by rewarding outputs that follow certain control instructions. In addition, we introduce a standard prompt extractor to parse arbitrary users' input into standard control instructions. Experiments show that our method significantly improves the accuracy of prompt-based length control on popular summarization datasets like CNNDM and NYT under multiple control types. Moreover, both the standard prompt extractor and RL-tuned model show strong generalization to unseen control prompt templates.",
+      "published": "2024-06-12T01:49:54Z",
+      "comment": "Accepted by ACL 2024 findings. arXiv admin note: text overlap with arXiv:2308.12030",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Renlong Jie",
+        "Xiaojun Meng",
+        "Lifeng Shang",
+        "Xin Jiang",
+        "Qun Liu"
+      ]
+    },
+    {
+      "id": "2308.12030v2",
+      "title": "Prompt-Based Length Controlled Generation with Reinforcement Learning",
+      "pdf_url": "https://arxiv.org/pdf/2308.12030v2",
+      "summary": "Large language models (LLMs) like ChatGPT and GPT-4 have attracted great attention given their surprising performance on a wide range of NLP tasks. Length controlled generation of LLMs emerges as an important topic, which enables users to fully leverage the capability of LLMs in more real-world scenarios like generating a proper answer or essay of a desired length. In addition, the autoregressive generation in LLMs is extremely time-consuming, while the ability of controlling this generated length can reduce the inference cost by limiting the length. Therefore, we propose a prompt-based length control method to achieve high-accuracy length controlled generation. In particular, we adopt reinforcement learning with the reward signal given by either trainable or rule-based reward models, which further enhances the length-control ability of LLMs by rewarding outputs that follows pre-defined control instruction. To enable rule-based inference, we also introduce standard prompt extractor to collect the standard control information from users' input. Experiments show that our method significantly improves the accuracy of prompt-based length control for summarization task on popular datasets like CNNDM and NYT. Both the standard prompt extractor and the RL-tuned model have show strong generalization ability to unseen control prompt templates.",
+      "published": "2023-08-23T09:43:10Z",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Renlong Jie",
+        "Xiaojun Meng",
+        "Lifeng Shang",
+        "Xin Jiang",
+        "Qun Liu"
+      ]
+    },
+    {
+      "id": "2506.04855v1",
+      "title": "Prompting LLMs: Length Control for Isometric Machine Translation",
+      "pdf_url": "https://arxiv.org/pdf/2506.04855v1",
+      "summary": "In this study, we explore the effectiveness of isometric machine translation across multiple language pairs (En$\\to$De, En$\\to$Fr, and En$\\to$Es) under the conditions of the IWSLT Isometric Shared Task 2022. Using eight open-source large language models (LLMs) of varying sizes, we investigate how different prompting strategies, varying numbers of few-shot examples, and demonstration selection influence translation quality and length control. We discover that the phrasing of instructions, when aligned with the properties of the provided demonstrations, plays a crucial role in controlling the output length. Our experiments show that LLMs tend to produce shorter translations only when presented with extreme examples, while isometric demonstrations often lead to the models disregarding length constraints. While few-shot prompting generally enhances translation quality, further improvements are marginal across 5, 10, and 20-shot settings. Finally, considering multiple outputs allows to notably improve overall tradeoff between the length and quality, yielding state-of-the-art performance for some language pairs.",
+      "published": "2025-06-05T10:24:08Z",
+      "comment": "Accepted to IWSLT 2025",
+      "primary_category": "cs.CL",
+      "authors": [
+        "D\u00e1vid Javorsk\u00fd",
+        "Ond\u0159ej Bojar",
+        "Fran\u00e7ois Yvon"
+      ]
+    }
+  ]
+}
+{
+  "status": "success",
+  "results_count": 10,
+  "papers": [
+    {
+      "id": "2412.11937v1",
+      "title": "Precise Length Control in Large Language Models",
+      "pdf_url": "https://arxiv.org/pdf/2412.11937v1",
+      "summary": "Large Language Models (LLMs) are increasingly used in production systems, powering applications such as chatbots, summarization, and question answering. Despite their success, controlling the length of their response remains a significant challenge, particularly for tasks requiring structured outputs or specific levels of detail. In this work, we propose a method to adapt pre-trained decoder-only LLMs for precise control of response length. Our approach incorporates a secondary length-difference positional encoding (LDPE) into the input embeddings, which counts down to a user-set response termination length. Fine-tuning with LDPE allows the model to learn to terminate responses coherently at the desired length, achieving mean token errors of less than 3 tokens. We also introduce Max New Tokens++, an extension that enables flexible upper-bound length control, rather than an exact target. Experimental results on tasks such as question answering and document summarization demonstrate that our method enables precise length control without compromising response quality.",
+      "published": "2024-12-16T16:22:27Z",
+      "primary_category": "cs.CL",
+      "journal_ref": "Precise length control for large language models, Natural language processing Vol 11 (2025)",
+      "doi": "10.1016/j.nlp.2025.100143",
+      "authors": [
+        "Bradley Butcher",
+        "Michael O'Keefe",
+        "James Titchener"
+      ]
+    },
+    {
+      "id": "2412.14033v1",
+      "title": "Hansel: Output Length Controlling Framework for Large Language Models",
+      "pdf_url": "https://arxiv.org/pdf/2412.14033v1",
+      "summary": "Despite the great success of large language models (LLMs), efficiently controlling the length of the output sequence still remains a challenge. In this paper, we propose Hansel, an efficient framework for length control in LLMs without affecting its generation ability. Hansel utilizes periodically outputted hidden special tokens to keep track of the remaining target length of the output sequence. Together with techniques to avoid abrupt termination of the output, this seemingly simple method proved to be efficient and versatile, while not harming the coherency and fluency of the generated text. The framework can be applied to any pre-trained LLMs during the finetuning stage of the model, regardless of its original positional encoding method. We demonstrate this by finetuning four different LLMs with Hansel and show that the mean absolute error of the output sequence decreases significantly in every model and dataset compared to the prompt-based length control finetuning. Moreover, the framework showed a substantially improved ability to extrapolate to target lengths unseen during finetuning, such as long dialog responses or extremely short summaries. This indicates that the model learns the general means of length control, rather than learning to match output lengths to those seen during training.",
+      "published": "2024-12-18T16:52:38Z",
+      "comment": "13 pages, 6 figures; accepted to AAAI-25",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Seoha Song",
+        "Junhyun Lee",
+        "Hyeonmok Ko"
+      ]
+    },
+    {
+      "id": "2406.11097v2",
+      "title": "InstructCMP: Length Control in Sentence Compression through Instruction-based Large Language Models",
+      "pdf_url": "https://arxiv.org/pdf/2406.11097v2",
+      "summary": "Extractive summarization can produce faithful summaries but often requires additional constraints such as a desired summary length. Traditional sentence compression models do not typically consider the constraints because of their restricted model abilities, which require model modifications for coping with them. To bridge this gap, we propose Instruction-based Compression (InstructCMP), an approach to the sentence compression task that can consider the length constraint through instructions by leveraging the zero-shot task-solving abilities of Large Language Models (LLMs). For this purpose, we created new evaluation datasets by transforming traditional sentence compression datasets into an instruction format. By using the datasets, we first reveal that the current LLMs still face challenges in accurately controlling the length for a compressed text. To address this issue, we propose an approach named \"length priming,\" that incorporates additional length information into the instructions without external resources. While the length priming effectively works in a zero-shot setting, a training dataset with the instructions would further improve the ability of length control. Thus, we additionally created a training dataset in an instruction format to fine-tune the model on it. Experimental results and analysis show that applying the length priming significantly improves performances of InstructCMP in both zero-shot and fine-tuning settings without the need of any model modifications.",
+      "published": "2024-06-16T23:00:47Z",
+      "comment": "8 pages, 3 figures, accepted to ACL 2024 Findings (Long Paper)",
+      "primary_category": "cs.CL",
+      "authors": [
+        " Juseon-Do",
+        "Jingun Kwon",
+        "Hidetaka Kamigaito",
+        "Manabu Okumura"
+      ]
+    },
+    {
+      "id": "2412.14656v1",
+      "title": "Length Controlled Generation for Black-box LLMs",
+      "pdf_url": "https://arxiv.org/pdf/2412.14656v1",
+      "summary": "Large language models (LLMs) have demonstrated impressive instruction following capabilities, while still struggling to accurately manage the length of the generated text, which is a fundamental requirement in many real-world applications. Existing length control methods involve fine-tuning the parameters of LLMs, which is inefficient and suboptimal for practical use. In this paper, we propose a novel iterative sampling framework for text length control, integrating the Metropolis-Hastings algorithm with an importance sampling acceleration strategy. This framework efficiently and reliably regulates LLMs to generate length-constrained text without modifying the underlying parameters, thereby preserving the original capabilities of LLMs. Experimental results demonstrate that our framework achieves almost 100\\% success rates of length control on Llama3.1 for tasks such as length-controlled abstractive summarization and length-constrained instruction following, with minimal additional computational overhead. This also highlights the significant potential of our method for precise length control across a broader range of applications, without compromising the versatility of LLMs.",
+      "published": "2024-12-19T09:07:38Z",
+      "comment": "Preprint",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Yuxuan Gu",
+        "Wenjie Wang",
+        "Xiaocheng Feng",
+        "Weihong Zhong",
+        "Kun Zhu",
+        "Lei Huang",
+        "Tat-Seng Chua",
+        "Bing Qin"
+      ]
+    },
+    {
+      "id": "2501.00233v2",
+      "title": "Zero-Shot Strategies for Length-Controllable Summarization",
+      "pdf_url": "https://arxiv.org/pdf/2501.00233v2",
+      "summary": "Large language models (LLMs) struggle with precise length control, particularly in zero-shot settings. We conduct a comprehensive study evaluating LLMs' length control capabilities across multiple measures and propose practical methods to improve controllability. Our experiments with LLaMA 3 reveal stark differences in length adherence across measures and highlight inherent biases of the model. To address these challenges, we introduce a set of methods: length approximation, target adjustment, sample filtering, and automated revisions. By combining these methods, we demonstrate substantial improvements in length compliance while maintaining or enhancing summary quality, providing highly effective zero-shot strategies for precise length control without the need for model fine-tuning or architectural changes. With our work, we not only advance our understanding of LLM behavior in controlled text generation but also pave the way for more reliable and adaptable summarization systems in real-world applications.",
+      "published": "2024-12-31T02:53:27Z",
+      "comment": "Accepted to NAACL 2025 Findings",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Fabian Retkowski",
+        "Alexander Waibel"
+      ]
+    },
+    {
+      "id": "2511.01807v1",
+      "title": "Plan-and-Write: Structure-Guided Length Control for LLMs without Model Retraining",
+      "pdf_url": "https://arxiv.org/pdf/2511.01807v1",
+      "summary": "Length control in Large Language Models (LLMs) is a crucial but under-addressed challenge, with applications ranging from voice interfaces requiring concise responses to research summaries needing comprehensive outputs. Current approaches to length control, including Regularized DPO, Length-Instruction Fine Tuning, and tool-augmented methods, typically require expensive model retraining or complex inference-time tooling. This paper presents a prompt engineering methodology that enables precise length control without model retraining. Our structure-guided approach implements deliberate planning and word counting mechanisms within the prompt, encouraging the model to carefully track and adhere to specified length constraints. Comprehensive evaluations across six state-of-the-art LLMs demonstrate that our method significantly improves length fidelity for several models compared to standard prompting when applied to document summarization tasks, particularly for shorter-to-medium length constraints. The proposed technique shows varying benefits across different model architectures, with some models demonstrating up to 37.6% improvement in length adherence. Quality evaluations further reveal that our approach maintains or enhances overall output quality compared to standard prompting techniques. Our approach provides an immediately deployable solution for applications requiring precise length control, particularly valuable for production environments where model retraining is impractical or cost-prohibitive.",
+      "published": "2025-11-03T18:10:42Z",
+      "comment": "Presented at Workshop on Prompt Optimization, KDD 2025, Toronto, Canada",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Adewale Akinfaderin",
+        "Shreyas Subramanian",
+        "Akarsha Sehwag"
+      ]
+    },
+    {
+      "id": "2406.10278v1",
+      "title": "Prompt-Based Length Controlled Generation with Multiple Control Types",
+      "pdf_url": "https://arxiv.org/pdf/2406.10278v1",
+      "summary": "Large language models (LLMs) have attracted great attention given their strong performance on a wide range of NLP tasks. In practice, users often expect generated texts to fall within a specific length range, making length controlled generation an important topic, especially for GPT-style models. Existing length control methods mostly focus on a simple control type of \"equal to\" a target length. Different from them, we propose a prompt-based method to achieve length controlled generation under different control types with high accuracy. In particular, we adopt reinforcement learning (RL) and sample filtering with the reward signal given by rule-based reward models, which enhances the length control ability of models by rewarding outputs that follow certain control instructions. In addition, we introduce a standard prompt extractor to parse arbitrary users' input into standard control instructions. Experiments show that our method significantly improves the accuracy of prompt-based length control on popular summarization datasets like CNNDM and NYT under multiple control types. Moreover, both the standard prompt extractor and RL-tuned model show strong generalization to unseen control prompt templates.",
+      "published": "2024-06-12T01:49:54Z",
+      "comment": "Accepted by ACL 2024 findings. arXiv admin note: text overlap with arXiv:2308.12030",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Renlong Jie",
+        "Xiaojun Meng",
+        "Lifeng Shang",
+        "Xin Jiang",
+        "Qun Liu"
+      ]
+    },
+    {
+      "id": "2308.12030v2",
+      "title": "Prompt-Based Length Controlled Generation with Reinforcement Learning",
+      "pdf_url": "https://arxiv.org/pdf/2308.12030v2",
+      "summary": "Large language models (LLMs) like ChatGPT and GPT-4 have attracted great attention given their surprising performance on a wide range of NLP tasks. Length controlled generation of LLMs emerges as an important topic, which enables users to fully leverage the capability of LLMs in more real-world scenarios like generating a proper answer or essay of a desired length. In addition, the autoregressive generation in LLMs is extremely time-consuming, while the ability of controlling this generated length can reduce the inference cost by limiting the length. Therefore, we propose a prompt-based length control method to achieve high-accuracy length controlled generation. In particular, we adopt reinforcement learning with the reward signal given by either trainable or rule-based reward models, which further enhances the length-control ability of LLMs by rewarding outputs that follows pre-defined control instruction. To enable rule-based inference, we also introduce standard prompt extractor to collect the standard control information from users' input. Experiments show that our method significantly improves the accuracy of prompt-based length control for summarization task on popular datasets like CNNDM and NYT. Both the standard prompt extractor and the RL-tuned model have show strong generalization ability to unseen control prompt templates.",
+      "published": "2023-08-23T09:43:10Z",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Renlong Jie",
+        "Xiaojun Meng",
+        "Lifeng Shang",
+        "Xin Jiang",
+        "Qun Liu"
+      ]
+    },
+    {
+      "id": "2506.04855v1",
+      "title": "Prompting LLMs: Length Control for Isometric Machine Translation",
+      "pdf_url": "https://arxiv.org/pdf/2506.04855v1",
+      "summary": "In this study, we explore the effectiveness of isometric machine translation across multiple language pairs (En$\\to$De, En$\\to$Fr, and En$\\to$Es) under the conditions of the IWSLT Isometric Shared Task 2022. Using eight open-source large language models (LLMs) of varying sizes, we investigate how different prompting strategies, varying numbers of few-shot examples, and demonstration selection influence translation quality and length control. We discover that the phrasing of instructions, when aligned with the properties of the provided demonstrations, plays a crucial role in controlling the output length. Our experiments show that LLMs tend to produce shorter translations only when presented with extreme examples, while isometric demonstrations often lead to the models disregarding length constraints. While few-shot prompting generally enhances translation quality, further improvements are marginal across 5, 10, and 20-shot settings. Finally, considering multiple outputs allows to notably improve overall tradeoff between the length and quality, yielding state-of-the-art performance for some language pairs.",
+      "published": "2025-06-05T10:24:08Z",
+      "comment": "Accepted to IWSLT 2025",
+      "primary_category": "cs.CL",
+      "authors": [
+        "D\u00e1vid Javorsk\u00fd",
+        "Ond\u0159ej Bojar",
+        "Fran\u00e7ois Yvon"
+      ]
+    },
+    {
+      "id": "2509.02075v1",
+      "title": "How Instruction-Tuning Imparts Length Control: A Cross-Lingual Mechanistic Analysis",
+      "pdf_url": "https://arxiv.org/pdf/2509.02075v1",
+      "summary": "Adhering to explicit length constraints, such as generating text with a precise word count, remains a significant challenge for Large Language Models (LLMs). This study aims at investigating the differences between foundation models and their instruction-tuned counterparts, on length-controlled text generation in English and Italian. We analyze both performance and internal component contributions using Cumulative Weighted Attribution, a metric derived from Direct Logit Attribution. Our findings reveal that instruction-tuning substantially improves length control, primarily by specializing components in deeper model layers. Specifically, attention heads in later layers of IT models show increasingly positive contributions, particularly in English. In Italian, while attention contributions are more attenuated, final-layer MLPs exhibit a stronger positive role, suggesting a compensatory mechanism. These results indicate that instruction-tuning reconfigures later layers for task adherence, with component-level strategies potentially adapting to linguistic context.",
+      "published": "2025-09-02T08:26:18Z",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Elisabetta Rocchetti",
+        "Alfio Ferrara"
+      ]
+    }
+  ]
+}

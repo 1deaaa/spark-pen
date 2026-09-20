@@ -324,6 +324,9 @@ def test_generate_eval_batches_with_left_padding_and_independent_eos(
             ]
             assert max_new_tokens == 4
             assert kwargs["pad_token_id"] == 99
+            assert kwargs["do_sample"] is False
+            assert "temperature" not in kwargs
+            assert "top_p" not in kwargs
             completions = real_torch.tensor([
                 [10, 99, 99, 99],
                 [11, 12, 99, 99],
@@ -361,3 +364,86 @@ def test_generate_eval_batches_with_left_padding_and_independent_eos(
     assert [item["eos_token_found"] for item in report["results"]] == [True, True, False]
     assert report["batches"][0]["task_ids"] == ["a", "bb", "ccc"]
     assert report["batches"][0]["memory"]["peak_reserved"] == 456
+
+
+def test_generate_eval_transmits_explicit_sampling_config(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import torch as real_torch
+
+    monkeypatch.setattr(RUNNER.p3, "tokenizer_ids", lambda *_args, **_kwargs: [1, 2])
+    monkeypatch.setattr(
+        RUNNER.p3,
+        "cuda_memory",
+        lambda _torch: {"peak_allocated": 123, "peak_reserved": 456},
+    )
+
+    class FakeCuda:
+        @staticmethod
+        def is_available() -> bool:
+            return False
+
+    fake_torch = SimpleNamespace(
+        tensor=real_torch.tensor,
+        long=real_torch.long,
+        inference_mode=real_torch.inference_mode,
+        cuda=FakeCuda(),
+    )
+
+    class FakeTokenizer:
+        eos_token_id = 99
+
+        def apply_chat_template(self, messages, *, tokenize, add_generation_prompt):
+            assert tokenize is False
+            assert add_generation_prompt is True
+            return "<|im_start|>assistant\n<think>\n"
+
+        def decode(self, token_ids, *, skip_special_tokens):
+            assert skip_special_tokens is True
+            return "完成"
+
+    class FakeModel:
+        generation_config = SimpleNamespace(eos_token_id=99)
+
+        def __init__(self):
+            self.generate_kwargs = None
+
+        def eval(self):
+            return self
+
+        def parameters(self):
+            yield real_torch.tensor(0)
+
+        def generate(self, **kwargs):
+            self.generate_kwargs = kwargs
+            assert kwargs["do_sample"] is True
+            assert kwargs["temperature"] == 0.6
+            assert kwargs["top_p"] == 0.95
+            completion = real_torch.tensor([[99]])
+            return real_torch.cat((kwargs["input_ids"], completion), dim=1)
+
+    model = FakeModel()
+    report = RUNNER.generate_eval(
+        model,
+        FakeTokenizer(),
+        [{"task_id": "sample", "messages": [{"role": "user", "content": "请求"}]}],
+        SimpleNamespace(
+            eval_max_seq_length=8,
+            eval_max_new_tokens=4,
+            eval_batch_size=1,
+            temperature=0.6,
+            top_p=0.95,
+        ),
+        tmp_path,
+        fake_torch,
+        output_name="sampling.jsonl",
+    )
+
+    assert model.generate_kwargs is not None
+    assert report["sampling"] == {
+        "temperature": 0.6,
+        "top_p": 0.95,
+        "do_sample": True,
+        "mode": "sampling",
+    }

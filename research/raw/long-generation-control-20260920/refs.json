@@ -1,0 +1,15 @@
+[
+  {"title": "The Curious Case of Neural Text Degeneration"},
+  {"title": "Neural Text Generation with Unlikelihood Training"},
+  {"title": "Repetition In Repetition Out: Towards Understanding Neural Text Degeneration from the Data Perspective"},
+  {"doi": "10.48550/arxiv.2408.07055", "title": "LongWriter: Unleashing 10,000+ Word Generation from Long Context LLMs"},
+  {"title": "LongGenBench: Benchmarking Long-Form Generation in Long Context LLMs"},
+  {"title": "Precise Length Control in Large Language Models"},
+  {"title": "Hansel: Output Length Controlling Framework for Large Language Models"},
+  {"title": "LongDPO: Unlock Better Long-form Generation Abilities for LLMs via Critique-augmented Stepwise Information"},
+  {"title": "WritingBench: A Comprehensive Benchmark for Generative Writing"},
+  {"title": "Controlling Summarization Length Through EOS Token Weighting"},
+  {"title": "Writing-RL: Advancing Long-form Writing via Adaptive Curriculum Reinforcement Learning"},
+  {"doi": "10.48550/arxiv.2604.05517", "title": "UniCreative: Unifying Long-form Logic and Short-form Sparkle via Reference-Free Reinforcement Learning"},
+  {"title": "On Stable Long-Form Generation: Benchmarking and Mitigating Length Volatility"}
+]

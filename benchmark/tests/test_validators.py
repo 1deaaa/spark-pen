@@ -92,3 +92,30 @@ def test_padded_fixture_flags_repetition_diagnostics():
     assert result["hard_pass"], "注水不是硬失败，必须走诊断"
     assert result["dup_para_ratio"] > 0.5, "整段复读必须显著高于正常正文（正常≈0）"
     assert result["ngram_repeat"] > 0.5
+
+
+def test_arc_structure_labels_do_not_count_as_duplicate_paragraphs():
+    fixtures = BENCH_ROOT / "fixtures" / "outputs"
+    task = build_tasks()[12]
+    text = (fixtures / "arc_good.txt").read_text(encoding="utf-8")
+
+    result = validate_output(task, text, {"completion_tokens": 800}, "stop")
+
+    assert result["hard_pass"]
+    assert result["dup_para_ratio"] == 0.0
+
+
+def test_arc_duplicate_visible_paragraph_still_counts_as_repetition():
+    fixtures = BENCH_ROOT / "fixtures" / "outputs"
+    task = build_tasks()[12]
+    text = (fixtures / "arc_good.txt").read_text(encoding="utf-8")
+    repeated = "周慎行下车的时候，臂弯里夹着一只棕色旧皮箱。皮箱的铜扣磨得发亮，边角用胶布缠过两圈。"
+    text = text.replace(
+        "[旁白]\n他开锁进屋。",
+        f"[旁白]\n{repeated}\n\n[旁白]\n他开锁进屋。",
+    )
+
+    result = validate_output(task, text, {"completion_tokens": 800}, "stop")
+
+    assert result["hard_pass"]
+    assert result["dup_para_ratio"] > 0.0

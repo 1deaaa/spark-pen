@@ -1,6 +1,104 @@
 # SparkPen 全局进度与执行队列
 
-## 2026-09-16 最新节点：B10 112 条终止锚点配方已冻结，等待 AutoDL
+## 2026-09-20 最新节点：长生成论文复核与重复指标纠偏
+
+- 已完成 13 篇全文复核与引用核验，结果为 `13 verified / 0 mismatched / 0 not_found /
+  0 retracted`。正式结论见
+  `research/long-generation-repetition-strategy-review-20260920.md`，全文与逐篇笔记见
+  `research/raw/long-generation-control-20260920/`。
+- 发现正式 validator 的 `duplicate_paragraph_ratio` 错把 ARC 源码中的重复 `[旁白]` 标签计为
+  正文段落重复。现已改为与 n-gram 相同，只在解析后的可见正文上计算；两个公共入口回归测试
+  分别守护“结构标签不计重复”和“真实正文复读仍被检测”。
+- B11-D1 用新口径重算：`dup_para_ratio=0.0222`，不是旧值 `0.4444`；`ngram_repeat=0.0063`
+  不变。该题仍因正文仅 `1,497/3,600`、相对误差 `58.42%` 而不可用。旧 gate 的“段落重复
+  超阈值”解释失效，新的失败归因为自然 EOS 后严重欠写、语义复述与叙事展开不足。
+- B10 的机械循环结论不受影响：两题可见正文段落重复约 `0.9157/0.8637`，8-char n-gram
+  重复 `0.9218/0.8056`，均为真实复读。
+- 下一步唯一高优先实验是 B10-D2：B10 EOS×1 final、`dev_real_02_l3600`、
+  `temperature=0.6/top_p=0.95/seed=3407/65K/12K`。本节点不启动 AutoDL；需要执行该题时再开机。
+- 产品主评测改为部署一致 sampling；greedy 降为退化压力诊断。单 seed 只用于快筛，晋级候选
+  至少三 seed。暂停 EOS×4/×8 搜索，等待 B10-D2 区分解码问题与数据/训练问题。
+
+## 2026-09-20 最新节点：B11-D1 部署相似解码诊断仍未过质量门
+
+- 为区分 B11 greedy 失败与部署侧解码差异，formal runner 的 `evaluate` 新增显式
+  `--temperature`（默认 `0`）和 `--top-p`（默认 `1`）。`temperature=0` 保持
+  `do_sample=false`；正值才启用采样并透传 `temperature/top_p`。参数范围、实际模式和
+  数值均写入 `run_config.json`、`eval_report.json` 的 `config` 与生成汇总；训练入口和历史
+  默认未改变。
+- D1 使用 B11 final adapter、公开 `dev_real_02_l3600`、65K/12K、batch 1、seed `3407`、
+  `temperature=0.6`、`top_p=0.95`。远端目录：
+  `/root/autodl-tmp/unsloth/outputs/sparkpen-b11-d1-decode-t06p095-seed3407-20260920-agent2/`；
+  本地证据：`artifacts/b11-d1-decode-t06p095-seed3407-20260920-agent2/`。
+- 结果为 `EARLY_STOP` / quality gate `FAIL`。该题自然 EOS，未触顶，严格格式通过；正文
+  `1,497/3,600` 字符，`ngram_repeat=0.0063`，但 `duplicate_paragraph_ratio=0.4444`
+  超过 `0.30` 门限，因此 `usable=0`。score-only 基础评分文件本身为 `PASS`，但
+  `length_fit_30=0`，不能改变哨兵质量结论。
+- 按首题失败规则没有运行 seed `3408/3409`，也没有扩展其它题；没有读取 blind、训练、
+  merge/Q8、AGY、DPO/RL 或 27B。D1 只说明采样能改变 greedy 的“无 EOS/高 ngram 复读”
+  形态，不能覆盖 B11 greedy `FAIL`，也不是严格产品证明。
+- 证据拉回后已执行 `shutdown -h now`；随后 SSH 复核为 `Connection closed by ... port 20842`，
+  远端实例已不可用。
+
+## 2026-09-20 最新节点：B11 训练通过，首题质量哨兵早停
+
+- 远端输出根目录：`/root/autodl-tmp/unsloth/outputs/sparkpen-b11-eos16-112-20260920-agent2-fused/`。
+  训练报告为 `PASS`：112/112 steps、112 samples、batch 1、EOS×16、`eval=NOT_RUN`、
+  `merge=SKIPPED`、final adapter 独立重载 `PASS`；step-56 与 final adapter 均已保存。
+- 训练峰值显存证据为 `28,322,525,696 allocated / 31,566,331,904 reserved` bytes；训练 run
+  内没有 blind 文件，merged 目录不存在，GPU 进程已退出。
+- 首次远端尝试因自定义 PyTorch `cross_entropy(logits.float())` 额外申请约 9.86 GiB 而 OOM；
+  已将 CUDA 路径改为复用 Unsloth `Fast_CrossEntropyLoss`，保持 EOS×16 数学口径不变。修复后
+  正式训练完整通过，峰值回到既有 32GB 配方范围内。
+- 三题 HF sentinel 固定信封执行：`dev_real_02_l3600` 首题触发 `EARLY_STOP`，没有继续生成
+  后两题。首题无 EOS、触顶 12,288 tokens、严格格式失败（`parenthetical_action`）、
+  `ngram_repeat=0.7792`、`duplicate_paragraph_ratio=0.8307`；质量门为 `FAIL`。
+- 因质量门失败，不支持 H1；没有运行完整 dev、score-only、merge/Q8、blind、AGY 或关机。
+  详细 gate：`.../hf-sentinels/sentinel_gate.json`，逐题分数：
+  `.../hf-sentinels/hf/eval/sentinel_scores.jsonl`。
+
+## 2026-09-20 B11 EOS×16 本地设计门与执行记录
+
+- B11 已冻结为 B10 完全相同的 112 条数据与顺序；唯一训练变量是
+  `--loss-scheme eos --eos-weight 16`。配方固定为 `112 steps / 1 epoch / lr=5e-5 / batch 1 /
+  16K / INT8 LoRA + BF16 / seed 3407 / checkpoint 56`。
+- 本地 EOS 审计已完成：assistant target 共 `263,294` tokens、112 个 EOS、范围 `843–4,533`；
+  普通 token 池 EOS 占比 `0.042538%`，EOS×16 加权占比约 `0.676293%`。实现明确在 causal
+  shift 后对最后 EOS label 使用权重 16，uniform 路径保持模型内置 mean CE。
+- 新增 `autodl/run_b11_eos16_once.sh`，复用 B10 冻结检查器；强制检查 eos×16、step-56、
+  final adapter、reload、显存证据，并拒绝训练入口的 baseline/dev、blind、merge/Q8。
+- 新增 `autodl/run_b11_hf_sentinels_once.sh` 与 formal runner sentinel 模式。三题固定
+  `dev_real_02_l3600 → dev_real_07_l3600 → dev_real_01_l1200`、65K/12K、greedy、batch 1、
+  seed 3407；逐题离线评分，触发无 EOS/触顶、格式失败、重复率 `>=0.30` 或短题正文 `<840`
+  即 `EARLY_STOP`。
+- 本地聚焦测试结果：B11 Python 测试 `15 passed`（默认环境 9，加 Torch 环境 6）；两个入口
+  `bash -n`、相关 Python 编译、`git diff --check` 和 B11 两个 dry-run 均通过。首次远端
+  OOM 后已复用 Unsloth fused CE 修复并完成正式执行，未覆盖 B10 证据、读取 blind、merge/Q8
+  或关机。
+- 研究设计见 `research/b11-eos16-loss-design-20260920.md`。云端只执行 B11 训练与允许范围内
+  的逐题哨兵；训练或哨兵终态后再登记 H0/H1，不自动扩展完整 dev。
+
+## 2026-09-17 最新节点：B10 训练成功但终止救援失败，转 B11 loss 设计门
+
+- B10 已完成 `112 steps / 1 epoch / lr=5e-5 / batch 1 / 16K / INT8 LoRA + BF16`；训练
+  `PASS`，step-56、final adapter 和 final 独立重载均 `PASS`。训练本体 `986.03s`，吞吐
+  `1152.53 tokens/s`；峰值 allocated/reserved 为 `28,323,202,560/32,954,646,528` bytes。
+- final 按权威 `65,536 context / 12,288 max_new_tokens / greedy / batch 1` 先跑两个长题。
+  两题都触顶且无 EOS，正文为 `13,062/15,361` 字符，n-gram/段落重复分别为
+  `0.9218/0.9119` 与 `0.8056/0.8574`；自然结束、长度命中和 usable 均为 `0/2`。
+- 评测包装进程在第三题前意外退出，未形成原定三题总报告；这不影响预注册淘汰决定，因为
+  任一长题复现机械循环即淘汰。已对两条完整原始生成补做独立离线评分并保存 partial 报告。
+- final 相比 B9 final 出现强度回归，故按预注册分支补评 step-56 的最难 ARC 一题。step-56
+  此前已实际看过 `10/16` 条新增短锚点，但该题仍在 `12,288` tokens 触顶、无 EOS，正文
+  `13,615` 字符，严格 ARC 解析为空，n-gram/段落重复为 `0.8124/0.8232`，usable `0/1`。
+- B10 证伪的是强命题“仅加入 16 条短 `u04` 终止锚点足以修复长端停止”。它没有证明所有
+  边界数据都无效，也没有区分 EOS 单点监督稀释与完整收束段监督不足。下一阶段为本地 B11
+  设计门：先选择一个 loss 变量并建立过早 EOS/短输出退化护栏，再决定是否付费重训。
+- 本地产物位于 `artifacts/b10-stop-anchor-112-20260916-official/`；final、step-56 adapter 与
+  原始生成已和远端 SHA256 对齐。正式结果见
+  `research/b10-stop-anchor-rescue-result-20260917.md`。不读 blind、不进入 DPO/RL/27B。
+
+## 2026-09-16 历史节点：B10 112 条终止锚点配方冻结并上云
 
 - B10 复用原 96 条，并加入此前因中长专项而隔离的 16 条 R2 短控制，组成 112 条唯一正例。
   锚点为 16 个既有项目的 `u04`，小说/剧本各 8 条，目标 `900 x 8 + 1200 x 8`；没有调用

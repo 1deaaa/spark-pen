@@ -2193,3 +2193,128 @@ R2-380 已完成 16 个项目、64 个专有模式候选的最终装配。需要
 - 下一动作是在 32GB AutoDL 同步 B10 冻结包后先 dry-run，再执行训练。final 只先跑三个公开
   哨兵，全部自然 EOS、格式通过、零严重重复、零跨单元且至少 2/3 长度命中才扩完整 8 题。
   任一长题复现历史同型机械循环即淘汰并关机，不为失败候选支付 merge/Q8 成本。
+
+## 2026-09-17：B10 工程成功但假设失败，短组尾锚点不足以修复长端停止
+
+角色：Luna Max 负责低频监控、确定性核验与离线评分；Astra 负责原始输出复核、假设判定与
+下一阶段收口。
+
+### 输入与运行事实
+
+- B10 使用 96 条 replay 加 16 条唯一短 `u04` 锚点，固定 112 steps、1 epoch、`lr=5e-5`、
+  batch 1、16K、INT8 LoRA/BF16。训练 `PASS`，step-56/final adapter 与 final 重载均通过。
+- 训练耗时 `986.03s`、吞吐 `1152.53 tokens/s`；峰值 allocated/reserved 为
+  `28,323,202,560/32,954,646,528` bytes。32GB 单 vGPU 配方继续证明可行且接近显存上限。
+- final 两个 3,600 字符长题在 65K/12K、greedy、batch 1 下均触顶且无 EOS；正文
+  `13,062/15,361` 字符，n-gram/段落重复为 `0.9218/0.9119` 与 `0.8056/0.8574`。
+  原始文本确认是段落/句块机械复制，不是合理的超长展开。
+
+### 中断与证据处理
+
+- 三题包装进程在第三题前退出，没有 traceback、OOM、`eval_report.json` 或原定总评分。已完成
+  的前两题各自有完整 12,288-token 结果；补做两题 score-only，得到自然 EOS `0/2`、长度命中
+  `0/2`、usable `0/2`。由于门槛规定任一长题同型循环即淘汰，未为第三题重复支付推理成本。
+- final 相比 B9 final 有强度回归，触发预注册的 step-56 诊断。step-56 前已实际看过 10/16
+  条新增锚点，但最难 ARC 题仍触顶、无 EOS、严格解析为空，正文 13,615 字符，重复率
+  `0.8124/0.8232`。因此没有补跑其余 checkpoint 题。
+
+### 研究判断与影响
+
+- 拒绝强命题：“当前普通 mean CE 下，加入 16 条短组尾 `u04` 锚点足以修复长端停止。”
+  训练基础设施通过而模型行为失败，使这次失败具有研究价值，不是一次无效跑批。
+- B10 没有检验中间单元边界数据，也没有改变 loss，不能声称所有边界正例或 SFT 均无效。
+  下一阶段不继续堆短文或搜索步数，转 B11 本地 loss 设计门，区分 EOS 单点监督稀释与完整
+  收束段监督不足，并设置过早 EOS/短输出退化护栏。
+- 本地产物位于 `artifacts/b10-stop-anchor-112-20260916-official/`，关键 adapter 与原始生成已
+  对照远端 SHA256。完整报告见 `research/b10-stop-anchor-rescue-result-20260917.md`。
+
+## 2026-09-20：B11 EOS×16 本地设计门完成
+
+### 设计冻结
+
+- B11 复用 B10 完全相同的 112 条数据和顺序，固定 `112 steps / 1 epoch / lr=5e-5 / batch 1 /
+  16K / INT8 LoRA + BF16 / seed 3407`，保存 step-56 与 final；唯一变量是受监督 EOS token
+  的 loss 权重 `16`。
+- causal loss 在 shift 后使用 `w(EOS)=16、w(other)=1、w(ignore)=0`，以有效 target 权重和
+  归一化。uniform 仍走模型内置 mean CE。研究设计、H0/H1 和解释边界见
+  `research/b11-eos16-loss-design-20260920.md`。
+
+### 本地证据
+
+- 真实模板 audit：112 个 EOS / `263,294` assistant target tokens，target 范围 `843–4,533`；
+  普通 EOS token 池占比 `0.042538%`，EOS×16 加权后约 `0.676293%`。
+- `test_b11_loss.py` 在 Torch 环境为 `6 passed`，新增测试确认最后 EOS label 在 causal shift
+  后实际权重为 16、uniform 权重和 loss 路径不变；B11 sentinel/audit/runner 聚焦测试为
+  `9 passed`。
+- `autodl/run_b11_eos16_once.sh` 与 `autodl/run_b11_hf_sentinels_once.sh` 的 shell 语法、
+  Python 编译、`git diff --check` 和 dry-run 均通过；云端实际训练与哨兵结果见本日志下一节。
+
+### 研究边界
+
+- 哨兵固定三题串行 `65K/12K` greedy，逐题离线评分；无 EOS/触顶、严格格式失败、重复率
+  `>=0.30` 或短题正文 `<840` 即 EARLY_STOP。该护栏用于排除“靠过早结束换表面成功”，
+  不能替代后续人工边界与文学复核。
+- B11 只检验 EOS 单点监督稀释，不能证明收束段、Story Unit 中间边界或通用文学质量已经改善。
+
+## 2026-09-20：B11 EOS×16 云端训练通过，首题哨兵早停失败
+
+### 云端训练与修复
+
+- 首次正式训练因 `sft-data-gen/b11_loss.py` 在完整 `logits.float()` 上计算普通交叉熵，额外申请约
+  `9.86 GiB` 显存并 OOM。修复为 CUDA 路径使用 Unsloth `Fast_CrossEntropyLoss`，保留普通
+  PyTorch CE 回退；EOS×16 的权重定义未改变。
+- 修复后正式训练目录为
+  `/root/autodl-tmp/unsloth/outputs/sparkpen-b11-eos16-112-20260920-agent2-fused/`。
+  `training_report.status=PASS`：112/112 steps、112/112 samples、batch 1、`EOS×16`，
+  `eval=NOT_RUN`、`merge=SKIPPED`、reload `PASS`；step-56 与 final adapter 均存在。
+- 峰值显存为 allocated `28,322,525,696` bytes、reserved `31,566,331,904` bytes。run 内无
+  merged 目录和 blind 文件，GPU 进程已退出。
+
+### 哨兵结果与决定
+
+- 三题串行哨兵只生成首题 `dev_real_02_l3600` 即触发 `EARLY_STOP`，quality gate 为 `FAIL`：
+  生成触顶 `12,288` tokens 且无 EOS，严格格式失败原因为 `parenthetical_action`，
+  `ngram_repeat=0.7792`、`duplicate_paragraph_ratio=0.8307`。后两题未继续生成。
+- gate 证据位于
+  `/root/autodl-tmp/unsloth/outputs/sparkpen-b11-eos16-112-20260920-agent2-fused/hf-sentinels/sentinel_gate.json`。
+  该结果拒绝“EOS 单点×16 已修复长端自然终止”的命题；不能据此外推收束段监督、Story Unit
+  中间边界或通用文学质量。
+
+### 复核
+
+- Unsloth 环境聚焦测试 `10 passed`；sentinel/audit 聚焦测试 `5 passed`；Python 编译、
+  `git diff --check`、真实 CUDA fused CE 前向/反向及 EOS×16 梯度验证均通过。
+- 由于首题已满足预注册早停条件，没有继续完整 dev、score-only、merge/Q8、blind、AGY、DPO/RL、
+  27B 或关机流程。正式训练工程门通过，但候选行为门失败，B11 在本节点停止并保留证据。
+
+## 2026-09-20：B11-D1 部署相似采样解码诊断仍失败
+
+### 诊断设计与实现
+
+- B11 greedy `FAIL` 保持不变。为区分训练故障与解码循环吸引子，`formal_sft_runner.py evaluate`
+  新增 `--temperature`（默认 `0`）和 `--top-p`（默认 `1`）；temperature=0 使用
+  `do_sample=false`，正值使用 `do_sample=true` 并透传 `temperature/top_p`。温度 `[0,2]`、
+  top-p `(0,1]`，NaN/无穷值拒绝；配置、模式和实际数值写入 run/eval 报告。
+- 新增 `autodl/run_b11_d1_decode_once.sh`，每次只运行一个公开题并生成独立配置、原始生成、
+  sentinel 评分、score-only 和 gate，禁止训练、blind、merge/Q8。相关聚焦测试、Python 编译
+  与差异检查均在本地 `unsloth` 环境执行。
+
+### seed=3407 结果
+
+- 固定 B11 final adapter、`dev_real_02_l3600`、65K/12K、batch 1、seed `3407`、
+  `temperature=0.6`、`top_p=0.95`。远端输出为
+  `/root/autodl-tmp/unsloth/outputs/sparkpen-b11-d1-decode-t06p095-seed3407-20260920-agent2/`，
+  本地证据为 `artifacts/b11-d1-decode-t06p095-seed3407-20260920-agent2/`。
+- 生成自然 EOS，未触顶，严格格式通过；正文 `1,497/3,600` 字符，
+  `ngram_repeat=0.0063`，但 `duplicate_paragraph_ratio=0.4444`，超过 `0.30` 门限，
+  因此 gate=`EARLY_STOP`、quality=`FAIL`、`usable=0`。score-only 的基础文件为 `PASS`，
+  但 `length_fit_30=0`，不能抵消质量门失败。
+- D1 说明采样改变了 B11 greedy 的无 EOS/高 ngram 复读形态，但仍出现欠写与段落重复；这既
+  不能覆盖 greedy 基准 FAIL，也不能证明部署或产品质量通过。首题失败后未运行 seed 3408/3409
+  或其它题。
+
+### 资源收口
+
+- 已拉回 run config、eval report、原始生成、sentinel scores、score-only 和 gate；随后执行
+  `shutdown -h now`，SSH 复核得到连接关闭。没有读取 blind、训练、merge/Q8、AGY、DPO/RL 或
+  27B。

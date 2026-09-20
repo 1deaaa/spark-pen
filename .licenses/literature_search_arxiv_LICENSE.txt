@@ -1,0 +1,5 @@
+2026-09-17（Asia/Shanghai）
+
+已向用户说明：本项目使用 arXiv 官方检索接口时，应遵守
+https://info.arxiv.org/help/api/index.html 的服务条款与限速要求；使用论文内容前还需核对
+每篇论文自己的许可证。检索通过受控脚本执行，不绕过官方限速。

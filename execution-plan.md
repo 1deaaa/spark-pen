@@ -1,10 +1,84 @@
 # SparkPen 结果优先执行总计划
 
-> 当前版本：2026-09-16。本文是现阶段任务顺序和分支决策的唯一入口；动态事实见
+> 当前版本：2026-09-20。本文是现阶段任务顺序和分支决策的唯一入口；动态事实见
 > `HANDOFF.md`，命令级操作见 `workflows.md`。历史 200/600/1200、来源三臂、三种子、
 > DPO/RL 和 27B 方案仍是研究资产，但不再是首个有效结果之前的前置条件。
 
-## 0. 当前唯一执行入口：B10 终止锚点 112 条训练
+## 0. 当前唯一高优先动作：B10-D2 解码归因
+
+论文复核与 validator 纠偏已经完成。B11-D1 的旧 `duplicate_paragraph_ratio=0.4444` 是 ARC
+结构标签误报；可见正文重算为 `0.0222`。该题仍因 `1,497/3,600` 严重欠写而失败，但不能再
+写成“采样后仍有 44.44% 正文重复”。B10 的高 n-gram/正文段落重复仍是真实机械循环。
+
+下一步不训练，只执行一个最高信息增益对照：
+
+```text
+adapter=B10 EOS×1 final
+task=dev_real_02_l3600
+temperature=0.6
+top_p=0.95
+seed=3407
+context=65536
+max_new_tokens=12288
+```
+
+分支决策：
+
+1. 接近 3,600 且质量优于 B11-D1：拒绝 EOS×16，保留 B10，补三 seed；
+2. 同样约 1,500：停止 EOS 搜参，扩大/纠偏长 target 和自然结尾分布；
+3. 仍触顶复读：先审计训练 target 重复，再比较 unlikelihood 或反重复偏好；
+4. 自然 EOS 但明显超长：评估温和解码控制，不先重训。
+
+执行前保持 AutoDL 关机。单 seed 只作快筛；产品/论文结论必须使用部署一致 sampling 多 seed。
+详细证据见 `research/long-generation-repetition-strategy-review-20260920.md`。
+
+## 0. 当前节点：B11-D1 部署相似解码诊断仍未过质量门
+
+B11 greedy 主结论保持 `FAIL`，不因 D1 改写。为贴近 SparkArc 用户侧的 `temperature=0.6 /
+top_p=0.95`，formal runner `evaluate` 增加了显式采样参数；默认 `temperature=0` 仍为
+greedy，训练入口未改变。
+
+D1 只使用 B11 final adapter、公开 `dev_real_02_l3600`、65K/12K、batch 1、seed `3407`。
+结果为 `EARLY_STOP` / quality gate `FAIL`：自然 EOS 且格式通过，但正文 `1,497/3,600`，
+`ngram_repeat=0.0063`、`duplicate_paragraph_ratio=0.4444`，因此 `usable=0`。这说明解码
+方式确实改变了失败形态，却没有形成可用产品结果；不能解释为训练候选通过，也不是严格产品证明。
+首题失败后没有运行 seed 3408/3409 或其它题。证据见
+`artifacts/b11-d1-decode-t06p095-seed3407-20260920-agent2/`，远端已关机并复核连接关闭。
+
+## 0.1 B11 训练通过，首题质量哨兵早停
+
+B11 已在远端完成冻结训练：112/112 steps、EOS×16、step-56/final adapter、独立重载与显存
+证据全部通过；训练入口没有运行 dev/baseline、blind 或 merge/Q8。首题公开 sentinel
+`dev_real_02_l3600` 在 12,288 tokens 触顶且无 EOS，同时严格格式失败、n-gram 重复 `0.7792`
+和段落重复 `0.8307`，因此按预注册规则 `EARLY_STOP`，质量门为 `FAIL`，不支持 H1。
+
+当前不继续支付完整 dev、merge/Q8 或其他训练成本；后续若要继续，必须先提出新的单变量设计
+并重新建立本地门禁。本轮产物与证据见 `HANDOFF.md` 中的远端路径。
+
+## 0.1 B11 EOS×16 云端执行方案（已执行）
+
+B10 已完成训练并被预注册哨兵淘汰。final 的两个 3,600 字符长题均生成满 12,288 tokens、
+无 EOS且严重机械重复；step-56 在已见过 10/16 条新增短锚点后，最难 ARC 题仍触顶、解析
+失败并严重重复。短 `u04` 唯一锚点没有产生可部署的长端停止能力。详细证据见
+`research/b10-stop-anchor-rescue-result-20260917.md`。
+
+本地 B11 设计门已经完成，并已执行一次冻结云端训练；不调用 AGY、不扩数据、不评 blind。
+训练脚本 `autodl/run_b11_eos16_once.sh` 复用 B10 冻结检查器，只允许：
+
+1. B10 完全相同的 112 条数据与顺序；
+2. `112 steps / 1 epoch / lr=5e-5 / batch 1 / 16K / INT8 LoRA + BF16 / seed 3407`；
+3. 唯一变量 `loss-scheme=eos, eos-weight=16`，保存 checkpoint 56 与 final adapter；
+4. 训练入口不运行 baseline/dev、blind、merge/Q8，且必须存在显存、重载和 final 证据。
+
+训练通过后运行 `autodl/run_b11_hf_sentinels_once.sh`。它在 65K/12K、greedy、batch 1、
+seed 3407 下按 `dev_real_02_l3600 → dev_real_07_l3600 → dev_real_01_l1200` 逐题生成，
+每题复用正式 validator 离线评分；无 EOS/触顶、严格格式失败、n-gram 或段落重复 `>=0.30`、
+短题正文 `<840` 任一命中即 `EARLY_STOP`。三题全过才生成完整 score-only，不自动扩展 8 题，
+不 merge/Q8，不读 blind。
+
+精确公式、审计数字、H0/H1 与解释边界见 `research/b11-eos16-loss-design-20260920.md`。
+
+## 0.1 已完成：B10 终止锚点 112 条训练与哨兵
 
 B9 step-48 与 final 均已失败。当前停止继续搜索纯学习率/步数甜点，进入结果优先的 B10
 救援配方。B10 已冻结：复用原 96 条，并加入此前隔离但硬门合格的 16 条 R2 短控制，形成
@@ -31,7 +105,7 @@ HF batch=3 历史运行只形成性能证据，不形成质量证据：相同 st
 约 1.4%。权威质量门恢复 batch=1；batch=4/5 必须另作后端等价性与 OOM 探针，不能混进
 模型价值判断。batch=5 依实测 reserved 增量外推接近物理上限，当前不授权。
 
-## 0.1 已完成：B9 step-48 三题零训练成本诊断
+## 0.2 已完成：B9 step-48 三题零训练成本诊断
 
 B9 已完成 `96 steps / 1 epoch / lr=5e-5`。final 在正式 `65,536 / 12,288` HF 信封下
 两道 ARC 题严重循环，小说题虽自然结束却跨越当前 Story Unit，因此产品可用约为 `0/3`。

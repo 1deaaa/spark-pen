@@ -136,13 +136,13 @@ SparkPen 不复制 SparkArc 的运行协议。每个数据版本和评测版本�
 
 ## 6. 首轮最小验证规模
 
-**2026-09-16 当前入口：**B9 step-48 与 final 均未产生可用甜点，当前执行 B10 终止锚点
-救援配方。B10 使用原 96 条加此前隔离的 16 条唯一短控制，共 112 条；固定 1 epoch、
-112 steps、`lr=5e-5`、batch 1、16K、INT8 LoRA/BF16，不 oversample、不改 loss。数据、
-mask/EOS、tokenizer/context 与去重门已通过，入口为
-`autodl/run_b10_stop_anchor_112_once.sh`。训练后先做三题串行 HF 哨兵；通过才扩完整 dev。
-这是一轮成功率优先候选搜索，不得写成严格单因素消融；解释边界见
-`research/b10-stop-anchor-rescue-design-20260916.md`。
+**2026-09-17 当前入口：**B10 的 112 条训练工程闭环通过，但终止锚点假设未通过产品门。
+final 的两个 3,600 字符长题均生成满 12,288 tokens、无 EOS 且严重机械重复；step-56 在
+已见过 10/16 条新增短锚点后，最难 ARC 题仍触顶、严格解析失败并严重重复。因此停止完整
+dev、merge/Q8、继续堆短 `u04`、纯步数搜索和付费云端运行。当前只允许在本地设计 B11：
+审计普通 token-level mean CE 对 EOS/收束区的稀释机制，在“EOS 单点加权”和“末段收束区
+加权”中冻结一个最小可证伪方案，并同时设置短输出退化门；设计通过前不得重训。结果见
+`research/b10-stop-anchor-rescue-result-20260917.md`。
 
 **2026-09-15 当前状态：**B1 已完成 32 条、64 steps 的 INT8 LoRA 单候选训练，final
 adapter 独立重载通过。HF 原始评测曾因 generation prompt 已消费 `<think>` 开头而被误判

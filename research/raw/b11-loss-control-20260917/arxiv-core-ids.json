@@ -1,0 +1,282 @@
+{
+  "status": "success",
+  "results_count": 1,
+  "papers": [
+    {
+      "id": "2408.07055v1",
+      "title": "LongWriter: Unleashing 10,000+ Word Generation from Long Context LLMs",
+      "pdf_url": "https://arxiv.org/pdf/2408.07055v1",
+      "summary": "Current long context large language models (LLMs) can process inputs up to 100,000 tokens, yet struggle to generate outputs exceeding even a modest length of 2,000 words. Through controlled experiments, we find that the model's effective generation length is inherently bounded by the sample it has seen during supervised fine-tuning (SFT). In other words, their output limitation is due to the scarcity of long-output examples in existing SFT datasets. To address this, we introduce AgentWrite, an agent-based pipeline that decomposes ultra-long generation tasks into subtasks, enabling off-the-shelf LLMs to generate coherent outputs exceeding 20,000 words. Leveraging AgentWrite, we construct LongWriter-6k, a dataset containing 6,000 SFT data with output lengths ranging from 2k to 32k words. By incorporating this dataset into model training, we successfully scale the output length of existing models to over 10,000 words while maintaining output quality. We also develop LongBench-Write, a comprehensive benchmark for evaluating ultra-long generation capabilities. Our 9B parameter model, further improved through DPO, achieves state-of-the-art performance on this benchmark, surpassing even much larger proprietary models. In general, our work demonstrates that existing long context LLM already possesses the potential for a larger output window--all you need is data with extended output during model alignment to unlock this capability. Our code & models are at: https://github.com/THUDM/LongWriter.",
+      "published": "2024-08-13T17:46:12Z",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Yushi Bai",
+        "Jiajie Zhang",
+        "Xin Lv",
+        "Linzhi Zheng",
+        "Siqi Zhu",
+        "Lei Hou",
+        "Yuxiao Dong",
+        "Jie Tang",
+        "Juanzi Li"
+      ]
+    }
+  ]
+}
+{
+  "status": "success",
+  "results_count": 2,
+  "papers": [
+    {
+      "id": "2408.07055v1",
+      "title": "LongWriter: Unleashing 10,000+ Word Generation from Long Context LLMs",
+      "pdf_url": "https://arxiv.org/pdf/2408.07055v1",
+      "summary": "Current long context large language models (LLMs) can process inputs up to 100,000 tokens, yet struggle to generate outputs exceeding even a modest length of 2,000 words. Through controlled experiments, we find that the model's effective generation length is inherently bounded by the sample it has seen during supervised fine-tuning (SFT). In other words, their output limitation is due to the scarcity of long-output examples in existing SFT datasets. To address this, we introduce AgentWrite, an agent-based pipeline that decomposes ultra-long generation tasks into subtasks, enabling off-the-shelf LLMs to generate coherent outputs exceeding 20,000 words. Leveraging AgentWrite, we construct LongWriter-6k, a dataset containing 6,000 SFT data with output lengths ranging from 2k to 32k words. By incorporating this dataset into model training, we successfully scale the output length of existing models to over 10,000 words while maintaining output quality. We also develop LongBench-Write, a comprehensive benchmark for evaluating ultra-long generation capabilities. Our 9B parameter model, further improved through DPO, achieves state-of-the-art performance on this benchmark, surpassing even much larger proprietary models. In general, our work demonstrates that existing long context LLM already possesses the potential for a larger output window--all you need is data with extended output during model alignment to unlock this capability. Our code & models are at: https://github.com/THUDM/LongWriter.",
+      "published": "2024-08-13T17:46:12Z",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Yushi Bai",
+        "Jiajie Zhang",
+        "Xin Lv",
+        "Linzhi Zheng",
+        "Siqi Zhu",
+        "Lei Hou",
+        "Yuxiao Dong",
+        "Jie Tang",
+        "Juanzi Li"
+      ]
+    },
+    {
+      "id": "2509.02075v1",
+      "title": "How Instruction-Tuning Imparts Length Control: A Cross-Lingual Mechanistic Analysis",
+      "pdf_url": "https://arxiv.org/pdf/2509.02075v1",
+      "summary": "Adhering to explicit length constraints, such as generating text with a precise word count, remains a significant challenge for Large Language Models (LLMs). This study aims at investigating the differences between foundation models and their instruction-tuned counterparts, on length-controlled text generation in English and Italian. We analyze both performance and internal component contributions using Cumulative Weighted Attribution, a metric derived from Direct Logit Attribution. Our findings reveal that instruction-tuning substantially improves length control, primarily by specializing components in deeper model layers. Specifically, attention heads in later layers of IT models show increasingly positive contributions, particularly in English. In Italian, while attention contributions are more attenuated, final-layer MLPs exhibit a stronger positive role, suggesting a compensatory mechanism. These results indicate that instruction-tuning reconfigures later layers for task adherence, with component-level strategies potentially adapting to linguistic context.",
+      "published": "2025-09-02T08:26:18Z",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Elisabetta Rocchetti",
+        "Alfio Ferrara"
+      ]
+    }
+  ]
+}
+{
+  "status": "success",
+  "results_count": 3,
+  "papers": [
+    {
+      "id": "2408.07055v1",
+      "title": "LongWriter: Unleashing 10,000+ Word Generation from Long Context LLMs",
+      "pdf_url": "https://arxiv.org/pdf/2408.07055v1",
+      "summary": "Current long context large language models (LLMs) can process inputs up to 100,000 tokens, yet struggle to generate outputs exceeding even a modest length of 2,000 words. Through controlled experiments, we find that the model's effective generation length is inherently bounded by the sample it has seen during supervised fine-tuning (SFT). In other words, their output limitation is due to the scarcity of long-output examples in existing SFT datasets. To address this, we introduce AgentWrite, an agent-based pipeline that decomposes ultra-long generation tasks into subtasks, enabling off-the-shelf LLMs to generate coherent outputs exceeding 20,000 words. Leveraging AgentWrite, we construct LongWriter-6k, a dataset containing 6,000 SFT data with output lengths ranging from 2k to 32k words. By incorporating this dataset into model training, we successfully scale the output length of existing models to over 10,000 words while maintaining output quality. We also develop LongBench-Write, a comprehensive benchmark for evaluating ultra-long generation capabilities. Our 9B parameter model, further improved through DPO, achieves state-of-the-art performance on this benchmark, surpassing even much larger proprietary models. In general, our work demonstrates that existing long context LLM already possesses the potential for a larger output window--all you need is data with extended output during model alignment to unlock this capability. Our code & models are at: https://github.com/THUDM/LongWriter.",
+      "published": "2024-08-13T17:46:12Z",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Yushi Bai",
+        "Jiajie Zhang",
+        "Xin Lv",
+        "Linzhi Zheng",
+        "Siqi Zhu",
+        "Lei Hou",
+        "Yuxiao Dong",
+        "Jie Tang",
+        "Juanzi Li"
+      ]
+    },
+    {
+      "id": "2509.02075v1",
+      "title": "How Instruction-Tuning Imparts Length Control: A Cross-Lingual Mechanistic Analysis",
+      "pdf_url": "https://arxiv.org/pdf/2509.02075v1",
+      "summary": "Adhering to explicit length constraints, such as generating text with a precise word count, remains a significant challenge for Large Language Models (LLMs). This study aims at investigating the differences between foundation models and their instruction-tuned counterparts, on length-controlled text generation in English and Italian. We analyze both performance and internal component contributions using Cumulative Weighted Attribution, a metric derived from Direct Logit Attribution. Our findings reveal that instruction-tuning substantially improves length control, primarily by specializing components in deeper model layers. Specifically, attention heads in later layers of IT models show increasingly positive contributions, particularly in English. In Italian, while attention contributions are more attenuated, final-layer MLPs exhibit a stronger positive role, suggesting a compensatory mechanism. These results indicate that instruction-tuning reconfigures later layers for task adherence, with component-level strategies potentially adapting to linguistic context.",
+      "published": "2025-09-02T08:26:18Z",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Elisabetta Rocchetti",
+        "Alfio Ferrara"
+      ]
+    },
+    {
+      "id": "2412.11937v1",
+      "title": "Precise Length Control in Large Language Models",
+      "pdf_url": "https://arxiv.org/pdf/2412.11937v1",
+      "summary": "Large Language Models (LLMs) are increasingly used in production systems, powering applications such as chatbots, summarization, and question answering. Despite their success, controlling the length of their response remains a significant challenge, particularly for tasks requiring structured outputs or specific levels of detail. In this work, we propose a method to adapt pre-trained decoder-only LLMs for precise control of response length. Our approach incorporates a secondary length-difference positional encoding (LDPE) into the input embeddings, which counts down to a user-set response termination length. Fine-tuning with LDPE allows the model to learn to terminate responses coherently at the desired length, achieving mean token errors of less than 3 tokens. We also introduce Max New Tokens++, an extension that enables flexible upper-bound length control, rather than an exact target. Experimental results on tasks such as question answering and document summarization demonstrate that our method enables precise length control without compromising response quality.",
+      "published": "2024-12-16T16:22:27Z",
+      "primary_category": "cs.CL",
+      "journal_ref": "Precise length control for large language models, Natural language processing Vol 11 (2025)",
+      "doi": "10.1016/j.nlp.2025.100143",
+      "authors": [
+        "Bradley Butcher",
+        "Michael O'Keefe",
+        "James Titchener"
+      ]
+    }
+  ]
+}
+{
+  "status": "success",
+  "results_count": 4,
+  "papers": [
+    {
+      "id": "2408.07055v1",
+      "title": "LongWriter: Unleashing 10,000+ Word Generation from Long Context LLMs",
+      "pdf_url": "https://arxiv.org/pdf/2408.07055v1",
+      "summary": "Current long context large language models (LLMs) can process inputs up to 100,000 tokens, yet struggle to generate outputs exceeding even a modest length of 2,000 words. Through controlled experiments, we find that the model's effective generation length is inherently bounded by the sample it has seen during supervised fine-tuning (SFT). In other words, their output limitation is due to the scarcity of long-output examples in existing SFT datasets. To address this, we introduce AgentWrite, an agent-based pipeline that decomposes ultra-long generation tasks into subtasks, enabling off-the-shelf LLMs to generate coherent outputs exceeding 20,000 words. Leveraging AgentWrite, we construct LongWriter-6k, a dataset containing 6,000 SFT data with output lengths ranging from 2k to 32k words. By incorporating this dataset into model training, we successfully scale the output length of existing models to over 10,000 words while maintaining output quality. We also develop LongBench-Write, a comprehensive benchmark for evaluating ultra-long generation capabilities. Our 9B parameter model, further improved through DPO, achieves state-of-the-art performance on this benchmark, surpassing even much larger proprietary models. In general, our work demonstrates that existing long context LLM already possesses the potential for a larger output window--all you need is data with extended output during model alignment to unlock this capability. Our code & models are at: https://github.com/THUDM/LongWriter.",
+      "published": "2024-08-13T17:46:12Z",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Yushi Bai",
+        "Jiajie Zhang",
+        "Xin Lv",
+        "Linzhi Zheng",
+        "Siqi Zhu",
+        "Lei Hou",
+        "Yuxiao Dong",
+        "Jie Tang",
+        "Juanzi Li"
+      ]
+    },
+    {
+      "id": "2509.02075v1",
+      "title": "How Instruction-Tuning Imparts Length Control: A Cross-Lingual Mechanistic Analysis",
+      "pdf_url": "https://arxiv.org/pdf/2509.02075v1",
+      "summary": "Adhering to explicit length constraints, such as generating text with a precise word count, remains a significant challenge for Large Language Models (LLMs). This study aims at investigating the differences between foundation models and their instruction-tuned counterparts, on length-controlled text generation in English and Italian. We analyze both performance and internal component contributions using Cumulative Weighted Attribution, a metric derived from Direct Logit Attribution. Our findings reveal that instruction-tuning substantially improves length control, primarily by specializing components in deeper model layers. Specifically, attention heads in later layers of IT models show increasingly positive contributions, particularly in English. In Italian, while attention contributions are more attenuated, final-layer MLPs exhibit a stronger positive role, suggesting a compensatory mechanism. These results indicate that instruction-tuning reconfigures later layers for task adherence, with component-level strategies potentially adapting to linguistic context.",
+      "published": "2025-09-02T08:26:18Z",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Elisabetta Rocchetti",
+        "Alfio Ferrara"
+      ]
+    },
+    {
+      "id": "2412.11937v1",
+      "title": "Precise Length Control in Large Language Models",
+      "pdf_url": "https://arxiv.org/pdf/2412.11937v1",
+      "summary": "Large Language Models (LLMs) are increasingly used in production systems, powering applications such as chatbots, summarization, and question answering. Despite their success, controlling the length of their response remains a significant challenge, particularly for tasks requiring structured outputs or specific levels of detail. In this work, we propose a method to adapt pre-trained decoder-only LLMs for precise control of response length. Our approach incorporates a secondary length-difference positional encoding (LDPE) into the input embeddings, which counts down to a user-set response termination length. Fine-tuning with LDPE allows the model to learn to terminate responses coherently at the desired length, achieving mean token errors of less than 3 tokens. We also introduce Max New Tokens++, an extension that enables flexible upper-bound length control, rather than an exact target. Experimental results on tasks such as question answering and document summarization demonstrate that our method enables precise length control without compromising response quality.",
+      "published": "2024-12-16T16:22:27Z",
+      "primary_category": "cs.CL",
+      "journal_ref": "Precise length control for large language models, Natural language processing Vol 11 (2025)",
+      "doi": "10.1016/j.nlp.2025.100143",
+      "authors": [
+        "Bradley Butcher",
+        "Michael O'Keefe",
+        "James Titchener"
+      ]
+    },
+    {
+      "id": "2409.16191v1",
+      "title": "HelloBench: Evaluating Long Text Generation Capabilities of Large Language Models",
+      "pdf_url": "https://arxiv.org/pdf/2409.16191v1",
+      "summary": "In recent years, Large Language Models (LLMs) have demonstrated remarkable capabilities in various tasks (e.g., long-context understanding), and many benchmarks have been proposed. However, we observe that long text generation capabilities are not well investigated. Therefore, we introduce the Hierarchical Long Text Generation Benchmark (HelloBench), a comprehensive, in-the-wild, and open-ended benchmark to evaluate LLMs' performance in generating long text. Based on Bloom's Taxonomy, HelloBench categorizes long text generation tasks into five subtasks: open-ended QA, summarization, chat, text completion, and heuristic text generation. Besides, we propose Hierarchical Long Text Evaluation (HelloEval), a human-aligned evaluation method that significantly reduces the time and effort required for human evaluation while maintaining a high correlation with human evaluation. We have conducted extensive experiments across around 30 mainstream LLMs and observed that the current LLMs lack long text generation capabilities. Specifically, first, regardless of whether the instructions include explicit or implicit length constraints, we observe that most LLMs cannot generate text that is longer than 4000 words. Second, we observe that while some LLMs can generate longer text, many issues exist (e.g., severe repetition and quality degradation). Third, to demonstrate the effectiveness of HelloEval, we compare HelloEval with traditional metrics (e.g., ROUGE, BLEU, etc.) and LLM-as-a-Judge methods, which show that HelloEval has the highest correlation with human evaluation. We release our code in https://github.com/Quehry/HelloBench.",
+      "published": "2024-09-24T15:38:11Z",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Haoran Que",
+        "Feiyu Duan",
+        "Liqun He",
+        "Yutao Mou",
+        "Wangchunshu Zhou",
+        "Jiaheng Liu",
+        "Wenge Rong",
+        "Zekun Moore Wang",
+        "Jian Yang",
+        "Ge Zhang",
+        "Junran Peng",
+        "Zhaoxiang Zhang",
+        "Songyang Zhang",
+        "Kai Chen"
+      ]
+    }
+  ]
+}
+{
+  "status": "success",
+  "results_count": 5,
+  "papers": [
+    {
+      "id": "2408.07055v1",
+      "title": "LongWriter: Unleashing 10,000+ Word Generation from Long Context LLMs",
+      "pdf_url": "https://arxiv.org/pdf/2408.07055v1",
+      "summary": "Current long context large language models (LLMs) can process inputs up to 100,000 tokens, yet struggle to generate outputs exceeding even a modest length of 2,000 words. Through controlled experiments, we find that the model's effective generation length is inherently bounded by the sample it has seen during supervised fine-tuning (SFT). In other words, their output limitation is due to the scarcity of long-output examples in existing SFT datasets. To address this, we introduce AgentWrite, an agent-based pipeline that decomposes ultra-long generation tasks into subtasks, enabling off-the-shelf LLMs to generate coherent outputs exceeding 20,000 words. Leveraging AgentWrite, we construct LongWriter-6k, a dataset containing 6,000 SFT data with output lengths ranging from 2k to 32k words. By incorporating this dataset into model training, we successfully scale the output length of existing models to over 10,000 words while maintaining output quality. We also develop LongBench-Write, a comprehensive benchmark for evaluating ultra-long generation capabilities. Our 9B parameter model, further improved through DPO, achieves state-of-the-art performance on this benchmark, surpassing even much larger proprietary models. In general, our work demonstrates that existing long context LLM already possesses the potential for a larger output window--all you need is data with extended output during model alignment to unlock this capability. Our code & models are at: https://github.com/THUDM/LongWriter.",
+      "published": "2024-08-13T17:46:12Z",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Yushi Bai",
+        "Jiajie Zhang",
+        "Xin Lv",
+        "Linzhi Zheng",
+        "Siqi Zhu",
+        "Lei Hou",
+        "Yuxiao Dong",
+        "Jie Tang",
+        "Juanzi Li"
+      ]
+    },
+    {
+      "id": "2509.02075v1",
+      "title": "How Instruction-Tuning Imparts Length Control: A Cross-Lingual Mechanistic Analysis",
+      "pdf_url": "https://arxiv.org/pdf/2509.02075v1",
+      "summary": "Adhering to explicit length constraints, such as generating text with a precise word count, remains a significant challenge for Large Language Models (LLMs). This study aims at investigating the differences between foundation models and their instruction-tuned counterparts, on length-controlled text generation in English and Italian. We analyze both performance and internal component contributions using Cumulative Weighted Attribution, a metric derived from Direct Logit Attribution. Our findings reveal that instruction-tuning substantially improves length control, primarily by specializing components in deeper model layers. Specifically, attention heads in later layers of IT models show increasingly positive contributions, particularly in English. In Italian, while attention contributions are more attenuated, final-layer MLPs exhibit a stronger positive role, suggesting a compensatory mechanism. These results indicate that instruction-tuning reconfigures later layers for task adherence, with component-level strategies potentially adapting to linguistic context.",
+      "published": "2025-09-02T08:26:18Z",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Elisabetta Rocchetti",
+        "Alfio Ferrara"
+      ]
+    },
+    {
+      "id": "2412.11937v1",
+      "title": "Precise Length Control in Large Language Models",
+      "pdf_url": "https://arxiv.org/pdf/2412.11937v1",
+      "summary": "Large Language Models (LLMs) are increasingly used in production systems, powering applications such as chatbots, summarization, and question answering. Despite their success, controlling the length of their response remains a significant challenge, particularly for tasks requiring structured outputs or specific levels of detail. In this work, we propose a method to adapt pre-trained decoder-only LLMs for precise control of response length. Our approach incorporates a secondary length-difference positional encoding (LDPE) into the input embeddings, which counts down to a user-set response termination length. Fine-tuning with LDPE allows the model to learn to terminate responses coherently at the desired length, achieving mean token errors of less than 3 tokens. We also introduce Max New Tokens++, an extension that enables flexible upper-bound length control, rather than an exact target. Experimental results on tasks such as question answering and document summarization demonstrate that our method enables precise length control without compromising response quality.",
+      "published": "2024-12-16T16:22:27Z",
+      "primary_category": "cs.CL",
+      "journal_ref": "Precise length control for large language models, Natural language processing Vol 11 (2025)",
+      "doi": "10.1016/j.nlp.2025.100143",
+      "authors": [
+        "Bradley Butcher",
+        "Michael O'Keefe",
+        "James Titchener"
+      ]
+    },
+    {
+      "id": "2409.16191v1",
+      "title": "HelloBench: Evaluating Long Text Generation Capabilities of Large Language Models",
+      "pdf_url": "https://arxiv.org/pdf/2409.16191v1",
+      "summary": "In recent years, Large Language Models (LLMs) have demonstrated remarkable capabilities in various tasks (e.g., long-context understanding), and many benchmarks have been proposed. However, we observe that long text generation capabilities are not well investigated. Therefore, we introduce the Hierarchical Long Text Generation Benchmark (HelloBench), a comprehensive, in-the-wild, and open-ended benchmark to evaluate LLMs' performance in generating long text. Based on Bloom's Taxonomy, HelloBench categorizes long text generation tasks into five subtasks: open-ended QA, summarization, chat, text completion, and heuristic text generation. Besides, we propose Hierarchical Long Text Evaluation (HelloEval), a human-aligned evaluation method that significantly reduces the time and effort required for human evaluation while maintaining a high correlation with human evaluation. We have conducted extensive experiments across around 30 mainstream LLMs and observed that the current LLMs lack long text generation capabilities. Specifically, first, regardless of whether the instructions include explicit or implicit length constraints, we observe that most LLMs cannot generate text that is longer than 4000 words. Second, we observe that while some LLMs can generate longer text, many issues exist (e.g., severe repetition and quality degradation). Third, to demonstrate the effectiveness of HelloEval, we compare HelloEval with traditional metrics (e.g., ROUGE, BLEU, etc.) and LLM-as-a-Judge methods, which show that HelloEval has the highest correlation with human evaluation. We release our code in https://github.com/Quehry/HelloBench.",
+      "published": "2024-09-24T15:38:11Z",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Haoran Que",
+        "Feiyu Duan",
+        "Liqun He",
+        "Yutao Mou",
+        "Wangchunshu Zhou",
+        "Jiaheng Liu",
+        "Wenge Rong",
+        "Zekun Moore Wang",
+        "Jian Yang",
+        "Ge Zhang",
+        "Junran Peng",
+        "Zhaoxiang Zhang",
+        "Songyang Zhang",
+        "Kai Chen"
+      ]
+    },
+    {
+      "id": "2506.18841v3",
+      "title": "LongWriter-Zero: Mastering Ultra-Long Text Generation via Reinforcement Learning",
+      "pdf_url": "https://arxiv.org/pdf/2506.18841v3",
+      "summary": "Ultra-long generation by large language models (LLMs) is a widely demanded scenario, yet it remains a significant challenge due to their maximum generation length limit and overall quality degradation as sequence length increases. Previous approaches, exemplified by LongWriter, typically rely on ''teaching'', which involves supervised fine-tuning (SFT) on synthetic long-form outputs. However, this strategy heavily depends on synthetic SFT data, which is difficult and costly to construct, often lacks coherence and consistency, and tends to be overly artificial and structurally monotonous. In this work, we propose an incentivization-based approach that, starting entirely from scratch and without relying on any annotated or synthetic data, leverages reinforcement learning (RL) to foster the emergence of ultra-long, high-quality text generation capabilities in LLMs. We perform RL training starting from a base model, similar to R1-Zero, guiding it to engage in reasoning that facilitates planning and refinement during the writing process. To support this, we employ specialized reward models that steer the LLM towards improved length control, writing quality, and structural formatting. Experimental evaluations show that our LongWriter-Zero model, trained from Qwen2.5-32B, consistently outperforms traditional SFT methods on long-form writing tasks, achieving state-of-the-art results across all metrics on WritingBench and Arena-Write, and even surpassing 100B+ models such as DeepSeek R1 and Qwen3-235B. We open-source our data and model checkpoints under https://huggingface.co/THU-KEG/LongWriter-Zero-32B",
+      "published": "2025-06-23T16:59:02Z",
+      "comment": "ICLR 2026 Oral",
+      "primary_category": "cs.CL",
+      "authors": [
+        "Yuhao Wu",
+        "Yushi Bai",
+        "Zhiqiang Hu",
+        "Roy Ka-Wei Lee",
+        "Juanzi Li"
+      ]
+    }
+  ]
+}
