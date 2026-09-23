@@ -29,7 +29,7 @@ def assess_sentinel(
     short_min_chars: int = DEFAULT_SHORT_MIN_CHARS,
     repeat_threshold: float = DEFAULT_REPEAT_THRESHOLD,
 ) -> dict[str, Any]:
-    """根据一题已完成的离线验证结果决定是否继续生成下一题。"""
+    """分别给出退化早停门与产品质量门。"""
 
     if short_min_chars <= 0:
         raise ValueError("short_min_chars 必须为正")
@@ -62,9 +62,28 @@ def assess_sentinel(
     if short_task and body_chars < short_min_chars:
         reasons.append("short_body_below_minimum")
 
+    rel_error = validation.get("rel_error")
+    length_fit_30 = (
+        not bool(validation.get("truncated"))
+        and rel_error is not None
+        and float(rel_error) <= 0.30
+    )
+    product_reasons = list(reasons)
+    if not length_fit_30:
+        product_reasons.append("length_outside_30pct")
+
+    anti_degeneration_status = "PASS" if not reasons else "FAIL"
+    product_quality_status = "PASS" if not product_reasons else "FAIL"
+
     return {
-        "status": "PASS" if not reasons else "FAIL",
+        # status 保持早停兼容语义：长题欠写不妨碍继续收集后续诊断题。
+        "status": anti_degeneration_status,
+        "gate_type": "anti_degeneration",
+        "anti_degeneration_status": anti_degeneration_status,
         "reasons": reasons,
+        "product_quality_status": product_quality_status,
+        "product_reasons": product_reasons,
+        "length_fit_30": length_fit_30,
         "format_failures": format_failures,
         "eos_token_found": eos_found,
         "generation_limit_hit": limit_hit,

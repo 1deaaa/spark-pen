@@ -143,9 +143,20 @@ else:
         raise SystemExit("B11 三题未全部通过哨兵门")
     gate_status = "PASS"
     stop_reason = None
+score_gates = [row.get("gate") or {} for row in scores]
+anti_degeneration_gate = "PASS" if gate_status == "PASS" else "FAIL"
+length_pass_count = sum(gate.get("length_fit_30") is True for gate in score_gates)
+candidate_quality_gate = (
+    "PASS"
+    if gate_status == "PASS" and len(scores) == len(task_ids) and length_pass_count >= 2
+    else "FAIL"
+)
 payload = {
     "status": gate_status,
-    "candidate_quality_gate": "PASS" if gate_status == "PASS" else "FAIL",
+    "anti_degeneration_gate": anti_degeneration_gate,
+    "length_pass_count": length_pass_count,
+    "length_required_count": 2,
+    "candidate_quality_gate": candidate_quality_gate,
     "task_ids": task_ids,
     "scored_task_ids": score_ids,
     "scores_path": str(Path(scores_path).resolve()),

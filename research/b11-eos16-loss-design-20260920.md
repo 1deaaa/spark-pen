@@ -1,5 +1,14 @@
 # B11：EOS×16 loss 方案与执行门
 
+> 2026-09-20 研究纠偏：后续全文检索找到 Stergiadis et al., _Controlling Summarization
+> Length Through EOS Token Weighting_（arXiv:2506.05017），其 loss 形式与 B11 直接相关。
+> 论文在摘要任务中使用 Llama2-7B QLoRA、10k–100k 样本、最长 512 target tokens，主权重
+> `W=10`；结论是控制长度上限，并明确存在高权重导致短移和质量下降的风险。B11 的 112 条、
+> 843–4,533 target tokens、EOS×16 属于域外外推，不能据此期待精确定长、反重复或文学增强。
+> 同日还发现旧段落重复指标把 `[旁白]` 计入正文；B11-D1 重算为 `0.0222`，但仍因
+> `1,497/3,600` 严重欠写而失败。完整复核见
+> `research/long-generation-repetition-strategy-review-20260920.md`。
+
 ## 1. 触发与研究问题
 
 B10 在 112 条冻结样本、普通 token-level mean CE 下完成了训练工程门，但两个 3,600 字符长题

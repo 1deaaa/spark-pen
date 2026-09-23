@@ -2318,3 +2318,158 @@ R2-380 已完成 16 个项目、64 个专有模式候选的最终装配。需要
 - 已拉回 run config、eval report、原始生成、sentinel scores、score-only 和 gate；随后执行
   `shutdown -h now`，SSH 复核得到连接关闭。没有读取 blind、训练、merge/Q8、AGY、DPO/RL 或
   27B。
+
+## 2026-09-20：长生成论文复核纠正了 B11 失败归因
+
+### 为什么回到论文与原始指标
+
+B10、B11 greedy 都在 12,288 tokens 触顶并复读，B11-D1 sampling 却自然 EOS、只写 1,497
+字符。旧 gate 又报告 `duplicate_paragraph_ratio=0.4444`。三种现象被笼统写成“长度与重复都
+失败”，无法回答下一次应改数据、loss 还是解码。Astra 因此读取 13 篇全文，并直接检查 validator
+与原始生成，而不是继续搜索 EOS 权重。
+
+### 关键纠偏
+
+- validator 对整份 ARC 源码计算段落重复；44 次 `[旁白]` 被当成重复段落。对解析后可见正文
+  重算，B11-D1 的精确段落重复是 `0.0222`，8-char n-gram 是 `0.0063`。旧 `0.4444` 是评测
+  缺陷，不是文学事实。
+- B11-D1 仍失败：`1,497/3,600`，相对误差 `58.42%`。采样解决了表层循环，却暴露 EOS×16
+  下的早停和叙事展开不足。
+- B10 不是同一种误报。其两题可见正文段落重复约 `0.9157/0.8637`，n-gram
+  `0.9218/0.8056`，属于真实机械循环。
+
+### 论文提供的解释
+
+- Holtzman/Welleck：开放生成的 greedy/beam 容易进入重复吸引子；sampling 是产品解码，
+  unlikelihood 是 sampling 后仍复读时的训练候选。
+- Repetition In Repetition Out：训练数据重复会被模型放大；必须审计 target，不能只调推理参数。
+- LongWriter：有效输出上限主要随 SFT target 长度分布建立；长数据消融对长度分影响巨大。
+- EOS weighting：B11 的 loss 有直接先例，但原论文只控制摘要上限；高权重会缩短并可能损伤质量。
+- LongDPO/Writing-RL：长篇偏好或 RL 应建立在强 SFT 上，使用成对或分步信号，不用一个绝对文学分。
+- WritingBench/VOLTBench：质量 rubric 应随任务变化；长度稳定必须多 seed，而不是单次成功。
+
+### 流程改进与下一步
+
+- 修复 validator，使 n-gram 和段落重复都只统计可见正文；先红后绿的两个回归测试覆盖结构标签
+  与真实复读。
+- 产品主评测改为部署一致 sampling；greedy 保留为退化压力诊断。单 seed 只快筛，晋级候选至少
+  三 seed。
+- 暂停 EOS×4/×8。下一步只跑 B10-D2：同一 B10 EOS×1 adapter、同一长题、
+  `temperature=0.6/top_p=0.95/seed=3407`。这一题能最高效地区分解码循环与训练/数据问题。
+- 正式综述：`research/long-generation-repetition-strategy-review-20260920.md`。13 篇引用核验为
+  `13 verified / 0 mismatched / 0 not_found / 0 retracted`。
+
+### 可迁移经验
+
+训练失败前先验证指标是否测了声称的对象；同一表面症状要按“模型、解码、数据、评测器”四层
+拆因。便宜且能改变路线的对照应早于新训练，否则单变量实验也可能围绕错误指标连续优化。
+
+## 2026-09-20：B10-D2 解除解码循环假设，暴露长题内容容量混淆
+
+角色：Luna 完成远端确定性运行和证据拉回；Astra 复核原始文本、门禁语义与下一实验设计。
+
+### 输入与事实
+
+- B10 EOS×1 final、`dev_real_02_l3600`、`temperature=0.6/top_p=0.95/seed=3407`，
+  65K/12K、HF INT8+LoRA、batch 1；不训练、不读 blind、不 merge/Q8。
+- 结果自然 EOS、严格 ARC 通过，正文 `1,250/3,600`，`ngram_repeat=0.0045`，可见正文
+  段落重复 `0.0`，`usable=0`。生成耗时 `390.36s`，峰值 allocated/reserved 为
+  `15,638,758,400 / 15,967,715,328` bytes。
+- 原始文本完成三处涂改检查、三度偏差推断、镜中暗码确认、带走密卷和离场。B11-D1 同题
+  `1,497` 字，多出的约 247 字没有带来相称的新剧情推进。
+
+### 纠偏与工程动作
+
+- B10 greedy 的机械循环具有解码依赖，不能再写成部署 sampling 下必然复读。
+- 该题是单人、低张力、静态发现链。自然结束后的 1,250--1,497 字既可能来自模型欠写，也可能
+  来自题目内容容量不足；当前证据不能区分两者。
+- 旧 sentinel 只检查自然 EOS、格式、严重重复和短题最低字数，因此把本题写成
+  `candidate_quality_gate=PASS`，与正式 score 的 `length_fit_30=0/usable=0` 冲突。现已拆分
+  `anti_degeneration_status`、`length_fit_30` 与 `product_quality_status`，并同步三个云端 runner。
+  聚焦 sentinel 测试 3 项通过；sentinel、formal runner、validator 与 offline compare 共 28 项
+  通过；三个 shell 均通过 `bash -n`。完整 benchmark 因本地 unsloth 环境缺少非本轮依赖
+  `fastapi` 在收集阶段中止，未据此修改训练环境。
+
+### 下一动作与停止条件
+
+保留 `dev_real_02_l3600` 作为低容量自然收束和防注水诊断题，不再作为 3,600 字主门。下一轮
+只比较 B10/B11 在公开 `dev_real_07_l3600` 上的部署一致 sampling；该场含坠落、污染、自检、
+计时锚定和纪律建立，事件容量更高。双 adapter 路径身份、单 seed runner 与四项产品门已冻结，
+相关 30 项测试、Python 编译、shell 语法和差异检查通过，现可启动 AutoDL。开机后只做秒级路径
+dry-run，随即进入双候选推理。任一候选只有自然 EOS、格式、反退化与 Hit@30% 同时通过，才补
+seed 3408/3409。暂停新训练、EOS 搜参、扩数据、blind、merge/Q8、DPO/RL 与 27B。
+
+## 2026-09-21：高容量长题单 seed 快筛完成，EOS×16 路线淘汰
+
+角色：Luna Max 负责远端终态监控、JSON 核验与关机；Astra 负责机器证据验收与研究边界。
+
+### 运行与机器事实
+
+- 公开题 `dev_real_07_l3600`，固定 `temperature=0.6/top_p=0.95/seed=3407`、65K/12K、
+  batch 1，依次运行 B10 EOS×1 与 B11 EOS×16。入口 `exit_code=0`，
+  `comparison.status=COMPLETE`，`three_seed_authorized=[]`。
+- B10：自然 EOS，正文 `2,204/3,600`，相对误差 `38.78%`，格式与反退化通过；
+  `ngram_repeat=0.0041`、可见正文段落重复 `0.0833`、`usable=0`。生成 `2,647` tokens，
+  单批 `619.53s`，峰值 allocated/reserved 为 `15,414,872,064/15,862,857,728` bytes。
+- B11：生成满 `12,288` tokens、无 EOS，正文 `14,955` 字符，相对误差 `315.42%`；
+  `ngram_repeat=0.8320`、段落重复 `0.8738`，反退化/长度/产品门全部失败。单批
+  `2,649.77s`，峰值 allocated/reserved 为 `15,415,064,064/15,862,857,728` bytes。
+- 两侧均未读 blind、未训练、未 merge/Q8。执行完 GPU 为 `0% / 1 MiB`，随后执行关机并复核
+  SSH 已断开。
+
+### 决策与证据边界
+
+- B11 EOS×16 在低容量题表现为自然结束但严重欠写，在高容量题又回到触顶机械循环，未产生稳定
+  长度控制；该路线淘汰，不搜索 EOS×4/×8/×16。
+- B10 是当前行为最稳定的候选，但 `2,204` 未达到预注册 Hit@30% 下界 `2,520`。不能因只差
+  316 字事后放宽阈值，也不能授权三 seed。
+- 该历史监控节点当时只核验了 comparison、gate、score 与 eval report，尚未读取或拉回原始正文；
+  因此当时的语义完整性、第二人称质量、事实遵循和软重复保持 `unknown`，不能回溯改写为文学
+  结论。随后原文已在本日志新增节点中完成拉回与验收。
+
+### 后续动作
+
+远端原始证据保留在
+`/root/autodl-tmp/unsloth/outputs/sparkpen-b10-b11-capacity-probe-seed3407-20260920/`。
+当时的计划是不为几 MB 文件单独重启付费实例，必要开机后先拉回两份生成再做原文验收；该计划
+已在本日志随后新增的 2026-09-21 节点完成。新训练、扩数据、三 seed、blind、merge/Q8、DPO/RL
+与 27B 仍保持冻结。
+
+## 2026-09-21：B10/B11 原始正文验收完成，转向上下文归因
+
+角色：Astra。输入为已拉回的 B10/B11 完整 `sft_generations.jsonl`、真实 `data-dev-subset.jsonl`
+和机器评分报告。
+
+### 新增原文证据
+
+- B10 在 `<think>` 中正确识别当前单元禁止提前出现实体；正文完成坠入、机械表、痛觉自检、
+  环境参数、指南针、杏仁水和探索纪律，最终自然 EOS，正文实测 2,204 字符。主要缺陷是杏仁水
+  “半瓶”与“1/3 瓶”矛盾、物理结论过度绝对化和说明式模板语言。它是完整可审草稿，不是产品
+  质量通过。
+- B11 在 `<think>` 阶段主动规划笑脸实体，违反当前 Story Unit 的禁止提前约束；正文约 2,377
+  字符处引入笑脸，随后把同一避险段落复制约 13 次，`“滴答。”`出现 123 次，触顶 12,288
+  tokens、无 EOS，且未兑现杏仁水和探索纪律。故障发生在场景边界决策之后，不是单独的 EOS
+  数值不足。
+
+### 研究判断
+
+完整 harness context 同时注入全局世界观、全量角色和后续 beat，而当前单元要求只写主角并
+禁止未来实体。该冲突是真实协议压力，不能凭机器长度分数忽略；但 B10/B11 是不同 adapter，
+尚不能把 B11 的泄漏唯一归因于 context。B10 在高事件容量题约 2,204 字自然结束，也不能
+证明它缺少 3,600 字展开能力，因为本场可能已完成自然事件链。
+
+### 下一步与停止条件
+
+不再搜索 EOS×4/×8/×16，不启动新训练、DPO/RL 或 27B。先用同一 B10 adapter、任务、seed、
+sampling、预算做 A（真实完整 context）/B（保留当前事实的场景投影 context）对照，可选 C（仅
+增加当前契约优先级声明）诊断。比较事件覆盖、未来实体泄漏、自然 EOS、正文长度和重复指标。
+若投影显著改善边界遵循，下一批训练数据加入“完整 context 下当前单元优先”的正例；若无差异，
+先重做高容量 dev 题或长事件链数据分布，再选单一训练变量。完整实验设计见
+`research/b10-b11-raw-text-acceptance-20260921.md`。
+
+### 当前方法计数（限定本问题）
+
+已实际执行 8 类方法、7 个可区分 SFT 候选：数据规模/长度分布、训练强度/学习率、短终止锚点、
+EOS×16、sampling 对照、生成预算/上下文扩展、低/高事件容量题、可见正文重复统计纠偏。fused CE、
+sampling runner 和 validator 修复是工程证据修复，另行计数；unlikelihood、DPO/SimPO、GRPO/RL、
+LDPE/Hansel/GLoBo 尚未真正尝试。

@@ -1,5 +1,41 @@
 # R1 旗舰研究复核决策
 
+## 2026-09-21 高容量题机器验收：淘汰 B11，B10 暂不晋级
+
+1. B10/B11 在相同公开小说题、prompt、sampling、seed 与预算下完成单 seed 快筛。本轮评测阶段未
+   训练、未读 blind、未 merge/Q8；比较的是两个已训练 adapter/loss 配方。
+2. B10 自然 EOS、格式与反退化通过，正文 `2,204/3,600`，相对误差 `38.78%`；距 Hit@30%
+   下界仅 316 字，但门槛是预先冻结的，不能事后放宽。B10 保留为当前最优候选，不晋级三 seed。
+3. B11 触及 12,288-token 上限、无 EOS并严重复读，正文 `14,955` 字，n-gram/段落重复
+   `0.8320/0.8738`。结合 B11 greedy 在另一题的同型失败与 sampling 低容量题的欠写，EOS×16
+   没有形成稳定长度控制，路线淘汰。
+4. 原始正文已从云端拉回并完成核对。B10 的正文走完本场主要事件链后自然收束，但有杏仁水
+   数量矛盾和说明式表达；B11 的 `<think>` 已计划引入当前场景禁止的笑脸实体，正文随后重复
+   同一段块约 13 次。两者都不能替代多 seed 或文学盲评。
+
+决定：当前不启动新训练或三 seed。先做已有 B10 adapter 的完整 context 与当前场景投影 context
+单变量对照，区分上下文冲突和内容容量；在此之前不扩数据、不做 DPO/RL。
+机器结果报告：`research/b10-b11-capacity-probe-result-20260921.md`。
+
+原文验收与实验设计：`research/b10-b11-raw-text-acceptance-20260921.md`。
+
+## 2026-09-20 B10-D2 验收：解码循环解除，但原长题内容容量不足
+
+1. B10 EOS×1 final 在 `dev_real_02_l3600`、`temperature=0.6/top_p=0.95/seed=3407` 下
+   自然 EOS、严格 ARC 通过，正文 `1,250/3,600`，`ngram_repeat=0.0045`，可见正文段落重复
+   `0.0`。这推翻了“B10 在部署解码下必然机械循环”，但没有通过产品长度门。
+2. 原始输出已完整完成三处涂改检查、暗码确认与带走密卷；B11 多出的约 247 字主要是解释和
+   动作复述。`dev_real_02_l3600` 的单人静态发现链不足以单独证明 3,600 字展开能力。
+3. 旧 gate 将反退化 `PASS` 写成 `candidate_quality_gate=PASS`，与 `usable=0` 冲突。后续评分
+   明确拆为 `anti_degeneration_status`、`length_fit_30`、`product_quality_status`；早停控制流
+   仍看反退化门，候选晋级必须看产品质量门。
+4. 决定：暂停 EOS×4/×8/×16、新训练与扩数据。下一次付费运行只比较 B10/B11 在公开高容量题
+   `dev_real_07_l3600` 上的同 seed sampling；先单 seed，四项门全过才补三 seed。
+
+决定：双候选 runner、adapter 路径身份、公开任务和停止条件已在本地冻结并通过测试；该次
+AutoDL 单 seed 快筛授权已于 2026-09-21 执行完毕。结果见本文顶部最新决策与
+`research/b10-b11-capacity-probe-result-20260921.md`。
+
 ## 2026-09-20 长生成路线复核：保留总方向，纠正故障归因
 
 1. 13 篇核心论文已读全文并完成引用核验。LongWriter 支持“长 target 分布 SFT 建立长输出”；
@@ -17,10 +53,10 @@
    `25%`：真实 SparkArc context、Story Unit 状态、ARC/小说双格式、工具调用与真实落盘仍是
    主要应用创新。该区间是逐层工程映射，不是论文查重率。
 
-决定：总路线继续，但产品评测以 sampling 多 seed 为主，greedy 只作压力诊断；B10-D2 前不
-启动新训练、DPO/RL、merge/Q8 或 27B。
+决定：总路线继续，但产品评测以 sampling 多 seed 为主，greedy 只作压力诊断。B10-D2 已完成；
+当前仍不启动新训练、DPO/RL、merge/Q8 或 27B。
 
-## 2026-09-20 B11-D1：部署相似采样仍未通过质量门
+## 2026-09-20 历史决策：B11-D1 原始 gate（重复率解释已被上方纠偏）
 
 1. formal runner 的独立 `evaluate` 增加显式 `--temperature` 与 `--top-p`，默认分别为
    `0` 和 `1`；`temperature=0` 保持 greedy，正值才调用 `do_sample=true` 并透传两个参数。

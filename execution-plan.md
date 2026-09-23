@@ -1,38 +1,45 @@
 # SparkPen 结果优先执行总计划
 
-> 当前版本：2026-09-20。本文是现阶段任务顺序和分支决策的唯一入口；动态事实见
+> 当前版本：2026-09-21。本文是现阶段任务顺序和分支决策的唯一入口；动态事实见
 > `HANDOFF.md`，命令级操作见 `workflows.md`。历史 200/600/1200、来源三臂、三种子、
 > DPO/RL 和 27B 方案仍是研究资产，但不再是首个有效结果之前的前置条件。
 
-## 0. 当前唯一高优先动作：B10-D2 解码归因
+## 0. 当前唯一高优先动作：取回原始生成并完成 B10 文学验收
 
-论文复核与 validator 纠偏已经完成。B11-D1 的旧 `duplicate_paragraph_ratio=0.4444` 是 ARC
-结构标签误报；可见正文重算为 `0.0222`。该题仍因 `1,497/3,600` 严重欠写而失败，但不能再
-写成“采样后仍有 44.44% 正文重复”。B10 的高 n-gram/正文段落重复仍是真实机械循环。
+高容量公开题 `dev_real_07_l3600` 的单 seed 双候选快筛已完成。B11 EOS×16 触顶且严重机械
+复读，路线淘汰；B10 EOS×1 自然 EOS、格式与反退化通过，但只有 `2,204/3,600`，相对误差
+`38.78%`，仍未达到 Hit@30%。`three_seed_authorized=[]`。
 
-下一步不训练，只执行一个最高信息增益对照：
+远端已关机，原始正文尚未同步到本地。下一步不训练；下次实例因后续工作开机时，先拉回：
 
 ```text
-adapter=B10 EOS×1 final
-task=dev_real_02_l3600
-temperature=0.6
-top_p=0.95
-seed=3407
-context=65536
-max_new_tokens=12288
+/root/autodl-tmp/unsloth/outputs/
+  sparkpen-b10-b11-capacity-probe-seed3407-20260920/
+    comparison.json
+    b10/hf/eval/sft_generations.jsonl
+    b10/hf/eval_report.json
+    b10/sentinel_gate.json
+    b10/score/score.json
+    b11/hf/eval/sft_generations.jsonl
+    b11/hf/eval_report.json
+    b11/sentinel_gate.json
+    b11/score/score.json
 ```
 
-分支决策：
+读取 B10 原始正文后只做一次决策：
 
-1. 接近 3,600 且质量优于 B11-D1：拒绝 EOS×16，保留 B10，补三 seed；
-2. 同样约 1,500：停止 EOS 搜参，扩大/纠偏长 target 和自然结尾分布；
-3. 仍触顶复读：先审计训练 target 重复，再比较 unlikelihood 或反重复偏好；
-4. 自然 EOS 但明显超长：评估温和解码控制，不先重训。
+1. 若 2,204 字已经完整覆盖场景契约且继续展开只能注水：修正 3,600 档 benchmark 的内容容量，
+   不以强迫模型注水为训练目标；
+2. 若存在明显跳步、展开不足或过早收束：审计 3,600 档训练 target 的事件链密度与自然结尾，
+   冻结一个数据分布实验；
+3. 若正文主要靠复述、感官堆叠或其他软重复达到 2,204：先处理内容展开质量，不补三 seed；
+4. 无论哪一分支，B11 EOS×16 均不恢复，新的 loss/数据实验必须单变量预注册。
 
-执行前保持 AutoDL 关机。单 seed 只作快筛；产品/论文结论必须使用部署一致 sampling 多 seed。
-详细证据见 `research/long-generation-repetition-strategy-review-20260920.md`。
+当前不需要仅为取回几 MB 文本单独启动 AutoDL；复用下一次必要开机即可。文学验收完成前，
+不扩大付费计算。单 seed 只作快筛；产品/论文结论仍需部署一致 sampling 多 seed。
+详细证据见 `research/b10-b11-capacity-probe-result-20260921.md`。
 
-## 0. 当前节点：B11-D1 部署相似解码诊断仍未过质量门
+## 0. 历史节点：B11-D1 原始 gate（重复率解释已被上方纠偏）
 
 B11 greedy 主结论保持 `FAIL`，不因 D1 改写。为贴近 SparkArc 用户侧的 `temperature=0.6 /
 top_p=0.95`，formal runner `evaluate` 增加了显式采样参数；默认 `temperature=0` 仍为

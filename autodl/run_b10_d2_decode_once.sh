@@ -142,9 +142,16 @@ if report.get("status") == "EARLY_STOP" and score.get("status") != "FAIL":
 if report.get("status") == "PASS" and score.get("status") != "PASS":
     raise SystemExit("D2 PASS 报告没有对应通过评分")
 gate_status = "PASS" if report.get("status") == "PASS" and score.get("status") == "PASS" else "EARLY_STOP"
+score_gate = score.get("gate") or {}
+anti_degeneration_gate = score_gate.get("anti_degeneration_status", score.get("status"))
+product_quality_gate = score_gate.get("product_quality_status")
+if product_quality_gate not in {"PASS", "FAIL"}:
+    raise SystemExit("D2 哨兵缺少 product_quality_status")
 payload = {
     "status": gate_status,
-    "candidate_quality_gate": "PASS" if gate_status == "PASS" else "FAIL",
+    "anti_degeneration_gate": anti_degeneration_gate,
+    "length_gate": "PASS" if score_gate.get("length_fit_30") is True else "FAIL",
+    "candidate_quality_gate": product_quality_gate,
     "diagnostic": "eos-weight-isolation-under-deployment-similar-decoding",
     "candidate": "B10/EOS×1",
     "task_ids": [task_id],
@@ -152,7 +159,7 @@ payload = {
     "seed": int(report.get("config", {}).get("seed")),
     "sampling": sampling,
     "scores_path": str(Path(scores_path).resolve()),
-    "stop_reason": score.get("gate") if gate_status == "EARLY_STOP" else None,
+    "stop_reason": score_gate if gate_status == "EARLY_STOP" else None,
     "report_status": report.get("status"),
 }
 Path(gate_path).write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
