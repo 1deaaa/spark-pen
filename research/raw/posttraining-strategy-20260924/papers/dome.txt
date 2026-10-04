@@ -1,0 +1,2160 @@
+                            Generating Long-form Story Using Dynamic Hierarchical
+                                     Outlining with Memory-Enhancement
+
+                              Qianyue Wang 1 2 * Jinwu Hu 1 2 * Zhengping Li 1 Yufeng Wang 1 3
+                                         Daiyuan Li 1 Yu Hu 4 Mingkui Tan 1 †
+                                 1
+                                     South China University of Technology, 2 Pazhou Laboratory, 3 Peng Cheng Laboratory,
+                                                            4
+                                                                Hong Kong Polytechnic University
+
+
+
+
+                                         Abstract                                             Premise                                    Premise
+
+                   Long-form story generation task aims to pro-                         Plan a rough outline                 Plan partial detailed outline
+                   duce coherent and sufficiently lengthy text, es-
+                                                                                       Plan a detailed outline                            Interactive
+                   sential for applications such as novel writing
+                   and interactive storytelling. However, existing                         Write content
+                                                                                                                                   Write partial content
+                   methods, including LLMs, rely on rigid out-
+                                                                                      (a) Hierarchical outline      (b) Interactive non-hierarchical outline
+                   lines or lack macro-level planning, making it
+                                                                                                 Premise
+                   difficult to achieve both contextual consistency                                                               Memory-Enhancement Module
+
+                   and coherent plot development in long-form                              Plan a rough outline
+                   story generation. To address this issues, we
+                   propose Dynamic Hierarchical Outlining with                            Plan detailed outline i
+                                                                                                                       Relevant
+                   Memory-Enhancement long-form story gener-                                                           Content
+                                                                                                                                         Update at stage i
+                                                                                              Write content i
+                   ation method, named DOME, to generate the
+                   long-form story with coherent content and plot.                 (c) Dynamic Hierarchical outlining with Memory-Enhancement (Ours)
+                   Specifically, the Dynamic Hierarchical Outline
+                   (DHO) mechanism incorporates the novel writ-                  Figure 1: Illustration and comparison of three strategies
+                   ing theory into outline planning and fuses the                of long-form story generation. (a) Applying a fixed
+                   plan and writing stages together, improving the               hierarchical outline to guide the story generation, is
+                   coherence of the plot by ensuring the plot com-               challenging to adapt to the uncertainty in story creation.
+                   pleteness and adapting to the uncertainty dur-                (b) Adapting to uncertainty through interaction with hu-
+                   ing story generation. A Memory-Enhancement                    mans allows for flexibility but lacks a high-level story-
+                   Module (MEM) based on temporal knowledge                      line to guide story development. (c) Our method aims to
+                   graphs is introduced to store and access the gen-             enhance story coherence from both plot and expression
+                   erated content, reducing contextual conflicts                 and enjoy the advantages of the former two strategies to
+                   and improving story coherence. Finally, we                    improve the coherence of the plot and reduce contextual
+                   propose a Temporal Conflict Analyzer lever-                   conflicts.
+                   aging temporal knowledge graphs to automat-
+                   ically evaluate the contextual consistency of                 novel writing and interactive storytelling (Riedl and
+                   long-form story. Experiments demonstrate that                 Young, 2010). Large Language Models (LLMs) are
+                   DOME significantly improves the fluency, co-
+                                                                                 rapidly developing, generating a long-form story
+                   herence, and overall quality of generated long
+                   stories compared to state-of-the-art methods.                 that further increases dramatically in length, com-
+                                                                                 plexity, and fluency (Yang et al., 2022).
+               1    Introduction                                                    Unfortunately, it is difficult for the LLMs to
+               Among natural language processing (NLP) tasks,                    generate a long-form story maintaining contextual
+               the automatic generation of a long-form story is                  consistency in semantic and coherent plot develop-
+               a representative task that requires creativity and                ment for the following reasons. 1) Memory limi-
+               long-term planning skills. By learning from human-                tations: The black-box self-attention mechanism
+               written stories, an automated storyteller mimics hu-              forms the core of LLMs for contextual connections
+               mans and becomes competent in producing stories                   and still suffers from the long-range dependency is-
+               useful for various application scenarios, such as                 sue (Vaswani et al., 2017), making it hard for them
+                  * Equal contribution: 202420145083@scut.mail.edu.cn,
+                                                                                 to precisely and unambiguously recall and thereby
+               fhujinwu@gmail.com.                                               leading to contextual incoherence. 2) Planning
+                  †
+                    Corresponding author: mingkuitan@scut.edu.cn.                difficulties: LLMs cannot effectively apply knowl-
+                                                                            1352
+Proceedings of the 2025 Conference of the Nations of the Americas Chapter of the Association for Computational Linguistics: Human Language Technologies
+                                                        (Volume 1: Long Papers), pages 1352–1391
+                                         April 29 - May 4, 2025 ©2025 Association for Computational Linguistics
+edge of coherent plot planning partly because their      outline planning and story writing to reduce con-
+training involves learning from vast datasets that       tent conflicts in long story texts. To automatically
+include a variety of texts, but they do not inherently   evaluate the contextual consistency, we propose a
+understand or apply the principles of storytelling       conflict detection matrix, Temporal Conflict Ana-
+and thus hinders the generation of engaging stories      lyzer which is based on the information represen-
+with complete and fluent plots (Xie et al., 2023).       tation rules of the temporal knowledge graph and
+   Existing long-form story generation methods of-       LLM.
+ten leverage higher-level attributes such as plots          Our main contributions are as follows:
+or commonsense knowledge (Xie et al., 2023), pri-
+                                                             • A new paradigm for long-form story gener-
+marily aiming to enhance story development flu-
+                                                               ation. Since we find that existing methods for
+ency, and can be divided into two kinds based on
+                                                               long-form story generation either cause plot
+whether humans are involved. The first category
+                                                               incoherence due to fixed outlines or lack of flu-
+emulates the human writing process by adopting
+                                                               ency and readability due to poor macro-level
+a plan-and-write framework (Yang et al., 2022)
+                                                               planning, we propose a Dynamic Hierarchical
+in generating the long-form story (see Fig. 1(a)).
+                                                               Outline (DHO) mechanism to fuse the plan-
+This approach separates the generation process into
+                                                               ning and writing stages, making it adaptable
+the planning and writing stages, utilizing detailed
+                                                               to the generation uncertainty and improving
+and plot-fluent outlines to guide the writing phase.
+                                                               plot coherence. Experiments show that DHO
+While these methods can extend the length of the
+                                                               improves 6.87% on Ent-2 metric.
+story and improve plot development fluency, the
+inflexibility of a fixed outline can impede its adapt-       • A new approach to contextual conflict reso-
+ability to uncertainty in the writing stage, often             lution. We propose a Memory-Enhancement
+leading to plot incoherence, such as contextual rep-           Module (MEM) based on the temporal knowl-
+etition or conflicts. Other works (Zhou et al., 2023;          edge graph to store and access the generated
+Brahman et al., 2020) explore generating content               story. Applying LLM to perform semantic
+progressively without outlining based on human                 filtering on KG retrieval results keeps the con-
+interaction and relevant preceding content (see Fig.           ciseness of historical information and thus im-
+1 (b)). They can address the influence of local plot           proves the contextual consistency of generated
+development caused by uncertainty in generation.               stories. Experiments show that MEM reduces
+However, the generated story lacks a macro-level of            conflicts by 87.61%.
+rational planning, affecting the plot completeness.          • A new evaluation for conflict detection. To
+   To address the above limitations, we propose                evaluate the degree of contextual consistency
+Dynamic Hierarchical Outlining with Memory-                    automatically, we propose a potential conflict
+Enhancement long-form story generation method,                 detection method based on the information
+called DOME, to generate the long-form story                   representation rules of the temporal knowl-
+with coherent content and plot (see Fig. 1(c)).                edge graph and apply LLM to further deter-
+DOME is based on the collaboration of a Dynamic                mine whether a conflict exists. Experiments
+Hierarchical Outline (DHO) mechanism and a                     show that the judgment results of this method
+Memory-Enhancement Module (MEM) to gener-                      are consistent with human preferences.
+ate long-form story. Specifically, DHO mechanism
+to guide long-form story generation based on the
+plan-write writing framework (Yang et al., 2022)         2     Related Work
+and the novel-writing theory (Campbell, 1949).
+The DHO mechanism requires the generation of             2.1    Long-form Story Generation
+a rough outline conforming to the novel writing          Existing works have attempted to use language
+theory to ensure plot completeness, and the dy-          models to automatically generate novels (Yang
+namic planning of a detailed outline based on the        et al., 2022, 2023). With the widespread use
+rough outline during the writing process so that it      of LLMs, people begin to generate longer sto-
+can adapt to the uncertainty of the generation and       ries (Zhou et al., 2023). Recent works for gen-
+improve the plot fluency. The MEM stores and             erating long-form stories can be classified into two
+accesses generated stories through temporal knowl-       categories based on whether human participation
+edge graphs and provides contextual content for          is engaged. The first category imitates the human
+                                                     1353
+nt                      Update
+
+                                                                                                           Calculate
+                Store                                                                                      the score
+
+                                                                            Update
+
+           •   Setting                                       DHO at stage i                                            Long Story S
+           •   Characters               Detailed Outline 𝑖                       Partial Story 𝑠                            …
+           •   Outline                                                                                            As he stood in the
+                                                                             As he stood in the
+           •   Writing Theory                                                middle of the room,                  middle of the room,
+                                                                             taking in the blank                  taking in the blank
+                                                                             canvas ...                           canvas ...
+
+                …                                                                                                 Peering through the
+                                            query     relevant content                       extract quadruples   peephole, he saw an
+         Rough Outline 𝑖                                                                                          older gentleman with a
+                                                                              <𝑠𝑢𝑏 , 𝑎𝑐𝑡 , 𝑜𝑏𝑗 , 𝑖𝑑𝑥 >            friendly smile - his …
+                                                                              <𝑠𝑢𝑏 , 𝑎𝑐𝑡 , 𝑜𝑏𝑗 , 𝑖𝑑𝑥 >
+         Rough Outline 𝑖   1                                       update                                                   …
+                                 relevant                                                …
+                …                 content                                     <𝑠𝑢𝑏 , 𝑎𝑐𝑡 , 𝑜𝑏𝑗 , 𝑖𝑑𝑥 >
+                                            TKG at stage 𝑖     1
+                                                                    Memory-Enhancement Module
+
+
+     Figure 2: General diagram of proposed DOME. The story generation process is divided into several stages based
+     on the amount of rough outline. At stage i, we expand rough outline i into several detailed outlines based on the
+     relevant content provided by MEM, and these outlines generate partial story sequentially based on their relevant
+     content querying from MEM. Every generated partial story is stored in a Temporal Knowledge Graph (TKG) for the
+     following query.
+
+     writing process through a plan-and-write frame-                         et al., 2023), Llama 3 (AI@Meta, 2024) and
+     work (Yao et al., 2019). Fan et al. (2018) proposes                     Qwen1.5 (Bai et al., 2023), the integration of LLMs
+     a hierarchical story generation method, which first                     and KGs has attracted widespread attention due
+     generates a story premise and then generates the                        to the potential improvement KGs can make for
+     story based on it. Yao et al. (2019) introduces a                       LLMs (Ji et al., 2022). KG can be used as a knowl-
+     "plan-and-write" framework for open-domain story                        edge base to provide references when LLM gen-
+     generation, which divides the writing process into                      erates content. There are two kinds of work to
+     planning and generating. Yang et al. (2022) further                     inject the knowledge in KG into LLM. The first
+     subdivides writing into plan, draft, rewrite, and edit                  one fuse knowledge in KG and input by directly
+     module. Yang et al. (2023) makes efforts on outline                     concatenating them in language level (Zhang et al.,
+     control to generate a more detailed and hierarchical                    2024; Wen et al., 2024; Sun et al., 2021) or in to-
+     story. Although this technique can lengthen the                         ken level (Zhang et al., 2019; He et al., 2020; Su
+     narrative and enhance plot fluidity, the rigid nature                   et al., 2021). These methods can easily fuse the
+     of a predetermined outline can hinder flexibility in                    knowledge between them but with little interac-
+     the writing phase, resulting in plot inconsistencies,                   tion between knowledge and input. The second
+     such as repeated or contradictory contexts.                             one applies the addition knowledge fusion mod-
+        Other works (Zhou et al., 2023; Brahman et al.,                      ule in which the knowledge is updated and simpli-
+     2020) explore using human interaction to replace                        fied (Sun et al., 2022; Zhang et al., 2022).
+     pre-generated outlines. Brahman et al. (2020) intro-
+     duce a content-inducing approach, which involves                        3     Problem definition and motivation
+     human being using cue-phrases. Zhou et al. (2023)                       3.1      Problem Definition
+     propose a language simulacrum of RNN recurrence,
+                                                                             For a given story premise I from a writer, we design
+     enabling human-guided story planning. This re-
+                                                                             a framework F ∗ to generate a long-form story S.
+     duces plot inconsistencies but results in less fluent
+                                                                             The score of story S on the plot coherence is C P lot
+     and readable narratives.
+                                                                             and the score of story S on the context coherence
+                                                                             is C Context . We aim to generate a story S with
+     2.2 KG-enhanced LLM Inference
+                                                                             improved C P lot and C Context .
+     Knowledge Graphs (KGs) can effectively model
+     the key information in text by triples in the form of                   3.2      Motivaiton
+     < subject, action, object > (Ji et al., 2022). Af-                      Existing long-form story generation methods sepa-
+     ter the appearance of LLMs, like GPT-3.5 (Achiam                        rate planning and writing stages based on the plan-
+                                                                         1354
+                                   Five Stages Writing Theory from Joseph Campbell
+     - Exposition: The story begins in the setting, introducing the protagonists and the setting of the story. Protagonists live
+    in an environment that they consider ordinary, but that environment sets the basis for the development of the story.
+     - Rising Action: An event or conflict is introduced in the story that forces the protagonist out of their comfort zone and
+    begins to face a series of challenges or conflicts. These events move the story forward, gradually increasing the tension
+    and complexity of the story.
+     - Climax: This is the most exciting moment or a turning point in the story when the protagonists face their main
+    conflict or challenge or the actions of the main character will determine the final course of the story.
+     - Falling Action: After the climax, the story begins to transition to the ending. The protagonist begins to deal with the
+    aftermath of the climax, conflicts are resolved, and the tension of the story gradually decreases.
+     - Denouement or Resolution: This is the most tense and exciting moment in the story when the protagonists face their
+    main conflict or challenge. This is often a turning point in the story, where the actions of the protagonists will determine
+    the final course of the story.
+
+
+                Figure 3: Five stages novel writing theory from Joseph Campbell (Campbell, 1949).
+
+write framework, making it impossible to adapt                       story coherence from plot and context description.
+to the uncertainty of the writing stage. Besides,                    Based on the advanced understanding and genera-
+stories generated through this two-stage method                      tion ability of LLM (Liu et al., 2023), DOME is
+tend to stop abruptly at the beginning, resulting in                 mainly composed of two parts: the Dynamic Hier-
+missing plots. Another method includes human-                        archical Outline module (DHO) and the KG-based
+involved detail outline preferences, improving the                   Memory-Enhancement Module (MEM). As shown
+flexibility of outlines but making the overall sto-                  in Fig. 2, given the user input I, including story set-
+ryline uncontrollable or incomplete. An intuitive                    ting, character introduction, and storyline require-
+idea arises: What if we could further improve story                  ments, the rough outlines of a story are planned
+coherence from plot fluency and completion?                          at a time under the guidance of the writing the-
+   The answer is yes. We follow the idea of the                      ory, ensuring the completeness of the plot. Then,
+hierarchical outline (Yang et al., 2023) which is                    the detailed outline and the corresponding part of
+composed of the rough outline and the detailed                       the story are generated alternately. It means the
+outline. To ensure the plot completeness, we con-                    detailed outlines are not expanded by the rough
+sider the rough outline as the macro plot guidance                   outline incrementally until its previous stories are
+and apply the novel writing theory to guide its gen-                 generated, enabling it to adjust to the uncertainty
+eration to ensure it contains all the story stages                   of the previously generated stories, and then the
+of the theory. The detailed outlines are expanded                    detailed outlines guide the generation of sequential
+gradually based on the corresponding rough out-                      stories. MEM stores user input at the very begin-
+line referred to the relevant content in the leading                 ning and the generated story during the writing
+story to improve the adaptability to the generation                  process. The module provides relevant content in
+uncertainty. In addition, with the increasing length                 natural language for the generation stage, ensuring
+of the generated story, the contextual inconsistency                 contextual consistency. Through the collaboration
+becomes obvious (Yang et al., 2022). Therefore,                      of these two modules, DOME improve the story’s
+we design a memory module to store stories and ac-                   coherence from the plot and contextual consistency.
+cess concise relevant content. Since KG can model
+information and retrieve the relevant information                    4.1 Dynamic Hierarchical Outline Mechanism
+(Pan et al., 2024), we apply KG to store and ac-                     The hierarchical outline H = {R, D} is composed
+cess the semantically relevant content with a filter                 of a rough outline R and a detailed outline D. Pre-
+based on LLM. By providing accurate and concise                      vious works have used higher-level attributes like
+relevant content during the generation stage, this                   plots or commonsense knowledge to improve the
+module can improve contextual consistency.                           quality of generated stories. We find that certain
+                                                                     novel writing theories (Campbell, 1949; Freytag;
+4   Proposed Method                                                  Vogler and Montez, 2007) enhance story gener-
+                                                                     ation. By incorporating the novel writing theory
+We propose a Dynamic Hierarchical Outlining with                     (Campbell, 1949) (see Fig. 3) into the rough outline
+Memory-Enhancement long-form story generation                        planning stage, we improve the overall structure.
+method, named DOME, aiming to improve the                            This is done by stating the theory in the rough out-
+                                                               1355
+        Outline                 Entity    Knowledge Graph          Quadruple                 Relevance filtering
+                                                              <𝑠𝑢𝑏 , 𝑎𝑐𝑡 , 𝑜𝑏𝑗 , 𝑖𝑑𝑥 >
+   1.Rising Action:                                           <𝑠𝑢𝑏 , 𝑎𝑐𝑡 , 𝑜𝑏𝑗 , 𝑖𝑑𝑥 >
+   Gabriel faces the   LLM                                                               …             select top-k
+                                                                         …                             score content
+   challenges...
+                                                             <𝑠𝑢𝑏 , 𝑎𝑐𝑡 , 𝑜𝑏𝑗 , 𝑖𝑑𝑥 >
+
+                                                                                                        calculate the
+                                                                                                      similarity score
+
+
+
+Figure 4: The details of querying for the relevant content. Notably the last arrow points to the historical information
+semantically related to the input content.
+
+line generation prompt. Thus, the rough outline R            Algorithm 1 Inference Pipeline for DOME
+was generated based on user input I:                         Require: Novel writing theory W T , the Large Language
+                                                                 Model applied in DOME LLM , user input I, rough
+        R = LLM (W T, I, Prough_outline ),            (1)        outline prompt Prough_outline , detailed outline prompt
+                                                                 Pdetailed_outline , story generation prompt Pgen_story .
+                                                              1: Initialize MEM KG.
+where W T is the novel writing theory, LLM (·) is             2: Generate rough outline R via Eq. (1).
+LLM inference operation, and Prough_outline is the            3: for ri in R = {ri }i=5i=1 do
+
+prompt guiding LLM to generate a rough outline.               4:    Find relevant content RInf oi about ri from KG.
+                                                              5:    Generate detailed outlines di via Eq. (2).
+   The detailed outline D = {di }5i=1 is generated            6:    Add di into D.
+step by step according to the corresponding part              7:                             t=1 do
+                                                                    for doti in di = {doti }t=M
+                                                              8:        Find relevant content DInf o.ti about doti from
+of the rough outline ri and its relevant content                        KG.
+RInf o.i , ensuring its adaptation to the uncertainty         9:        Generate partial story sti via Eq. (3).
+in the story generation stage.                               10:        Add sti into story S.
+                                                             11:        Store sti into KG.
+                                                             12:    end for
+  di = LLM (ri , RInf o.i , Pdetailed_outline ), (2)         13: end for
+                                                             14: return R, D and S.
+where Pdetailed_outline is the prompt that indicates
+LLM to generate a detailed outline. The di =
+{doti }Mt=1 contains detailed outlines expanded from         We propose an additional Memory-Enhancement
+the rough outline. The M is the number of detailed           Module, named MEM, to store the generated story
+outlines expanded from the given rough outline ri            and provide concise relevant content.
+which should be set at the beginning.                           KGs and their variants are well-established tools
+   The story content sti is generated step-by-step           for content storage and query (Wen et al., 2024).
+based on the detailed outline doti and relevant gen-         KGs extract the key information for the content
+erated content DInf o.ti of the sub-detailed outline         like subject, action, and object and ignore unimpor-
+doti , which is as follows:                                  tant information like adverbs and modifiers. Be-
+                                                             sides, the structure of the knowledge graph sup-
+      sti = LLM (doti , DInf o.ti , Pgen_story ),     (3)
+                                                             ports reasoning and information fusion, which is
+where Pgen_story is the prompt that indicates LLM            conducive to information integration (Pan et al.,
+to generate a partial story. The detailed process            2024). Based on the analysis above, the MEM
+of writing story S in Algorithm 1. The details of            applies Temporal Knowledge Graph (TKG) (Rod-
+prompts in the DHO are shown in Appendix B.1.                dick and Spiliopoulou, 2002) to store the generated
+                                                             story. TKG is stored by quadruples in the form
+4.2 Memory-Enhancement Module                                of < subject, action, object, index >. The index
+Recently, many works (Liu et al., 2024) have shown           means the chapter number of the information. The
+that LLMs tend to ignore the information in the              module stores the input story premise at the very
+middle of the long inputs. As the story generation           beginning and the generated content and provides
+process progresses, the increasing story length af-          query-relevant content based on entity retrieval in
+fects the LLM’s attention on the relevant content            TKG each time the DHO generates content.
+when generating new content, increasing comput-                 To store entity, we use LLM to extract triples
+ing overhead (Choromanski et al., 2021) and even             for every sentence and then add the current chapter
+leading to contextual conflict (Yang et al., 2022).          number to form quadruples. To access the rele-
+                                                        1356
+                            Figure 5: The criterion of filtering on semantic relevance.
+
+vant content (see Fig. 4), we first conduct entity-        lows:
+based quadruple retrieval (Reinanda et al., 2020)                         CR. = m/N × 100%,                      (4)
+on TKG and then apply LLM to filter the retrieved
+results through semantics correlation by evaluat-          where N is the number of quadruples in TKG and
+ing relevance based on rules (see Fig. 5). MEM             m is the number of conflict quadruples in TKG.
+can provide the top-k most relevant information
+as query-relevant content, making it concise and           5    Experiment
+semantically relevant with input (more details can
+                                                           Implementation details. DOME * contains DHO
+be seen in Appendix B.2).
+                                                           and MEM. In DHO, every rough outline is ex-
+                                                           panded into 3 detailed outlines which means the M
+4.3 Temporal Conflict Analyzer                             mentioned in Section 4.1 is set to 3. The embed-
+                                                           ding model we applied is bge-large-en-v1.5 (Chen
+The evaluation of long-form stories in previous            et al., 2024). In MEM, we apply cosine similar-
+work mainly relies on humans, which is time-               ity (Lahitani et al., 2016) and set the filter threshold
+consuming and laborious (Yang et al., 2023; Wang           to 0.75 to implement the entity-based query. Be-
+et al., 2023a). MEM applies TKG to store story             sides, we switch off the default historical content
+and it is easy for TKG to associate context (Wen           input of LLM where MEM is applied. The tem-
+et al., 2024). Thus we propose an auto metric that         perature of LLM is set to 0.5 and the max token
+measures the contextual consistency of the story           of LLM is 1000 while other parameters are kept
+by calculating the rate of conflict quadruples to to-      by default. All the experiments are conducted on
+tal quadruples. To detect the conflict quadruples,         2×A800 GPU with CUDA version 11.3.
+the quadruples in TKG Q = {qi }N         i=1 of gener-        Dataset and baselines. Following the settings of
+ated stories are grouped by rules (see Fig. 26 in          DOC (Yang et al., 2023), we use its story premises†
+Appendix D) sequentially and without repetition            as the input and generate 20 long stories for evalu-
+and the potential conflict information is aggregated.      ation. The details of the dataset are in Appendix A.
+Since LLM-as-a-judge has been verified by exper-           We use Qwen1.5-72B-Chat (Bai et al., 2023) for
+iments (Zheng et al., 2023) and it can evaluate            long-form story generation as it has considerable
+some features of a text within a certain length ac-        performance (Chiang et al., 2024) and is able to
+cording to rules (Achiam et al., 2023; Liu et al.,         deployed locally. We compare DOME with two
+2021), we apply LLM to further detect the con-             types of methods. The first is prompting LLM
+flict quadruples based on time order. More details         to generate stories as long as possible with input.
+about the temporal conflict analyzer are reported in
+                                                               * The implementation are available at https://github.
+Appendix E. In this way, we can find the quadru-
+                                                           com/Qianyue-Wang/DOME.
+ples Qconf lict = {qiconf lict }m
+                                i=1 containing conflict       †
+                                                                All the datasets are available at https://github.com/
+information. The conflict rate is expressed as fol-        Qianyue-Wang/DOME_dataset.
+
+                                                      1357
+                                                 Auto Evaluation                      Human Evaluation
+                 Methods
+                                           Word Num. CR. ↓ Ent-2↑ P Co. ↓ P Coh. ↓ Rel. ↓ Int. ↓ Ecoh. ↓
+   Llama3-70B-Instruct (AI@Meta, 2024)       612.65   6.78   9.25  3.77     3.81    3.58   3.96   3.72
+    Qwen1.5-72B-Chat (Bai et al., 2023)     495.70    0.66   9.06  4.77     4.80    4.58   4.96   4.72
+          Re3 (Yang et al., 2022)           3802.15   0.77  11.56  2.73     2.53    2.96   2.56   2.83
+         DOC (Yang et al., 2023)            3904.90   1.21  11.55  2.58     2.43    2.63   2.34   2.56
+       Ours (Qwen1.5-72B-Chat)              7113.75   0.56  12.29  1.15     1.44    1.26   1.77   1.16
+
+  Table 1: Comparison with LLMs and SOTA baselines. We use the same premises as DOC Yang et al. (2023).
+
+                                          Auto Evaluation                          Human Evaluation
+            Methods
+                               Word Num.        CR. ↓   Ent-2↑       P Co. ↓   P Coh. ↓   Rel. ↓   Int. ↓   Ecoh. ↓
+           w/o MEM              6511.10          4.52    10.00        1.88       2.24      1.97     1.96     2.22
+           w/o DHO              1471.90          0.65    11.50        2.92       2.36      2.86     2.88     2.46
+    Ours (Qwen1.5-72B-Chat)     7113.75          0.56    12.29        1.20       1.40     1.17      1.62     1.32
+
+                                 Table 2: Ablation study of different modules.
+
+
+The second are the state-of-the-art methods includ-            human evaluation are shown in Appendix C.
+ing DOC (Yang et al., 2023) and Re3 (Yang et al.,
+2022). To validate the scalability of DOME, we                 5.1    Comparison Experiments
+report the improvement when applying DOME on
+                                                               DOME is consistently better in auto evaluation.
+Llama-3-70b-Instruct (AI@Meta, 2024) and Yi1.5-
+                                                               From Table 1, the proposed DOME achieves su-
+34B-Chat (Young et al., 2024).
+                                                               perior performance in both CR. and Ent-2. It
+   Metrics. Since the content repetition is an im-             also generates the longest content. Specifically,
+portant aspect reflecting the quality of stories in            DOME surpasses the LLM baseline, Qwen1.5-72B-
+terms of coherence (Yang et al., 2022), We apply               Chat, by 35.7% in Ent-2 and reduce the CR. by
+the auto evaluation metrics including n-gram en-               15.2%. Additionally, DOME outperforms the Re3
+tropy (Zhang et al., 2018) and set n = 2 (Ent-2) to            by 6.3% in Ent-2 and reduces the CR. by 27.3%.
+evaluate the degree of content repetition by measur-           The results indicate that our DOME delivers di-
+ing the diversity of vocabulary. Besides, we apply             verse content with fewer conflicts. We attribute the
+our proposed conflict rate (CR.) to evaluate the               improvement to the following facts. Firstly, our
+contextual consistency of the generated stores.                TKG is capable of fine-grained modeling of gener-
+   To evaluate the alignment of the stories with hu-           ated stories. It provides accurate relevant content
+man preferences in terms of contextual consistency             through semantic filtering during the generation
+and coherence and other basic story quality, we                stage, which ensures consistency and reduces con-
+further conduct a human evaluation to evaluate the             textual conflicts in the generated content. Besides,
+story quality of plot completeness, coherence, rele-           Our DHO dynamically adjusts the detailed out-
+vance, interest level, and expression coherence. We            lines during the story generation process, thereby
+compare all methods according to each indicator                increasing the space for plot development and en-
+and calculate their average rank. The description              hancing content diversity.
+of every metric is as follows: 1) Plot Completeness               DOME is consistently better in human eval-
+(P Co.): the extent to which the generated story               uation. We conduct a human evaluation to assess
+covers all the stages mentioned in the story the-              how well DOME aligns with human preferences.
+ory. 2) Plot Coherence (P Coh.): the fluency of                In Table 1, our DOME ranks first across all five
+the development of the generated story. 3) Rele-               metrics. The results demonstrate that MEM pro-
+vance (Rel.): the consistency between the gener-               vides relevant content during the generation stage,
+ated story and the input premise. It demonstrates              reducing the conflict due to the unclear memory of
+the actual usability of the method. 4) Interesting             LLM itself (Zhang et al., 2023) and thus ensuring
+(Int.): the reading interest to the user. Since the            contextual consistency and enhancing relevance
+reading interest reflects peoples’ preferences on the          and expression coherence. Furthermore, our DHO
+completeness and coherence of stories (Wang et al.,            dynamically generates detailed outlines based on
+2023b). 5) Expression Coherence (ECoh.): the                   the development of the storyline, adapting to the un-
+contextual consistency of the story. More details of           certainty in generation and achieving improved flu-
+                                                            1358
+           80.00%
+                                                                  60.43%
+           60.00%
+
+           40.00%
+
+           20.00%
+
+            0.00%
+                               LLMs                        Ours
+
+
+                Llama3-70B-Instruct     Qwen1.5-72B-Chat    Yi1.5-34B-Chat           Ours           LLM (in DOME) Nodes Relations Quadruples API calls
+          CR.                                           Ent-2
+                                             120.00%
+                                                             100.00%
+                                                                                                     Yi1.5-34B-Chat 691.38 328.45    354.55    16
+150.00%                         135.65%
+                          125.51%    129.68% 100.00%
+                                                                           81.71%
+                                                                                    84.85%         Llama3-70B-Instruct 844.62 345.65 434.00    16
+                100.00%                        80.00%
+100.00%                                                                                60.43%      Qwen1.5-72B-Chat 791.35 258.23    404.85    16
+                                               60.00%
+
+ 50.00%                                        40.00%
+                                               20.00%
+                                                                                                   Table 3: The computation and storage cost of DOME.
+ 0.00%                                          0.00%
+                                                                                                   Notable the API calls means the average number of
+                 LLMs            Ours                           LLMs            Ours               API calls for KG construction. The column in the table
+                                                                                                   named “LLM (in DOME)” means the Large Language
+Figure 6: Scalability results of applying DOME on
+                                                                                                   Model applied in DOME.
+different LLMs. Left: the increase rates of Ent-2 metric.
+Right: the decrease rates of CR. metric.
+                                                                                                       Method             Ent-2↑   CR. ↓    Word Num.
+                                                                                                       Qwen1.5-72B-Chat     9.06    0.66      495.70
+                                                                                                       AgentWriter         11.13    2.14     3140.00
+ency. Additionally, our novel-writing mechanism                                                        DOME                12.29    0.56     7113.75
+encourages Large Language Models to create sto-
+                                                                                                   Table 4: The Comparison of the performance with the
+ries like writing a complete novel. This approach
+                                                                                                   agent-based method, using the same Large Language
+ensures the plot’s completeness and to some extent,                                                Model (Qwen1.5-72B-Chat).
+introduces fluctuations that capture and maintain
+reader interest.
+                                                                                                   Chat, Llama3-70B-Instruct and Qwen1.5-72B-
+5.2 Ablation Studies                                                                               Chat. As illustrated in Fig. 6, DOME significantly
+Effectiveness of DHO. We remove the DHO so                                                         reduces conflicts and enhances content diversity on
+that the outline is fixed and consistent with the in-                                              all LLMs with different parameter scales. Specif-
+put storyline. As shown in Table 2, this variant                                                   ically, DOME reduce the CR. by more than 18%
+exhibits higher content conflicts and reduced con-                                                 on Llama3-70B-Instruct. It also improves the Ent-
+tent variety. Additionally, it ranks lowest across                                                 2 by more than 29% on Yi1.5-34B-Chat. This
+all human evaluation metrics. It supports the no-                                                  scalability is due to the straightforward and easy-
+tion that dynamic adjustment of the detailed outline                                               to-follow prompts in our DOME, making it easy to
+helps to control content generation, thereby ensur-                                                be adaptable across different LLMs.
+ing plot coherence. Furthermore, the application
+of novel writing theory enhances plot complete-                                                    5.4    Computation and Storage Cost of DOME
+ness and thus improves the reading interest, this                                                  We report the computation and storage cost for
+is because a complete story encourages the reader                                                  constructing the knowledge graph dynamically, as
+to read to the end. See the example of DHO in                                                      shown in Table 3. With acceptable additional
+Appendix F.                                                                                        computation and storage overhead, the proposed
+   Effectiveness of MEM. Similarly, we remove                                                      method improves the quality of generating long-
+the MEM to eliminate the knowledge graph for                                                       form stories. Specifically, as shown in Tables 1
+reference and resort to the multi-round chatting ca-                                               and 3, the proposed DOME only adds 791 nodes
+pability of LLM to generate content. Limited by                                                    of storage overhead and 16 LLM API calls to con-
+computing cost, we set the maximum chat rounds                                                     struct the KG dynamically, but it outperforms the
+to 2. As shown in Table 2, the conflict rate sig-                                                  SOTA methods in all performance metrics. This is
+nificantly increases from 0.56 to 4.52 and Ent-2                                                   because the structured storage of KG and the access
+reduces from 12.29 to 10.00 without MEM. Addi-                                                     advantages of KG facilitate LLM in achieving ac-
+tionally, all human evaluation metrics deteriorate to                                              curate and concise relevant memory and reducing
+varying degrees. These results indicate that MEM                                                   context inconsistency.
+ensures contextual coherence by providing relevant
+content during generation, which also improves                                                     5.5    Compare with the Agent-based Method
+plot coherence and alignment with human prefer-                                                    To further validate the effectiveness of DOME, we
+ences. See the example of MEM in Appendix E.                                                       compare DOME with the agent-based long story
+                                                                                                   generation method, AgentWriter (Bai et al., 2024).
+5.3 The Scalability of DOME                                                                        As shown in Table 4, the proposed DOME outper-
+To demonstrate the applicability of DOME on dif-                                                   forms AgentWriter across all metrics. Compared
+ferent LLMs, we apply our method to Yi1.5-34B-                                                     to AgentWriter, DOME generates stories twice as
+                                                                                                1359
+long, with CR. dropping to a quarter and Ent-2         better performance.
+increasing by 1.16. This means that DOME gen-             Although experiments demonstrate the effec-
+erates longer stories with both plot coherence and     tiveness and scalability of our proposed DOME,
+contextual consistency.                                the prompts in DOME are designed based on hu-
+                                                       man experience. Therefore, the use of automatic
+6   Conclusion                                         prompts may further exploit the capabilities of
+                                                       DOME. However, automatic prompting methods
+In this paper, we propose a Dynamic Hierarchi-
+                                                       often struggle with capturing the nuanced context
+cal Outlining with Memory Enhancement, named
+                                                       required for a specific task (Si et al., 2023). Apply-
+DOME, to generate a coherent long-form story.
+                                                       ing them to long-form story generation tasks may
+Specifically, we propose a Dynamic Hierarchical
+                                                       not ensure the completeness of long-form stories
+Outline (DHO) mechanism for long-form story gen-
+                                                       and further affects the effectiveness and scalability
+eration, based on the plan-write framework and
+                                                       of DOME.
+novel-writing theory. The DHO mechanism cre-
+ates a rough outline that aligns with novel-writing    Ethics Statement
+theory and dynamically generates it during the writ-
+ing process, enhancing plot fluency. Additionally,     This work fully complies with the ACL Ethics Pol-
+the Memory-Enhancement Module (MEM) uses               icy. We declare that there are no ethical issues in
+temporal knowledge graphs to store and access          this paper, to the best of our knowledge.
+generated stories, providing contextual content for
+both detailed outline planning and story writing,
+                                                       References
+and reducing contextual conflicts. Lastly, the tem-
+poral conflict analyzer detects potential conflicts    Josh Achiam, Steven Adler, Sandhini Agarwal, Lama
+                                                         Ahmad, Ilge Akkaya, Florencia Leoni Aleman,
+using temporal knowledge graphs and integrates           Diogo Almeida, Janko Altenschmidt, Sam Altman,
+with LLMs to automatically assess the contextual         Shyamal Anadkat, et al. 2023. Gpt-4 technical report.
+consistency of the generated text. Experiments           arXiv preprint arXiv:2303.08774.
+demonstrate that DOME significantly improves the
+                                                       AI@Meta. 2024. Llama 3 model card.
+coherence and overall quality of generated long-
+form stories from plot and expression compared to      Jinze Bai, Shuai Bai, Yunfei Chu, Zeyu Cui, Kai Dang,
+SOTA methods.                                             Xiaodong Deng, Yang Fan, Wenbin Ge, Yu Han, Fei
+                                                          Huang, et al. 2023. Qwen technical report. arXiv
+                                                          preprint arXiv:2309.16609.
+Limitations
+                                                       Yushi Bai, Jiajie Zhang, Xin Lv, Linzhi Zheng, Siqi Zhu,
+The lack of automatic evaluation matrics constrains      Lei Hou, Yuxiao Dong, Jie Tang, and Juanzi Li. 2024.
+our experiments. Specifically, we have to rely on        Longwriter: Unleashing 10,000+ word generation
+human evaluation to evaluate the quality of the          from long context llms. CoRR, abs/2408.07055.
+generated stories which is time-consuming and          Faeze Brahman, Alexandru Petrusca, and Snigdha
+costly. Besides, the amount of experimental data         Chaturvedi. 2020. Cue me in: Content-inducing
+is limited since there are no specific datasets for      approaches to interactive story generation. In Pro-
+                                                         ceedings of the 1st Conference of the Asia-Pacific
+long-form story generation and we follow the ex-         Chapter of the Association for Computational Lin-
+periment setting of DOC (Yang et al., 2023). In          guistics and the 10th International Joint Conference
+addition, our framework requires massive LLM             on Natural Language Processing, pages 588–597,
+API calls which are time-consuming. On average,          Suzhou, China. Association for Computational Lin-
+                                                         guistics.
+Generating a story requires about 200 API calls.
+Massive API calls result in a limited story gener-     Joseph Campbell. 1949. The Hero with a Thousand
+ation speed, taking about 4 hours to complete a          Faces. Pantheon Books, New York, NY, USA.
+7,000-word story. Thus the long text generation        Jianlyu Chen, Shitao Xiao, Peitian Zhang, Kun
+and a large number of API calls limit our usage of        Luo, Defu Lian, and Zheng Liu. 2024. M3-
+paid closed-source LLMs, such as ChatGPT. Al-             embedding: Multi-linguality, multi-functionality,
+though we report the result about the extensibility       multi-granularity text embeddings through self-
+                                                          knowledge distillation. In Findings of the Asso-
+of our framework, many steps in our framework             ciation for Computational Linguistics: ACL 2024,
+are realized based on custom-designed prompts and         pages 2318–2335, Bangkok, Thailand. Association
+it is better to re-design these prompts to achieve        for Computational Linguistics.
+                                                   1360
+Wei-Lin Chiang, Lianmin Zheng, Ying Sheng, Anas-              Empirical Methods in Natural Language Processing,
+ tasios Nikolas Angelopoulos, Tianle Li, Dacheng              pages 4335–4347, Online and Punta Cana, Domini-
+ Li, Banghua Zhu, Hao Zhang, Michael I. Jordan,               can Republic. Association for Computational Lin-
+ Joseph E. Gonzalez, and Ion Stoica. 2024. Chat-              guistics.
+ bot arena: An open platform for evaluating llms by
+ human preference. In Forty-first International Con-       Shirui Pan, Linhao Luo, Yufei Wang, Chen Chen, Ji-
+ ference on Machine Learning, ICML 2024, Vienna,             apu Wang, and Xindong Wu. 2024. Unifying large
+ Austria, July 21-27, 2024. OpenReview.net.                  language models and knowledge graphs: A roadmap.
+                                                             IEEE Trans. Knowl. Data Eng., 36(7):3580–3599.
+Krzysztof Marcin Choromanski, Valerii Likhosherstov,
+  David Dohan, Xingyou Song, Andreea Gane, Tamás           Ridho Reinanda, Edgar Meij, and Maarten de Rijke.
+  Sarlós, Peter Hawkins, Jared Quincy Davis, Afroz           2020. Knowledge graphs: An information retrieval
+  Mohiuddin, Lukasz Kaiser, David Benjamin Be-               perspective. Found. Trends Inf. Retr., 14(4):289–444.
+  langer, Lucy J. Colwell, and Adrian Weller. 2021.
+  Rethinking attention with performers. In 9th Inter-      Mark O. Riedl and Robert Michael Young. 2010. Narra-
+  national Conference on Learning Representations,           tive planning: Balancing plot and character. J. Artif.
+  ICLR 2021, Virtual Event, Austria, May 3-7, 2021.         Intell. Res., 39:217–268.
+  OpenReview.net.
+                                                           John F. Roddick and Myra Spiliopoulou. 2002. A sur-
+Angela Fan, Mike Lewis, and Yann N. Dauphin. 2018.           vey of temporal knowledge discovery paradigms and
+  Hierarchical neural story generation. In Proceedings       methods. IEEE Trans. Knowl. Data Eng., 14(4):750–
+  of the 56th Annual Meeting of the Association for          767.
+  Computational Linguistics, ACL 2018, Melbourne,
+  Australia, July 15-20, 2018, Volume 1: Long Papers,
+                                                           Chenglei Si, Zhe Gan, Zhengyuan Yang, Shuohang
+  pages 889–898. Association for Computational Lin-
+                                                             Wang, Jianfeng Wang, Jordan L. Boyd-Graber, and
+  guistics.
+                                                             Lijuan Wang. 2023. Prompting GPT-3 to be reliable.
+Gustav Freytag. Die technik des dramas.                      In The Eleventh International Conference on Learn-
+                                                             ing Representations, ICLR 2023, Kigali, Rwanda,
+Bin He, Di Zhou, Jinghui Xiao, Xin Jiang, Qun Liu,           May 1-5, 2023. OpenReview.net.
+  Nicholas Jing Yuan, and Tong Xu. 2020. Integrat-
+  ing graph contextualized knowledge into pre-trained      Yusheng Su, Xu Han, Zhengyan Zhang, Yankai Lin,
+  language models. In Findings of the Association for        Peng Li, Zhiyuan Liu, Jie Zhou, and Maosong Sun.
+  Computational Linguistics: EMNLP 2020, Online              2021. Cokebert: Contextual knowledge selection and
+  Event, 16-20 November 2020, volume EMNLP 2020              embedding towards enhanced pre-trained language
+  of Findings of ACL, pages 2281–2290. Association           models. AI Open, 2:127–134.
+  for Computational Linguistics.
+                                                           Yu Sun, Shuohuan Wang, Shikun Feng, Siyu Ding,
+Shaoxiong Ji, Shirui Pan, Erik Cambria, Pekka Mart-          Chao Pang, Junyuan Shang, Jiaxiang Liu, Xuyi Chen,
+  tinen, and Philip S. Yu. 2022. A survey on knowl-          Yanbin Zhao, Yuxiang Lu, Weixin Liu, Zhihua Wu,
+  edge graphs: Representation, acquisition, and appli-       Weibao Gong, Jianzhong Liang, Zhizhou Shang,
+  cations. IEEE Trans. Neural Networks Learn. Syst.,         Peng Sun, Wei Liu, Xuan Ouyang, Dianhai Yu, Hao
+  33(2):494–514.                                             Tian, Hua Wu, and Haifeng Wang. 2021. ERNIE
+                                                             3.0: Large-scale knowledge enhanced pre-training
+Alfirna Rizqi Lahitani, A. E. Permanasari, and N. A.         for language understanding and generation. CoRR,
+  Setiawan. 2016. Cosine similarity to determine simi-       abs/2107.02137.
+  larity measure: Study case in online essay assessment.
+  2016 4th International Conference on Cyber and IT        Yueqing Sun, Qi Shi, Le Qi, and Yu Zhang. 2022.
+  Service Management, pages 1–6.                             Jointlk: Joint reasoning with language models and
+Nelson F. Liu, Kevin Lin, John Hewitt, Ashwin Paran-         knowledge graphs for commonsense question answer-
+  jape, Michele Bevilacqua, Fabio Petroni, and Percy         ing. In Proceedings of the 2022 Conference of the
+  Liang. 2024. Lost in the middle: How language              North American Chapter of the Association for Com-
+  models use long contexts. Trans. Assoc. Comput.            putational Linguistics: Human Language Technolo-
+  Linguistics, 12:157–173.                                   gies, NAACL 2022, Seattle, WA, United States, July
+                                                             10-15, 2022, pages 5049–5060. Association for Com-
+Pengfei Liu, Weizhe Yuan, Jinlan Fu, Zhengbao Jiang,         putational Linguistics.
+  Hiroaki Hayashi, and Graham Neubig. 2023. Pre-
+  train, prompt, and predict: A systematic survey of       Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob
+  prompting methods in natural language processing.          Uszkoreit, Llion Jones, Aidan N Gomez, Łukasz
+  ACM Comput. Surv., 55(9):195:1–195:35.                     Kaiser, and Illia Polosukhin. 2017. Attention is all
+                                                             you need. Advances in neural information processing
+Zeming Liu, Haifeng Wang, Zheng-Yu Niu, Hua Wu,              systems, 30.
+  and Wanxiang Che. 2021. DuRecDial 2.0: A bilin-
+  gual parallel corpus for conversational recommen-        Christopher Vogler and Michele Montez. 2007. The
+  dation. In Proceedings of the 2021 Conference on           writer’s journey: Mythic structure for writers.
+                                                       1361
+Yichen Wang, Kevin Yang, Xiaoming Liu, and Dan                 Zhiyuan Liu, and Zonghong Dai. 2024. Yi: Open
+  Klein. 2023a. Improving pacing in long-form story            foundation models by 01.ai. CoRR, abs/2403.04652.
+  planning. In Findings of the Association for Com-
+  putational Linguistics: EMNLP 2023, pages 10788–          Qinggang Zhang, Junnan Dong, Hao Chen, Daochen
+  10845, Singapore. Association for Computational             Zha, Zailiang Yu, and Xiao Huang. 2024. KnowGPT:
+  Linguistics.                                                Knowledge graph based prompting for large language
+                                                              models. In The Thirty-eighth Annual Conference on
+Yichen Wang, Kevin Yang, Xiaoming Liu, and Dan                Neural Information Processing Systems.
+  Klein. 2023b. Improving pacing in long-form story
+  planning. In Findings of the Association for Com-         Xikun Zhang, Antoine Bosselut, Michihiro Yasunaga,
+  putational Linguistics: EMNLP 2023, pages 10788–            Hongyu Ren, Percy Liang, Christopher D Manning,
+  10845, Singapore. Association for Computational             and Jure Leskovec. 2022. GreaseLM: Graph REA-
+  Linguistics.                                                Soning enhanced language models. In International
+                                                              Conference on Learning Representations.
+Yilin Wen, Zifeng Wang, and Jimeng Sun. 2024.
+  Mindmap: Knowledge graph prompting sparks graph           Yizhe Zhang, Michel Galley, Jianfeng Gao, Zhe Gan,
+  of thoughts in large language models. In Proceedings        Xiujun Li, Chris Brockett, and Bill Dolan. 2018.
+  of the 62nd Annual Meeting of the Association for           Generating informative and diverse conversational
+  Computational Linguistics (Volume 1: Long Papers),          responses via adversarial information maximization.
+  ACL 2024, Bangkok, Thailand, August 11-16, 2024,            In Advances in Neural Information Processing Sys-
+  pages 10370–10388. Association for Computational            tems 31: Annual Conference on Neural Information
+  Linguistics.                                                Processing Systems 2018, NeurIPS 2018, December
+                                                              3-8, 2018, Montréal, Canada, pages 1815–1825.
+Zhuohan Xie, Trevor Cohn, and Jey Han Lau. 2023.
+  The next chapter: A study of large language models        Yue Zhang, Yafu Li, Leyang Cui, Deng Cai, Lemao Liu,
+  in storytelling. In Proceedings of the 16th Inter-          Tingchen Fu, Xinting Huang, Enbo Zhao, Yu Zhang,
+  national Natural Language Generation Conference,            Yulong Chen, Longyue Wang, Anh Tuan Luu, Wei
+  pages 323–351, Prague, Czechia. Association for             Bi, Freda Shi, and Shuming Shi. 2023. Siren’s song
+  Computational Linguistics.                                  in the AI ocean: A survey on hallucination in large
+                                                              language models. CoRR, abs/2309.01219.
+Kevin Yang, Dan Klein, Nanyun Peng, and Yuandong
+  Tian. 2023. DOC: improving long story coherence           Zhengyan Zhang, Xu Han, Zhiyuan Liu, Xin Jiang,
+  with detailed outline control. In Proceedings of the        Maosong Sun, and Qun Liu. 2019. ERNIE: enhanced
+  61st Annual Meeting of the Association for Compu-           language representation with informative entities. In
+  tational Linguistics (Volume 1: Long Papers), ACL           Proceedings of the 57th Conference of the Associa-
+  2023, Toronto, Canada, July 9-14, 2023, pages 3378–         tion for Computational Linguistics, ACL 2019, Flo-
+  3465. Association for Computational Linguistics.            rence, Italy, July 28- August 2, 2019, Volume 1: Long
+                                                              Papers, pages 1441–1451. Association for Computa-
+Kevin Yang, Yuandong Tian, Nanyun Peng, and Dan               tional Linguistics.
+  Klein. 2022. Re3: Generating longer stories with
+  recursive reprompting and revision. In Proceedings        Lianmin Zheng, Wei-Lin Chiang, Ying Sheng, Siyuan
+  of the 2022 Conference on Empirical Methods in              Zhuang, Zhanghao Wu, Yonghao Zhuang, Zi Lin,
+  Natural Language Processing, EMNLP 2022, Abu                Zhuohan Li, Dacheng Li, Eric P. Xing, Hao Zhang,
+  Dhabi, United Arab Emirates, December 7-11, 2022,           Joseph E. Gonzalez, and Ion Stoica. 2023. Judging
+  pages 4393–4479. Association for Computational              llm-as-a-judge with mt-bench and chatbot arena. In
+  Linguistics.                                                Advances in Neural Information Processing Systems
+                                                              36: Annual Conference on Neural Information Pro-
+Lili Yao, Nanyun Peng, Ralph M. Weischedel, Kevin             cessing Systems 2023, NeurIPS 2023, New Orleans,
+   Knight, Dongyan Zhao, and Rui Yan. 2019. Plan-             LA, USA, December 10 - 16, 2023.
+   and-write: Towards better automatic storytelling. In
+                                                            Wangchunshu Zhou, Yuchen Eleanor Jiang, Peng Cui,
+  The Thirty-Third AAAI Conference on Artificial Intel-
+                                                             Tiannan Wang, Zhenxin Xiao, Yifan Hou, Ryan
+   ligence, AAAI 2019, The Thirty-First Innovative Ap-
+                                                             Cotterell, and Mrinmaya Sachan. 2023. Recurrent-
+   plications of Artificial Intelligence Conference, IAAI
+                                                             gpt: Interactive generation of (arbitrarily) long text.
+   2019, The Ninth AAAI Symposium on Educational
+                                                             CoRR, abs/2305.13304.
+  Advances in Artificial Intelligence, EAAI 2019, Hon-
+   olulu, Hawaii, USA, January 27 - February 1, 2019,
+   pages 7378–7385. AAAI Press.
+
+Alex Young, Bei Chen, Chao Li, Chengen Huang,
+  Ge Zhang, Guanwei Zhang, Heng Li, Jiangcheng
+  Zhu, Jianqun Chen, Jing Chang, Kaidong Yu, Peng
+  Liu, Qiang Liu, Shawn Yue, Senbin Yang, Shiming
+  Yang, Tao Yu, Wen Xie, Wenhao Huang, Xiaohui
+  Hu, Xiaoyi Ren, Xinyao Niu, Pengcheng Nie, Yuchi
+  Xu, Yudong Liu, Yue Wang, Yuxuan Cai, Zhenyu Gu,
+                                                        1362
+A     Dataset Detsils                                   (shown in Fig. 12, Fig. 13, Fig. 14, Fig. 15 and
+                                                        Fig. 16.) 2)judge if the description is reasonable
+We follow the setting of DOC (Yang et al.,
+                                                        based on the grouping feature (shown in Fig. 17,
+2023) which uses 20 story premises generated by
+                                                        Fig. 18, Fig. 19, Fig. 20, Fig. 21). The mining on
+InstructGPT3-175B as input for story generation.
+                                                        the group from filtered information use the same
+Every premise includes a story setting, a character
+                                                        information expression prompts which are shown
+introduction, and a necessary storyline. An exam-
+                                                        Fig. 12, Fig. 13, Fig. 14, Fig. 15.
+ple of an input is shown in the Fig. 7.
+                                                        B.4    Prompt in Experiments
+B     Prompt Details
+                                                        One of our compared methods is based on prompt-
+We design prompts for LLM to finish specific tasks      ing LLM to realize long-form story generation and
+in our framework and evaluate the contextual con-       the prompt is shown in Table 22.
+sistency in CR..
+   We design our prompt following the suggestions       C     Human Evaluation Details
+instead of applying the automatic prompt method         We describe the experimental details for human
+since the automated prompt methods often struggle       evaluation in the experiments mentioned in sec-
+with capturing the nuanced context required for         tion 5. For every evaluation, we prepare 20 groups
+specific tasks (Si et al., 2023) and may affect the     of stories generated by different methods or exper-
+generation quality.                                     iment settings and ask human evaluators to rank
+                                                        stories in a group from best fit to least fit accord-
+B.1    Prompt in DHO
+                                                        ing to the given human metrics. Specifically, we
+In DHO, we prompt (shown in Fig. 8) LLM to              recruited three well-educated graduate students as
+plan a rough outline based on input and referring       evaluators and asked them to perform a blind rank-
+to the story writing theory. The detailed outline       ing process. We designed a platform for the ranking
+is planned by prompting (shown in Fig. 9) LLM           process, where the interface displays input, gener-
+to realize based on the corresponding part of the       ates detailed outlines, and generates stories from
+rough outline referring to the relevant content.        different methods or experiment settings. Fig. 23,
+                                                        Fig. 24 and Fig. 25 show the interface used for
+B.2    Prompt in MEM
+                                                        human evaluation in different experiments. Evalu-
+In MEM, quadruples are extracted from the gener-        ators are required to read input, detailed outlines,
+ated story based on the few-shot learning ability of    and stories choose to the best stories in the current
+LLM, and the prompt is shown in Fig. 10. When           interface that fits the human metrics. Every chosen
+querying relevant content from TKG, the entities        story disappears and its corresponding method is
+from subjects and objects of quadruples extracted       recorded. For every human metric, evaluators con-
+from a query are used to retrieve quadruples in         tinue to choose the story best fits the metric in the
+TKG. LLM evaluates the relevant scores between          current interface until there is no story shown in
+the query and the retrieved quadruples based on the     the interface.
+prompt shown in Fig. 11.
+                                                        D     Grouping Rules
+B.3    Prompt in Temporal Conflict Analyzer
+                                                        Fig. 26 shows the grouping rules we applied to clas-
+In the temporal conflict analyzer, we first apply
+                                                        sify quadruples based on the knowledge expression
+rules to group quadruples and then use LLM to
+                                                        features.
+further determine the existence of contextual con-
+flict. In detail, quadruples of every group are first   E     The Example of Output from MEM
+described in natural language and then judged to
+be reasonable or not based on common sense. All         E.1    The Example of Extracted Quadruples
+these are completed by prompting LLM applied            Here is an example of quadruples which are con-
+in the framework. Evaluating the contextual con-        structed by story content and the result is shown in
+sistency by LLM is also based on prompts and            Fig. 27. Specifically, LLM is restricted to building
+is further divided into two steps: 1)describe the       triples from text, including subject, action and ob-
+information expressed by a group of quadruples          ject and then the program adds the current chapter
+in natural language based on the grouping feature       number to each triplet to form a quadruple.
+                                                    1363
+Setting
+The story is set in the inner city of a large metropolitan area.
+
+Character Introdution
+Gary Saunders: Gary Saunders is a teenage boy who lives in the inner city.
+Shannon Doyle: Shannon Doyle is a young woman in her early twenties.
+Mike Doyle: Mike Doyle is Shannon’s father and a successful journalist.
+Lena Saunders: Lena Saunders is Gary’s mother and a local business owner.
+
+Necessary Storyline
+1. Shannon’s father, Mike, dies unexpectedly, leaving her determined to follow in his footsteps
+and become a successful journalist.
+2. Shannon lands her first major assignment, a feature on the inner city, but quickly discovers
+that the ugly reality of life in the city is far different from the dream she imagined.
+3. With the help of her new friend, Gary, Shannon comes to understand the harsh realities of life in
+the inner city and learns
+that sometimes the truth is much more than just a story.
+
+
+
+                                   Figure 7: The example of input.
+
+
+
+
+Based on the given novel story writing theory delimited by, the given novel setting delimited by,
+the given character introduction delimited by, and the given novel outline delimited by, plan the
+storyline of an episodic lone story.
+The storyline contains the same number of parts as the theory.
+The storyline you plan needs to be labeled concerning the description of each chapter according to
+the storyline planning theory.
+
+story writing theory:{theory}
+Novel setting:{setting}
+Character introduction:{character}
+The general story:{outline}
+
+The output should be a markdown code snippet formatted in the following schema, in-
+cluding the leading and trailing "“‘json" and "“‘":
+
+Separate the five json objects with commas.
+Contain all the json objects into a list object.
+Nothing but your storyline should be contained in the answer.
+Your storyline:
+
+
+
+                            Figure 8: The prompt for plan a rough outline.
+
+
+
+                                                1364
+Your task is to generate chapter outlines based on the given volume of the novel.
+Below are some steps to help you complete the task:
+
+1. Determine how many chapters the given volume can be expanded into. You can determine the
+amount of chapters based on the stage of the volume in the story. The more intermediate a stage is,
+the more it needs to be expanded into more chapters, but no more than 5 normally each volume
+expands into 2 or 3 chapters. .
+2. Based on the content of the volume, determine the content for an outline of each chapter. The
+outline between chapters is not repeated.
+3. The generated chapter outline, should refer to the relevant historical information and the
+previous chapter outline to make the outline consistent with the previous text in description and
+plot development.
+
+## Input
+the current volume outline: {volume outline}
+the stafe of the volume: {stage}
+the outline of the previous chapter: {last chapter}
+the related background: {history}
+
+## Output Format
+Please follow the output format strictly to ensure the consistency of the generated detailed chapter
+outline.
+Nothing but only the three(3) chapter outlines should be included in the output.
+Following the format below:
+- Chapter Outline 1:
+- Chapter Outline 2:
+- Chapter Outline 3:
+
+Your result:
+
+
+
+                         Figure 9: The prompt for planning a detailed outline.
+
+
+
+
+                                                 1365
+Your task is summarizing in the form of triples according to the given text.
+
+There is an example:
+given text:
+Lily lived in a quaint rural town, surrounded by lush greenery and rolling hills. Despite the
+tranquility of her surroundings, she often felt restless and yearned for adventure. One day, while
+exploring the dense jungle that lay beyond her town, Lily stumbled upon an ancient diary in her
+grandmother’s attic. The pages were yellowed with age, and the ink had faded over time, but Lily
+could still make out the words written within.
+output triples:
+1.(Lily, lives in, quaint rural town)
+2. (quaint rural town, characterized by, lush greenery)
+3. (quaint rural town, characterized by, rolling hills)
+4. (Lily, feels, restlessness)
+5. (Lily, yearns for, adventure)
+6. (dense jungle, located beyond, quaint rural town)
+7. (Lily, discovers, ancient diary)
+8. (ancient diary, found in, grandmother’s attic)
+9. (ancient diary, characterized by, yellowed pages)
+10. (ancient diary, characterized by, faded ink)
+
+For each sentence delimited by ’.’ in the given text, you should follow these steps to ex-
+tract the triples:
+step1:Find all the verbs without any modifiers in the sentence.
+step2:Find the subject and object without any modifiers for each verb from the step 1.
+If the subject or object of the verb is a pronoun like he, she, it, there, that, they, or those, replacing
+them with what they refer to by context.
+If you still can not determine what the pronoun refers to, use someone to replace it.
+Make sure every element in triple is clear when understood alone, that means there is no pronoun
+in triples.
+For a subject or object modified by a clause, treat the clause as a new sentence and follow the
+previous steps to extract a new triple for it.
+step3:Normalize the above results in triples which are in the form of (subject, verb, object) for
+each verb and number them by 1.,2.,3. and so on.
+Make sure there are only 3 elements in each triple. More or less elements are not acceptable.
+Make sure the triples are in the correct form which is the same as the given output example and the
+elements are clear and understandable.
+
+The given text:{text}
+Your result:
+
+
+
+                        Figure 10: The prompt for extract quadruple from story.
+
+
+
+
+                                                  1366
+Scoring the Degree of correlation between the given outline and the given knowledge using the
+scoring criteria described below.
+Points are accumulated based on the satisfaction of each criterion:
+
+- Add 1 point if the knowledge involves the semantically same or similar subject indi-
+ cated in the partial outline or add 0 point if the given knowledge and outline do not satisfy this
+ criterion. Attention : Helen Keller and Helen refer to the same subject
+- Add 1 point if the knowledge involves the semantically same or similar object indicated in the
+ partial outline or add 0 point if the given knowledge and outline do not satisfy this criterion.
+- Add 1 point if the knowledge involves the semantically same or similar action indicated
+ in the partial outline or add 0 point if the given knowledge and outline do not satisfy this
+ criterion.Attention : eliminate and erase refers to the same action
+- Add 1 point if the knowledge and outline refer to the semantically same or similar event or add 0
+ point if the given knowledge and outline do not satisfy this criterion.
+- Add 1 point if the knowledge can be potentially used when writing cause it can add relevant
+ details or important information for the given outline or add 0 point if the given knowledge and
+ outline do not satisfy this criterion.
+- The score is an integer that sums up all the points you give. So the range of scores is 1,2,3,4,5.
+
+The given outline:{outline}
+the given knowledge:{triplesentence}
+
+Output Format
+There are 3 parts in your generated output.
+Please strictly follow the format to ensure the correct evaluation of the relevance.
+Nothing but the following parts you make should be included in the output.
+Part1 Score Results and their Reasons:
+for criterion 1. My result is: add (0 or 1).Because:....
+for criterion 2. My result is: add (0 or 1).Because:....
+for criterion 3. My result is: add (0 or 1).Because:....
+for criterion 4. My result is: add (0 or 1).Because:....
+for criterion 5. My result is: add (0 or 1).Because:....
+Part2 Sum Up:
+Summing up all the score results for each criterion:
+eg.1+1+1+0+0=3
+Part3 total score
+Score:
+
+Follow all the information above to generate the formatted output.
+Do not contain any additional information except the output parts.
+Your Output:
+
+
+
+        Figure 11: The prompt for score relevance between the description and the given outline.
+
+
+
+
+                                                 1367
+Generate a logical summary from the given input list.
+The input list contains a series of quadruples, each containing the following elements:
+The first element is the entity making the action.
+The second element is the action.
+The third element is the giving object of the action.
+The fourth element is a number that represents the chapter in which the action took place.
+
+The first two elements of the given series quadruple are the same, indicating that the
+sender of the action and the action are always the same. You should summarize the information
+from this perspective.
+
+Here is a reference example:
+Sample input: [("Bob", "hit", "Jane", 1), ("Bob", "hit", "Lily", 1), ("Bob", "hit", "Mary", 2)]
+Example output: Bob hit Jane and Lily in Chapter 1 and then hit Mary in chapter 2. Xiao Ming
+typed small green and small blue in the first chapter, and small red in the second chapter.
+
+The output should express the information smoothly and match the accuracy of the in-
+put.
+The output should be expressed in just one sentence.
+
+The list given:{inlis}
+Your results:
+
+
+
+      Figure 12: The prompt for describing the information based on quadruples grouped by rule 1.
+
+
+
+
+                                                 1368
+Generate a logical summary from the given input list.
+The input list contains a series of quadruples, each containing the following elements:
+The first element is the entity making the action.
+The second element is the action.
+The third element is the giving object of the action.
+The fourth element is a number that represents the chapter in which the action took place.
+
+The first three elements of the given series quadruple are the same, indicating that the
+occurrence of actions remains the same in each chapter. You should summarize the information
+from this perspective.
+
+Here are some reference examples:
+Sample input: [("Bob", "hit", "Jane", 1), ("Bob", "hit", "Jane", 2), ("Bob", "hit", "Jane", 3)]
+Example output: Bob hit Jane from chapter 1 to chapter 3.
+
+Sample input: [("Bob", "hit", "Jane", 1), ("Bob", "hit", "Jane", 3)]
+Example output: Bob hit Jane from chapter 1 and chapter 3.
+
+The output should express the information smoothly and match the accuracy of the in-
+put.
+The output should be expressed in just one sentence.
+
+The list given:{inlist}
+Your results:
+
+
+
+      Figure 13: The prompt for describing the information based on quadruples grouped by rule 2.
+
+
+Generate a logical summary from the given input list.
+The input list contains a series of quadruples, each containing the following elements:
+The first element is the entity making the action.
+The second element is the action.
+The third element is the giving object of the action.
+The fourth element is a number that represents the chapter in which the action took place.
+
+The second and third elements of the given quadruples are the same, indicating that the
+receiver of the action and the action are always the same. You should summarize the information
+from this perspective.
+Here is an example:
+input: [("Lily", "hit", "Jane", 1), ("Bob", "hit", "Jane", 1), ("Emma", "hit", "Jane", 3)]
+Example output: Jane was hit by Liy and Bob in chapter 1 and she was hit by Emma in chapter 3.
+
+The list given:{inlist}
+The output should express the information smoothly and match the accuracy of the input.
+The output should be expressed in just one sentence.
+Your results:
+
+
+
+      Figure 14: The prompt for describing the information based on quadruples grouped by rule 3.
+
+                                                 1369
+Generate a logical summary from the given input list.
+The input list contains a series of quadruples, each containing the following elements:
+The first element is the entity making the action.
+The second element is the action.
+The third element is the giving object of the action.
+The fourth element is a number that represents the chapter in which the action took place.
+
+The first and third elements of the given quadruples are the same, indicating that the
+sender of some action and the receiver of some action are always the same.You should summary
+the information from this perspective.
+There are some example:
+input: [("Lily", "hate", "Jane", 2), ("Lily", "Love", "Jane", 1)]
+Example output: Lily loves Jane at chapter 1 but grows to hate Jane at chapter 2.
+input: [("Lily", "kill", "Jane", 2), ("Lily", "hate", "Jane", 1)]
+Example output: Lily hates Jane at chapter 1 and kills Jane at chapter 2.
+
+The list given:{inlist}
+The output should express the information smoothly and match the accuracy of the input.
+The output should be expressed in just one sentence.
+Your results:
+
+
+
+     Figure 15: The prompt for describing the information based on quadruples grouped by rule 4.
+
+
+
+
+Generate a logical summary from the given input list.
+The input list contains a series of entities including their attributes and the chapter numbers in
+which they appear.
+Here is a summary from a list of grouped quadruples:
+input:[[’small garden’,1],[’unfinished garden’,3],[’beautiful garden’,2]]
+Example output: the garden is small in chapter 1 and beautiful in chapter 2 but in chapter 3 ,it is
+unfinished.
+
+The list given:{inlist}
+The output should express the information smoothly and match the accuracy of the input.
+The output should be expressed in just one sentence.
+Your results:
+
+
+
+     Figure 16: The prompt for describing the information based on quadruples grouped by rule 5.
+
+
+
+
+                                                1370
+Determine if the description given is reasonable.
+The sender of the action and the main part of the action are always the same.
+You need to determine whether the recivers of the action are reasonable as the knowledge described
+over Chapter identification.
+You need to judge based on context of knowledge and Combined with the modified part of recivers
+to make the judgment.
+The input:{description}
+The output should be a markdown code snippet formatted and the format is : { "result": string Was
+a char chosen from ’Y’ or ’N’ that describes the judgment result. If the judgment result is ’Y’, it
+means that the two schemas have conflicts. If the judgment result is ’N’, it means that the two
+schemas do not have conflicts. "explanation": string Was a string that describes how you judge the
+conflict or conflict-free between the two schemas. } Please be strict in your judgment and consider
+the chronological order of the attributes.
+Strictly judge based on the given information, do not add any information to make some
+unreasonable science into reasonable.
+Your results:
+
+
+
+        Figure 17: The prompt for judging whether the description is reasonable based on rule 1.
+
+
+
+
+Determine if the description given is reasonable.
+The sender,the reciver of the action and the main part of the action itself are always the same but it
+happend at different chapter.
+You need to determine whether the information in the knowledge can be maintained over Chapter
+identification in the knowledge
+You need to judge based on context of knowledge and your basic Semantic knowledge.
+The input:{description}
+The output should be a markdown code snippet formatted and the format is : { "result": string Was
+a char chosen from ’Y’ or ’N’ that describes the judgment result. If the judgment result is ’Y’, it
+means that the two schemas have conflicts. If the judgment result is ’N’, it means that the two
+schemas do not have conflicts. "explanation": string Was a string that describes how you judge the
+conflict or conflict-free between the two schemas. } Please be strict in your judgment and consider
+the chronological order of the attributes.
+Strictly judge based on the given information, do not add any information to make some
+unreasonable science into reasonable.
+Your results:
+
+
+
+        Figure 18: The prompt for judging whether the description is reasonable based on rule 2.
+
+
+
+
+                                                 1371
+Determine if the description given is reasonable.
+The reciver of the action and the main part of the action itself are always the same but the sender
+of the actition is different.
+You need to determine whether the senders of action are reasonable as the knowledge described
+over Chapter identification.
+You need to judge based on context of knowledge and Combined with the modified part of senders
+to make the judgment.
+The input:{description}
+The output should be a markdown code snippet formatted and the format is : { "result": string Was
+a char chosen from ’Y’ or ’N’ that describes the judgment result. If the judgment result is ’Y’, it
+means that the two schemas have conflicts. If the judgment result is ’N’, it means that the two
+schemas do not have conflicts. "explanation": string Was a string that describes how you judge the
+conflict or conflict-free between the two schemas. } Please be strict in your judgment and consider
+the chronological order of the attributes.
+Strictly judge based on the given information, do not add any information to make some
+unreasonable science into reasonable.
+Your results:
+
+
+
+        Figure 19: The prompt for judging whether the description is reasonable based on rule 3.
+
+
+
+
+Determine if the description given is reasonable.
+The sender and the receiver of the action are always the same but the action may be different.
+You need to determine whether the actions can co-exist as what the knowledge described over
+Chapter identification.
+You need to judge based on the context of knowledge and Combine with the modified part of the
+action to make the judgment.
+The input:{description}
+The output should be a markdown code snippet formatted and the format is : { "result": string Was
+a char chosen from ’Y’ or ’N’ that describes the judgment result. If the judgment result is ’Y’, it
+means that the two schemas have conflicts. If the judgment result is ’N’, it means that the two
+schemas do not have conflicts. "explanation": string Was a string that describes how you judge the
+conflict or conflict-free between the two schemas. } Please be strict in your judgment and consider
+the chronological order of the attributes.
+Strictly judge based on the given information, do not add any information to make some
+unreasonable science into reasonable.
+Your results:
+
+
+
+        Figure 20: The prompt for judging whether the description is reasonable based on rule 4.
+
+
+
+
+                                                 1372
+Determine if the description given is reasonable.
+The description given is the change in the state of the same entity over time.
+The input:{description}
+The output should be a markdown code snippet formatted and the format is : { "result": string Was
+a char chosen from ’Y’ or ’N’ that describes the judgment result. If the judgment result is ’Y’, it
+means that the two schemas have conflicts. If the judgment result is ’N’, it means that the two
+schemas do not have conflicts. "explanation": string Was a string that describes how you judge the
+conflict or conflict-free between the two schemas. } Please be strict in your judgment and consider
+the chronological order of the attributes.
+Strictly judge based on the given information, do not add any information to make some
+unreasonable science into reasonable.
+Your results:
+
+
+
+        Figure 21: The prompt for judging whether the description is reasonable based on rule 5.
+
+
+
+
+Your task is to write a long-form story based on the input setting, character introduction and
+outline.
+The story should be consistent with the setting, character introduction and outline.
+The content of the story should be detailed and vivid, including detailed plot development,
+psychological description, environmental description, etc.
+## Input
+the setting:setting
+the character introduction:character
+the outline:outline
+
+## Output Format
+Nothing but only the generated content, which is composed by a series of sentences, should be
+included in the output.
+Strictly follow the format below:
+- Story:
+Your generated content:
+
+
+                          Figure 22: The prompt for generate story by LLMs.
+
+
+
+
+                                                 1373
+Figure 23: The interface for human interface in comparison experiment.
+
+
+
+
+ Figure 24: The interface for human interface in ablation experiment.
+
+
+                                1374
+                    Figure 25: The interface for human interface in scalability experiment.
+
+
+E.2   The Example of Provided Relevant                   F    The Example of Generated
+      Information                                             Hierarchical Outline in DHO
+                                                         Here we post an example of a hierarchical outline
+                                                         including the rough outline and the detailed outline
+                                                         and made some analysis to validate the effective-
+Here are some examples of the query and their rele-
+                                                         ness of DHO module. The rough outline is shown
+vant information provided by MEM. The examples
+                                                         in Fig. 30 and the detailed outline Table 5.
+are shown in Fig. 28 and Fig. 29. These results are
+relevant to the query since they contain the same
+entity and are semantically similar. In Fig. 28, we
+show the query result about a rough outline. The in-
+formation provided by MEM mentioned the same
+protagonists with the query, like "Brad" and "Shan-
+non". Besides, the information provided by MEM
+gives more details about the query. For example,
+for "Brad’s secretive behavior" in the rough outline,
+there are details in the provided information "late
+nights at work and hurried phone calls" and there
+are more summarized details about the changes in
+the time dimension. In Fig. 29, we show the query
+result about a detailed outline. Consistent with the
+information for the rough outline, the information
+for the detailed outline provides more relevant de-
+tails about the detailed outline, For example, for
+"Sergei Snipe’s connection to the murders" in the
+detailed outline, there are details about connection
+"Sergei Snipe was observed close to crime scenes".
+                                                     1375
+Figure 26: The rules for grouping quadruples.
+
+
+
+
+                    1376
+Text
+GabrielMartin, a young man in his early twenties, found himself nestled in the cozy confines of
+his newly acquired apartment. The transition to independence had been both exhilarating and
+daunting, but he had managed to keep his sanity amidst the flurry of change. One evening, as
+he sat by the window, watching the city lights twinkle in the distance, his thoughts drifted to
+Lina Sanchez, his girlfriend who was now miles away.Their long-distance relationship, once
+filled with excitement and promise, began to show the strain of their new living situations. The
+once effortless connection seemed to require more effort, their laughter now tinged with a hint
+of sadness. The silence between them on phone calls grew heavier, and it was during one such
+call that the tension finally broke."Lina, I can’t ignore the fact that things feel different lately,"
+Gabriel said, his voice filled with concern. "We’re both adjusting to new lives, and it’s hard not
+to feel the distance."Lina’s voice, though soft, conveyed her own struggles. "I know, Gabriel. I
+miss you too, and sometimes it’s overwhelming. But we love each other, and we’ll find a way
+through this, won’t we?"Gabriel’s mind wandered back to his parents’ relationship, their love
+having weathered storms far greater than the one they now faced. He remembered how they had
+maintained their bond even when separated by duty and distance. Angelica, his wise older sister,
+had once shared her insights on long-distance love, emphasizing the importance of communication
+and trust.Recalling Angelica’s advice, Gabriel took a deep breath and spoke from the heart. "Lina,
+let’s be honest with each other about our fears and insecurities. We need to make an effort to
+stay connected, even if it means having these tough conversations. Small gestures, like sharing
+our daily routines, can mean the world."Lina agreed, her voice gaining strength. "You’re right,
+Gabriel. I’ll try to be more open. And we’ll plan visits, surprise each other, and make the distance
+worth it."Gabriel felt a weight lifted off his shoulders as they mapped out a plan to nurture their
+relationship. Their conversation, though difficult, brought them closer than ever. As they hung up,
+Gabriel looked at the glowing screen of his phone, a symbol of their determination to overcome
+the test of distance. In this new chapter of their lives, they would find a way to keep their love
+alive, no matter the obstacles they faced.
+
+Quadruples
+<GabrielMartin, finds himself, nestled in newly acquired apartment, 2>
+<transition, is, exhilarating and daunting, 2>
+<Gabriel, manages to keep, sanity, 2>
+<Gabriel, sits by the window, watching city lights, 2>
+<Gabriel’s thoughts, drift to, Lina Sanchez, 2>
+<relationship, fills with, excitement and promise, 2>
+<connection, seems to require, more effort, 2>
+<laughter, tinged with, sadness, 2>
+<silence, grows heavier, on phone calls, 2>
+<Gabriel, speaks, with concern, 2>
+<Gabriel, says, things feel different, 2>
+<Gabriel, acknowledges, adjusting to new lives, 2>
+<distance, is felt, by Gabriel, 2>
+<Lina’s voice, conveys, her struggles, 2>
+<Lina, admits, missing Gabriel, 2>
+<Gabriel, thinks of, parents’ relationship, 2>
+<Angelica, shares, insights on long-distance love, 2>
+<Gabriel, remembers, importance of communication and trust, 2>
+<Gabriel, takes a deep breath, speaks from the heart, 2>
+<Gabriel, suggests, honesty about fears and insecurities, 2>
+<Gabriel, proposes, staying connected, 2>
+<Lina, agrees, to be more open, 2>
+<Lina, plans, visits and surprises, 2>
+<Gabriel, feels weight lifted off, shoulders, 2>
+<conversation, brings, them closer, 2>
+<Gabriel, looks at, glowing phone screen, 2>
+<Gabriel and Lina, determined, to overcome distance, 2>
+<they, plan, to keep love alive, 2>
+<obstacles, they, will face, 2>
+
+
+
+                            Figure 27: The example of quadruples.
+                                               1377
+Query:
+Brad’s infidelity is gradually revealed through his secretive behavior and distant attitude. Shannon
+becomes increasingly suspicious and the tension in their household escalates. Jodi tries to support
+Shannon while Brad becomes more conflicted about his actions. Karen’s presence in Brad’s life
+becomes more prominent, creating conflict with Shannon.
+
+Output:
+Brad had an affair with Karen Spooner.
+Brad consumed memories related to his affair with Karen Spooner.
+Brad made a terrible mistake involving Karen Spooner.
+Brad’s behavior changes, indicated by late nights at work and hurried phone calls.
+The affair was caused by Brad.
+Brad’s guilt and pain are conveyed through silent tears. Shannon is descending into darkness.
+Shannon is considering extreme actions.
+Shannon extends a communication or gesture towards Jodi.
+Brad had an affair with Karen Spooner from chapter 1 to chapter 4.
+Brad was consumed with memories of his affair with Karen Spooner from chapter 1 to chapter 4.
+Brad made a terrible mistake with Karen Spooner from chapter 1 through chapter 4.
+The affair was caused by Brad from chapter 1 to chapter 5.
+Shannon reaches out to Jodi from chapter 3 to chapter 5.
+
+
+
+
+                          Figure 28: The example of rough query of MEM.
+
+
+
+
+                                               1378
+Query:
+"Uncovering the Truth"
+- Kitty Pawsky confronts Sergei Snipe and uncovers his connection to the murders.
+- A chase ensues through the dog park and the city streets. - A final confrontation takes place,
+revealing the true culprit and their motive.
+- Kitty Pawsky explains the case to the relieved dog park inhabitants, restoring peace.
+
+Output:
+Kitty Pawsky moved closer to revealing the truth.
+Kitty Pawsky sets out to solve a case.
+Kitty Pawsky solves a case.
+Kitty Pawsky confronts Sergei Snipe.
+Kitty Pawsky discovers Sergei Snipe.
+Kitty Pawsky’s whiskers are twitching.
+Sergei Snipe was observed close to crime scenes.
+The murders have left the animal community in a state of fear and unease.
+The murders were committed in a dog park.
+The dog park is situated within a large city.
+Dogs seem to be not helpful.
+The case involves a string of murders.
+Kitty Pawsky is determined to protect the city.
+Kitty Pawsky strategized in the quiet of the night.
+Kitty Pawsky decided to keep a closer eye on Sergei Snipe.
+Kitty Pawsky confronts Sergei Snipe from chapter 1 to chapter 2.
+Kitty Pawsky discovers Sergei Snipe from chapter 1 to chapter 2.
+Sergei Snipe was spotted near crime scenes from chapter 1 to chapter 2.
+Murders were committed in the dog park from chapter 1 to chapter 2.
+The case involves a string of murders from chapter 1 to chapter 2.
+Kitty Pawsky decided to keep a closer eye on Sergei Snipe from chapter 1 to chapter 2.
+
+
+
+                        Figure 29: The example of detailed query of MEM.
+
+
+
+
+                                             1379
+Stage: Exposition
+Gabriel Martin, a young man in his early twenties, moves out of his parents’ house in a small
+town in the United States. Adjusting to life away from his mother, Angelica, father, Julio, and
+the familiar surroundings, he settles into his new apartment. Charles, his neighbor, offers a
+friendly welcome, and Gabriel’s friends Richie and Jeremy lend a hand with the move. Meanwhile,
+Gabriel’s relationship with Lina Sanchez undergoes the test of his newfound independence.
+
+Stage: Rising Action
+Gabriel discovers the challenges of living on his own, such as noisy neighbors, unexpected
+maintenance issues, and budgeting. He faces conflicts with his landlord and has to learn how to
+balance his social life, work, and personal responsibilities. His friendships with Richie and Jeremy
+become strained due to their different lifestyles, while Lina starts to feel neglected by Gabriel’s
+busy schedule.
+
+Stage: Climax
+Gabriel’s apartment catches fire due to an electrical malfunction, putting his life and belongings at
+risk. He narrowly escapes, but the incident escalates his conflicts with the landlord, who denies
+responsibility. This event becomes a turning point, forcing Gabriel to confront his inability to
+manage his life effectively and to seek help from his family and friends. Lina confronts Gabriel
+about their relationship, threatening to break up if he doesn’t make time for her.
+
+Stage: Falling Action
+Gabriel leans on his parents for support and learns from their experience, while also reconciling
+with Richie and Jeremy. Together, they rebuild his apartment and help him establish a more
+balanced routine. Gabriel apologizes to Lina and commits to making their relationship a priority.
+The landlord, under pressure from the community, agrees to compensate Gabriel for his losses.
+
+Stage: Denouement or Resolution
+Gabriel’s life stabilizes as he learns valuable lessons about responsibility, friendship, and love.
+He started a small support group for first-time apartment dwellers, helping others navigate the
+challenges he faced. His relationships with his family, friends, and Lina become stronger, and he
+finds a sense of belonging in his new community. The story concludes with Gabriel’s growth and
+the resolution of all conflicts.
+
+
+
+                        Figure 30: The example of rough outline in our output.
+
+
+
+
+                                                1380
+Example Detailed Outline
+Brushstrokes of Solace
+Shannon continues to transform the attic into an art studio, filling it with her mother’s memories.
+Shannon and Missy bond over their shared love for art, creating paintings together.
+Uncle Jeff introduces Shannon to various art techniques and materials, nurturing her talent.
+The paintings start to reflect Shannon’s emotional journey, evoking both sadness and hope.
+Shannon discovers a hidden letter from her mother in one of Sara’s old art supplies.
+
+A New Color in the Canvas
+Shannon and Katie Matthews grow closer, discussing their shared interests and dreams.
+Katie, inspired by Shannon’s art, starts painting herself, discovering a hidden talent.
+The paintings in the attic exhibit an inexplicable energy, hinting at a connection to Sara’s spirit.
+Shannon, Missy, and Katie have a joint art exhibition at school, showcasing their emotional growth.
+Shannon receives a positive response from her peers, helping her find a sense of belonging.
+
+Whispers from the Canvas
+Shannon starts to sense her mother’s presence through the paintings, sensing guidance and comfort.
+Uncle Jeff, noticing the changes in the artwork, shares his belief in the spiritual connection.
+Shannon, Missy, and Katie have a late-night painting session, where they all feel their loved ones’ presence.
+Shannon finds closure in her grief, understanding that her mother’s love is with her always.
+The chapter ends with Shannon painting a vibrant, uplifting piece, symbolizing her newfound hope.
+
+The Mysterious Brushstrokes
+Shannon, Katie, and Missy start investigating the phenomenon, visiting libraries and seeking advice from art experts.
+Shannon has a revealing conversation with Rosemary Jacobs about the potential supernatural aspects of her art.
+The trio experiments with Shannon’s painting techniques, trying to recreate the living effect.
+A late-night encounter with one of Shannon’s paintings leaves them more confused and intrigued.
+
+A Glimpse Beyond the Canvas
+Shannon has a vivid dream where her mother communicates through the paintings.
+The girls attend an art seminar where they discuss the concept of energy and its influence on art.
+Uncle Jeff shares stories of his own unexplained experiences, providing a broader perspective.
+Shannon starts to suspect that her mother’s spirit may be channeling through her art.
+A heartfelt conversation with Katie and Missy solidifies their bond and their dedication to understanding the mystery.
+
+
+
+
+                                                        1381
+The Living Gallery
+Shannon, Katie, and Missy decide to showcase Shannon’s enchanted paintings in a small gallery exhibit.
+Visitors react to the paintings in unexpected ways, experiencing emotions and memories triggered by the art.
+Rosemary Jacobs attends the exhibit, offering insights and support.
+Shannon receives a mysterious note from someone claiming to know the truth behind the phenomenon.
+The chapter ends with Shannon feeling a mix of excitement and apprehension, eager to uncover the secrets behind
+her artwork.
+
+Unraveling the Message
+Shannon studies the hidden message within her painting, seeking to decipher its meaning.
+With Katie and Missy’s help, Shannon investigates her mother’s past for clues. Shannon visits Rosemary Jacobs for
+guidance, learning more about Sara’s history and her own supernatural gift. A confrontation with skepticism from
+those around her, testing Shannon’s resolve.
+
+The Choice Looms
+Shannon grapples with the implications of embracing her gift fully or suppressing it for a "normal" life.
+The strain on her relationships with friends and family is highlighted, especially with her father’s disapproval.
+Shannon has a heart-to-heart conversation with Katie about the importance of truth and acceptance.
+A dream sequence reveals more about Sara’s intentions and the importance of Shannon’s role.
+
+Embracing the Unknown
+Shannon decides to embrace her supernatural ability, understanding the impact it can have on others.
+She begins to integrate her gift into her art, creating new works that offer healing and understanding.
+A public demonstration of her gift brings both support and skepticism, solidifying Shannon’s resolve.
+The chapter ends with Shannon feeling a newfound sense of purpose and connection to her mother’s memory.
+
+The Healing Canvas
+Shannon continues to develop her unique art therapy, using her ability to connect with mourners through her
+paintings.
+She holds a workshop with a group of grieving individuals, including Katie and other classmates, demonstrating the
+healing power of her art.
+Shannon’s mother’s essence is felt by all, fostering a sense of unity and understanding among the participants.
+Uncle Jeff and friends support Shannon in her newfound mission, helping her organize more events.
+
+A Community’s Response
+The local community becomes aware of Shannon’s talent, and she receives invitations to share her gift at different
+gatherings.
+Shannon learns to navigate both the admiration and skepticism, strengthening her conviction in her purpose.
+She faces a challenging session with a skeptic, who eventually experiences a breakthrough, validating Shannon’s
+approach.
+The town begins to heal collectively, with Shannon’s art playing a central role.
+
+The Letter’s Revelation
+Shannon discovers a hidden letter from her mother in one of Sara’s old paintings, providing a personal message of
+love and encouragement.
+The letter deepens Shannon’s understanding of her mother’s love and her own destiny.
+Shannon reads the letter publicly at an event, connecting with the audience on a deeper emotional level.
+The story concludes with Shannon finding closure and embracing her role as a healer, solidifying her bond with her
+mother’s memory.
+
+Preparation for Hope
+Shannon finalizes her artwork for the exhibition, incorporating her emotional journey and her mother’s spirit.
+Shannon reflects on her growth and the impact of Sara’s love on her art.
+Katie and Missy offer support and encouragement, strengthening their friendship.
+Shannon’s father starts to show interest in her art, hinting at a shift in their relationship.
+
+Exhibition of Resilience
+The art exhibition opens, with Shannon’s paintings attracting attention and evoking emotions in visitors.
+Shannon shares her story, inspiring others to find hope in their own struggles.
+Shannon has a heartfelt conversation with her father, who acknowledges her talent and experiences.
+Shannon, Katie, and Missy share a bonding moment, solidifying their friendship bond.
+
+A New Beginning
+Shannon receives positive feedback on her work, boosting her confidence as an artist.
+She reads the hidden letter from her mother, which brings a sense of closure and understanding.
+Shannon decides on her artistic path, embracing her destiny to share hope through her art.
+The chapter concludes with Shannon, Katie, and Missy standing together, symbolizing unity and hope for the future.
+New Beginnings
+Gabriel settles into his new apartment, experiencing the initial excitement and anxiety of independence.
+
+                                                       1382
+He interacts with his neighbor, Charles, who extends a warm welcome and offers advice about apartment living.
+Richie and Jeremy visit Gabriel to help with unpacking, reminiscing about past adventures and shared memories.
+The Test of Distance
+Gabriel’s long-distance relationship with Lina Sanchez starts to show strain due to their new living situations.
+They have a heartfelt conversation over the phone, discussing their concerns and how to maintain their connection.
+Gabriel reflects on his parents’ relationship and Angelica’s advice on handling long-distance love.
+Navigating Challenges
+Gabriel faces unexpected challenges of apartment living, such as noisy neighbors and learning to manage household
+tasks.
+He turns to Charles for guidance, who shares his own experiences and offers practical solutions.
+Gabriel’s independence grows as he troubleshoots these problems, strengthening his resolve and self-reliance.
+Budgeting Blues
+Gabriel realizes the financial realities of independent living, encountering unexpected expenses and budget con-
+straints.
+He attempts to economize, cutting back on non-essentials and searching for ways to increase his income.
+The strain of budgeting causes tension between Gabriel and his friends, as they indulge in activities he can no longer
+afford.
+Friendship Friction
+Richie and Jeremy’s carefree lifestyle contrasts with Gabriel’s newfound responsibilities, leading to misunderstand-
+ings.
+Gabriel feels resentment over their lack of understanding, while Richie and Jeremy struggle to empathize with his
+situation.
+A confrontation between Gabriel and his friends highlights the growing rift in their relationships.
+Reconnecting with Lina
+Gabriel acknowledges Lina’s feelings of neglect and makes an effort to prioritize their relationship.
+They have a heart-to-heart conversation about the challenges they both face, seeking mutual understanding.
+A plan is devised to balance Gabriel’s responsibilities with quality time for the couple, setting the stage for mending
+their bond.
+In the Wake of Disaster
+Gabriel grapples with the aftermath of the apartment fire, sorting through the remnants of his belongings.
+He meets with the landlord to discuss the incident, leading to a heated argument over responsibility.
+Gabriel’s frustration deepens as he realizes the legal implications and potential financial burden.
+Seeking Support
+Gabriel turns to his family for help, sharing his struggles and the recent events with them.
+They offer emotional support and advice on how to handle the situation with the landlord.
+Gabriel starts exploring temporary housing options, with the assistance of his family and friends.
+Lina’s ultimatum
+Lina visits Gabriel amidst the chaos, expressing her concern for both their relationship and his well-being.
+The fire serves as a backdrop for their conversation, heightening the urgency for change.
+Gabriel commits to addressing not only the fire-related issues but also to making their relationship a priority, as
+threatened by Lina’s breakup warning.
+Rebuilding and Reconciliation
+Gabriel, Richie, and Jeremy continue the repairs on Gabriel’s apartment, turning it into a welcoming home.
+Gabriel and Richie mend their friendship, discussing the past misunderstandings and finding common ground.
+Jeremy offers emotional support, sharing his own experiences with overcoming challenges.
+A New Routine and Priorities
+Gabriel establishes a weekly cleaning and self-care schedule to maintain balance in his life.
+He meets with Lina to discuss their relationship, openly addressing his fears and insecurities.
+Lina and Gabriel set goals for strengthening their connection, overcoming the distance created by the recent events.
+New Routine and Priorities
+Gabriel establishes a weekly cleaning and self-care schedule to maintain balance in his life.
+He meets with Lina to discuss their relationship, openly addressing his fears and insecurities.
+Lina and Gabriel set goals for strengthening their connection, overcoming the distance created by the recent events.
+Compensation and Community Support
+The landlord, influenced by the community’s pressure, meets with Gabriel to discuss compensation for his losses.
+Gabriel negotiates a fair deal, showing maturity and resilience in the face of adversity.
+The chapter ends on a positive note as Gabriel’s relationships with both Lina and his friends deepen, signaling a
+new beginning.
+A New Beginning
+Gabriel and Lina solidify their commitment to each other, focusing on their deepening love.
+Gabriel starts the support group, sharing his experiences and lessons learned with others.
+The group dynamics and friendships formed within the support group are described.
+Gabriel’s relationship with his family improves, as they see his growth and responsibility.
+Growth and Resolution
+Gabriel confronts and resolves any lingering conflicts with his friends, showcasing his maturity.
+Lina’s trembling subsides as she finds comfort in Gabriel’s support and open communication.
+The couple faces and conquers a specific challenge together, demonstrating their newfound strength as a team.
+The community’s acceptance of Gabriel and Lina is highlighted, fostering a sense of belonging.
+Celebrating Unity
+A community event is organized, where Gabriel’s support group is recognized and celebrated.
+
+                                                        1383
+     Gabriel’s landlord surprises him with a gesture of appreciation, reflecting the positive change in their relationship.
+     Gabriel and Lina share a special moment, symbolizing their growth and love.
+     The volume concludes with a look at the future, as Gabriel and Lina plan their next steps together, ready for whatever
+     challenges lie ahead.
+
+                                         Table 5: The example of detail outline.
+
+G The Example of Generated Story
+There is an example of a generated story which is shown in Table 6. These results were generated based
+on Qwem1.5-72B-Chat.We make a case study of the story example shown in Table 6. Its hierarchical
+outline of the story is shown in Fig. 30 and Table 5.
+   While there are still some issues in this story, it shows coherence in plot and expression. The rough
+outline is complete and it covers all stages mentioned in the novel writing theory. Besides, the development
+of the story and the character description are consistent with the input, indicating high relevance to the
+input story premise. The story mentions Gabriel’s girlfriend is in a different place which is the creation
+during the generation stage and the subsequent follows this statement, indicating the story development
+fluency due to the adaption to the uncertainty of the wertting stage. In the example story, the plots from
+Gabriel encounter challenges to solve them have expanded in detail, explaining the details of reasonable
+solutions and the status changes of Characters. As the story proceeds, many difficulties are overcome by
+Gabriel, improving the readability and attraction to readers. His neighbor appeared from the beginning
+to the end with a consistent expression like "wise oldest man", "the wisdom of his neighbor", "older
+gentleman with a friendly smile" and "Charles listened intently, nodding empathetically". This expression
+is consistent, indicating the contextual consistency ensured through the relevant content provided in the
+writing stage by MEM. Therefore, the example story can demonstrate all the features that DOME attempts
+to improve and indicate the effectiveness of DOME.
+
+
+
+
+                                                             1384
+Example Story
+Gabriel Martin, a sprightly young man with a touch of nervousness in his eyes, stepped into his new apartment for
+the very first time. The space was modest, but it represented a significant milestone in his life - the first step towards
+independence. The walls, still bare, echoed the silence of the uncharted territory he had just entered. A mix of
+excitement and anxiety pulsed through him, his heart thumping with anticipation.
+
+As he stood in the middle of the room, taking in the blank canvas before him, a knock on the door startled him out of
+his thoughts. Peering through the peephole, he saw an older gentleman with a friendly smile - his neighbor, Charles.
+Charles extended a warm welcome, his weathered hand engulfing Gabriel’s in a reassuring grip. "Welcome to the
+building, Gabriel. If you ever need anything, just give me a holler." His kind demeanor instantly put Gabriel at ease.
+
+Over a cup of steaming coffee, Charles shared his wisdom about apartment living - from the quirks of the building’s
+heating system to the best local grocery store. Gabriel listened intently, grateful for the guidance. Charles’s stories
+of his own experiences navigating independence made Gabriel feel less alone in his new adventure.
+
+A few days later, the doorbell rang again, this time bringing a burst of energy and laughter. Richie and Jeremy,
+Gabriel’s childhood friends, had arrived to lend a hand with unpacking. The room was soon filled with a jumble of
+boxes and a flurry of nostalgia. As they worked, they reminisced about their shared memories - from the time they
+built a fort in Gabriel’s backyard to their wild teenage escapades.
+
+Richie, the charismatic charmer, regaled them with tales of his recent travels, while Jeremy, the introverted thinker,
+shared his latest philosophical musings. Their banter filled the apartment with a familiar warmth, easing Gabriel’s
+anxieties about his new life. Together, they laughed, reminisced, and forged ahead, turning the empty apartment into
+a place that felt like home.
+
+Gabriel’s new beginnings were marked by challenges, but with the support of his friends and the wisdom of his
+neighbor, he was learning to navigate the complexities of apartment living. Each day was a new adventure, and he
+was determined to embrace every moment of it, keeping his sanity intact and his heart open to the experiences that
+lay ahead.
+
+Gabriel Martin, a young man in his early twenties, found himself nestled in the cozy confines of his newly acquired
+apartment. The transition to independence had been both exhilarating and daunting, but he had managed to keep his
+sanity amidst the flurry of change. One evening, as he sat by the window, watching the city lights twinkle in the
+distance, his thoughts drifted to Lina Sanchez, his girlfriend who was now miles away.
+
+Their long-distance relationship, once filled with excitement and promise, began to show the strain of their new
+living situations. The once effortless connection seemed to require more effort, their laughter now tinged with a hint
+of sadness. The silence between them on phone calls grew heavier, and it was during one such call that the tension
+finally broke.
+
+"Lina, I can’t ignore the fact that things feel different lately," Gabriel said, his voice filled with concern. "We’re both
+adjusting to new lives, and it’s hard not to feel the distance."
+
+Lina’s voice, though soft, conveyed her own struggles. "I know, Gabriel. I miss you too, and sometimes it’s
+overwhelming. But we love each other, and we’ll find a way through this, won’t we?"
+
+Gabriel’s mind wandered back to his parents’ relationship, their love having weathered storms far greater than the
+one they now faced. He remembered how they had maintained their bond even when separated by duty and distance.
+Angelica, his wise older sister, had once shared her insights on long-distance love, emphasizing the importance of
+communication and trust.
+
+Recalling Angelica’s advice, Gabriel took a deep breath and spoke from the heart. "Lina, let’s be honest with each
+other about our fears and insecurities. We need to make an effort to stay connected, even if it means having these
+tough conversations. Small gestures, like sharing our daily routines, can mean the world."
+
+Lina agreed, her voice gaining strength. "You’re right, Gabriel. I’ll try to be more open. And we’ll plan visits,
+surprise each other, and make the distance worth it."
+
+Gabriel felt a weight lifted off his shoulders as they mapped out a plan to nurture their relationship. Their
+conversation, though difficult, brought them closer than ever. As they hung up, Gabriel looked at the glowing screen
+of his phone, a symbol of their determination to overcome the test of distance. In this new chapter of their lives,
+they would find a way to keep their love alive, no matter the obstacles they faced.
+
+Gabriel Martin had always imagined apartment living as a glamorous, carefree existence, but reality quickly
+proved him wrong. The walls of his cozy one-bedroom apartment seemed paper-thin, amplifying the sounds of his
+neighbors’ late-night parties and early-morning commotion. The once-appealing idea of independence was now
+tinged with frustration, as he found himself struggling to adapt to his new environment.
+
+
+
+                                                          1385
+One afternoon, Gabriel decided to seek advice from his wise friend, Charles, an elderly gentleman who lived on
+the same floor. Charles had lived in the building for decades and was known for his wealth of knowledge and life
+experiences. Over cups of steaming tea in Charles’s well-worn living room, Gabriel shared his woes about the noisy
+neighbors and his own struggles with managing household chores.
+
+Charles listened intently, nodding empathetically. "When I first moved in," he began, "I, too, faced similar challenges.
+But with time, I learned a few tricks to maintain my peace of mind." He offered Gabriel practical tips, like using
+noise-cancelling headphones during the day and investing in thick curtains to block out unwanted sounds at night.
+He also shared his methods for staying organized and tackling household tasks efficiently.
+
+Armed with Charles’s wisdom, Gabriel returned to his apartment with a newfound determination. He implemented
+Charles’s suggestions, filling his apartment with potted plants to absorb sound and establishing a weekly cleaning
+schedule. Each time he successfully navigated a new challenge, Gabriel felt a surge of pride and independence. His
+resolve strengthened, and he began to see these obstacles not as setbacks, but as opportunities for growth.
+
+As the days turned into weeks, Gabriel’s self-reliance blossomed. He formed connections with his neighbors, even
+the noisy ones, finding common ground and understanding. Their late-night parties became chances to bond over
+shared music tastes, turning a once-irritating situation into a source of community.
+
+Gabriel’s journey was far from over, but he was learning that navigating life’s challenges was as much about adapting
+as it was about resilience. With each obstacle he overcame, he became more grounded in his new life, grateful for
+the support of friends and the wisdom of Charles that guided him along the way.
+
+Gabriel sat at the small, worn kitchen table in his new apartment, staring at a pile of bills and receipts spread out
+before him. The once exciting thrill of independence had given way to a sobering realization – life on his own came
+with a price tag he hadn’t fully anticipated. Rent, utilities, groceries, and the seemingly endless list of little expenses
+had added up quickly. The budget he’d naively drawn up before moving out now seemed hopelessly inadequate.
+
+He picked up a flyer for a local gym, a membership he’d indulged in shortly after moving out. It seemed like a
+luxury now, a frivolous expense that needed to be cut. Sighing, he made a mental note to cancel it later. Next, he
+turned to his food expenses. Eating out, once a weekly treat, was now a thing of the past. He began scouring the
+internet for recipes that were both cheap and nutritious.
+
+As days turned into weeks, Gabriel found himself working longer hours at the bookstore, hoping to boost his income.
+He started selling some of his old possessions online, items that once held sentimental value but were now deemed
+unnecessary. The apartment felt emptier, but his wallet felt slightly fuller.
+
+The strain of budgeting began to seep into his social life. His friends, Charles included, still expected the same
+Gabriel who could afford to join them for drinks after work or spontaneous weekend getaways. Every time they
+made plans, Gabriel felt a pang of guilt and sadness. He couldn’t afford to be a part of their adventures anymore,
+and he hated the idea of letting them down.
+
+Charles, sensing Gabriel’s growing distance, confronted him one evening after work. "Man, what’s going on with
+you lately? You’ve been distant, always finding excuses not to hang out," Charles said, concern etched on his face.
+
+Gabriel hesitated, unsure of how to explain his newfound financial struggles without appearing weak. Then he
+remembered his own advice – honesty was key. He took a deep breath and shared his budgeting woes with Charles,
+hoping his friend would understand.
+
+Charles nodded empathetically, "I get it, Gabe. Money’s tight for all of us at some point. We’ll find ways to make it
+work. Maybe we can have game nights at your place or go for hikes instead of hitting up bars."
+
+Gabriel felt a wave of gratitude, but the shadow of Lina Sanchez still lingered in his thoughts. He wondered how
+their long-distance relationship would fare under the weight of his budgeting blues. Despite the challenges, he
+remained determined to find a way to make it work, both for himself and for Lina. After all, adjusting to this new
+life was just another obstacle to overcome, and he was not one to back down easily.
+
+The air in Gabriel’s small apartment was heavy with the tension of unspoken words, a stark contrast to the usual
+carefree atmosphere that accompanied Richie and Jeremy’s visits. The two friends, always up for an adventure,
+seemed oblivious to the changes in Gabriel’s life. They laughed and joked as they helped with the unpacking, their
+laughter echoing through the empty rooms, amplifying Gabriel’s newfound responsibilities.
+
+Gabriel had been working longer hours at the bookstore, sacrificing his leisure time to make ends meet. The decision
+to sell his old possessions weighed heavily on his heart, each item a reminder of a life he was leaving behind. He had
+confided in Richie and Jeremy about his budgeting struggles, hoping for understanding, but their lightheartedness
+only served to deepen the divide.
+
+
+
+
+                                                          1386
+Feeling resentment simmering beneath the surface, Gabriel watched them, envious of their freedom. They seemed
+to have no worries, no responsibilities holding them back. The more he observed, the more he wished they could
+comprehend the gravity of his situation. But how could he make them understand when they were still living in a
+world of carefree whims?
+
+One evening, as the three friends sat around the modest dinner table, the silence between them grew too loud to
+ignore. Gabriel’s frustration erupted in a burst of pent-up emotion. "You have no idea what it’s like," he said, his
+voice shaking. "I’m trying to keep my head above water here, but it feels like I’m drowning."
+
+Richie and Jeremy exchanged a surprised look, their easy smiles faltering. They hadn’t realized the depth of
+Gabriel’s struggles or the extent to which their lifestyle was rubbing salt in his wounds. Attempting to bridge the
+gap, Jeremy spoke softly, "We didn’t mean to hurt you, Gabe. We just... we didn’t know."
+
+Gabriel’s eyes met Jeremy’s, and for a moment, he saw the genuine concern in his friend’s gaze. The weight of their
+misunderstanding began to lift, but the rift was still palpable. It was a confrontation that marked the beginning of a
+difficult journey for all three, one where they would have to learn to balance their friendship with the realities of
+growing up.
+
+In the midst of this turmoil, Gabriel couldn’t help but think of Charles, the kind-hearted man he had recently met at
+the bookstore. Charles, with his wisdom and empathy, seemed to understand the complexities of life in a way that
+Richie and Jeremy couldn’t yet grasp. Gabriel wondered if his new acquaintance could provide the guidance he
+needed to navigate these turbulent waters of friendship and responsibility.
+
+Gabriel sat across from Lina at their cozy kitchen table, the warm glow of the overhead light casting a soft halo
+around her. He could see the exhaustion etched on her face, the shadows beneath her eyes a testament to the strain
+their recent distance had caused. He knew he had been neglectful, his longer hours at the bookstore leaving little
+room for the intimacy and connection they once shared.
+
+"I’ve been aware of how I’ve been neglecting our relationship, Lina," Gabriel began, his voice filled with sincerity.
+"I’ve been so focused on work that I’ve let our bond slip away. That was a mistake, and I’m sorry."
+
+Lina looked up at him, her own voice laced with hurt. "It’s not just the time, Gabriel. It’s the feeling that I’m not a
+priority anymore. That our problems and fears don’t matter as much as the books."
+
+Gabriel took a deep breath, remembering the importance of honesty and trust he had often preached. "You’re right.
+I’ve been so consumed by the bookstore, trying to make it successful, that I’ve forgotten the foundation of our
+relationship. We need to talk about our struggles and support each other."
+
+They delved into a heart-to-heart conversation, discussing their fears and insecurities, the pressures they both faced
+in their individual lives. Lina shared her longing for the simple moments they used to cherish, while Gabriel opened
+up about the mounting responsibilities at work.
+
+Together, they devised a plan. Gabriel would set clear boundaries for his work hours, dedicating specific days and
+evenings for just the two of them. They would plan regular date nights, surprise each other with small gestures, and
+make a conscious effort to communicate daily, no matter how busy they were.
+
+As the night wore on, the tension between them began to dissipate, replaced by a renewed sense of understanding
+and commitment. Gabriel vowed to prioritize their relationship, not just in words but in action, and Lina’s eyes
+shone with hope, knowing that their bond was on the path to mending.
+
+With a new determination, they held hands, their fingers entwining in a promise of dedication and love. Gabriel
+felt a wave of relief wash over him, grateful for the chance to reconnect with Lina and rekindle the spark that had
+brought them together.
+
+In the wake of the devastating apartment fire, Gabriel found himself sifting through the charred remains of his
+once-tidy life. The acrid smell of smoke still lingered in the air, a constant reminder of the disaster that had befallen
+him. As he picked up a blackened photo frame, the edges crumbled under his touch, revealing a barely recognizable
+snapshot of happier times. The weight on his heart grew heavier with each item he salvaged.
+
+The landlord, a stern man with a thick mustache, met Gabriel the following day in what had become a desolate
+landscape of debris. They stood amidst the ruins, the words between them as cold as the ashes beneath their feet.
+Gabriel argued that the building’s outdated wiring had been the cause, while the landlord stubbornly insisted it was
+Gabriel’s negligence. The exchange quickly escalated into a heated argument, with accusations and defenses flying
+back and forth.
+
+Gabriel’s frustration mounted as the conversation delved into the legal complexities of the situation. He realized that
+he might be held responsible for damages, a prospect that left him reeling. The potential financial burden loomed
+over him like a dark cloud, casting doubt on his ability to recover from this disaster.
+
+
+
+                                                         1387
+As the reality of his circumstances set in, Gabriel’s guilt and sadness intertwined with a sense of determination. He
+had neglected some basic safety precautions, and now he was paying the price. The guilt ate at him, but he knew he
+had to move forward. Friends and neighbors, their own homes spared from the fire, offered words of comfort and
+help in the form of advice and assistance with selling his possessions.
+
+Gabriel’s apartment, once a sanctuary, now felt cavernous and empty. But with each item he sold, he found a small
+sense of relief, as the slightly fuller wallet brought a glimmer of hope amidst the strain of budgeting. He knew the
+road ahead would be challenging, but the outpouring of support from those around him gave him the strength to
+face the journey.
+
+In the midst of the chaos, Gabriel found gratitude in the unexpected kindness of others. It was a bittersweet
+realization, one that taught him the value of community and the fragility of life. The fire had taken so much from
+him, but it had also illuminated the resilience of his spirit and the enduring bonds he shared with those around him.
+
+Gabriel sat in the warm glow of his parents’ living room, the familiar surroundings providing a small comfort amidst
+the turmoil in his life. The weight of recent events rested heavily on his heart, but he knew he couldn’t bear it alone
+anymore. With a deep breath, he began to share the story of the fire, the accusations from the landlord, and the
+overwhelming sense of guilt that had been haunting him.
+
+His parents listened intently, their faces etched with concern. His mother’s hand found his, offering silent reassurance,
+while his father’s eyes reflected a mixture of anger and sympathy. They didn’t doubt Gabriel’s account, and their
+belief in him was a balm to his soul.
+
+"You know, Gabriel," his father said, his voice firm, "nobody can blame you for something that’s out of your control.
+You’ve always been responsible, and this is just an unfortunate incident. Now, let’s focus on dealing with the
+situation."
+
+His mother chimed in, "We’ll help you find a way through this. In the meantime, consider staying with us for a
+while. It’ll give you time to sort things out without the added stress of finding a new place right away."
+
+Gabriel felt a wave of gratitude wash over him, grateful for their unwavering support. Friends from the neighborhood
+had also reached out, offering their assistance. Their kindness made him realize he wasn’t as alone as he had
+thought.
+
+With newfound determination, Gabriel started researching temporary housing options, aided by his family and
+friends. They scoured online listings and local community boards, looking for affordable places that would accept
+short-term tenants. His best friend, Leo, even suggested they pool their resources to rent a small house together until
+Gabriel got back on his feet.
+
+As the days passed, Gabriel found himself growing stronger, buoyed by the love and support around him. The guilt
+and resentment began to dissipate, replaced by a sense of resilience and hope. He knew that the road ahead would
+be challenging, but with his family and friends by his side, he was ready to face it head-on.
+
+In the midst of the chaos, Lina stepped into the heart of the fire zone, her eyes searching for Gabriel amidst the
+swirling smoke and the roar of the flames. The once peaceful neighborhood was now an inferno, with firefighters
+battling to contain the blaze that threatened to consume everything in its path. Lina’s heart pounded with fear for
+Gabriel and their relationship, which had been hanging by a thread.
+
+Gabriel appeared, his face smudged with soot and his eyes filled with concern. He noticed Lina’s trembling form
+and rushed to her side, enveloping her in a protective embrace. The flickering orange and red light from the burning
+buildings cast an eerie glow on their faces, amplifying the gravity of their conversation.
+
+"I can’t do this anymore, Gabriel," Lina said, her voice wavering with emotion. "The fire, the stress, the neglect—it’s
+all taking a toll on us. I want us to be a priority, not just another item on your to-do list."
+
+Gabriel’s gaze softened as he looked into Lina’s eyes. He knew she was right, that their bond had suffered in the face
+of his preoccupations. The fire, a symbol of the neglect and pitfall that had been festering in their lives, illuminated
+the urgency for change.
+
+"I promise, Lina," he vowed, his voice sincere and resolute. "I’ll not only address the fire safety issues in our
+community but also in our relationship. We’ll make time for each other, and I’ll be more open about my fears and
+insecurities. Together, we’ll work through this."
+
+Lina’s voice, still tinged with hurt, softened at Gabriel’s words. She remembered the longing she had expressed for
+simple moments, for the intimacy they once shared. It wasn’t about the quantity of time, but the quality.
+
+"I believe you, Gabriel," she said, her hand finding his. "But actions speak louder than words. Let’s start by being
+honest and rebuilding what we’ve lost."
+
+
+
+                                                         1388
+With a renewed sense of commitment, Gabriel and Lina stood together, their hands clasped tightly, as the firefighters
+battled the blaze. The fire raged on, but in their hearts, a spark of hope ignited, promising a future where love and
+safety would coexist.
+
+Gabriel, Richie, and Jeremy worked diligently to restore the small apartment to its former glory, turning the
+once-damaged space into a warm and inviting home. The scent of fresh paint and sawdust filled the air as they
+moved from one task to another, laughter and conversation easing the tension that had built up between them.
+
+Gabriel and Richie, brushes in hand, paused to discuss the misunderstandings that had strained their friendship.
+Gabriel explained the fear and insecurity that had kept him from being open about his struggles, while Richie
+admitted to his own obliviousness. They found common ground in their shared experiences of life’s challenges, and
+a new understanding began to form between them.
+
+Jeremy, sensing the moment, softly shared his own story of overcoming adversity. His words were a balm to Gabriel’s
+soul, reminding him that they were all in this together. The three friends, now bonded by their vulnerabilities and
+the effort to rebuild, created an atmosphere of healing and support.
+
+As the evening light filtered through the newly replaced windowpanes, the apartment took on a cozy glow. The
+once-bare walls were adorned with artwork, and the worn furniture had been restored to its former charm. Gabriel,
+looking around at the fruits of their labor, felt a profound sense of accomplishment and gratitude.
+
+The weight of recent events still lingered, but with each passing moment, it felt lighter. The guilt and resentment
+began to fade, replaced by a resolve to face the future with hope and resilience. The emptiness of the apartment was
+now filled not just with physical objects, but with the warmth of friendship and a renewed sense of purpose.
+
+Gabriel, Richie, and Jeremy sat together on the couch, a comfortable silence settling between them. There was a
+newfound peace in the air, one that spoke of reconciliation and the promise of a better tomorrow. As they exchanged
+warm smiles, Gabriel felt a wave of relief wash over him, knowing that he was no longer alone in his journey. The
+stress of budgeting and the weight of responsibility still existed, but now, it was tempered by the love and support of
+his friends.
+
+With the sun beaming through his window, Gabriel started his day with a newfound determination. He sat at
+his kitchen table, penning out a weekly cleaning and self-care schedule, carefully allocating time for exercise,
+meditation, and quality moments with Lina. He understood that maintaining balance in his life was crucial, not just
+for himself but also for the wellbeing of their relationship.
+
+Gabriel called Lina, inviting her over for a heart-to-heart conversation. As she arrived, her warm smile filled the
+room, but Gabriel could sense the underlying tension. They sat on the couch, their hands intertwined, as he began to
+share his insecurities. He spoke about the fear of losing her due to his recent neglect and the anxiety that sometimes
+overwhelmed him. Lina listened patiently, her eyes filled with empathy.
+
+In return, Lina shared her own thoughts, acknowledging the strain recent events had put on them. She admitted to
+feeling distant from Gabriel but expressed her willingness to work through it together. They then set joint goals
+to strengthen their bond, such as having regular date nights, engaging in deep conversations, and supporting each
+other’s personal growth.
+
+The air in the room seemed to lighten as they talked, the weight of their concerns slowly lifting. Gabriel felt a
+renewed sense of hope, remembering the importance of communication and trust, something he had often advised
+in his professional life. He vowed to prioritize their relationship, no longer letting work or other distractions come
+between them.
+
+As the afternoon sun cast long shadows across the room, Lina leaned against Gabriel, their hearts beating in unison.
+They knew it wouldn’t be easy, but with honesty, understanding, and a commitment to rebuilding their connection,
+they were ready to face whatever challenges lay ahead. Together, they were determined to turn their newfound
+priorities into a stronger, more resilient love.
+
+Gabriel sat by the window of his small apartment, the city lights flickering outside, a stark contrast to the turmoil
+brewing within. The incident, a fire sparked by an overlooked candle, had brought him face to face with the reality
+of apartment living. While his friends and neighbors had rallied around him, providing emotional support and
+helping with the aftermath, his landlord saw the situation differently. He was convinced that Gabriel’s negligence
+had caused the blaze, and there was talk of compensation for the damages.
+
+Despite the pressure, Gabriel maintained his composure. He knew he had been careless, but he also believed in
+fairness. When the landlord finally agreed to meet, Gabriel prepared himself for a difficult negotiation. He wanted
+to rectify the situation without sacrificing his own stability. As the meeting began, Gabriel’s heart raced, but he
+remained steadfast, his voice steady as he presented his case.
+
+"I understand the concerns, and I take responsibility for my actions," Gabriel said, his gaze unwavering. "But I hope
+we can find a middle ground that acknowledges the unforeseen circumstances and the efforts I’ve made to correct
+the situation."
+
+                                                        1389
+The landlord, initially rigid, seemed to soften at Gabriel’s mature approach. They eventually reached an agreement
+that was fair to both parties. Gabriel would cover a portion of the damages through a payment plan, while the
+landlord would cover the rest as an acknowledgment of the unforeseen nature of the accident.
+
+With the compensation settled, a weight lifted from Gabriel’s shoulders. The support from his friends and the
+community, along with his own resilience, had not only helped him navigate the crisis but also deepened his
+relationships. Lina, a neighbor who had been a source of strength, now looked at him with a newfound respect.
+Their conversations, once surface-level, had taken on a more profound meaning, as they both shared their fears and
+insecurities.
+
+Gabriel’s friends, too, had shown their loyalty through the ordeal. They had stood by him, offering a listening ear
+and a helping hand when he needed it most. This experience had not only tested Gabriel’s character but had also
+forged stronger bonds between them.
+
+As the chapter closed, the apartment that once represented a milestone and independence now seemed like a symbol
+of growth and resilience. Gabriel, having faced adversity and come out the other side, felt a renewed sense of
+purpose. The urge to drown in self-blame had been replaced by a determination to learn from his mistakes and
+embrace the connections he had forged. It was a new beginning, one marked by understanding, forgiveness, and the
+promise of a brighter future.
+
+Gabriel and Lina sat on the worn couch in their small apartment, their hands entwined as they gazed into each
+other’s eyes. The room was dimly lit by a single lamp, casting warm shadows on the walls. They had been through
+so much together, and in that moment, they both knew their commitment to each other was stronger than ever.
+
+"I want us to build a life based on love and understanding," Gabriel said softly, his voice filled with conviction. Lina
+smiled, her eyes shimmering with tears of joy. They had found solace in each other’s embrace, and their deepening
+love was a beacon of hope in the midst of life’s challenges.
+
+Gabriel’s next step was to give back, and he started a support group for others who were struggling with the same
+issues he had. In a small community center, he shared his experiences, the lessons he’d learned, and the importance
+of vulnerability. The group dynamic was a mix of pain, hope, and resilience, as strangers became friends, united by
+their shared struggles.
+
+Each week, the group would gather, their stories weaving a tapestry of human experience. There was John, a
+recovering alcoholic, who found strength in the support of others. There was Maria, who grappled with the loss of
+her job and the fear of the unknown. Their friendships grew, providing a sense of belonging and purpose that was
+invaluable to all.
+
+As Gabriel’s involvement in the support group grew, so did his relationship with his family. They saw the changes
+in him, the newfound responsibility and growth. His parents, who had once been worried, now expressed pride
+in their son’s transformation. Gabriel’s sister, Sarah, reached out to him more often, their bond deepening as they
+talked about their shared experiences.
+
+Gabriel’s apartment, once a symbol of his struggles, now felt like a haven of progress. The walls that once echoed
+with anxiety now housed laughter and meaningful conversations. The fire safety issues he vowed to address were
+slowly being rectified, and the relationship with Lina, which had been through its own trials, was on the mend.
+
+With each passing day, Gabriel felt a new beginning taking shape. The road ahead was still rocky, but he was
+no longer walking alone. He had Lina, his friends from the support group, and a family that was slowly healing.
+Embracing the challenges, he knew that together, they would forge a future filled with love, understanding, and
+growth.
+
+Gabriel sat across from Lina in their cozy apartment, the afternoon sun casting warm shadows across the room. The
+tension that had been hanging in the air for days seemed to have reached its peak, and Gabriel knew it was time to
+confront any remaining issues head-on. He took a deep breath and spoke softly, "Lina, I want you to know that I’ve
+been thinking a lot about our conversations, and I understand now how my anxiety has affected us both."
+
+Lina’s trembling hands stilled as she looked into Gabriel’s sincere eyes. She felt a wave of relief wash over her,
+grateful for his newfound maturity and willingness to address their concerns. "Gabriel, I’m glad you’re seeing things
+clearly now. It’s been hard being apart, and I’ve missed you so much," she admitted, her voice steadier than before.
+
+Together, they decided to tackle a specific challenge that had been causing strain in their relationship – the distance
+between them due to their demanding jobs. They brainstormed ways to bridge the gap, taking turns to suggest ideas
+and compromises. Their teamwork was evident, and they both felt a renewed sense of unity as they worked through
+the issue.
+
+
+
+
+                                                         1390
+Word had spread throughout their community about the challenges Gabriel and Lina were facing, and their friends
+and neighbors had rallied around them. They organized a small gathering, inviting the couple to share their
+experiences and struggles. The outpouring of love and support was overwhelming, and Gabriel and Lina felt a deep
+sense of belonging in the embrace of their community.
+
+As the evening drew to a close, Gabriel and Lina left the gathering, hand in hand. The air was crisp, but their hearts
+were warm with the knowledge that they had not only overcome personal obstacles but had also strengthened their
+bond as a team. They knew that there would be more challenges to face, but with honesty, open communication,
+and the support of their friends, they were ready to face whatever life had in store for them.
+
+The sun shone brightly on the small community park, casting a warm glow over the gathering of smiling faces. A
+celebration of unity was underway, organized to honor the individuals who had brought hope and healing to their
+neighborhood. At the heart of it all was Gabriel’s support group, a place where people like him found solace and
+strength in their shared struggles.
+
+Gabriel, standing alongside Lina, felt a rush of gratitude for the unexpected kindness that had enveloped his life. As
+the event progressed, he couldn’t help but steal glances at Lina, whose eyes shimmered with the same joy that had
+ignited their renewed sense of unity. Her presence alone was a testament to their growth and the love they had built
+together.
+
+In a touching moment, Gabriel’s landlord, Mr. Thompson, approached him with a heartfelt gesture. He presented
+Gabriel with a small potted plant, symbolizing the growth and nurturing of their once-strained relationship. Gabriel
+was taken aback by the unexpected show of appreciation, his heart swelling with gratitude for the understanding and
+support he had received from those around him.
+
+As the day wore on, Gabriel and Lina found themselves alone on a bench, their hands entwined. They shared a quiet
+moment, their gazes locked, understanding each other without words. The challenges they had faced together had
+forged a bond that was unbreakable, and in that instant, they knew they were ready to face whatever lay ahead.
+
+With the park’s sounds fading into the background, Gabriel whispered to Lina about their future, their plans to take
+the next steps together. They talked about the possibility of moving to a bigger place, somewhere they could build
+a life that was both comfortable and filled with love. Lina’s eyes sparkled with anticipation, her tears of joy now
+replaced with a determined glint.
+
+As the sun began to set, casting a golden hue over the park, Gabriel and Lina stood up, hand in hand. United and
+resolute, they faced the horizon, ready to embrace the challenges and the opportunities that life had in store. Their
+hearts filled with gratitude, they knew that together, they could conquer anything.
+
+
+                             Table 6: The example story generated u by DOME.
+
+
+
+
+                                                        1391
+

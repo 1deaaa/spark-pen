@@ -1,0 +1,774 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/CTClm6TR65xHIUL7CYbdxhjNX6Q</id>
+  <title>arXiv Query: search_query=all:"long-form generation" AND all:language&amp;id_list=&amp;start=0&amp;max_results=25</title>
+  <updated>2026-09-25T18:19:47Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=all:%22long-form+generation%22+AND+all:language&amp;start=0&amp;max_results=25&amp;id_list=" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>25</opensearch:itemsPerPage>
+  <opensearch:totalResults>141</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/2402.06544v2</id>
+    <title>Calibrating Long-form Generations from Large Language Models</title>
+    <updated>2024-10-25T21:29:37Z</updated>
+    <link href="https://arxiv.org/abs/2402.06544v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2402.06544v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>To enhance Large Language Models' (LLMs) reliability, calibration is essential -- the model's assessed confidence scores should align with the actual likelihood of its responses being correct. However, current confidence elicitation methods and calibration metrics typically rely on a binary true/false assessment of response correctness. This approach does not apply to long-form generation, where an answer can be partially correct. Addressing this gap, we introduce a unified calibration framework, in which both the correctness of the LLMs' responses and their associated confidence levels are treated as distributions across a range of scores. Within this framework, we develop three metrics to precisely evaluate LLM calibration and further propose two confidence elicitation methods based on self-consistency and self-evaluation. Our experiments, which include long-form QA and summarization tasks, demonstrate that larger models don't necessarily guarantee better calibration, that calibration performance is found to be metric-dependent, and that self-consistency methods excel in factoid datasets. We also find that calibration can be enhanced through techniques such as fine-tuning, integrating relevant source documents, scaling the temperature, and combining self-consistency with self-evaluation. Lastly, we showcase a practical application of our system: selecting and cascading open-source models and ChatGPT to optimize correctness given a limited API budget. This research not only challenges existing notions of LLM calibration but also offers practical methodologies for improving trustworthiness in long-form generation.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2024-02-09T17:00:32Z</published>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Yukun Huang</name>
+    </author>
+    <author>
+      <name>Yixin Liu</name>
+    </author>
+    <author>
+      <name>Raghuveer Thirukovalluru</name>
+    </author>
+    <author>
+      <name>Arman Cohan</name>
+    </author>
+    <author>
+      <name>Bhuwan Dhingra</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2509.04903v3</id>
+    <title>ACE-RL: Adaptive Constraint-Enhanced Reward for Long-form Generation Reinforcement Learning</title>
+    <updated>2025-12-30T11:05:58Z</updated>
+    <link href="https://arxiv.org/abs/2509.04903v3" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2509.04903v3" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Long-form generation has become a critical and challenging application for Large Language Models (LLMs). Existing studies are limited by their reliance on scarce, high-quality long-form response data and their focus on coarse-grained, general-purpose metrics (e.g., coherence and helpfulness), overlooking the nuanced, scenario-specific requirements of real-world tasks. To address these limitations, we propose a framework utilizing Adaptive Constraint-Enhanced reward for long-form generation Reinforcement Learning (ACE-RL). ACE-RL first decomposes each instruction into a set of fine-grained, adaptive constraint criteria spanning key dimensions of long-form generation tasks. Subsequently, we design a reward mechanism to quantify the response quality based on their satisfaction over corresponding constraints, converting subjective quality evaluation into constraint verification. Finally, we leverage reinforcement learning to optimize LLMs using these fine-grained signals. Experimental results show that ACE-RL significantly outperforms existing SFT and RL baselines by 18.63% and 7.61% on WritingBench, and our top-performing model even surpasses proprietary systems like GPT-4o by 8.76%, providing a more effective training paradigm in long-form generation scenarios.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-09-05T08:21:41Z</published>
+    <arxiv:comment>Under review</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Jianghao Chen</name>
+    </author>
+    <author>
+      <name>Wei Sun</name>
+    </author>
+    <author>
+      <name>Qixiang Yin</name>
+    </author>
+    <author>
+      <name>Zhixing Tan</name>
+    </author>
+    <author>
+      <name>Jiajun Zhang</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2605.01357v1</id>
+    <title>On Stable Long-Form Generation: Benchmarking and Mitigating Length Volatility</title>
+    <updated>2026-05-02T10:03:13Z</updated>
+    <link href="https://arxiv.org/abs/2605.01357v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2605.01357v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Large Language Models (LLMs) excel at long-context understanding but exhibit significant limitations in long-form generation. Existing studies primarily focus on single-generation quality, generally overlooking the volatility of the output. This volatility not only leads to significant computational costs but also severely impacts the models' reliable application. To address this gap, our work unfolds in three stages: benchmarking, probing, and mitigation. We first propose the VOlatility in Long-form Text Benchmark (VOLTBench), a novel heterogeneous-task benchmark designed to systematically quantify the length volatility of long-form generation. Subsequently, by analyzing attention traces, we conduct an in-depth probe to identify several common internal patterns that cause this volatility. Finally, to mitigate long-form output volatility, we propose Stable Generation via Logits Boosting (GLoBo), a lightweight decoding-stage optimization strategy, designed to significantly enhance both the length accuracy and stability of long-form generation without additional training. Extensive experiments on VOLTBench provide the first systematic confirmation of severe long-form output instability in mainstream models and validate that our proposed method successfully improves the mean output length of the base model by 148% and reduces the length volatility by 69%, while maintaining high generation quality.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-05-02T10:03:13Z</published>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Zhitao He</name>
+    </author>
+    <author>
+      <name>Haolin Yang</name>
+    </author>
+    <author>
+      <name>Rui Min</name>
+    </author>
+    <author>
+      <name>Zeyu Qin</name>
+    </author>
+    <author>
+      <name>Yi R. Fung</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2506.01265v1</id>
+    <title>Beyond In-Context Learning: Aligning Long-form Generation of Large Language Models via Task-Inherent Attribute Guidelines</title>
+    <updated>2025-06-02T02:35:24Z</updated>
+    <link href="https://arxiv.org/abs/2506.01265v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2506.01265v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>In-context learning (ICL) is an important yet not fully understood ability of pre-trained large language models (LLMs). It can greatly enhance task performance using a few examples, termed demonstrations, without fine-tuning. Although effective in question answering, ICL often underperforms in long-form generation tasks such as summarization. Under appropriately realistic assumptions, we empirically and theoretically show that ICL demonstrations alone are insufficient to teach LLMs the task language and format distributions for generation. We argue for explicit exposure to the task distributions and hypothesize that defining them by prompting enhances model performance. To this end, we present LongGuide, which efficiently generates two parallel streams of guidelines capturing task language and format properties: (i) Metric Guidelines (MGs) that instruct models to optimize self-evaluated metrics; and (ii) Output Constraint Guidelines (OCGs) that constrain generation at both token and sentence levels. LongGuide automatically selects the best combination of guidelines, improving both strong open- and closed-source LLMs by over 5% in both zero- and few-shot settings. We show that LongGuide is generalizable, learnable by weak models to enhance strong ones, and integrates synergistically with automatic prompt optimizers.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-06-02T02:35:24Z</published>
+    <arxiv:comment>ACL 2025 Findings</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Do Xuan Long</name>
+    </author>
+    <author>
+      <name>Duong Ngoc Yen</name>
+    </author>
+    <author>
+      <name>Do Xuan Trong</name>
+    </author>
+    <author>
+      <name>Luu Anh Tuan</name>
+    </author>
+    <author>
+      <name>Kenji Kawaguchi</name>
+    </author>
+    <author>
+      <name>Shafiq Joty</name>
+    </author>
+    <author>
+      <name>Min-Yen Kan</name>
+    </author>
+    <author>
+      <name>Nancy F. Chen</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2411.05787v2</id>
+    <title>RefreshKV: Updating Small KV Cache During Long-form Generation</title>
+    <updated>2025-03-03T18:23:47Z</updated>
+    <link href="https://arxiv.org/abs/2411.05787v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2411.05787v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Generating long sequences of tokens given a long-context input is a very compute-intensive inference scenario for large language models (LLMs). One prominent inference speed-up approach is to construct a smaller key-value (KV) cache, relieving LLMs from computing attention over a long sequence of tokens. While such methods work well to generate short sequences, their performance degrades rapidly for long-form generation. Most KV compression happens once, prematurely removing tokens that can be useful later in the generation. We propose a new inference method, RefreshKV, that flexibly alternates between full context attention and attention over a subset of input tokens during generation. After each full attention step, we update the smaller KV cache based on the attention pattern over the entire input. Applying our method to off-the-shelf LLMs achieves comparable speedup to eviction-based methods while improving performance for various long-form generation tasks. Lastly, we show that continued pretraining with our inference setting brings further gains in performance.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2024-11-08T18:57:07Z</published>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Fangyuan Xu</name>
+    </author>
+    <author>
+      <name>Tanya Goyal</name>
+    </author>
+    <author>
+      <name>Eunsol Choi</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2505.16922v2</id>
+    <title>UNCLE: Benchmarking Uncertainty Expressions in Long-Form Generation</title>
+    <updated>2025-10-09T11:44:39Z</updated>
+    <link href="https://arxiv.org/abs/2505.16922v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2505.16922v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Large Language Models (LLMs) are prone to hallucination, particularly in long-form generations. A promising direction to mitigate hallucination is to teach LLMs to express uncertainty explicitly when they lack sufficient knowledge. However, existing work lacks direct and fair evaluation of LLMs' ability to express uncertainty effectively in long-form generation. To address this gap, we first introduce UNCLE, a benchmark designed to evaluate uncertainty expression in both long- and short-form question answering (QA). UNCLE covers five domains and includes more than 1,000 entities, each with paired short- and long-form QA items. Our dataset is the first to directly link short- and long-form QA through aligned questions and gold-standard answers. Along with UNCLE, we propose a suite of new metrics to assess the models' capabilities to selectively express uncertainty. We then demonstrate that current models fail to convey uncertainty appropriately in long-form generation. We further explore both prompt-based and training-based methods to improve models' performance, with the training-based methods yielding greater gains. Further analysis of alignment gaps between short- and long-form uncertainty expression highlights promising directions for future research using UNCLE.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-05-22T17:16:08Z</published>
+    <arxiv:comment>EMNLP 2025 Main</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Ruihan Yang</name>
+    </author>
+    <author>
+      <name>Caiqi Zhang</name>
+    </author>
+    <author>
+      <name>Zhisong Zhang</name>
+    </author>
+    <author>
+      <name>Xinting Huang</name>
+    </author>
+    <author>
+      <name>Dong Yu</name>
+    </author>
+    <author>
+      <name>Nigel Collier</name>
+    </author>
+    <author>
+      <name>Deqing Yang</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2606.03628v1</id>
+    <title>Building Reliable Long-Form Generation via Hallucination Rejection Sampling</title>
+    <updated>2026-06-02T13:26:17Z</updated>
+    <link href="https://arxiv.org/abs/2606.03628v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2606.03628v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Large language models (LLMs) have achieved remarkable progress in open-ended text generation, yet they remain prone to hallucinating incorrect or unsupported content, which undermines their reliability. This issue is exacerbated in long-form generation due to hallucination snowballing, a phenomenon where early errors propagate and compound into subsequent outputs. To address this challenge, we propose a novel inference-time hallucination mitigation framework, named Segment-wise HAllucination Rejection Sampling (SHARS), which uses an arbitrary hallucination detector to identify and reject hallucinated segments during generation and resample until faithful content is produced. By retaining only confident information and building subsequent generations upon it, the framework mitigates hallucination accumulation and enhances factual consistency. To instantiate this framework, we adopt semantic uncertainty as the detector and introduce several vital modifications to address its limitations and better adapt it to long-form text. Our method enables models to self-correct hallucinations without requiring external resources such as web search or knowledge bases, while remaining compatible with them for future extensions. Empirical evaluations on standardized hallucination benchmarks demonstrate that our method substantially reduces hallucinations in long-form generation while preserving or even improving the informativeness of generation. Code is available at: https://github.com/TreeLLi/hallucination-rejection-sampling.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-06-02T13:26:17Z</published>
+    <arxiv:comment>accepted by ICML 2026</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Lin Li</name>
+    </author>
+    <author>
+      <name>Georgia Channing</name>
+    </author>
+    <author>
+      <name>Suhaas M Bhat</name>
+    </author>
+    <author>
+      <name>Gabriel Davis Jones</name>
+    </author>
+    <author>
+      <name>Yarin Gal</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2510.24345v1</id>
+    <title>LongWeave: A Long-Form Generation Benchmark Bridging Real-World Relevance and Verifiability</title>
+    <updated>2025-10-28T12:11:12Z</updated>
+    <link href="https://arxiv.org/abs/2510.24345v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2510.24345v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Generating long, informative, and factual outputs remains a major challenge for Large Language Models (LLMs). Existing benchmarks for long-form generation typically assess real-world queries with hard-to-verify metrics or use synthetic setups that ease evaluation but overlook real-world intricacies. In this paper, we introduce \textbf{LongWeave}, which balances real-world and verifiable assessment with Constraint-Verifier Evaluation (CoV-Eval). CoV-Eval constructs tasks by first defining verifiable targets within real-world scenarios, then systematically generating corresponding queries, textual materials, and constraints based on these targets. This ensures that tasks are both realistic and objectively assessable, enabling rigorous assessment of model capabilities in meeting complex real-world constraints. LongWeave supports customizable input/output lengths (up to 64K/8K tokens) across seven distinct tasks. Evaluation on 23 LLMs shows that even state-of-the-art models encounter significant challenges in long-form generation as real-world complexity and output length increase.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-10-28T12:11:12Z</published>
+    <arxiv:comment>EMNLP Findings 2025</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Zikai Xiao</name>
+    </author>
+    <author>
+      <name>Fei Huang</name>
+    </author>
+    <author>
+      <name>Jianhong Tu</name>
+    </author>
+    <author>
+      <name>Jianhui Wei</name>
+    </author>
+    <author>
+      <name>Wen Ma</name>
+    </author>
+    <author>
+      <name>Yuxuan Zhou</name>
+    </author>
+    <author>
+      <name>Jian Wu</name>
+    </author>
+    <author>
+      <name>Bowen Yu</name>
+    </author>
+    <author>
+      <name>Zuozhu Liu</name>
+    </author>
+    <author>
+      <name>Junyang Lin</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2410.13246v3</id>
+    <title>Atomic Calibration of LLMs in Long-Form Generations</title>
+    <updated>2025-11-20T08:58:45Z</updated>
+    <link href="https://arxiv.org/abs/2410.13246v3" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2410.13246v3" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Large language models (LLMs) often suffer from hallucinations, posing significant challenges for real-world applications. Confidence calibration, as an effective indicator of hallucination, is thus essential to enhance the trustworthiness of LLMs. Prior work mainly focuses on short-form tasks using a single response-level score (macro calibration), which is insufficient for long-form outputs that may contain both accurate and inaccurate claims. In this work, we systematically study atomic calibration, which evaluates factuality calibration at a fine-grained level by decomposing long responses into atomic claims. We further categorize existing confidence elicitation methods into discriminative and generative types, and propose two new confidence fusion strategies to improve calibration. Our experiments demonstrate that LLMs exhibit poorer calibration at the atomic level during long-form generation. More importantly, atomic calibration uncovers insightful patterns regarding the alignment of confidence methods and the changes of confidence throughout generation. This sheds light on future research directions for confidence estimation in long-form generation.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2024-10-17T06:09:26Z</published>
+    <arxiv:comment>ACL 2025 KnowFM Oral / AACL-IJCNLP 2025</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Caiqi Zhang</name>
+    </author>
+    <author>
+      <name>Ruihan Yang</name>
+    </author>
+    <author>
+      <name>Zhisong Zhang</name>
+    </author>
+    <author>
+      <name>Xinting Huang</name>
+    </author>
+    <author>
+      <name>Sen Yang</name>
+    </author>
+    <author>
+      <name>Dong Yu</name>
+    </author>
+    <author>
+      <name>Nigel Collier</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2410.14309v4</id>
+    <title>LoGU: Long-form Generation with Uncertainty Expressions</title>
+    <updated>2025-06-04T13:35:31Z</updated>
+    <link href="https://arxiv.org/abs/2410.14309v4" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2410.14309v4" rel="related" type="application/pdf" title="pdf"/>
+    <summary>While Large Language Models (LLMs) demonstrate impressive capabilities, they still struggle with generating factually incorrect content (i.e., hallucinations). A promising approach to mitigate this issue is enabling models to express uncertainty when unsure. Previous research on uncertainty modeling has primarily focused on short-form QA, but realworld applications often require much longer responses. In this work, we introduce the task of Long-form Generation with Uncertainty(LoGU). We identify two key challenges: Uncertainty Suppression, where models hesitate to express uncertainty, and Uncertainty Misalignment, where models convey uncertainty inaccurately. To tackle these challenges, we propose a refinement-based data collection framework and a two-stage training pipeline. Our framework adopts a divide-and-conquer strategy, refining uncertainty based on atomic claims. The collected data are then used in training through supervised fine-tuning (SFT) and direct preference optimization (DPO) to enhance uncertainty expression. Extensive experiments on three long-form instruction following datasets show that our method significantly improves accuracy, reduces hallucinations, and maintains the comprehensiveness of responses.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2024-10-18T09:15:35Z</published>
+    <arxiv:comment>ACL 2025 Main</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Ruihan Yang</name>
+    </author>
+    <author>
+      <name>Caiqi Zhang</name>
+    </author>
+    <author>
+      <name>Zhisong Zhang</name>
+    </author>
+    <author>
+      <name>Xinting Huang</name>
+    </author>
+    <author>
+      <name>Sen Yang</name>
+    </author>
+    <author>
+      <name>Nigel Collier</name>
+    </author>
+    <author>
+      <name>Dong Yu</name>
+    </author>
+    <author>
+      <name>Deqing Yang</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2604.12046v1</id>
+    <title>Think Through Uncertainty: Improving Long-Form Generation Factuality via Reasoning Calibration</title>
+    <updated>2026-04-13T20:38:36Z</updated>
+    <link href="https://arxiv.org/abs/2604.12046v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2604.12046v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Large language models (LLMs) often hallucinate in long-form generation. Existing approaches mainly improve factuality through post-hoc revision or reinforcement learning (RL) with correctness-based rewards, but they do not teach the model to estimate which parts of its generation are reliable. As a result, models may still state incorrect claims confidently in their responses. Recent advances in reasoning have significantly improved LLM performance, and have been leveraged to estimate confidence by incorporating calibration into RL objectives. However, existing approaches remain limited to a single scalar confidence for the entire response, which is insufficient for long-form generation where uncertainty varies across individual claims. To mitigate this problem, we propose CURE, a framework that improves long-form factuality by teaching LLMs to reason about uncertainty at the claim level. We first introduce a Claim-Aware Reasoning Protocol, which structures outputs into atomic claims paired with explicit confidence estimates. We then develop a multi-stage training pipeline that aligns model confidence with claims' correctness and then optimizes on factuality. The resulting calibrated confidence further enables selective prediction, allowing the model to abstain from uncertain claims at inference time. Experiments on four long-form factuality benchmarks show that CURE consistently improves factual accuracy over competitive supervised and RL baselines, while maintaining factual recall. In particular, it improves claim-level accuracy by up to 39.9% on Biography generation. These gains are accompanied by improved calibration, as reflected by a 16.0% increase in AUROC on FactBench.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-04-13T20:38:36Z</published>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Xin Liu</name>
+    </author>
+    <author>
+      <name>Lu Wang</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2608.26177v1</id>
+    <title>A Multi-Framework Comparison of Outline Stages in Long-Form Generation with LLMs</title>
+    <updated>2026-08-13T15:44:03Z</updated>
+    <link href="https://arxiv.org/abs/2608.26177v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2608.26177v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Long-form generation exposes fundamental limitations of large language models. Even 70B-parameter models exhibit length collapse at 16k-token outputs, and multi-chapter stories frequently trigger the attribute drift characteristic of the ``lost-in-the-middle'' effect. The ``outline-first, write-later'' paradigm has gained wide adoption, yet existing research evaluates the final writing rather than the outline itself, conflating two evaluation objects that should be decoupled. We construct a unified head-to-head benchmark covering 7 representative long-form generation frameworks across 3 generation granularities -- single-chapter, multi-chapter, and whole-book -- and propose an anchor-based LLM-as-a-judge protocol that directly assesses outlines against the source text on a 5-point anchored scale. Across 21 framework-granularity cells, no single framework dominates; performance depends on the match between a framework's intrinsic output form and the target granularity. SuperWriter ranks first in the length-constrained single-chapter mode, but this advantage degrades in whole-book mode. The outline-side ranking correlates only moderately with the writing-side ranking, supporting the outline--writing decoupling principle. Compute constraints limit the writing-side evaluation to a subset of cases; follow-up experiments will expand the sample size and add cross-model evaluators to enable stronger statistical inference.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-08-13T15:44:03Z</published>
+    <arxiv:comment>20 pages, 13 tables</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Yifan Song</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2512.06690v3</id>
+    <title>Think-While-Generating: On-the-Fly Reasoning for Personalized Long-Form Generation</title>
+    <updated>2026-03-05T08:22:36Z</updated>
+    <link href="https://arxiv.org/abs/2512.06690v3" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2512.06690v3" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Preference alignment has enabled large language models (LLMs) to better reflect human expectations, but current methods mostly optimize for population-level preferences, overlooking individual users. Personalization is essential, yet early approaches-such as prompt customization or fine-tuning-struggle to reason over implicit preferences, limiting real-world effectiveness. Recent "think-then-generate" methods address this by reasoning before response generation. However, they face challenges in long-form generation: their static one-shot reasoning must capture all relevant information for the full response generation, making learning difficult and limiting adaptability to evolving content. To address this issue, we propose FlyThinker, an efficient "think-while-generating" framework for personalized long-form generation. FlyThinker employs a separate reasoning model that generates latent token-level reasoning in parallel, which is fused into the generation model to dynamically guide response generation. This design enables reasoning and generation to run concurrently, ensuring inference efficiency. In addition, the reasoning model is designed to depend only on previous responses rather than its own prior outputs, which preserves training parallelism across different positions-allowing all reasoning tokens for training data to be produced in a single forward pass like standard LLM training, ensuring training efficiency. Extensive experiments on real-world benchmarks demonstrate that FlyThinker achieves better personalized generation while keeping training and inference efficiency. Our code is available at https://github.com/wcb0219-sketch/FlyThinker.git.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-12-07T06:49:41Z</published>
+    <arxiv:comment>Published as a conference paper at ICLR 2026</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Chengbing Wang</name>
+    </author>
+    <author>
+      <name>Yang Zhang</name>
+    </author>
+    <author>
+      <name>Wenjie Wang</name>
+    </author>
+    <author>
+      <name>Xiaoyan Zhao</name>
+    </author>
+    <author>
+      <name>Fuli Feng</name>
+    </author>
+    <author>
+      <name>Xiangnan He</name>
+    </author>
+    <author>
+      <name>Tat-Seng Chua</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2502.02095v2</id>
+    <title>LongDPO: Unlock Better Long-form Generation Abilities for LLMs via Critique-augmented Stepwise Information</title>
+    <updated>2025-05-20T12:35:46Z</updated>
+    <link href="https://arxiv.org/abs/2502.02095v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2502.02095v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Long-form generation is crucial for academic writing papers and repo-level code generation. Despite this, current models, including GPT-4o, still exhibit unsatisfactory performance. Existing methods that utilize preference learning with outcome supervision often fail to provide detailed feedback for extended contexts. This shortcoming can lead to content that does not fully satisfy query requirements, resulting in issues like length deviations, and diminished quality. In this paper, we propose enhancing long-form generation by incorporating process supervision. We employ Monte Carlo Tree Search to gather stepwise preference pairs, utilizing a global memory pool to maintain consistency. To address the issue of suboptimal candidate selection, we integrate external critiques to refine and improve the quality of the preference pairs. Finally, we apply step-level DPO using the collected stepwise preference pairs. Experimental results show that our method improves length and quality on long-form generation benchmarks, with almost lossless performance on general benchmarks across various model backbones.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-02-04T08:25:17Z</published>
+    <arxiv:comment>ACL 2025</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Bowen Ping</name>
+    </author>
+    <author>
+      <name>Jiali Zeng</name>
+    </author>
+    <author>
+      <name>Fandong Meng</name>
+    </author>
+    <author>
+      <name>Shuo Wang</name>
+    </author>
+    <author>
+      <name>Jie Zhou</name>
+    </author>
+    <author>
+      <name>Shanghang Zhang</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2604.10741v2</id>
+    <title>Deep-Reporter: Deep Research for Grounded Multimodal Long-Form Generation</title>
+    <updated>2026-04-19T17:04:51Z</updated>
+    <link href="https://arxiv.org/abs/2604.10741v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2604.10741v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Recent agentic search frameworks enable deep research via iterative planning and retrieval, reducing hallucinations and enhancing factual grounding. However, they remain text-centric, overlooking the multimodal evidence that characterizes real-world expert reports. We introduce a pressing task: multimodal long-form generation. Accordingly, we propose Deep-Reporter, a unified agentic framework for grounded multimodal long-form generation. It orchestrates: (i) Agentic Multimodal Search and Filtering to retrieve and filter textual passages and information-dense visuals; (ii) Checklist-Guided Incremental Synthesis to ensure coherent image-text integration and optimal citation placement; and (iii) Recurrent Context Management to balance long-range coherence with local fluency. We develop a rigorous curation pipeline producing 8K high-quality agentic traces for model optimization. We further introduce M2LongBench, a comprehensive testbed comprising 247 research tasks across 9 domains and a stable multimodal sandbox. Extensive experiments demonstrate that long-form multimodal generation is a challenging task, especially in multimodal selection and integration, and effective post-training can bridge the gap.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.IR" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-04-12T17:30:44Z</published>
+    <arxiv:comment>41 pages, 6 figures, 8 tables. Code available at https://github.com/fangda-ye/Deep-Report. v2: corrected typos and updated experimental results</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Fangda Ye</name>
+    </author>
+    <author>
+      <name>Zhifei Xie</name>
+    </author>
+    <author>
+      <name>Yuxin Hu</name>
+    </author>
+    <author>
+      <name>Yihang Yin</name>
+    </author>
+    <author>
+      <name>Shurui Huang</name>
+    </author>
+    <author>
+      <name>Shikai Dong</name>
+    </author>
+    <author>
+      <name>Jianzhu Bao</name>
+    </author>
+    <author>
+      <name>Shuicheng Yan</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2606.22474v1</id>
+    <title>Not All Claims Are Equally Risky: FACTOR for Adaptive Verification in Factual Long-Form Generation</title>
+    <updated>2026-06-21T12:34:03Z</updated>
+    <link href="https://arxiv.org/abs/2606.22474v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2606.22474v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Large Language Models (LLMs) generate fluent long-form text, however, often add unsupported factual claims. Existing verification techniques improve factuality by grounding generation in external evidence. However, the same verification policy usually applies to all claims despite being differences in hallucination risks. We propose \textit{FACTOR} (\textit{FACTuality-Oriented Risk-aware Verification}), an inference-time model that adapts verification criteria according to claim-level uncertainty. FACTOR combines uncertainty estimation, adaptive language inference verification, and candidate re-ranking to allocate verification effort where it is most needed. We evaluate \textit{FACTOR} on FactScore benchmark showing that adaptive verification improves factuality while reducing verification cost simultaneously. We further perform different ablation studies to identify the primary driver of these gains. Our results show the effective and model-agnostic performance of \textit{FACTOR} for improving factuality in long-form generation.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-06-21T12:34:03Z</published>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Areeba Hassan</name>
+    </author>
+    <author>
+      <name>Arooj Kausar</name>
+    </author>
+    <author>
+      <name>Syeda Kisaa Fatima</name>
+    </author>
+    <author>
+      <name>Gibrail Islam</name>
+    </author>
+    <author>
+      <name>Mehwish Fatima</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2603.12963v1</id>
+    <title>Long-form RewardBench: Evaluating Reward Models for Long-form Generation</title>
+    <updated>2026-03-13T13:05:17Z</updated>
+    <link href="https://arxiv.org/abs/2603.12963v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2603.12963v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>The widespread adoption of reinforcement learning-based alignment highlights the growing importance of reward models. Various benchmarks have been built to evaluate reward models in various domains and scenarios. However, a significant gap remains in assessing reward models for long-form generation, despite its critical role in real-world applications. To bridge this, we introduce Long-form RewardBench, the first reward modeling testbed specifically designed for long-form generation. Our benchmark encompasses five key subtasks: QA, RAG, Chat, Writing, and Reasoning. We collected instruction and preference data through a meticulously designed multi-stage data collection process, and conducted extensive experiments on 20+ mainstream reward models, including both classifiers and generative models. Our findings reveal that current models still lack long-form reward modeling capabilities. Furthermore, we designed a novel Long-form Needle-in-a-Haystack Test, which revealed a correlation between reward modeling performance and the error's position within a response, as well as the overall response length, with distinct characteristics observed between classification and generative models. Finally, we demonstrate that classifiers exhibit better generalizability compared to generative models trained on the same data. As the first benchmark for long-form reward modeling, this work aims to offer a robust platform for visualizing progress in this crucial area.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-03-13T13:05:17Z</published>
+    <arxiv:comment>Accepted by AAAI2026</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Hui Huang</name>
+    </author>
+    <author>
+      <name>Yancheng He</name>
+    </author>
+    <author>
+      <name>Wei Liu</name>
+    </author>
+    <author>
+      <name>Muyun Yang</name>
+    </author>
+    <author>
+      <name>Jiaheng Liu</name>
+    </author>
+    <author>
+      <name>Kehai Chen</name>
+    </author>
+    <author>
+      <name>Bing Xu</name>
+    </author>
+    <author>
+      <name>Conghui Zhu</name>
+    </author>
+    <author>
+      <name>Hailong Cao</name>
+    </author>
+    <author>
+      <name>Tiejun Zhao</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2608.01311v1</id>
+    <title>RH-RAG: Trustworthy Long-Form Generation for Privacy-Constrained Settings</title>
+    <updated>2026-08-02T15:27:00Z</updated>
+    <link href="https://arxiv.org/abs/2608.01311v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2608.01311v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Generating long-form content from extensive internal reports remains challenging for organizations operating under strict privacy and security constraints, where proprietary cloud-based LLM APIs are often not viable. While locally deployed open-weight models offer a privacy-preserving alternative, existing retrieval-augmented generation (RAG) approaches on smaller models frequently lack effective global planning and accumulate factual inconsistencies over long outputs. To address these limitations, we present RH-RAG, a multi-agent framework for secure and trustworthy long form generation using local language models. RH-RAG decomposes generation into three coordinated stages: a Planner Agent that constructs a global document outline from high-level semantic summaries, a Writer Agent that incrementally generates coherent section-wise content using bounded coherence memory, and a Checker Agent that mitigates hallucinations through natural language inference-based factual verification and an attestation-driven revision loop. The framework further employs a dual-level retrieval index that supports efficient planning and fine-grained contextual generation on consumer-grade hardware. Evaluations across literary, financial, and legal domains demonstrate that RH-RAG consistently improves factual grounding, semantic coherence, and document-level alignment compared to standard and hierarchical RAG baselines, while achieving reliability competitive with proprietary cloud-based systems without compromising data privacy.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-08-02T15:27:00Z</published>
+    <arxiv:comment>accepted in KDD 2026 SeT-LLM Workshop</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Raj Shekhar Singh</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2605.26958v2</id>
+    <title>Tournament-GRPO: Group-Wise Tournament Rewards for Reinforcement Learning in Open-Ended Long-Form Generation</title>
+    <updated>2026-08-25T12:41:26Z</updated>
+    <link href="https://arxiv.org/abs/2605.26958v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2605.26958v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Reinforcement learning in open-ended long-form generation is challenging because reliable reference answers and automatic metrics are often unavailable. Existing rubric-based methods typically rely on pointwise LLM-as-a-judge scoring, but absolute scores are difficult to calibrate across complex responses, may provide weak discrimination among same-query rollouts, and can become saturated during optimization. We propose Tournament-GRPO, a group-wise reward framework that converts rubric-guided LLM judgments into relative rewards through repeated multi-round tournaments among same-query rollouts. Tournament-GRPO compares candidates within groups, accumulates tournament outcomes, and normalizes them into group-wise rewards for GRPO training. Experiments on Deep Research Bench show that Tournament-GRPO consistently outperforms existing reward-design baselines, achieving a 4.52-point overall-score improvement over the strongest baseline. Further analyses show that tournament rewards provide a favorable effectiveness--efficiency trade-off and that tournament design affects training dynamics. These results suggest that rubric-guided tournament comparison provides an effective reward signal for reinforcement learning in open-ended long-form generation.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-05-26T12:49:19Z</published>
+    <arxiv:comment>Accepted to EMNLP 2026 Main Conference</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Zixuan Yang</name>
+    </author>
+    <author>
+      <name>Yiqun Chen</name>
+    </author>
+    <author>
+      <name>Wei Yang</name>
+    </author>
+    <author>
+      <name>Erhan Zhang</name>
+    </author>
+    <author>
+      <name>Zihan Shen</name>
+    </author>
+    <author>
+      <name>Xiaochi Wei</name>
+    </author>
+    <author>
+      <name>Yan Gao</name>
+    </author>
+    <author>
+      <name>Yi Wu</name>
+    </author>
+    <author>
+      <name>Yao Hu</name>
+    </author>
+    <author>
+      <name>Jiaxin Mao</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2505.12265v1</id>
+    <title>Learning Auxiliary Tasks Improves Reference-Free Hallucination Detection in Open-Domain Long-Form Generation</title>
+    <updated>2025-05-18T07:10:03Z</updated>
+    <link href="https://arxiv.org/abs/2505.12265v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2505.12265v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Hallucination, the generation of factually incorrect information, remains a significant challenge for large language models (LLMs), especially in open-domain long-form generation. Existing approaches for detecting hallucination in long-form tasks either focus on limited domains or rely heavily on external fact-checking tools, which may not always be available.
+  In this work, we systematically investigate reference-free hallucination detection in open-domain long-form responses. Our findings reveal that internal states (e.g., model's output probability and entropy) alone are insufficient for reliably (i.e., better than random guessing) distinguishing between factual and hallucinated content. To enhance detection, we explore various existing approaches, including prompting-based methods, probing, and fine-tuning, with fine-tuning proving the most effective. To further improve the accuracy, we introduce a new paradigm, named RATE-FT, that augments fine-tuning with an auxiliary task for the model to jointly learn with the main task of hallucination detection. With extensive experiments and analysis using a variety of model families &amp; datasets, we demonstrate the effectiveness and generalizability of our method, e.g., +3% over general fine-tuning methods on LongFact.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-05-18T07:10:03Z</published>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Chengwei Qin</name>
+    </author>
+    <author>
+      <name>Wenxuan Zhou</name>
+    </author>
+    <author>
+      <name>Karthik Abinav Sankararaman</name>
+    </author>
+    <author>
+      <name>Nanshu Wang</name>
+    </author>
+    <author>
+      <name>Tengyu Xu</name>
+    </author>
+    <author>
+      <name>Alexander Radovic</name>
+    </author>
+    <author>
+      <name>Eryk Helenowski</name>
+    </author>
+    <author>
+      <name>Arya Talebzadeh</name>
+    </author>
+    <author>
+      <name>Aditya Tayade</name>
+    </author>
+    <author>
+      <name>Sinong Wang</name>
+    </author>
+    <author>
+      <name>Shafiq Joty</name>
+    </author>
+    <author>
+      <name>Han Fang</name>
+    </author>
+    <author>
+      <name>Hao Ma</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2310.05317v5</id>
+    <title>Task-Adaptive Tokenization: Enhancing Long-Form Text Generation Efficacy in Mental Health and Beyond</title>
+    <updated>2023-11-13T14:35:22Z</updated>
+    <link href="https://arxiv.org/abs/2310.05317v5" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2310.05317v5" rel="related" type="application/pdf" title="pdf"/>
+    <summary>We propose task-adaptive tokenization as a way to adapt the generation pipeline to the specifics of a downstream task and enhance long-form generation in mental health. Inspired by insights from cognitive science, our task-adaptive tokenizer samples variable segmentations from multiple outcomes, with sampling probabilities optimized based on task-specific data. We introduce a strategy for building a specialized vocabulary and introduce a vocabulary merging protocol that allows for the integration of task-specific tokens into the pre-trained model's tokenization step. Through extensive experiments on psychological question-answering tasks in both Chinese and English, we find that our task-adaptive tokenization approach brings a significant improvement in generation performance while using up to 60% fewer tokens. Preliminary experiments point to promising results when using our tokenization approach with very large language models.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2023-10-09T00:20:59Z</published>
+    <arxiv:comment>Accepted at the main conference of The 2023 Conference on Empirical Methods in Natural Language Processing; 8 pages</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <arxiv:journal_ref>The 2023 Conference on Empirical Methods in Natural Language Processing (EMNLP 2023)</arxiv:journal_ref>
+    <author>
+      <name>Siyang Liu</name>
+    </author>
+    <author>
+      <name>Naihao Deng</name>
+    </author>
+    <author>
+      <name>Sahand Sabour</name>
+    </author>
+    <author>
+      <name>Yilin Jia</name>
+    </author>
+    <author>
+      <name>Minlie Huang</name>
+    </author>
+    <author>
+      <name>Rada Mihalcea</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2608.20927v1</id>
+    <title>MentorPulse: Refreshing Cross-Model Latent Guidance for Long-Form Generation</title>
+    <updated>2026-08-21T09:49:09Z</updated>
+    <link href="https://arxiv.org/abs/2608.20927v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2608.20927v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Cross-model latent guidance lets a frozen large mentor encode an input once and a frozen small student generate from the resulting signal. Existing methods keep this signal fixed, assuming it stays useful as the output grows; we show this fails in long-form generation. On multi-turn instruction following, static guidance pushes a 4B student's constraint satisfaction 2.5 points below its no-guidance baseline; a training-free refresh every 16 tokens changes only the memory content and restores a 2.0-point gain over that baseline. We propose MentorPulse to keep guidance fresh at practical cost: it compresses mentor states into a capped slot memory, incrementally processes newly generated tokens, and updates the memory that the student reads through gated cross-attention without resetting the student's KV cache. Windowed Refresh Training exposes the bridge to prefix-conditioned memory. Across thirteen datasets, MentorPulse closes 52.2% of the mentor-student gap on macro average, outperforming C2C, T2T, and equal-budget LoRA, with the largest gains on long outputs. It performs best on all eleven mentor-student pairs from three model families, with margins that narrow as the capability gap grows, and a lightweight read-pattern check predicts the gain before deployment. Measured costs identify refresh intervals that dominate text guidance on long outputs.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-08-21T09:49:09Z</published>
+    <arxiv:comment>26 pages, 12 figures</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Ziwu Liu</name>
+    </author>
+    <author>
+      <name>Guozhong Li</name>
+    </author>
+    <author>
+      <name>Chen Qiu</name>
+    </author>
+    <author>
+      <name>Weiyang Kong</name>
+    </author>
+    <author>
+      <name>Panos Kalnis</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2505.23912v2</id>
+    <title>LoVeC: Reinforcement Learning for Better Verbalized Confidence in Long-Form Generations</title>
+    <updated>2026-05-13T21:21:09Z</updated>
+    <link href="https://arxiv.org/abs/2505.23912v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2505.23912v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Hallucination remains a major challenge for the safe and trustworthy deployment of large language models (LLMs) in factual content generation. Prior work has explored confidence estimation as an effective approach to hallucination detection, but often relies on post-hoc self-consistency methods that require computationally expensive sampling. Verbalized confidence offers a more efficient alternative, but existing approaches are largely limited to short-form question answering (QA) tasks and do not generalize well to open-ended generation. In this paper, we propose LoVeC (Long-form Verbalized Confidence), a novel reinforcement learning based method that trains LLMs to append an on-the-fly numerical confidence score to each generated statement during long-form generation. The confidence score serves as a direct and interpretable signal of the factuality of generation. We introduce two evaluation settings, free-form tagging and iterative tagging, to assess different verbalized confidence estimation methods. Experiments on three long-form QA datasets show that our RL-trained models achieve better calibration and generalize robustly across domains. Also, our method is highly efficient, being 20 times faster than traditional self-consistency methods while achieving better calibration.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-05-29T18:05:20Z</published>
+    <arxiv:comment>ACL 2026 Main</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Caiqi Zhang</name>
+    </author>
+    <author>
+      <name>Xiaochen Zhu</name>
+    </author>
+    <author>
+      <name>Chengzu Li</name>
+    </author>
+    <author>
+      <name>Nigel Collier</name>
+    </author>
+    <author>
+      <name>Andreas Vlachos</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2404.00474v2</id>
+    <title>Linguistic Calibration of Long-Form Generations</title>
+    <updated>2024-06-04T22:39:58Z</updated>
+    <link href="https://arxiv.org/abs/2404.00474v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2404.00474v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Language models (LMs) may lead their users to make suboptimal downstream decisions when they confidently hallucinate. This issue can be mitigated by having the LM verbally convey the probability that its claims are correct, but existing models cannot produce long-form text with calibrated confidence statements. Through the lens of decision-making, we define linguistic calibration for long-form generations: an LM is linguistically calibrated if its generations enable its users to make calibrated probabilistic predictions. This definition enables a training framework where a supervised finetuning step bootstraps an LM to emit long-form generations with confidence statements such as "I estimate a 30% chance of..." or "I am certain that...", followed by a reinforcement learning step which rewards generations that enable a user to provide calibrated answers to related questions. We linguistically calibrate Llama 2 7B and find in automated and human evaluations of long-form generations that it is significantly more calibrated than strong finetuned factuality baselines with comparable accuracy. These findings generalize under significant domain shifts to scientific and biomedical questions and to an entirely held-out person biography generation task. Our results demonstrate that long-form generations may be calibrated end-to-end by constructing an objective in the space of the predictions that users make in downstream decision-making.</summary>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="stat.ML" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2024-03-30T20:47:55Z</published>
+    <arxiv:comment>ICML 2024. Code available at https://github.com/tatsu-lab/linguistic_calibration</arxiv:comment>
+    <arxiv:primary_category term="cs.LG"/>
+    <author>
+      <name>Neil Band</name>
+    </author>
+    <author>
+      <name>Xuechen Li</name>
+    </author>
+    <author>
+      <name>Tengyu Ma</name>
+    </author>
+    <author>
+      <name>Tatsunori Hashimoto</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2607.03870v1</id>
+    <title>Evaluating LLM Uncertainty in Long-Form Generation Using Deterministic Ground Truth</title>
+    <updated>2026-07-04T13:25:18Z</updated>
+    <link href="https://arxiv.org/abs/2607.03870v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2607.03870v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>As LLMs generate increasingly long outputs, effective uncertainty estimation must identify errors at fine-grained levels rather than discard entire responses. While such methods exist, evaluating uncertainty at any resolution (token to an entire generation) is challenging and highly sensitive to label imperfections, making zero-noise benchmarks essential; yet, long-form generation benchmarks tend to rely on fallible labels rather than deterministic ground truth. We introduce Single-answer Atomic Long-form Target (SALT), a benchmark of six procedurally generated tasks with single deterministic long textual ground truths, enabling unit-level evaluation of correctness, calibration, and ranking without external judges. Equipped with SALT, our analysis of 50+ LLMs reveals key insights: We identify which confidence functions dominate each uncertainty aspect and show that confidence ranking largely breaks at atomic resolution, even when clearer separability emerges at coarser line-level units. SALT further enables controlled atom-level interventions throughout generation, revealing two separable drivers of future errors: propagation from corrupted prefixes, dominated by global context correctness, and bounded degradation from increasing answer-context length. Finally, we demonstrate that reasoning, via Chain-of-Thought prompting or internalized through training, introduces a trade-off, improving accuracy while degrading confidence ranking. These findings directly impact risk-critical applications requiring reliable error identification and mitigation.</summary>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-07-04T13:25:18Z</published>
+    <arxiv:comment>Accepted to the 43rd International Conference on Machine Learning (ICML 2026). Code available at https://github.com/IdoAmit198/SALT</arxiv:comment>
+    <arxiv:primary_category term="cs.AI"/>
+    <author>
+      <name>Ido Amit</name>
+    </author>
+    <author>
+      <name>Ido Galil</name>
+    </author>
+    <author>
+      <name>Ran El-Yaniv</name>
+    </author>
+  </entry>
+</feed>
+

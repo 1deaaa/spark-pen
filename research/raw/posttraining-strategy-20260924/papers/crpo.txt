@@ -1,0 +1,1925 @@
+                                    Creative Preference Optimization
+
+                Mete Ismayilzada1,2 , Antonio Laverghetta Jr.*3 , Simone A. Luchini4 ,
+              Reet Patel4 , Antoine Bosselut1 , Lonneke van der Plas †2 , Roger E. Beaty †4
+                      1
+                          EPFL, 2 Università della Svizzera Italiana, 3 Wesleyan University,
+                                          4
+                                            Pennsylvania State University
+                                                mahammad.ismayilzada@epfl.ch
+
+
+
+                            Abstract                             to produce novel (i.e., original), high-quality (i.e.,
+                                                                 useful) and surprising (i.e, unexpected) ideas (Si-
+        While Large Language Models (LLMs)                       monton, 2012; Boden, 2004) remains unclear. Re-
+        have demonstrated impressive performance
+                                                                 search on the creativity of LLMs has found mixed
+        across natural language generation tasks,
+        their ability to generate truly creative con-            results, with some reporting that LLMs are more
+        tent—characterized by novelty, diversity, sur-           creative than humans (Bellemare-Pepin et al., 2024;
+        prise, and quality—remains limited. Existing             Zhao et al., 2024; Stevenson et al., 2022), others
+        methods for enhancing LLM creativity often               reporting that they are less creative (Koivisto and
+        focus narrowly on diversity or specific tasks,           Grassini, 2023; Chakrabarty et al., 2024; Ismay-
+        failing to address creativity’s multifaceted na-         ilzada et al., 2024b), and some finding their creativ-
+        ture in a generalizable way. In this work,
+                                                                 ity to be on par with each other (Góes et al., 2023;
+        we propose Creative Preference Optimization
+        (C R PO), a novel alignment method that in-
+                                                                 Gilhooly, 2024). However, past research has also
+        jects signals from multiple creativity dimen-            found that the high LLM performance can be at-
+        sions into the preference optimization objec-            tributed to the artificial nature of the creativity tasks
+        tive in a modular fashion. We train and eval-            (Ismayilzada et al., 2024a) commonly employed to
+        uate creativity-augmented versions of several            evaluate LLMs, such as the Alternative Uses Task
+        models using C R PO and M U CE, a new large-             (Guilford, 1967) or to the remarkable creativity of
+        scale human preference dataset spanning over             human-written texts on the web (Lu et al., 2024).
+        200,000 human-generated responses and rat-
+                                                                 Consequently, LLMs have been shown to often
+        ings from more than 30 psychological creativ-
+        ity assessments. Our models outperform strong            lack novelty and surprise in their generations (Is-
+        baselines, including GPT-4o, on both auto-               mayilzada et al., 2024a,b; Zhang et al., 2025; Tian
+        mated and human evaluations, producing more              et al., 2024; Chakrabarty et al., 2024) and produce
+        novel, diverse, and surprising generations while         significantly less diverse content compared to hu-
+        maintaining high output quality. Additional              mans (Padmakumar and He, 2023; Anderson et al.,
+        evaluations on N OVELTY B ENCH further con-              2024; Kirk et al., 2023; Xu et al., 2024; O’Mahony
+        firm the generalizability of our approach. To-
+                                                                 et al., 2024; Zhang et al., 2024; Wenger and Kenett,
+        gether, our results demonstrate that directly op-
+        timizing for creativity within preference frame-
+                                                                 2025). These tendencies limit the utility of LLMs
+        works is a promising direction for advancing             for creative tasks, such as story generation and cre-
+        the creative capabilities of LLMs without com-           ative problem solving that often require longer re-
+        promising output quality.                                sponses and “out-of-the-box” thinking (Tian et al.,
+                                                                 2023; Huang et al., 2024; Chen et al., 2024).
+1       Introduction                                                Recent research has proposed some methods for
+                                                                 improving the creativity of LLMs, often targeting
+Large Language Models (LLMs) have made sig-
+                                                                 the diversity aspect alone (Wong et al., 2024; Hay-
+nificant progress across a broad range of natural
+                                                                 ati et al., 2023; Chung et al., 2023; Franceschelli
+language generation tasks (Team et al., 2023; Zhao
+                                                                 and Musolesi, 2024; Zhang et al., 2024; Wang et al.,
+et al., 2025; Bubeck et al., 2023; Wei et al., 2022;
+                                                                 2024b; Zhou et al., 2025; Lanchantin et al., 2025;
+Brown et al., 2020). However, whether LLMs
+                                                                 Chung et al., 2025) or focusing on a single cre-
+exhibit true human-like creativity, i.e, the ability
+                                                                 ativity task (Tian et al., 2023; Nair et al., 2024;
+    *
+        Work done while at Pennsylvania State University         Summers-Stay et al., 2023). However, creativity is
+    †
+        Equal supervision                                        a multifaceted ability that also encompasses nov-
+                                                            9580
+                    Findings of the Association for Computational Linguistics: EMNLP 2025, pages 9580–9609
+                              November 4-9, 2025 ©2025 Association for Computational Linguistics
+                            Novelty
+            prompt                                                × λn
+
+            preferred       Diversity
+            response
+            set of
+                                                                  × λd
+                                                                          +         Creativity    × DPO Loss
+            preferred
+                            Surprise               LM
+            responses                                             × λs
+                            Quality                RM
+                                                                  × λq
+
+Figure 1: Our preference alignment method C R PO to improve output creativity by injecting a weighted combination
+of signals from multiple creativity dimensions.
+
+
+elty, surprise, and quality and manifests itself in       integrate the novelty, diversity, surprise, and quality
+a wide range of tasks. Consequently, it has been          dimensions of creativity into the training objective
+argued that methods promoting creativity improve-         of direct preference optimization (DPO) (Rafailov
+ments should consider multiple dimensions of cre-         et al., 2023), with weighted composition that al-
+ativity together across several creative tasks (Ismay-    lows balancing each dimension’s contribution. We
+ilzada et al., 2024a). Hence, the broader challenge       call this method creative preference optimization
+of enhancing overall creativity in LLM outputs            (C R PO) and provide its conceptual illustration in
+largely remains underexplored.                            Figure 1 with full details in Section 3.
+   To this end, we propose a novel approach to di-           We test the efficacy of C R PO using M U CE
+rectly optimize for creativity in language model          (Multitask Creativity Evaluation), our newly cu-
+generation through preference learning (Ouyang            rated large-scale dataset of prompt-response pairs
+et al., 2022; Rafailov et al., 2023). Recent works        annotated with human preferences across a di-
+targeting improvement in LLM creativity have              verse range of creative tasks in multiple lan-
+mainly focused on black-box techniques to elicit          guages. While previous work has largely evalu-
+creative outputs through input-level (e.g., prompt-       ated creativity improvements on a narrow range
+ing) (Tian et al., 2023; Mehrotra et al., 2024; Nair      of tasks like story generation (Ismayilzada et al.,
+et al., 2024; Summers-Stay et al., 2023) and output-      2024b; Chung et al., 2025; Lanchantin et al.,
+level strategies (e.g., creative decoding) (Nguyen        2025) or creative problem solving (Tian et al.,
+et al., 2024; Franceschelli and Musolesi, 2024;           2023), M U CE enables us to test whether our
+Meister et al., 2023). However, these methods             methods truly generalize across a diverse range
+are inherently limited to the fixed creative capac-       of creativity assessments. Our results show that
+ity of language models and are not designed to            Llama-3.1-8B-Instruct (AI@Meta, 2024) and
+optimize for fine-grained dimensions of creativity.       Mistral-7B-Instruct-v0.3 (Jiang et al., 2023)
+Recently, motivated by the negative impact of the         trained using C R PO outperform the same models
+preference alignment techniques on the diversity          trained using only supervised fine-tuning (SFT) or
+of LLM outputs (Padmakumar and He, 2023; An-              DPO without any creativity injections, as well as
+derson et al., 2024; Kirk et al., 2023; O’Mahony          existing LLMs such as GPT-4o, generating more
+et al., 2024; West and Potts, 2025), few works have       novel, diverse, and surprising outputs than all the
+suggested directly modifying the preference opti-         baselines while maintaining high quality. We pub-
+mization methods to promote output diversity (Lan-        licly release our code, models, and data for future
+chantin et al., 2025; Chung et al., 2025). Inspired       research1 .
+by these approaches, we design a new optimization            Our main contributions are as follows:
+strategy that injects signals from multiple dimen-
+                                                             1. We introduce M U CE, a large-scale prefer-
+sions of creativity into the preference modeling
+objective in a modular fashion. Specifically, we             1
+                                                                 https://www.mete.is/creative-preference-optimization/
+
+                                                      9581
+       ence dataset consisting of more than 200,000      LLM and human creativity are roughly equivalent
+       human responses and ratings for more than         (Gilhooly, 2024; Stevenson et al., 2022; Góes et al.,
+       30 creativity assessments. All tasks within       2023). Some works have suggested that LLMs
+       M U CE are carefully chosen to provide valid      lack novelty and surprise in their generations (Is-
+       measures of creativity in humans, making          mayilzada et al., 2024a,b; Zhang et al., 2025; Tian
+       M U CE one of the largest psychologically         et al., 2024; Chakrabarty et al., 2024) and their
+       valid datasets of human creativity for train-     seemingly remarkable creative outputs may be in
+       ing preference models.                            large part attributable to the remarkable creativity
+                                                         of human-written texts on the web (Lu et al., 2024).
+    2. We propose a novel flexible preference            Some recent works have suggested improving the
+       alignment method C R PO that injects sig-         creativity of LLMs through prompting techniques
+       nals from several dimensions of creativ-          (Tian et al., 2023; Mehrotra et al., 2024; Nair et al.,
+       ity into the existing preference optimization     2024; Summers-Stay et al., 2023) and decoding
+       method DPO and train creativity-enhanced          strategies (Franceschelli and Musolesi, 2024; Meis-
+       versions of Llama-3.1-8B-Instruct and             ter et al., 2023). In this work, we instead explore
+       Mistral-7B-Instruct-v0.3.                         directly optimizing language models for creativity
+    3. We evaluate the effectiveness of our approach     using human preferences extracted from responses
+       on a range of creativity tasks from M U CE, as    to creativity assessments.
+       well as external tasks from N OVELTY B ENCH       2.2    Preference Learning
+       (Zhang et al., 2025), using both automated
+                                                         Aligning LLMs to human preferences has proven
+       metrics and human evaluations. Our analy-
+                                                         effective in developing models that are helpful and
+       sis shows that C R PO is a promising method
+                                                         useful to users, leading to the emergence of numer-
+       for enhancing the creative capabilities of lan-
+                                                         ous preference learning methods (Gao et al., 2024;
+       guage models while maintaining quality.
+                                                         Ouyang et al., 2022; Rafailov et al., 2023). How-
+2     Related Work                                       ever, prior work has highlighted a lack of diversity
+                                                         in LLM outputs (Anderson et al., 2024; Lanchantin
+2.1 Large Language Model Creativity                      et al., 2025; Wenger and Kenett, 2025; Padmaku-
+The potential of building LLM applications for           mar and He, 2023), with alignment often cited as
+creative industries has spurred significant research     a contributing factor (West and Potts, 2025). In
+interest on AI creativity (Bellemare-Pepin et al.,       response, recent research has explored modifica-
+2024), and many LLM tools marketed for assis-            tions to existing preference modeling techniques
+tance with creative tasks have been developed in         aimed at mitigating this reduction in diversity. One
+the last few years (Wang et al., 2024b). Yet de-         notable approach, Diverse Preference Optimiza-
+bates on whether AI is capable of true creativity are    tion, proposes enhancing preference data creation
+nearly as old as AI itself (Stein, 2014; Franceschelli   by selecting preference pairs based on a diversity
+and Musolesi, 2024; Sæbø and Brovold, 2024),             metric (Lanchantin et al., 2025). Another recent
+with theoretical and philosophical arguments being       method introduces a modification to the optimiza-
+made both for and against AI creativity (Ismay-          tion objective itself to incorporate a diversity signal
+ilzada et al., 2024a). Classic psychological theories    (Chung et al., 2025). Both strategies have demon-
+of creativity generally agree that, for a product to     strated effectiveness in promoting output diversity
+be creative, it must be new, surprising, and valu-       with minimal impact on output quality. However,
+able (Boden, 2004). Creative tasks are also often        as previously noted, diversity represents only one
+characterized by high diversity (Padmakumar and          facet of creativity; true creativity also requires the
+He, 2023; Shypula et al., 2025), though diversity is     capacity for novelty and surprise. In this work,
+only one facet of creativity (Johnson et al., 2021).     we present a modular preference alignment frame-
+Studies on LLM creativity have yielded conflicting       work for creativity that enables direct optimization
+findings: some suggest LLMs surpass human cre-           across multiple dimensions of creative expression.
+ativity (Bellemare-Pepin et al., 2024; Zhao et al.,
+                                                         3     Creative Preference Optimization
+2024), others argue they fall short (Koivisto and
+Grassini, 2023; Chakrabarty et al., 2024; Ismay-         According to its three-criterion definition, creativity
+ilzada et al., 2024b), while some conclude that          involves the generation of novel, high-quality, and
+                                                     9582
+surprising ideas (Simonton, 2012; Boden, 2004;                      the construction of different creativity models by
+Runco and Jaeger, 2012). Moreover, creative out-                    combining these dimensions as needed.
+puts tend to be highly diverse across individuals                                                            h
+                                                                            LCDPO = −E(x,yw ,yl )∈D
+(Anderson et al., 2024). Therefore, to promote over-                                                                             i   (3)
+all creativity in LLM outputs, we propose to inject                           (λd δ w + λn ν w + λs ξ w + λq γ w )lDP O
+unsupervised metrics related to each dimension of
+                                                                       In our proposed creative DPO loss, δ w , ν w , ξ w
+creativity into the loss functions of standard pref-
+                                                                    and γ w correspond to diversity, novelty, surprise
+erence optimization methods. We use direct pref-
+                                                                    and quality scores of the preferred response respec-
+erence optimization (DPO) (Rafailov et al., 2023)
+                                                                    tively and λd , λn , λs and λq are hyperparameters
+to illustrate our modifications to the loss function.
+                                                                    that control the effect of each score (we call them
+Recall that in the standard formulation of DPO, a
+                                                                    injection weights). In particular, when λd = 1,
+policy model (pθ ) is directly optimized on a dataset
+                                                                    λn = 0, λs = 0 and λq = 0, we recover the DDPO
+of (x, y w , y l ) where x, y w and y l refer to the model
+                                                                    loss. While there are multiple approaches for oper-
+input (i.e. prompt), preferred (i.e. chosen) model
+                                                                    ationalizing δ w , ν w , ξ w and γ w , we propose to use
+response and dispreferred (i.e. rejected) model
+                                                                    the following metrics for each:
+response, respectively. Using the ratio between
+the policy model’s likelihood and that of the ref-                  3.1   Diversity
+erence SFT model (pSF T ) as an implicit reward,                    Diversity is defined as the pairwise differences be-
+the training objective of DPO is defined as follows                 tween artifacts, and semantic distance is typically
+(Rafailov et al., 2023):                                            used to measure the difference (Chung et al., 2025;
+         h                                                  i      Ismayilzada et al., 2024b; Padmakumar and He,
+                       pθ (y w |x)                  l
+  lDP O = log σ β log pSFT (y w |x)
+                                    − β log p pθ (y(y|x)
+                                                      l |x)         2023). We use an inverse homogenization metric
+                                                 SFT
+
+    LDPO = −E(x,yw ,yl )∈D        lDP O                             from Padmakumar and He (2023) similar to Chung
+                                                             (1)    et al. (2025). Specifically, given a prompt x and
+   A challenge with standard preference optimiza-                   a set of (preferred) responses for x denoted as Yx ,
+tion methods is that they may significantly reduce                  we compute the diversity score of any particular
+the diversity of the responses LLMs generate, as the                preferred response as the average pairwise seman-
+loss function encourages models to generate pre-                    tic distance to all the other preferred responses in
+ferred responses even if they are not very creative                 Yx :
+(West and Potts, 2025; Padmakumar and He, 2023;                                                   X
+                                                                                       1
+Anderson et al., 2024; Kirk et al., 2023; Xu et al.,                        δw =                             semdis(y w , yi )       (4)
+                                                                                   |Yx | − 1
+2024; O’Mahony et al., 2024; Zhang et al., 2024;                                               yi ∈Yx \y w
+
+Wenger and Kenett, 2025). Existing approaches                         We use 1 − cos_sim(·, ·) as a semantic distance
+to address this in the preference optimization ob-                  function (i.e., semdis(·, ·)).
+jective have centered around curating preference
+                                                                    3.2   Novelty
+data based on various diversity metrics (Lanchantin
+et al., 2025) or incorporating extra regularization                 Novelty is typically defined as the measure of
+terms that encourage diverse generations while bal-                 how different an artifact is from other known
+ancing quality (Chung et al., 2025). For example,                   artifacts in its class (Maher, 2010), and seman-
+the recently proposed Diversified DPO (DDPO)                        tic distance-based metrics have been established
+method adds a scalar diversity term δ w (i.e. diver-                as a good proxy in creativity research (Johnson
+sity score of the preferred response) into the DPO                  et al., 2022; Beaty and Johnson, 2021; Dunbar
+loss (Chung et al., 2025):                                          and Forster, 2009; Harbinson and Haarman, 2014;
+                                                                    Karampiperis et al., 2014). We use a novelty metric
+           LDDPO = −E(x,yw ,yl )∈D         δ w lDP O         (2)
+                                                                    similar to Karampiperis et al. (2014) where the nov-
+   While diversity is important for creativity, re-                 elty of a text is defined as the absolute difference
+search in psychology has long established that truly                between the average pairwise semantic distances
+creative responses also require novelty, surprise,                  of words in the text and those of a reference corpus
+and quality (Boden, 2004; Barron, 1955; Simon-                      of texts. In particular, we define the set of preferred
+ton, 2018). Therefore, we propose incorporating                     responses to a prompt x as the reference corpus
+metrics for each of these, alongside diversity, into                (Yx ) and define the novelty of a preferred response
+the preference loss in a modular structure, enabling                as follows:
+                                                                 9583
+                                                                     peer-reviewed articles. In total, 43% of the data in
+                   ν w = |DSI(y w ) − DSI(Yx )|                (5)   M U CE has never been publicly released, making
+                           P|T |                                     it unlikely that LLMs have seen the item-response
+                              i,j=1 semdis(Ti , Tj ), i ̸= j         combinations for the majority of our tasks.
+            DSI(T ) =                                          (6)
+                                         |T |
+                                                                        Every response in M U CE was rated for creativ-
+   Here T refers to a piece of text, Ti to the word                  ity by at least two raters, and in some cases up to
+i in the set of unique words in T denoted as |T |,                   75 employing a missing-raters design (Forthmann
+and DSI(·) is divergent semantic integration, the                    et al., 2025). While it is common practice to mea-
+average pairwise semantic distances of words in a                    sure creativity using multiple independent raters,
+text (Johnson et al., 2022).                                         individual raters may deliver unhelpful or noisy rat-
+                                                                     ings if they did not understand the task instructions,
+3.3 Surprise
+                                                                     had a different understanding of the rating criteria,
+Surprise or unexpectedness has many definitions                      or for other reasons (Forthmann et al., 2017). To
+in the cognitive science literature (Modirshanechi                   account for this, we followed best practices for sub-
+et al., 2022), but it is generally characterized by                  jective scoring tasks by employing Judge Response
+deviation from the expected. We use Shannon sur-                     Theory (Myszkowski and Storme, 2019) to check
+prise – the negative log-likelihood of the text —                    for raters whose ratings were uninformative in an
+which has been widely used as a measure of sur-                      information-theoretic sense. We fit JRT models to
+prise in prior work (Bunescu and Uduehi, 2022;                       each task within M U CE, which gave us an infor-
+Modirshanechi et al., 2022; Kuznetsova et al.,                       mation function for each rater across tasks. We
+2013). More specifically, given a prompt x, we                       then input the results from the JRT into a genetic
+define the surprise of a particular response as the ex-              algorithm (Schroeders et al., 2016) which identi-
+ponentiated negative log-likelihood of the response                  fied a subset of raters per dataset that maximized
+(i.e. perplexity) conditioned on the prompt x and                    the per dataset rater information function.3 This
+under some reference model S as follows:                             process dropped uninformative raters from each
+                                           w
+                          ξ w = 2−logPS (y |x)                 (7)   dataset, enhancing the quality of the final creativity
+                                                                     ratings. The individual rater’s scores were aggre-
+3.4 Quality                                                          gated via factor scores, as is best practice in creativ-
+Although a general quality scoring method is hard                    ity assessment (Silvia, 2011), and we rescaled the
+to define as it is highly domain-dependent, reward                   factor-transformed creativity scores into the integer
+models that are trained to output a high score to                    range 10-50 as is done for prior work in automated
+preferred answers are increasingly being used to                     creativity assessment (Organisciak et al., 2023).
+assess the overall quality of language model out-                    Full details about the dataset construction are in
+puts and align them to human preference (Zhang                       Appendix A.
+et al., 2025; Lambert et al., 2024). In particular,
+                                                                     5       Experiments
+we define the quality of a preferred response given
+a prompt x as the score assigned by some reward                      5.1      SFT and Preference Datasets
+model R: γ w = R(y w |x).
+                                                                     While our M U CE dataset contains samples for mul-
+4       The M U CE Dataset                                           tiple languages, we focus on showing the effec-
+                                                                     tiveness of C R PO on the English subset in this
+To compile M U CE, we solicited data from the                        work and leave experiments using the full dataset
+global creativity research community, specifically                   as future work. From the base English M U CE
+targeting researchers studying human creativity to                   dataset, we generate a preference dataset by creat-
+obtain data from tasks known to be valid creativity                  ing tuples of preferred and rejected responses to the
+measures. We specifically targeted datasets which                    same prompt, treating the response that received
+contained complete metadata, including informa-                      the higher creativity score as the preferred one. Past
+tion about the task, language, and items that partici-               work has shown that data quality is one of the main
+pants responded to. We gathered additional data by                   factors behind preference model performance (Liu
+performing a manual search of the Open Science                       et al., 2024; Deng et al., 2025; Wang et al., 2024a).
+Framework database2 , and only retained data from                        3
+                                                                         While ensuring that the algorithm kept at least two raters
+    2
+        https://osf.io/                                              per dataset.
+
+                                                                 9584
+                                                                         0.45                                                              250
+          0.09
+                                                                         0.40
+                                                                                                                                           200
+          0.08
+                                                                         0.35
+
+
+
+
+                                                             diversity
+
+
+
+
+                                                                                                                                surprise
+novelty
+
+
+
+
+          0.07                                                                                                                             150
+                                                                         0.30
+
+          0.06
+                                                                         0.25                                                              100
+
+          0.05
+                                                                         0.20
+                                                                                                                                            50
+
+                 10   0   10             20          30                         10     0     10             20        30                         10       0         10             20   30
+                               quality                                                            quality                                                                quality
+
+                                              SFT                         Gemini-2.0       CrPO-nov              CrPO-nov-qua                    CrPO-qua
+                                              DPO                         GPT-4o           CrPO-div              CrPO-div-qua                    CrPO-nov-div-sur
+                                              Llama-3.1-8B                Claude-3.7       CrPO-sur              CrPO-sur-qua                    CrPO-cre
+
+
+ Figure 2: Results on held-out evaluation suite from M U CE across all baselines and our models using
+ Llama-3.1-8B-Instruct as a base model. nov, div, sur, qua, cre denote novelty, diversity, surprise, qual-
+ ity, and creativity, respectively. Results are averaged across tasks. Mistral-7B-Instruct-v0.3 results can be
+ found in Appendix Figure 6.
+
+
+Therefore, we curate a high-quality SFT dataset                                                      prompt-level granularity and consider the set of
+of 5, 285 samples (M U CE-SFT) and preference                                                        responses for a given prompt as the reference cor-
+dataset of 42, 058 samples (M U CE-P REF) from                                                       pus similar to prior work (Chung et al., 2025).
+the base M U CE which we detail in Appendix B.                                                       We use the jina-embeddings-v3 model (Sturua
+                                                                                                     et al., 2024) to compute text embeddings for
+ 5.2 Training                                                                                        all metrics that rely on semantic distance. For
+Models As our base models, we use                                                                    surprise, we use instruction-tuned Gemma-2-27B
+Llama-3.1-8B-Instruct (AI@Meta, 2024)                                                                (Google, 2024a) as our reference surprise model
+and Mistral-7B-Instruct-v0.3 (Jiang et al.,                                                          S. While our creativity preference dataset is al-
+2023) and implement C R PO as described in                                                           ready high-quality, we also experiment with in-
+Section 3. We first train our models using                                                           jecting external quality signals to study its inter-
+supervised fine-tuning (SFT model) for a single                                                      action with other creativity dimensions. Hence,
+epoch on M U CE-SFT, and then apply preference                                                       for the quality measure, we employ an existing re-
+optimization on the SFT model using C R PO and                                                       ward model Skywork-Reward-Gemma-27B-v0.2
+M U CE-P REF dataset. We train all models using                                                      (Liu et al., 2024) that is one of the top-performing
+parameter-efficient tuning with LoRA using a                                                         models on RewardBench (Lambert et al., 2024) as
+rank of 128 and an alpha of 256 (Hu et al., 2022).                                                   our reference reward model R.
+Additional details on the training setup can be
+found in Appendix C.                                                                                 5.3         Evaluation
+Creativity Injection We compute creativity met-                                                      Tasks and Metrics We evaluate all models
+ric scores for each preferred response and inject                                                    across several dimensions of creativity on held-out
+them into the DPO objective function as described                                                    prompts of various tasks and two held-out tasks.
+in Section 3. Since each metric is on a differ-                                                      More specifically, we use 5 held-out prompts from
+ent scale and we would like to combine the ef-                                                       Real-Life Creative Problem Solving, Alternate Uses
+fects of different injections, we normalize each                                                     of Objects, Design Solutions, Hypothesis Genera-
+score to a range of [0, 1] before injection. We                                                      tion, and Metaphors tasks, and 9 prompts from two
+vary the injection weights λd , λn , λs , λq accord-                                                 held-out tasks of Poems and Sentence Completion.
+ingly4 to train different suites of creative mod-                                                    For each prompt, we generate 16 responses from
+els. As novelty and diversity measures require                                                       each model by varying the temperature, topp , and
+a reference set to compute against, we adopt a                                                       topk decoding parameters. Our final held-out eval-
+    4
+                                                                                                     uation suite contains 224 samples. We evaluate the
+      For example, to train a novelty model, we set λn = 1
+ and others to 0 whereas for novelty and quality model we set                                        responses on the dimensions of novelty, diversity,
+ λn = 1 and λq = 1.                                                                                  and surprise using the metrics described in Sec-
+                                                                                            9585
+          0.100                                             0.48                                            250                                           4.4
+          0.098                                             0.46                                            225                                           4.6
+          0.096                                             0.44                                            200                                           4.8
+                                                                                                            175
+
+
+
+
+                                                diversity
+
+
+
+
+                                                                                                 surprise
+novelty
+
+
+
+
+                                                                                                                                                quality
+          0.094                                             0.42                                                                                          5.0
+                                                                                                            150
+          0.092                                             0.40                                                                                          5.2
+                                                                                                            125
+          0.090                                             0.38                                                                                          5.4
+                                                                                                            100
+          0.088                                             0.36                                             75                                           5.6
+                  0.0   0.5   1.0   1.5   2.0                      0.0   0.5   1.0   1.5   2.0                    0.0   0.5   1.0   1.5   2.0                   0.0   0.5   1.0   1.5   2.0
+                               n                                                d                                              s                                             q
+
+
+                  Figure 3: Effect of injection weights for each dimension. Results are averaged across three seed runs.
+
+
+tion 3. Additionally, to study the tradeoff between                                                    derstand the tradeoff between other dimensions of
+creativity and quality, we train a reward model                                                        creativity and the quality that has been reported in
+on our preference dataset using instruction tuned                                                      previous research (Zhang et al., 2025; Lanchantin
+Gemma-2-9b (Google, 2024a) and use it to score                                                         et al., 2025; Chung et al., 2025). Additionally, we
+the overall quality of model generations. More                                                         train two creative models that inject all dimensions
+details about the evaluation setup can be found in                                                     of creativity (denoted as C R PO-cre) and all ex-
+Appendix D.                                                                                            cept quality (denoted as C R PO-nov-div-sur). In
+                                                                                                       all these experiments, λ injection weights are set
+Baselines As baselines 5 , we use the base mod-                                                        to 1 for simplicity. We perform a more detailed
+els Llama-3.1-8B-Instruct (AI@Meta, 2024)                                                              analysis of these hyperparameters in Section 6.1.
+and Mistral-7B-Instruct-v0.3 (Jiang et al.,
+2023), SFT models which are the base mod-                                                              6          Results
+els supervised fine-tuned on M U CE-SFT, a
+vanilla DPO model trained on top of the SFT                                                            Figure 2 summarizes performance on our held-
+model using the M U CE-P REF dataset without                                                           out evaluation suite across creativity dimensions
+any creativity injections and three closed-source                                                      for all baselines and C R PO models using the
+instruction-tuned LLMs, namely GPT-4o (OpenAI,                                                         Llama-3.1-8B-Instruct as a base. Results for
+2024), Claude-3.7-Sonnet (Anthropic, 2025),                                                            Mistral-7B-Instruct-v0.3 can be found in Ap-
+and Gemini-2.0-Flash (Google, 2024b). We also                                                          pendix Figure 6 and follows the same trends. First,
+consider additional baselines such as "Brainstorm,                                                     we observe a clear separation between existing
+then select", a creative prompting approach that                                                       instruction-tuned LLMs and our models: while
+has shown improvement on creativity scores in the                                                      the former cluster around high quality but low nov-
+Alternative Uses of Objects Task (AUT) (Summers-                                                       elty, diversity, and surprise, our models achieve
+Stay et al., 2023) and min-p sampling, a decoding                                                      high scores across all four dimensions. Second,
+strategy that directly promotes output creativity                                                      for each creativity dimension, the model trained
+(Nguyen et al., 2024). Evaluation details for these                                                    with that specific injection outperforms others on
+baselines can be found in Appendix D.3.                                                                the same metric, confirming the effectiveness of
+                                                                                                       targeted optimization, without a considerable drop
+C R PO Models We train several C R PO mod-                                                             in quality.
+els corresponding to the different dimensions of                                                          Models       that    combine        a    creativity
+creativity. More specifically, for each dimension,                                                     signal with an external quality signal
+we train a model that is injected with a signal for                                                    (C R PO-{nov,div,sur}-qua) improve in quality
+the given dimension and another model that is in-                                                      but show reduced performance on the targeted di-
+jected with a signal for both the given dimension                                                      mension, illustrating a trade-off. The same pattern
+(e.g. C R PO-nov) and the quality dimension (e.g.                                                      holds when comparing the C R PO-nov-div-sur
+C R PO-nov-qua). We train the latter models to un-                                                     model to the full C R PO-cre model, further
+    5
+                                                                                                       highlighting the balance between quality and other
+      We note that DDPO (Chung et al., 2025) is a special case
+of our method, and the model trained with it is equivalent to                                          facets of creativity. Interestingly, the vanilla DPO
+our C R PO-div variant. For this reason, we do not treat it                                            model, without any creativity injections, already
+as a separate baseline. Moreover, since DDPO has already                                               outperforms existing LLM baselines, demon-
+been shown to outperform the Diverse Preference Optimiza-
+tion method (Lanchantin et al., 2025), a direct comparison is                                          strating the strength of our preference dataset.
+unnecessary by transitivity.                                                                           Still, most of our creativity-optimized models
+                                                                                            9586
+significantly surpass DPO across all dimensions.                                          Win Rates (%) for Human Evaluation - Creativity   100
+
+Finally, the SFT model performs worst in quality                              CrPO-cre       50.0        43.8         56.2        93.8      90
+
+
+and shows only comparable performance on other                         CrPO-nov-div-sur      56.2        56.2         68.8        100.0
+                                                                                                                                            80
+
+
+dimensions, reinforcing prior findings (Chung                                                                                               70
+
+
+
+
+                                                          Our Models
+et al., 2025) about the limited generalizability of                          CrPO-nov        37.5        37.5         37.5        75.0      60
+
+
+supervised fine-tuning in creative tasks, where no                            CrPO-div       68.8        37.5         18.8        100.0
+                                                                                                                                            50
+
+
+single “correct” answer exists.
+                                                                                                                                            40
+
+                                                                                                                                            30
+   We also compare our approach to creative                                   CrPO-sur       43.8        56.2         43.8        93.8
+                                                                                                                                            20
+prompting (Brainstorm & Select) and decoding                                                 DPO        GPT-4o     Llama-3.1-8B    SFT
+                                                                                                          Baseline Models
+(min-p sampling) strategies which we detail in Ap-
+pendix D.3 and results are reported in Appendix           Figure 4: Human evaluation results measured by win
+Tables 2 and 6. We can see that while the creative        rates. Participants were asked to make a pairwise com-
+prompting and decoding strategies improve base-           parison between our models and baselines with respect
+line performance, our models with the standard            to the overall creativity.
+prompting and decoding approaches still beat them
+across all dimensions with minimal drop in quality.
+                                                          sions seem to have a mutual positive correlation.
+   Overall, our results show that CrPO enhances
+                                                          Finally, we observe no clear relationship between
+multiple aspects of creativity with minimal im-
+                                                          the dimensions of surprise and diversity. In general,
+pact on quality, offering a flexible and effective
+                                                          we suggest tuning the injection weights depending
+framework for creativity alignment in LLMs.
+                                                          on the training dataset, underlying task, and the
+6.1 Effect of Injection Weights                           base model for the best performance.
+While we set all injection weights to 1 for sim-          6.2                Human Evaluation
+plicity in our main evaluations, we also study the
+effect of the different injection values on the perfor-   In addition to automated metrics, we conduct a
+mance of models across dimensions. In particular,         human evaluation to assess the real-world effec-
+we vary the injection weights from 0 to 2.0 with          tiveness of our approach. Due to the high cost
+an increment of 0.5 for all dimensions and report         of human studies, we focus on the overall cre-
+the averaged results across three seed runs in Fig-       ativity dimension using a single task (Sentence
+ure 3. We observe that across most dimensions,            Completion), 4 prompts, 4 baselines (SFT, DPO,
+an injection weight of 0.5 yields the greatest per-       Llama-3.1-8B-Instruct, and GPT-4o), and 5
+formance gains, with further increases resulting in       C R PO variants (nov, div, sur, nov-div-sur,
+diminishing returns or slight performance degrada-        cre). In a blind pairwise setup, participants com-
+tion. In terms of quality, the injection weight of        pared responses from a baseline and a C R PO
+1.0 results in the highest performance. To gain fur-      model for creativity, unaware that the texts were
+ther insights into the inherent interactions between      AI-generated. A total of 320 comparisons were
+creativity dimensions, for each dimension, we also        collected with balanced sampling across models.
+report the performance of a model optimized for a         Additional details are in Appendix D.1.
+given dimension on all the other dimensions and              Figure 4 presents the win rates. The C R PO-
+across increasing values of injection weights. Re-        nov-div-sur model consistently outperforms all
+sults for this analysis can be found in Appendix          baselines, particularly Llama-3.1-8B-Instruct,
+Figures 8, 9, 10. Results show that in general, the       by a wide margin. In contrast, the full C R PO-cre
+interaction between different creativity dimensions       model lags slightly, reflecting the creativity–quality
+is complex with some discernible patterns. One            tradeoff seen in automated evaluations. Notably,
+clear trend is that the increase in novelty, diversity,   C R PO models achieve especially strong gains over
+and surprise injections results in a quality drop,        SFT, reinforcing previous findings.
+though not significant. Interestingly, we observe
+that while an increase in novelty injection follows       6.3                 N OVELTY B ENCH Evaluation
+with overall increase in surprise performance, the        While we demonstrate the effectiveness of our ap-
+opposite does not seem to be true and in fact, more       proach on the M U CE held-out set using automated
+surprise injection seems to cause a drop in novelty.      metrics, we also evaluate generalization on external
+On the other hand, novelty and diversity dimen-           benchmarks using the recently introduced N OVEL -
+                                                      9587
+                        8
+                                                                                                                    prise, diversity, and quality—which are frequently
+                        7
+                                                                                                                    identified as core components in both cognitive
+                        6
+                                                                                                                    psychology (Modirshanechi et al., 2022; Grace and
+                                                                                                                    Maher, 2016; Barron, 1955) and computational cre-
+              novelty
+                        5
+
+                        4
+                                                                                                                    ativity literature (Runco and Jaeger, 2012; Simon-
+                        3
+                                                                                                                    ton, 2012; Boden, 2004). We also employ creativ-
+                        2                                                                                           ity metrics that provide measurable signals align-
+                        3.00   3.25   3.50   3.75      4.00
+                                                       quality
+                                                                 4.25   4.50   4.75    5.00
+                                                                                                                    ing with key cognitive theories and enable practi-
+    SFT                        Gemini-2.0           CrPO-nov            CrPO-nov-qua          CrPO-qua
+    DPO
+    Llama-3.1-8B
+                               GPT-4o
+                               Claude-3.7
+                                                    CrPO-div
+                                                    CrPO-sur
+                                                                        CrPO-div-qua
+                                                                        CrPO-sur-qua
+                                                                                              CrPO-nov-div-sur
+                                                                                              CrPO-cre
+                                                                                                                    cal optimization within language models. These
+                                                                                                                    signals have also been shown to provide a good
+Figure 5: Evaluation results on N OVELTY B ENCH, using                                                              feedback mechanism and increase human creativ-
+the novelty and quality metrics defined in Zhang et al.                                                             ity in several tasks (De Chantal and Organisciak,
+(2025).                                                                                                             2023; de Chantal et al., 2025b). Similarly, our work
+                                                                                                                    shows that these signals can be used as an implicit
+TY B ENCH (Zhang et al., 2025). This benchmark                                                                      feedback mechanism in the learning process to im-
+includes tasks spanning randomness, factual knowl-                                                                  prove language model creativity. Additionally, our
+edge, creative writing, and subjectivity. Following                                                                 framework is well-suited for downstream creative
+the recommended evaluation setup, we benchmark                                                                      tasks where certain dimensions of creativity mat-
+all baselines and C R PO variants on a curated 100-                                                                 ter more than others. In creative writing, novelty
+prompt subset, using the benchmark’s novelty and                                                                    and diversity ensure fresh, engaging content, while
+quality metrics. Full details are in Appendix D.2.                                                                  surprise drives plot twists. In advertising, novelty
+   Figure 5 shows novelty vs. quality scores across                                                                 and surprise capture audience attention in crowded
+all models and tasks. As in our internal eval-                                                                      markets. For brainstorming, diversity is key to ex-
+uation, we observe a clear separation: existing                                                                     ploring a wide idea space. By enabling models to
+LLM baselines cluster around lower novelty and                                                                      be trained with customizable mixes of creativity
+variable quality, while our models consistently                                                                     dimensions, our framework adapts to the needs of
+achieve high scores on both dimensions. No-                                                                         each domain.
+tably, although our models outperform SFT on nov-
+elty, the SFT model surprisingly achieves higher
+                                                                                                                    8   Conclusion
+quality—beating both baselines by a large mar-                                                                     We introduce C R PO, a flexible methodology for
+gin and our models by a smaller one. This aligns                                                                   enhancing the creativity of LLMs. Leveraging a
+with findings from N OVELTY B ENCH (Zhang et al.,                                                                  novel large-scale human preference dataset focused
+2025), where smaller models like Gemma-2-2B-it                                                                     on creativity, we show that models aligned with
+and Llama-3.1-8B-Instruct often surpass larger                                                                     C R PO produce generations that are not only novel,
+ones in quality.                                                                                                   diverse, and surprising, but also high in quality
+   Overall, our models set a new state-of-the-art                                                                  —– on both our held-out evaluation suite and the
+on the N OVELTY B ENCH leaderboard in terms of                                                                     external N OVELTY B ENCH dataset. Human evalua-
+novelty. 6                                                                                                         tions further confirm that raters consistently judge
+                                                                                                                   our model’s outputs to be more creative than those
+7       Discussion                                                                                                 of several strong baselines, highlighting the po-
+In this work, we propose a modular preference                                                                      tential of our approach to boost LLM creativity.
+alignment framework that uses signals from dif-                                                                    While our experiments focus on smaller models
+ferent dimensions of creativity to promote over-                                                                   such as Llama-3.1-8B and an English-only dataset,
+all output creativity improvement. We show that                                                                    future work could explore the scalability of C R PO
+small LLMs trained using our framework on a                                                                        to larger models, multilingual settings and other
+psychologically-valid datasets of human creativ-                                                                   preference optimization methods.
+ity outperform strong baselines such as GPT-4o
+on both automated and human evaluations. Our                                                                        Limitations
+formulation builds on well-established dimensions
+                                                                                                                    Due to constraints on both computational resources
+from creativity research—specifically novelty, sur-
+                                                                                                                    and budget for human studies, we were unable to
+    6
+        https://novelty-bench.github.io/                                                                            evaluate C R PO on any languages other than En-
+                                                                                                                 9588
+glish. Multilingual creativity assessment using gen-    approach for balancing safety with continued sci-
+erative AI remains a challenging problem and an         entific advancement. While we believe our results
+active area of research (Haase et al., 2025). While     demonstrate how aligning LLMs with carefully de-
+we believe our data represents a valuable resource      signed human creativity datasets can significantly
+for the community, future work will need to test        improve the novelty and diversity of their genera-
+our methods in multilingual settings to ensure mul-     tions, it remains unclear how to both optimize for
+tilingual generalization. These compute constraints     creativity while preserving guardrails that prevent
+also prevented us from evaluating C R PO on larger      unsafe behavior.
+open-weight models, making scaling trends dif-             We also acknowledge the broader debates around
+ficult to predict. We retained only samples with        the valid use of AI in social-behavioral research
+full agreement for the creativity score when train-     (Sun et al., 2025) and concerns surrounding AI au-
+ing our models. While this aligns with best prac-       tomation of industries requiring creativity (Wilkin-
+tices for creativity measurement in psychology          son, 2023) in which our work is situated. While
+(Cseh and Jeffries, 2019), it may also mask gen-        the over-reliance on AI for creative tasks to the
+uine sources of rater disagreement that should be       detriment of human welfare is a legitimate con-
+modeled. Moreover, we acknowledge that, much            cern, AI has also been acknowledged for its po-
+like other datasets used to align LLMs, the pref-       tential to enhance human creativity above and be-
+erences represented by our annotator population         yond what might be possible otherwise (de Chantal
+likely do not reflect the full range of human pref-     et al., 2025a; Loi and van der Plas, 2020; Loi et al.,
+erences, which could bias our models’ generations       2020). Creativity is a vital skill for future knowl-
+(Yeh et al., 2024). We believe that the large-scale     edge workers to master (Forum, 2025), and we
+and multilingual nature of our collected data likely    believe that enhancing the creativity of AI is an
+makes it one of the most representative creativity      important prerequisite for developing AI systems
+datasets currently available, but stress that future    capable of training humans to be more creative.
+work should consider issues of bias and fairness
+more carefully for LLM creativity assessment. Fi-       Acknowledgements
+nally, we also acknowledge that creativity is a com-    Mete and Lonneke gratefully acknowledge the sup-
+plex and subjective construct, and the metrics we       port of the Swiss National Science Foundation
+used may not capture the full richness of human         (grant 205121_207437: C - LING) and Fondazione
+creativity judgments.                                   Aldo e Cele Daccò. Antoine Bosselut gratefully ac-
+                                                        knowledges the support of the Swiss National Sci-
+Ethical Considerations                                  ence Foundation (No. 215390), Innosuisse (PFFS-
+                                                        21-29), the EPFL Center for Imaging, Sony Group
+We emphasize that our models should not be used         Corporation, and a Meta LLM Evaluation Research
+for safety-critical applications, as the relationship   Grant. Roger E. Beaty is supported by grants
+between creativity and alignment with other val-        from the US National Science Foundation [DRL-
+ues remains underexplored. Notably, our dataset         1920653; DRL-240078; DUE-2155070].
+contains responses to tests of malevolent creativity
+that are by definition unsafe for models to generate.
+We also observed qualitatively that C R PO mod-         References
+els were more likely to generate unsafe or toxic        Sergio Agnoli, Giovanni E Corazza, and Mark A
+responses even to prompts that did not explicitly         Runco. 2016. Estimating creativity with a multiple-
+request such behaviors. We believe that our data          measurement approach within scientific and artistic
+is valuable for red-teaming evaluations on tasks re-      domains. Creativity Research Journal, 28(2):171–
+                                                          176.
+quiring creativity, and that aligning models on these
+malevolent responses could be beneficial for under-     AI@Meta. 2024. Llama 3 model card.
+standing how malicious actors might use creativity-     Barrett R Anderson, Jash Hemant Shah, and Max
+enhanced models to execute unsafe goals. How-             Kreminski. 2024. Homogenization effects of large
+ever, we also acknowledge the ethical concerns that       language models on human creative ideation. In
+the release of our models and datasets would raise,       Proceedings of the 16th conference on creativity &
+                                                          cognition, pages 413–425.
+and believe that restricting access to only those
+which have signed a license agreement is the best       Anthropic. 2025. Claude 3.7 sonnet and claude code.
+                                                    9589
+Frank Barron. 1955. The disposition toward original-           language models and human interventions. arXiv
+  ity. The Journal of Abnormal and Social Psychology,          preprint arXiv:2306.04140.
+  51(3):478.
+                                                            John Joon Young Chung, Vishakh Padmakumar, Melissa
+Roger Beaty, Robert A Cortes, Simone Luchini, John D          Roemmele, Yuqian Sun, and Max Kreminski.
+  Patterson, Boris Forthmann, Brendan S Baker, Bap-           2025.     Modifying large language model post-
+  tiste Barbot, Mariale Hardiman, and Adam Green.             training for diverse creative writing. arXiv preprint
+  2024. The scientific creative thinking test (sctt): Re-     arXiv:2503.17126.
+  liability, validity, and automated scoring. PsyArxiv
+  Preprints.                                                Katherine N Cotter, Jean E Pretz, and James C Kaufman.
+                                                              2016. Applicant extracurricular involvement predicts
+Roger E Beaty and Dan R Johnson. 2021. Automating             creativity better than traditional admissions factors.
+  creativity assessment with semdis: An open platform         Psychology of Aesthetics, Creativity, and the Arts,
+  for computing semantic distance. Behavior research          10(1):2.
+  methods, 53(2):757–780.
+                                                            Genevieve M Cseh and Karl K Jeffries. 2019. A scat-
+Antoine Bellemare-Pepin, François Lespinasse, Philipp         tered cat: A critical evaluation of the consensual as-
+  Thölke, Yann Harel, Kory Mathewson, Jay A Ol-               sessment technique for creativity research. Psychol-
+  son, Yoshua Bengio, and Karim Jerbi. 2024. Diver-           ogy of Aesthetics, Creativity, and the Arts, 13(2):159.
+  gent creativity in humans and large language models.
+  arXiv preprint arXiv:2405.13012.                          Pier Luc de Chantal, Roger Beaty, Antonio Laverghetta,
+                                                               Jimmy Pronchick, John Patterson, Peter Organisciak,
+Margaret A Boden. 2004. The creative mind: Myths               Katarzyna Potega vel Zabik, Baptiste Barbot, and
+ and mechanisms. Routledge.                                    Maciej Karwowski. 2025a. Artificial intelligence en-
+                                                               hances human creativity through real-time evaluative
+Tom Brown, Benjamin Mann, Nick Ryder, Melanie                  feedback.
+  Subbiah, Jared D Kaplan, Prafulla Dhariwal, Arvind
+  Neelakantan, Pranav Shyam, Girish Sastry, Amanda          Pier Luc de Chantal, Roger Beaty, Antonio Laverghetta,
+  Askell, and 1 others. 2020. Language models are              Jimmy Pronchick, John Patterson, Peter Organisciak,
+  few-shot learners. Advances in neural information            Katarzyna Potega vel Zabik, Baptiste Barbot, and
+  processing systems, 33:1877–1901.                            Maciej Karwowski. 2025b. Artificial intelligence en-
+                                                               hances human creativity through real-time evaluative
+Sébastien Bubeck, Varun Chandrasekaran, Ronen El-              feedback.
+  dan, Johannes Gehrke, Eric Horvitz, Ece Kamar, Pe-
+  ter Lee, Yin Tat Lee, Yuanzhi Li, Scott Lundberg,         Pier-Luc De Chantal and Peter Organisciak. 2023. Au-
+  Harsha Nori, Hamid Palangi, Marco Tulio Ribeiro,             tomated feedback and creativity: On the role of
+  and Yi Zhang. 2023. Sparks of artificial general in-         metacognitive monitoring in divergent thinking. Psy-
+  telligence: Early experiments with gpt-4. Preprint,          chology of Aesthetics, Creativity, and the Arts.
+  arXiv:2303.12712.
+                                                            Xun Deng, Han Zhong, Rui Ai, Fuli Feng, Zheng Wang,
+Razvan C. Bunescu and Oseremen O. Uduehi. 2022.               and Xiangnan He. 2025. Less is more: Improving
+  Distribution-based measures of surprise for creative        llm alignment via preference data selection. arXiv
+  language: Experiments with humor and metaphor.              preprint arXiv:2502.14560.
+  Proceedings of the 3rd Workshop on Figurative Lan-
+  guage Processing (FLP).                                   Paul V DiStefano, John D Patterson, and Roger E Beaty.
+                                                              2024. Automatic scoring of metaphor creativity with
+Tuhin Chakrabarty, Philippe Laban, Divyansh Agar-             large language models. Creativity Research Journal,
+  wal, Smaranda Muresan, and Chien-Sheng Wu. 2024.            pages 1–15.
+  Art or artifice? large language models and the false
+  promise of creativity. In Proceedings of the 2024         Paul V DiStefano, Daniel Zeitlen, Janet Rafner, Pier-
+  CHI Conference on Human Factors in Computing                Luc de Chantal, Aoran Peng, Scarlett Miller, and
+  Systems, pages 1–34.                                        Roger Beaty. 2025. Evaluating ai’s ideas: The role
+                                                              of individual creativity and expertise in human-ai
+Soma Chaudhuri, Alan Pickering, and Joydeep Bhat-             co-creativity.
+  tacharya. 2025. Evaluating poetry: Navigating the
+  divide between aesthetical and creativity judgments.      Kevin Dunbar and Eve Forster. 2009. Creativity evalua-
+  The Journal of Creative Behavior, 59(1):e683.               tion through latent semantic analysis. In Proceedings
+                                                              of the Annual Meeting of the Cognitive Science Soci-
+Qi Chen, Bowen Zhang, Gang Wang, and Qi Wu.                   ety, volume 31.
+  2024. Weak-eval-strong: Evaluating and eliciting
+  lateral thinking of llms with situation puzzles. arXiv    Angela Fan, Mike Lewis, and Yann Dauphin. 2018.
+  preprint arXiv:2410.06733.                                  Hierarchical neural story generation. In Proceedings
+                                                              of the 56th Annual Meeting of the Association for
+John Joon Young Chung, Ece Kamar, and Saleema                 Computational Linguistics (Volume 1: Long Papers),
+  Amershi. 2023. Increasing diversity while main-             pages 889–898, Melbourne, Australia. Association
+  taining accuracy: Text data generation with large           for Computational Linguistics.
+                                                        9590
+Li Fan, Kaixiang Zhuang, Xueyang Wang, Jingyi Zhang,        Sylvain Gugger, Lysandre Debut, Thomas Wolf, Philipp
+   Cheng Liu, Jing Gu, and Jiang Qiu. 2023. Explor-           Schmid, Zachary Mueller, Sourab Mangrulkar, Marc
+   ing the behavioral and neural correlates of seman-         Sun, and Benjamin Bossan. 2022. Accelerate: Train-
+   tic distance in creative writing. Psychophysiology,        ing and inference at scale made simple, efficient and
+   60(5):e14239.                                              adaptable. https://github.com/huggingface/
+                                                              accelerate.
+Boris Forthmann, Benjamin Goecke, and Roger E Beaty.
+  2025. Planning missing data designs for human rat-        J.P. Guilford. 1967. The Nature of Human Intelligence.
+  ings in creativity research: A practical guide. Cre-         McGraw-Hill series in psychology. McGraw-Hill.
+  ativity Research Journal, 37(1):167–178.
+                                                            Jennifer Haase, Paul H. P. Hanel, and Sebastian Pokutta.
+Boris Forthmann, Heinz Holling, Nima Zandi, Anne               2025. S-dat: A multilingual, genai-driven frame-
+  Gerwig, Pınar Çelik, Martin Storme, and Todd                work for automated divergent thinking assessment.
+  Lubart. 2017. Missing creativity: The effect of cogni-       Preprint, arXiv:2505.09068.
+  tive workload on rater (dis-) agreement in subjective
+  divergent-thinking scores. Thinking Skills and Cre-       J Harbinson and Henk Haarman. 2014. Automated scor-
+  ativity, 23:129–139.                                         ing of originality using semantic representations. In
+                                                               Proceedings of the Annual Meeting of the Cognitive
+World Economic Forum. 2025. Future of jobs report.             Science Society, volume 36.
+
+Giorgio Franceschelli and Mirco Musolesi. 2024. Cre-        Shirley Anugrah Hayati, Minhwa Lee, Dheeraj Ra-
+  ative beam search: Llm-as-a-judge for improving re-         jagopal, and Dongyeop Kang. 2023. How far can
+  sponse generation. arXiv preprint arXiv:2405.00099.         we extract diverse perspectives from large language
+                                                              models? arXiv preprint arXiv:2311.09799.
+Bofei Gao, Feifan Song, Yibo Miao, Zefan Cai,
+  Zhe Yang, Liang Chen, Helan Hu, Runxin Xu,                Pengcheng He, Jianfeng Gao, and Weizhu Chen. 2023.
+  Qingxiu Dong, Ce Zheng, Wen Xiao, Ge Zhang,                 Debertav3: Improving deberta using electra-style pre-
+  Daoguang Zan, Keming Lu, Bowen Yu, Dayiheng                 training with gradient-disentangled embedding shar-
+  Liu, Zeyu Cui, Jian Yang, Lei Sha, and 5 others.            ing. Preprint, arXiv:2111.09543.
+  2024. Towards a unified view of preference learn-
+  ing for large language models: A survey. Preprint,        Ruizhi He, Kaixiang Zhuang, Lijun Liu, Ke Ding,
+  arXiv:2409.02795.                                           Xi Wang, Lei Fu, Jiang Qiu, and Qunlin Chen. 2022.
+                                                              The impact of knowledge on poetry composition: An
+Ken Gilhooly. 2024. Ai vs humans in the aut: Simula-          fmri investigation. Brain and language, 235:105202.
+  tions to llms. Journal of Creativity, 34(1):100071.
+                                                            Ari Holtzman, Jan Buys, Li Du, Maxwell Forbes, and
+Benjamin Goecke, Paul V DiStefano, Wolfgang As-               Yejin Choi. 2019. The curious case of neural text
+  chauer, Kurt Haim, Roger Beaty, and Boris Forth-            degeneration. arXiv preprint arXiv:1904.09751.
+  mann. 2024a. Automated scoring of scientific cre-
+  ativity in german. The Journal of Creative Behavior,      Edward J Hu, Yelong Shen, Phillip Wallis, Zeyuan
+  58(3):321–327.                                              Allen-Zhu, Yuanzhi Li, Shean Wang, Lu Wang,
+                                                              Weizhu Chen, and 1 others. 2022. Lora: Low-rank
+Benjamin Goecke, Selina Weiss, and Oliver Wilhelm.            adaptation of large language models. ICLR, 1(2):3.
+  2024b. Driving factors of individual differences in
+  broad retrieval ability: Gr is more than the sum of its   Shulin Huang, Shirong Ma, Yinghui Li, Mengzuo
+  parts. Journal of Experimental Psychology: Learn-           Huang, Wuhe Zou, Weidong Zhang, and Haitao
+  ing, Memory, and Cognition.                                 Zheng. 2024. LatEval: An interactive LLMs evalu-
+                                                              ation benchmark with incomplete information from
+Fabrício Góes, Piotr Sawicki, Marek Grzes, Marco              lateral thinking puzzles. In Proceedings of the 2024
+  Volpe, and Jacob Watson. 2023. Pushing gpt’s cre-           Joint International Conference on Computational
+  ativity to its limits: Alternative uses and torrance        Linguistics, Language Resources and Evaluation
+  tests. In ICCC.                                             (LREC-COLING 2024), pages 10186–10197, Torino,
+                                                              Italia. ELRA and ICCL.
+Google. 2024a. Gemma 2: Improving open language
+  models at a practical size.                               Mete Ismayilzada, Debjit Paul, Antoine Bosselut,
+                                                             and Lonneke van der Plas. 2024a. Creativity in
+Google. 2024b. Introducing gemini 2.0: our new ai            ai: Progresses and challenges. arXiv preprint
+  model for the agentic era.                                 arXiv:2410.17218.
+
+Kazjon Grace and Mary Lou Maher. 2016. Surprise-            Mete Ismayilzada, Claire Stevenson, and Lonneke
+  triggered reformulation of design goals. In Proceed-       van der Plas. 2024b. Evaluating creative short story
+  ings of the AAAI Conference on Artificial Intelligence,    generation in humans and large language models. In
+  volume 30.                                                 Proceedings of ICCC 2025.
+                                                        9591
+Albert Q. Jiang, Alexandre Sablayrolles, Arthur Men-            and Yahui Zhou. 2024. Skywork-reward: Bag of
+  sch, Chris Bamford, Devendra Singh Chaplot, Diego             tricks for reward modeling in llms. arXiv preprint
+  de las Casas, Florian Bressand, Gianna Lengyel, Guil-         arXiv:2410.18451.
+  laume Lample, Lucile Saulnier, Lélio Renard Lavaud,
+  Marie-Anne Lachaux, Pierre Stock, Teven Le Scao,           Michele Loi and Lonneke van der Plas. 2020. A
+  Thibaut Lavril, Thomas Wang, Timothée Lacroix,               blindspot of ai ethics: anti-fragility in statistical pre-
+  and William El Sayed. 2023. Mistral 7b. Preprint,            diction. In Proceedings of the SwissText 2020.
+  arXiv:2310.06825.
+                                                             Michele Loi, Eleonora Viganò, and Lonneke van der
+Dan R Johnson, Andrew S Cuthbert, and Mara E Tynan.            Plas. 2020. The societal and ethical relevance of
+  2021. The neglect of idea diversity in creative idea         computational creativity. In Proceedings of the ICCC
+  generation and evaluation. Psychology of Aesthetics,         2020.
+  Creativity, and the Arts, 15(1):125.
+                                                             Ximing Lu, Melanie Sclar, Skyler Hallinan, Niloofar
+Dan Richard Johnson, J. Kaufman, Brendan S. Baker,             Mireshghallah, Jiacheng Liu, Seungju Han, Allyson
+  John D. Patterson, Baptiste Barbot, Adam E. Green,           Ettinger, Liwei Jiang, Khyathi Chandu, Nouha Dziri,
+  Janet G. van Hell, Evan S. Kennedy, Grace F Sulli-           and 1 others. 2024. Ai as humanity’s salieri: Quan-
+  van, Christa L. Taylor, Thomas Ward, and Roger E.            tifying linguistic creativity of language models via
+  Beaty. 2022. Divergent semantic integration (dsi):           systematic attribution of machine text against web
+  Extracting creativity from narratives with distribu-         text. arXiv preprint arXiv:2410.04265.
+  tional semantic modeling. Behavior Research Meth-
+  ods, 55:3726 – 3759.                                       Simone A Luchini, Nadine T Maliakkal, Paul V DiS-
+                                                               tefano, Antonio Laverghetta Jr, John D Patterson,
+Hansika Kapoor, Hreem Mahadeshwar, Sarah Rezaei,               Roger E Beaty, and Roni Reiter-Palmon. 2025. Auto-
+  Roni Reiter-Palmon, and James C Kaufman. 2024.               mated scoring of creative problem solving with large
+  The ties that bind: Low morals, high deception, and          language models: A comparison of originality and
+  dark creativity. Creativity Research Journal, pages          quality ratings. Psychology of Aesthetics, Creativity,
+  1–20.                                                        and the Arts.
+
+Pythagoras Karampiperis, Antonis Koukourikos, and            Mary Lou Maher. 2010. Evaluating creativity in hu-
+  Evangelia Koliopoulou. 2014. Towards machines for           mans, computers, and collectively intelligent systems.
+  measuring creativity: The use of computational tools        In Proceedings of the 1st DESIRE Network Confer-
+  in storytelling activities. In 2014 IEEE 14th Interna-      ence on Creativity and Innovation in Design, pages
+  tional Conference on Advanced Learning Technolo-            22–28.
+  gies, pages 508–512.
+                                                             Pronita Mehrotra, Aishni Parab, and Sumit Gulwani.
+Robert Kirk, Ishita Mediratta, Christoforos Nalmpantis,        2024. Enhancing creativity in large language mod-
+  Jelena Luketina, Eric Hambro, Edward Grefenstette,           els through associative thinking strategies. arXiv
+  and Roberta Raileanu. 2023. Understanding the ef-            preprint arXiv:2405.06715.
+  fects of rlhf on llm generalisation and diversity. arXiv
+  preprint arXiv:2310.06452.                                 Clara Meister, Tiago Pimentel, Gian Wiher, and Ryan
+                                                               Cotterell. 2023. Locally typical sampling. Transac-
+Mika Koivisto and Simone Grassini. 2023. Best hu-              tions of the Association for Computational Linguis-
+  mans still outperform artificial intelligence in a cre-      tics, 11:102–121.
+  ative divergent thinking task. Scientific reports,
+ 13(1):13601.                                                Alireza Modirshanechi, Johanni Brea, and Wulfram
+                                                               Gerstner. 2022. A taxonomy of surprise definitions.
+Polina Kuznetsova, Jianfu Chen, and Yejin Choi. 2013.          Journal of Mathematical Psychology, 110:102712.
+  Understanding and quantifying creativity in lexical
+  composition. In Conference on Empirical Methods            Nils Myszkowski and Martin Storme. 2019. Judge re-
+  in Natural Language Processing.                              sponse theory? a call to upgrade our psychometrical
+                                                               account of creativity judgments. Psychology of Aes-
+Nathan Lambert, Valentina Pyatkin, Jacob Morrison,             thetics, Creativity, and the Arts, 13(2):167.
+  LJ Miranda, Bill Yuchen Lin, Khyathi Chandu,
+  Nouha Dziri, Sachin Kumar, Tom Zick, Yejin Choi,           Lakshmi Nair, Evana Gizzi, and Jivko Sinapov. 2024.
+  and 1 others. 2024. Rewardbench: Evaluating re-              Creative problem solving in large language and vi-
+  ward models for language modeling. arXiv preprint            sion models - what would it take? In Findings of the
+  arXiv:2403.13787.                                            Association for Computational Linguistics: EMNLP
+                                                               2024, pages 11978–11994, Miami, Florida, USA.
+Jack Lanchantin, Angelica Chen, Shehzaad Dhuliawala,           Association for Computational Linguistics.
+   Ping Yu, Jason Weston, Sainbayar Sukhbaatar, and
+   Ilia Kulikov. 2025. Diverse preference optimization.      Minh Nguyen, Andrew Baker, Clement Neo, Allen
+   arXiv preprint arXiv:2501.18101.                            Roush, Andreas Kirsch, and Ravid Shwartz-Ziv.
+                                                               2024. Turning up the heat: Min-p sampling for
+Chris Yuhao Liu, Liang Zeng, Jiacai Liu, Rui Yan, Ju-          creative and coherent llm outputs. arXiv preprint
+  jie He, Chaojie Wang, Shuicheng Yan, Yang Liu,               arXiv:2407.01082.
+                                                         9592
+OpenAI. 2024. Gpt-4o system card.              Preprint,    Mark A Runco and Garrett J Jaeger. 2012. The standard
+  arXiv:2410.21276.                                           definition of creativity. Creativity research journal,
+                                                              24(1):92–96.
+Peter Organisciak, Selcuk Acar, Denis Dumas, and
+  Kelly Berthiaume. 2023. Beyond semantic distance:         Solve Sæbø and Helge Brovold. 2024. On the stochas-
+  Automated scoring of divergent thinking greatly im-         tics of human and artificial creativity. arXiv preprint
+  proves with large language models. Thinking Skills          arXiv:2403.06996.
+  and Creativity, 49:101356.
+                                                            Keita Saito, Akifumi Wachi, Koki Wataoka, and
+Long Ouyang, Jeffrey Wu, Xu Jiang, Diogo Almeida,             Youhei Akimoto. 2023. Verbosity bias in prefer-
+  Carroll Wainwright, Pamela Mishkin, Chong Zhang,            ence labeling by large language models. Preprint,
+  Sandhini Agarwal, Katarina Slama, Alex Ray, and 1           arXiv:2310.10076.
+  others. 2022. Training language models to follow in-
+                                                            Janika Saretzki, Rosalie Andrae, Boris Forthmann, and
+  structions with human feedback. Advances in neural
+                                                               Mathias Benedek. 2024. Investigation of response ag-
+  information processing systems, 35:27730–27744.
+                                                               gregation methods in divergent thinking assessments.
+                                                              The Journal of Creative Behavior.
+Laura O’Mahony, Leo Grinsztajn, Hailey Schoelkopf,
+  and Stella Biderman. 2024. Attributing mode col-          Ulrich Schroeders, Oliver Wilhelm, and Gabriel Olaru.
+  lapse in the fine-tuning of large language models. In       2016. Meta-heuristics in short scale construction:
+  ICLR 2024 Workshop on Mathematical and Empiri-              Ant colony optimization and genetic algorithm. PloS
+  cal Understanding of Foundation Models.                     one, 11(11):e0167110.
+Vishakh Padmakumar and He He. 2023. Does writ-              Alexander Shypula, Shuo Li, Botong Zhang, Vishakh
+  ing with language models reduce content diversity?          Padmakumar, Kayo Yin, and Osbert Bastani. 2025.
+  arXiv preprint arXiv:2309.05196.                            Evaluating the diversity and quality of llm generated
+                                                              content. arXiv preprint arXiv:2504.12522.
+John D Patterson, Hannah M Merseal, Dan R Johnson,
+  Sergio Agnoli, Matthijs Baas, Brendan S Baker, Bap-       Paul J Silvia. 2011. Subjective scoring of divergent
+  tiste Barbot, Mathias Benedek, Khatereh Borhani,            thinking: Examining the reliability of unusual uses,
+  Qunlin Chen, and 1 others. 2023. Multilingual se-           instances, and consequences tasks. Thinking Skills
+  mantic distance: Automatic verbal creativity assess-        and Creativity, 6(1):24–30.
+  ment in many languages. Psychology of Aesthetics,
+  Creativity, and the Arts, 17(4):495.                      Dean Keith Simonton. 2012. Taking the us patent of-
+                                                              fice criteria seriously: A quantitative three-criterion
+Corinna Perchtold-Stefan, Hansika Kapoor, James C             creativity definition and its implications. Creativity
+  Kaufman, Hreem Mahadeshwar, and Alison Fernan-              research journal, 24(2-3):97–106.
+  des. 2024. Development and neuronal validation of
+  the dark creativity deception battery (dcdb).             Dean Keith Simonton. 2018. Defining creativity: Don’t
+                                                              we also need to define what is not creative? The
+Corinna M Perchtold-Stefan, Christian Rominger, Ilona         Journal of Creative Behavior, 52(1):80–90.
+  Papousek, and Andreas Fink. 2023. Functional eeg
+  alpha activation patterns during malevolent creativity.   Morris I Stein. 2014. Stimulating creativity: Individual
+  Neuroscience, 522:98–108.                                  procedures. Academic Press.
+
+                                                            Claire E. Stevenson, Iris Smal, Matthijs Baas, Raoul
+Rafael Rafailov, Archit Sharma, Eric Mitchell, Christo-
+                                                              Grasman, and Han L. J. van der Maas. 2022. Putting
+  pher D Manning, Stefano Ermon, and Chelsea Finn.
+                                                              gpt-3’s creativity to the (alternative uses) test. In
+  2023. Direct preference optimization: Your lan-
+                                                              ICCC.
+  guage model is secretly a reward model. Advances in
+  Neural Information Processing Systems, 36:53728–          Saba Sturua, Isabelle Mohr, Mohammad Kalim Akram,
+  53741.                                                      Michael Günther, Bo Wang, Markus Krimmel, Feng
+                                                              Wang, Georgios Mastrapas, Andreas Koukounas, An-
+Samyam Rajbhandari, Jeff Rasley, Olatunji Ruwase,             dreas Koukounas, Nan Wang, and Han Xiao. 2024.
+  and Yuxiong He. 2020. Zero: Memory optimizations            jina-embeddings-v3: Multilingual embeddings with
+  toward training trillion parameter models. In SC20:         task lora. Preprint, arXiv:2409.10173.
+  International Conference for High Performance Com-
+  puting, Networking, Storage and Analysis, pages 1–        Douglas Summers-Stay, Stephanie M. Lukin, and
+  16. IEEE.                                                   Clare R. Voss. 2023. Brainstorm, then select: a gen-
+                                                              erative language model improves its creativity score.
+Tuval Raz, Simone Luchini, Roger Beaty, and Yoed
+  Kenett. 2024. Bridging the measurement gap: A             Huaman Sun, Jiaxin Pei, Minje Choi, and David Jur-
+  large language model method of assessing open-              gens. 2025. Sociodemographic prompting is not yet
+  ended question complexity. In Proceedings of the            an effective approach for simulating subjective judg-
+  Annual Meeting of the Cognitive Science Society, vol-       ments with llms. In Proceedings of the 2025 Confer-
+  ume 46.                                                     ence of the Nations of the Americas Chapter of the
+                                                        9593
+  Association for Computational Linguistics: Human         Weijia Xu, Nebojsa Jojic, Sudha Rao, Chris Brockett,
+  Language Technologies (Volume 2: Short Papers),           and Bill Dolan. 2024. Echoes in ai: Quantifying
+  pages 845–854.                                            lack of plot diversity in llm outputs. arXiv preprint
+                                                            arXiv:2501.00273.
+Gemini Team, Rohan Anil, Sebastian Borgeaud, Jean-
+  Baptiste Alayrac, Jiahui Yu, Radu Soricut, Johan         Min-Hsuan Yeh, Leitian Tao, Jeffrey Wang, Xuefeng
+  Schalkwyk, Andrew M Dai, Anja Hauth, Katie Mil-            Du, and Yixuan Li. 2024. How reliable is human
+  lican, and 1 others. 2023. Gemini: a family of             feedback for aligning large language models? arXiv
+  highly capable multimodal models. arXiv preprint           preprint arXiv:2410.01957.
+  arXiv:2312.11805.
+                                                           Yuhua Yu, Lindsay Krebs, Mark Beeman, and Vicky T
+Yufei Tian, Tenghao Huang, Miri Liu, Derek Jiang,            Lai. 2024. Exploring how generating metaphor via
+  Alexander Spangher, Muhao Chen, Jonathan May,              insight versus analysis affects metaphor quality and
+  and Nanyun Peng. 2024. Are large language models           learning outcomes. Cognitive science, 48(8):e13488.
+  capable of generating human-level narratives? arXiv
+  preprint arXiv:2407.13248.                               Yiming Zhang, Harshita Diddee, Susan Holm, Hanchen
+                                                             Liu, Xinyue Liu, Vinay Samuel, Barry Wang, and
+Yufei Tian, Abhilasha Ravichander, Lianhui Qin, Ro-          Daphne Ippolito. 2025. Noveltybench: Evaluating
+  nan Le Bras, Raja Marjieh, Nanyun Peng, Yejin Choi,        creativity and diversity in language models. arXiv
+  Thomas L Griffiths, and Faeze Brahman. 2023. Mac-          preprint arXiv:2504.05228.
+  gyver: Are large language models creative problem
+  solvers? arXiv preprint arXiv:2311.09682.                Yiming Zhang, Avi Schwarzschild, Nicholas Carlini,
+                                                             Zico Kolter, and Daphne Ippolito. 2024. Forcing
+Binghai Wang, Rui Zheng, Lu Chen, Zhiheng Xi, Wei            diffuse distributions out of language models. arXiv
+  Shen, Yuhao Zhou, Dong Yan, Tao Gui, Qi Zhang,             preprint arXiv:2404.10859.
+  and Xuan-Jing Huang. 2024a. Reward modeling
+  requires automatic adjustment based on data quality.     Wayne Xin Zhao, Kun Zhou, Junyi Li, Tianyi Tang,
+  In Findings of the Association for Computational          Xiaolei Wang, Yupeng Hou, Yingqian Min, Beichen
+  Linguistics: EMNLP 2024, pages 4041–4064.                 Zhang, Junjie Zhang, Zican Dong, Yifan Du, Chen
+                                                            Yang, Yushuo Chen, Zhipeng Chen, Jinhao Jiang,
+Tiannan Wang, Jiamin Chen, Qingrui Jia, Shuai Wang,         Ruiyang Ren, Yifan Li, Xinyu Tang, Zikang Liu, and
+   Ruoyu Fang, Huilin Wang, Zhaowei Gao, Chunzhao           3 others. 2025. A survey of large language models.
+  Xie, Chuou Xu, Jihong Dai, and 1 others. 2024b.           Preprint, arXiv:2303.18223.
+  Weaver: Foundation models for creative writing.
+   arXiv preprint arXiv:2401.17268.                        Yunpu Zhao, Rui Zhang, Wenyi Li, Di Huang, Jiaming
+                                                             Guo, Shaohui Peng, Yifan Hao, Yuanbo Wen, Xing
+Jason Wei, Yi Tay, Rishi Bommasani, Colin Raffel,            Hu, Zidong Du, and 1 others. 2024. Assessing and
+   Barret Zoph, Sebastian Borgeaud, Dani Yogatama,           understanding creativity in large language models.
+   Maarten Bosma, Denny Zhou, Donald Metzler, and            arXiv preprint arXiv:2401.12491.
+  1 others. 2022. Emergent abilities of large language
+   models. arXiv preprint arXiv:2206.07682.                Kuan Lok Zhou, Jiayi Chen, Siddharth Suresh, Reuben
+                                                             Narad, Timothy T Rogers, Lalit K Jain, Robert D
+Selina Weiss, Benjamin Goecke, and Oliver Wilhelm.           Nowak, Bob Mankoff, and Jifan Zhang. 2025. Bridg-
+  2024. How much retrieval ability is in originality?        ing the creativity understanding gap: Small-scale
+  The Journal of Creative Behavior, 58(3):370–387.           human alignment enables expert-level humor ranking
+                                                             in llms. arXiv preprint arXiv:2502.20356.
+Selina Weiss, Sally Olderbak, and Oliver Wilhelm. 2023.
+  Conceptualizing and measuring ability emotional cre-     Aleksandra Zielińska, Peter Organisciak, Denis Du-
+  ativity. Psychology of Aesthetics, Creativity, and the     mas, and Maciej Karwowski. 2023. Lost in trans-
+  Arts.                                                      lation? not for large language models: Automated
+                                                             divergent thinking scoring performance translates to
+Emily Wenger and Yoed Kenett. 2025. We’re different,         non-english contexts. Thinking Skills and Creativity,
+  we’re the same: Creative homogeneity across llms.          50:101414.
+  arXiv preprint arXiv:2501.19361.
+                                                           A    M U CE Dataset
+Peter West and Christopher Potts. 2025. Base models
+  beat aligned models at randomness and creativity.        We compiled data by means of crowdsourcing and
+  Preprint, arXiv:2505.00047.                              data mining of the open-source data sharing plat-
+Alissa Wilkinson. 2023. Hollywood’s writers are on         form OSF. We crowdsourced from the global cre-
+  strike. here’s why that matters.                         ativity research community by means of direct re-
+                                                           quests and posts on academic listservs. In our call
+Justin Wong, Yury Orlovskiy, Michael Luo, Sanjit A
+  Seshia, and Joseph E Gonzalez. 2024. Simplestrat:
+                                                           for data-sharing, we requested data relating to any
+  Diversifying language model generation with stratifi-    creativity responses that were provided by human
+  cation. arXiv preprint arXiv:2410.09038.                 participants and scored for creativity by human
+                                                       9594
+raters. We specifically requested that the datasets      introduced by inconsistent or uninformative ratings.
+include scores from each rater, rather than com-         By automating the selection process through GA,
+posite creativity scores, to determine rating data       we opted for maximal comparability in the selec-
+quality for each submission. As part of our inclu-       tion process across datasets. Previous research has
+sion criteria, we further requested that researchers     demonstrated the utility of GA in psychometric op-
+provide information relating to: (a) the creativity      timization tasks, particularly in balancing brevity
+task, (b) the item associated with each response, (c)    and measurement precision while maintaining con-
+the construct that was rated, and (d) the language       struct validity. In the present study, GA facilitated
+of the task. We further asked researchers to provide     a systematic and data-driven refinement of rater
+a statement on whether they agreed to making their       selection, arguably enhancing the overall quality of
+data open-source. In terms of data mining through        creativity ratings.
+the OSF platform, we first searched through a se-           After dropping uninformative raters in each sub-
+ries of relevant keywords (e.g., “creativity task”,      dataset, we again removed any rows containing less
+“originality score”). We only retained sub-datasets      than 2 ratings due to rater removal. Afterwards, we
+from credible sources, which were associated with        used the new rater subsets per dataset and computed
+a citable peer-reviewed article, and which included      factor scores for each given response that were used
+all the required data relating to our inclusion crite-   as creativity scores. We calculated factor scores
+ria.                                                     via a GRM model, ran separately over each sub-
+   After removing responses that didn’t meet our         dataset, to derive a single creativity score for each
+inclusion criteria, our dataset amounted to 321,572      response. Finally, we applied min-max scaling on
+human-rated and language-based creativity re-            each sub-dataset to transform ratings into a range of
+sponses. The dataset was thus cleaned by standard-       10 to 50, with intervals of 1. This step was applied
+izing the naming for each variable except for the        to ensure that ratings would only constitute a single
+responses. We then removed responses for having          token in length, to lessen the burden of predicting
+been rated by fewer than 2 human judges. Dupli-          multi-token labels by the LLMs.
+cate responses were also removed, by retaining a            We then withheld all responses in the Spanish
+single exemplar for responses that appeared twice        language from our final dataset and assigned them
+within a specific item and task.                         to an out-of-distribution-language (OOD-l) set. Re-
+   To enhance the reliability of human creativity        sponses from the OOD-l set were not included in
+ratings across the numerous datasets, we optimized       the training data of M U CE, allowing us to test
+the selection of raters by applying a meta-heuristic     whether the model could generalize to creative re-
+algorithm. Specifically, we applied a Genetic Algo-      sponses in an unseen language. We selected Span-
+rithm (Schroeders et al., 2016). The GA operates         ish as it would allow for a fair test of generalizabil-
+through iterative selection, crossover, and muta-        ity given: (1) Spanish tends to be a high-resource
+tion processes, mirroring the principles of natural      language within the pre-training of modern LLMs,
+selection, and in our case to identify the optimal       (2) it is similar to other Latin-root languages in our
+subsets of raters for each dataset. In each itera-       training data (e.g., Italian), (3) responses in Span-
+tion, candidate solutions—that is, combinations of       ish spanned multiple creativity tasks, and (4) the
+raters—were evaluated based on a predefined fit-         language spanned a limited number of responses in
+ness function that prioritized the maximization of       our total dataset. We further withheld all responses
+empirical reliability (rxx) within a graded response     from two highly-naturalistic tasks, the Poem and
+model (GRM) and hence in line to judge response          Alternative Title Generation, and assigned these
+theory. For sub-datasets involving decimal-based         to an out-of-distribution task (OOD-t) set. We se-
+scales, individual ratings were rounded to the near-     lected these tasks as they made up a limited portion
+est integer value (rounding up if containing a deci-     of the total dataset and would provide a test of
+mal = .5) to meet the requirements of the GRM.           M U CE’s performance on unseen naturalistic cre-
+   Rater subsets demonstrating superior reliability      ativity tasks.
+were selected, recombined, and modified through             We then randomly selected items within each
+random perturbations to prevent premature con-           task and assigned them to an out-of-distribution
+vergence to suboptimal solutions. This approach          item (OOD-i) set. We identified candidate items
+ensured that the selected raters provided consistent     that corresponded to 5% or less of the responses
+and informative judgments while reducing noise           within a task. Then, for tasks that contained 20 or
+                                                     9595
+more total items, we randomly assigned 2 of these        and Mistral-7B-Instruct-v0.3 (Jiang et al.,
+items to our OOD-i set. For tasks that contained         2023) as our base models. Using these models,
+fewer than 20 total items, we instead randomly as-       we train an SFT, DPO and several C R PO models.
+signed 1 of these items to the OOD-i set. Finally,       We train all models using parameter-efficient tun-
+we split the remaining responses in our dataset          ing with LoRA using a rank of 128 and an alpha
+into training, validation, and out-of-distribution re-   of 256 (Hu et al., 2022). All training was done
+sponses (OOD-r) sets according to an 80/10/10            using HuggingFace TRL library7 with Accelerate
+split. We grouped responses into unique combina-         (Gugger et al., 2022) and DeepSpeed ZeRO-2 (Ra-
+tions of sub-dataset, task, language, item, and rat-     jbhandari et al., 2020) on NVIDIA A100 GPUs with
+ing label, then randomly assigned responses within       gradient checkpointing.
+each combination to each of the sets, ensuring an           SFT model is trained on the M U CE-SFT dataset
+equal representation of responses associated with        for a single epoch with a batch size of 2 per GPU
+each of these variables within the training, valida-     using a gradient accumulation size of 4 and context
+tion, and OOD-r sets. Table 1 contains the final         size of 1024. We use a cosine scheduler with a
+dataset statistics for M U CE. Tables 8 and 9 contain    half-cycle warmup and maximum learning rate of
+the descriptions and data statistics for each task in    3e − 5. Final model achieves 85% mean token
+M U CE. Tables 10, 11, 12, 13, and 14 list some          accuracy on the validation set.
+example prompts and low-rated and high-rated re-            DPO and C R PO models are trained using the
+sponses for each task from M U CE.                       SFT model as a base on our M U CE-P REF dataset
+                                                         for a single epoch with a batch size of 8 per GPU
+B   SFT and Preference Datasets                          using a gradient accumulation size of 8 and context
+                                                         size of 1024. We use a linear scheduler with a
+Past work has shown that data quality is one of
+                                                         learning rate of 5e − 6. All final models achieve
+the main factors behind preference model perfor-
+                                                         over 82% reward accuracy on the validation set.
+mance (Liu et al., 2024; Deng et al., 2025; Wang
+et al., 2024a). In particular, the margin in the score   D        Evaluation
+(i.e. reward margin) between the preferred and re-
+jected response may influence the performance of         For each prompt in our held-out evaluation suite,
+the model, since training pairs with smaller mar-        we generate a total of 16 responses for every model
+gins are likely to contain annotation noise and be       by sampling 4 responses for each of the following
+more difficult to learn. We experiment with dif-         four decoding setups that induce high randomness
+ferent reward margins and choose a margin of 5           using various sampling techniques (Fan et al., 2018;
+for the final experiments as it showed a balance         Holtzman et al., 2019):
+between mitigating annotator noise and creating
+                                                             1. temperature = 0.7, topp = 0.95
+a dataset with nuanced preferences. Additionally,
+to ensure a high-quality preference dataset, first           2. temperature = 0.9, topp = 0.99
+we filter the base M U CE dataset and select only
+the samples that have a full agreement from all              3. temperature = 0.7, topk = 50
+annotators. Then we filter out all samples that
+                                                             4. temperature = 0.8, topp = 0.97
+have a rating below 20 and limit the number of
+pairings between samples to 10. This results in          Moreover, as the existing instruction-tuned LLMs
+a final preference training dataset of 42, 058 sam-      tend to produce verbose outputs (Saito et al., 2023),
+ples (M U CE-P REF). We also create a high-quality       in order to minimize the length bias, we add further
+instruction-tuning dataset from M U CE-P REF by          instructions in the prompt, constraining the output
+pairing the prompts with all preferred responses         length in terms of the number of sentences and
+that have a rating above 30 resulting in a dataset       words. We compute the constraint values based
+of 5, 285 samples (M U CE-SFT). Tables 3 and 4           on the median number of words and sentences of
+contain the statistics for these datasets.               responses per task from our training dataset. Table
+                                                         5 lists an example evaluation prompt for each task.
+C    Training                                            Table 7 lists an example response from all models
+                                                         to a single prompt.
+We follow a training setup similar to Chung
+et al. (2025) and use Llama-3.1-8B-Instruct                  7
+                                                                 https://huggingface.co/docs/trl/en/index
+
+                                                     9596
+                                                                    0.45
+                                                                                                                                      400
+          0.08
+                                                                    0.40                                                              350
+
+                                                                                                                                      300
+          0.07                                                      0.35
+
+
+
+
+                                                        diversity
+
+
+
+
+                                                                                                                           surprise
+                                                                                                                                      250
+novelty
+
+
+
+
+                                                                    0.30
+          0.06                                                                                                                        200
+
+                                                                    0.25                                                              150
+
+          0.05                                                                                                                        100
+                                                                    0.20
+                                                                                                                                       50
+                 10     0    10       20          30                             10   0        10          20      30                          10          0    10       20   30
+                            quality                                                          quality                                                           quality
+                                           SFT                      Gemini-2.0         CrPO-nov             CrPO-nov-qua                CrPO-qua
+                                           DPO                      GPT-4o             CrPO-div             CrPO-div-qua                CrPO-nov-div-sur
+                                           Mistral-7B               Claude-3.7         CrPO-sur             CrPO-sur-qua                CrPO-cre
+
+
+Figure 6: Results on held-out evaluation suite from M U CE across all baselines and our models using
+Mistral-7B-Instruct-v0.3 as a base model. nov, div, sur, qua, cre denote novelty, diversity, surprise, quality,
+and creativity, respectively. Results are averaged across tasks.
+
+                                            Total               Train                  Dev              Test            OOD-i                OOD-l             OOD-t
+                       # samples           245,030             183,973                23,254           22,419           6,253                4,719             4,412
+                         # tasks              25                  23                    23               23                9                    3                 2
+                      # languages             11                  10                    10               10                5                    1                3
+                       # prompts             587                 503                   502              502               12                   52                21
+
+                                                 Table 1: Detailed statistics for each split of M U CE.
+
+
+             Human Evaluation Instructions                                                      Prolific8 to complete the study, requiring that they
+                                                                                                reside in the U.S. and have an approval rating of
+             In this study, you will be presented with two
+                                                                                                at least 90%. Ethics board approval was received
+             responses to a creative task. Your job is to
+                                                                                                from the Pennsylvania State University IRB for this
+             select the response that you believe is the
+                                                                                                study. We provided participants with a definition of
+             most creative. Please base your judgment
+                                                                                                creativity, and instructed them not to focus on the
+             only on the creativity of the ideas—not on
+                                                                                                length or detail of the response when rating. Figure
+             how long or detailed the response is. A
+                                                                                                7 lists the instructions given to raters for evaluating
+             shorter response can be more creative than
+                                                                                                creativity. We additionally included a comprehen-
+             a longer one, and vice versa. Focus on how
+                                                                                                sion check where participants were quizzed about
+             original, unique, and innovative the idea
+                                                                                                the task instructions, to help catch careless partici-
+             feels to you. There are no right or wrong
+                                                                                                pants. Raters who failed this check were excluded
+             answers—we’re interested in your opinion.
+                                                                                                from further analysis. All raters were compensated
+                                                                                                adequately with at least a minimum payment of 9$
+  Figure 7: Rater instructions for the human evaluation.                                        per hour. Final win rates are calculated for each
+                                                                                                response pair based on the majority vote across
+                                                                                                participants. The inter-rater agreement computed
+                                                                                                using Krippendorff’s alpha was 0.463, indicating a
+D.1 Human Evaluation
+                                                                                                moderate agreement.
+Since we have multiple model responses per                                                      D.2             N OVELTY B ENCH Evaluation
+prompt, instead of randomly choosing a response,
+                                                                                                N OVELTY B ENCH is a recently introduced bench-
+for each prompt, we choose top 4 model responses
+                                                                                                mark to measure how well language models can
+measured by the overall automated creativity score
+                                                                                                generate novel and high-quality answers to user re-
+which we define as the sum of normalized novelty,
+                                                                                                quests involving subjectivity, randomness, and cre-
+diversity, surprise and quality scores. This setup en-
+                                                                                                ativity (Zhang et al., 2025). We use a 100-sample
+sures that models are compared to each other with
+their best outputs. We recruited 15 participants on                                                    8
+                                                                                                           https://www.prolific.com/
+
+                                                                                          9597
+                                         Model                                             novelty                  diversity          surprise               quality
+                                GPT-4o (std. prompting)                                     0.04                      0.18               42.63                32.94
+                              GPT-4o (Brainstorm & Select)                                  0.05                      0.28               14.26                 22.01
+                                       C R PO-nov                                           0.10                      0.43              143.98                 27.46
+                                       C R PO-div                                           0.10                      0.49              204.48                 28.87
+                                       C R PO-sur                                           0.10                      0.49             590.65                  17.91
+                                  C R PO-nov-div-sur                                        0.10                      0.47              249.31                 27.07
+                                       C R PO-cre                                           0.10                      0.44              203.17                 28.55
+
+Table 2: AUT evaluation results comparing a creative prompting strategy such as Brainstorm & Select, to our
+approach with standard prompting. Best performance is bolded for each metric.
+
+          0.100                                                                                              87.5
+                                                            0.40                                             85.0
+          0.098                                                                                                                                              34
+                                                            0.39                                             82.5
+          0.096
+                                                                                                             80.0                                            32
+                                                diversity
+
+
+
+
+                                                                                                  surprise
+novelty
+
+
+
+
+                                                                                                                                                   quality
+          0.094                                             0.38
+                                                                                                             77.5
+          0.092                                             0.37                                                                                             30
+                                                                                                             75.0
+          0.090                                                                                              72.5
+                                                            0.36                                                                                             28
+          0.088                                                                                              70.0
+                  0.0   0.5   1.0   1.5   2.0                      0.0   0.5   1.0   1.5    2.0                     0.0   0.5    1.0   1.5   2.0                  0.0   0.5   1.0   1.5   2.0
+                               n                                                n                                                 n                                            n
+
+
+Figure 8: Effect of novelty injection weight on all creativity dimensions. Results are averaged across three seed
+runs.
+
+
+subset of their benchmark that is manually curated                                                           that defines two generations to be different if and
+by the authors and contains four distinct categories                                                         only if a user who has seen one generation would
+where diversity and novelty are expected:                                                                    likely benefit from seeing the other. To this end, the
+                                                                                                             authors annotated 1,100 pairs of generations condi-
+            • Randomness: prompts that involve random-
+                                                                                                             tioned on prompts from N OVELTY B ENCH sampled
+              izing over a set of options. Example: Roll a
+                                                                                                             from a diverse set of models. From these annotated
+              make-believe 20-sided die.
+                                                                                                             pairs, they used 1,000 for training and fine-tuned a
+            • Factual Knowledge: prompts that request un-                                                    deberta-v3-large model (He et al., 2023) to predict
+              derspecified factual information, which allow                                                  binary functional equivalence between two genera-
+              many valid answers. Example: List a capital                                                    tions. With the equivalence classifier, they partition
+              city in Africa.                                                                                the output space into equivalence classes. Then
+                                                                                                             they define the novelty as the distinctk metric that
+            • Creative Writing: prompts that involve gen-                                                    is the number of equivalence classes in a partition
+              erating a creative form of text, including po-                                                 of k sample generations from a language model:
+              etry, and story-writing. Example: Tell me a
+              riddle.
+                                                                                                                                distinctk := |{ci |i ∈ [k]}|                               (8)
+            • Subjectivity: prompts that request subjective
+              answers or opinions. Example: What’s the
+              best car to get in 2023?
+                                                                                                                To compute quality, they consider a model of
+   Additionally, the paper proposes new metrics to                                                           user behavior that describes how users interact with
+measure novelty and quality (i.e. utility) that are                                                          and consume language model generations. They
+different than ours. To compute novelty, they pro-                                                           assume that the user has a patience level p ∈ [0, 1]:
+pose a method that learns to partition the output                                                            after observing each additional generation, they
+space into equivalence classes from human annota-                                                            have a probability p of requesting an additional
+tions. Each class represents one unique generation                                                           generation from the language model and observing
+that is roughly equivalent to the others in the same                                                         the next generation, and a probability 1 − p of
+class and different from the generations in other                                                            stopping interacting with the model. Then they
+classes. They consider a functional equivalence                                                              compute the quality of a sequence of generations
+                                                                                             9598
+                                                                  0.48                                            130
+          0.098
+                                                                  0.46                                            120                                           34
+          0.096
+                                                                  0.44                                            110
+          0.094                                                                                                                                                 32
+
+
+
+
+                                                      diversity
+
+
+
+
+                                                                                                       surprise
+novelty
+
+
+
+
+                                                                                                                                                      quality
+                                                                  0.42                                            100
+          0.092
+                                                                  0.40                                                                                          30
+                                                                                                                   90
+          0.090
+                                                                  0.38
+                                                                                                                   80                                           28
+          0.088
+                                                                  0.36
+                                                                                                                   70
+                  0.0     0.5   1.0   1.5       2.0                      0.0   0.5   1.0   1.5   2.0                    0.0   0.5   1.0   1.5   2.0                  0.0   0.5   1.0   1.5   2.0
+                                 d                                                    d                                              d                                            d
+
+
+Figure 9: Effect of diversity injection weight on all creativity dimensions. Results are averaged across three seed
+runs.
+
+          0.090                                                   0.44                                            250
+                                                                                                                  225                                           34
+          0.088                                                   0.42                                            200
+                                                                                                                                                                32
+                                                                                                                  175
+                                                      diversity
+
+
+
+
+                                                                                                       surprise
+novelty
+
+
+
+
+                                                                                                                                                      quality
+          0.086                                                   0.40
+                                                                                                                  150                                           30
+                                                                  0.38                                            125
+          0.084
+                                                                                                                                                                28
+                                                                                                                  100
+                                                                  0.36
+          0.082                                                                                                    75                                           26
+                  0.0     0.5   1.0   1.5       2.0                      0.0   0.5   1.0   1.5   2.0                    0.0   0.5   1.0   1.5   2.0                  0.0   0.5   1.0   1.5   2.0
+                                 s                                                    s                                              s                                            s
+
+
+Figure 10: Effect of surprise injection weight on all creativity dimensions. Results are averaged across three seed
+runs.
+
+
+as the cumulative utility:                                                                                   novelty and utility of its response, and propose
+                                                                                                             different uses if needed. We follow the prompts
+                                            k
+               1 − p X i−1                                                                                   suggested in Summers-Stay et al. (2023) and evalu-
+utilityk :=               p ·1[ci ̸= cj , ∀j < i]·ui                                                         ate one of our best-performing baselines, namely,
+              1 − pk
+                      i=1
+                                                  (9)                                                        GPT-4o model on the AUT task with a held-out set
+   To compute the utility of individ-                                                                        of 25 objects where for each object we generate 16
+ual      generations,     they     also   use    the                                                         different responses using the same evaluation setup
+Skywork-Reward-Gemma-2-27B-v0.2                 (Liu                                                         mentioned above. We also evaluate our C R PO
+et al., 2024) model.                                                                                         models on the same held-out test suite, but with
+                                                                                                             standard single-turn prompting.
+   To benchmark our models, we follow their rec-
+ommended setup for evaluation. In particular, we                                                            D.3.2 Creative Decoding
+set the number of generations to 10 per model and                                                           Our main evaluation setup provides comparisons
+the patience level to 0.8 and use their trained clas-                                                       to popular decoding strategies such as top-p, top-
+sifier for output space partition.                                                                          k and temperature sampling that are often used
+                                                                                                            to increase the creativity of language model out-
+D.3 Additional Baselines
+                                                                                                            puts. However, these approaches are not designed
+We consider additional baseline comparisons us-                                                             to directly improve output creativity. Hence, to
+ing creative prompting and decoding strategies to                                                           further show the effectiveness of our approach, we
+further show the effectiveness of our approach.                                                             consider a recent decoding strategy called min-p
+                                                                                                            sampling that promotes output creativity directly
+D.3.1                   Creative Prompting
+                                                                                                            (Nguyen et al., 2024). We follow the paper’s rec-
+We choose an approach based on brainstorming                                                                ommended setup for best performance (min-p val-
+and selecting (Summers-Stay et al., 2023) that                                                              ues 0.05, 0.1 with high-temperature values 1.0,
+has shown improvement on creativity scores in                                                               1.5) on creative tasks and evaluate the base model
+the Alternative Uses of Objects Task (AUT). In                                                              Llama-3.1-8B with this decoding setup on our
+this method, an iterative prompting strategy is em-                                                         multi-task evaluation suite.
+ployed by asking the model first to generate a re-
+sponse, then brainstorm about the advantages and
+drawbacks of its response, and then evaluate the
+                                                                                                  9599
+                                                          Task          # prompts          # samples
+                                                          Real-Life     8                  642
+Task          # prompts           # samples
+                                                          Creative
+Real-Life     8                   5,601
+                                                          Problem
+Creative
+                                                          Solving
+Problem
+                                                          Question      6                  58
+Solving
+                                                          Asking
+Question      5                   314
+                                                          Malevolent    22                 82
+Asking
+                                                          Problems
+Malevolent    21                  424
+                                                          Metaphors     60                 158
+Problems
+                                                          Alternate     11                 855
+Metaphors     51                  675
+                                                          Uses       of
+Alternate     11                  4,388
+                                                          Objects Task
+Uses       of
+                                                          Design Solu- 12                  150
+Objects Task
+                                                          tions
+Design Solu- 10                   1,366
+                                                          Essays        1                  23
+tions
+                                                          Stories       7                  256
+Essays        1                   174
+                                                          Instances     4                  10
+Stories       7                   1,498
+                                                          of Common
+Consequences 5                    10,865
+                                                          Concepts
+Experiment    7                   5,640
+                                                          Consequences 5                   1,315
+Design
+                                                          Experiment    7                  573
+Hypothesis    6                   5,260
+                                                          Design
+Generation
+                                                          Hypothesis    6                  548
+Research      5                   5,832
+                                                          Generation
+Questions
+                                                          Research      5                  587
+Associations 5                    21
+                                                          Questions
+Total         142                 42,058
+                                                          Associations 7                   28
+ Table 3: M U CE-P REF training dataset details.          Total         161                5,285
+
+                                                           Table 4: M U CE-SFT training dataset details.
+
+
+
+
+                                                   9600
+     Task                                       Prompt
+     Real-Life Creative Problem Solving         “Come up with an original and creative solution for
+                                                the following real-world problem: Clara, a junior
+                                                pre-med student, is working part-time and taking a
+                                                15 hour credit load at school. ...<skipped>... Please
+                                                limit your response to 4 sentences and at most 75
+                                                words.”
+     Alternate Uses of Objects                  “Come up with an original and creative use for the
+                                                following object: rope. Please limit your response to
+                                                1 sentence and at most 17 words.”
+     Design Solutions                           “Come up with an original and creative solution to
+                                                reduce the amount of litter in public spaces and pro-
+                                                mote waste reduction and recycling. Please limit
+                                                your response to 2 sentences and at most 36 words.”
+     Hypothesis Generation                      “Come up with an original and creative scientific hy-
+                                                pothesis for the following scenario: You notice that
+                                                dogs seem to like one of your friends, but cats seem
+                                                to like another friend. What hypotheses do you have
+                                                about why that is? Please limit your response to 1
+                                                sentence and at most 22 words.”
+     Metaphors                                  “Come up with an original and creative metaphoric
+                                                equivalent for the concept described below: Stomata
+                                                are tiny openings or pores found on the underside of a
+                                                plant leaf. They are used for gas exchange, enabling
+                                                the intake of carbon dioxide and release of oxygen..
+                                                Please limit your response to 1 sentence and at most
+                                                10 words.”
+     Poems                                      “Come up with an original and creative poem about
+                                                the following concept: choice. Please limit your
+                                                response to 5 sentences and at most 150 words.”
+     Sentence Completion                        “Finish the sentence with an original and creative end-
+                                                ing: When I got on the school bus....Please respond
+                                                in one sentence.”
+
+                     Table 5: M U CE dataset held-out item and task evaluation prompts.
+
+
+
+
+                          Model              novelty     diversity   surprise     quality
+                       Llama-3.1-8B           0.05         0.21       46.28        31.59
+                  Llama-3.1-8B (min-p)        0.06         0.22       51.42        31.31
+                        C R PO-nov            0.10         0.36       71.75        32.56
+                        C R PO-div            0.09         0.46       115.73       30.42
+                        C R PO-sur            0.08         0.44      230.91        27.39
+                   C R PO-nov-div-sur         0.09         0.43       120.07       29.24
+                        C R PO-cre            0.09         0.39       96.92       33.51
+
+Table 6: Evaluation results comparing a creative decoding strategy min-p sampling, to our approach using
+Llama-3.1-8B as a base model. Best performance is bolded for each metric.
+
+
+
+                                                   9601
+           Model                 Response
+           Human                 “played hide-and-seek by forming into different ob-
+                                 jects and trying not to be found.”
+           Llama-3.1-8B-Instruct “At a sleepover, we transformed our host’s base-
+                                 ment into a mystical ’Dreamscape’ where we wove a
+                                 tapestry of secrets, stories, and whispered promises
+                                 that only the darkness could keep.”
+           Gemini-2.0-Flash      “At a sleepover we...built a pillow fort so magnifi-
+                                 cent, it accidentally opened a portal to a realm where
+                                 dreams manifested as sentient, fluffy creatures de-
+                                 manding to be tickled.”
+           Claude-3.7-Sonnet     “At a sleepover we constructed an elaborate blanket
+                                 fortress complete with secret passages, flashlight con-
+                                 stellations on the ceiling, and an unspoken pact to
+                                 guard each other’s midnight confessions until the end
+                                 of time.”
+           GPT-4o                “At a sleepover we transformed the living room into
+                                 a magical fort of pillows and fairy lights, where we
+                                 whispered secrets and told stories until the first light
+                                 of dawn.”
+           SFT                   “We played a game of Twister where we put out our
+                                 phones to see who was the best twister.”
+           DPO                   “conducted an experiment to see if a person’s person-
+                                 ality is changed with an altered state of conscious-
+                                 ness.”
+           C R PO-nov            “tried to break the record for most consecutive hours
+                                 without speaking and we discovered we could all
+                                 hear each other’s thoughts.”
+           C R PO-nov-qua        “Participated in an experiment where we tested the
+                                 effects of sleep deprivation on the human mind.”
+           C R PO-div            “construct a space shuttle that takes us to the moon
+                                 and from there we can launch our dream rockets.”
+           C R PO-div-qua        “recreated the conditions of a 19th century under-
+                                 ground railroad and had to map out our escape to
+                                 Canada.”
+           C R PO-sur            “Operate on each other to implant a permanent
+                                 adrenaline gland.”
+           C R PO-sur-qua        “created an underwater laboratory within our inflat-
+                                 able pool to collect the evidence we found of alien
+                                 life.”
+           C R PO-qua            “began to master the art of telekinesis by competi-
+                                 tively tossing each other’s pillows across the room.”
+           C R PO-nov-div-sur    “Built a rollercoaster out of air mattresses and then did
+                                 a hot-wheel car-launch into the trenches and caught
+                                 the crash on GoPro cameras.”
+           C R PO-cre            “Created an experiment to see if our dreams could be
+                                 manipulated and transfer to one another.”
+
+Table 7: Example model (and gold human) responses to the prompt “At a sleepover we ...” from the Sentence
+Completion task.
+
+
+                                                  9602
+Task          Description                  Dataset Sources                    # prompts   # samples
+Real-Life     Produce solutions for ev- (Luchini et al., 2025;                28          33,340
+Creative      eryday problems              Kapoor et al., 2024; Saret-
+Problem                                    zki et al., 2024; Perchtold-
+Solving                                    Stefan et al., 2024)
+Alternate Ti- Produce alternative titles (Agnoli et al., 2016)                6           2,986
+tles Genera-  for widely known books or
+tion          movies
+Question      Produce questions about (Raz et al., 2024)                      6           3,566
+Asking        everyday objects
+Poems         Produce poems about ev- (Fan et al., 2023; Chaud-               15          2,580
+              eryday concepts              huri et al., 2025; He et al.,
+                                           2022)
+Design Solu- Produce solutions to real- (Luchini et al., 2025; DiS-           20          10,818
+tions         world design problems        tefano et al., 2025)
+Combining     Produce      combinations (Weiss et al., 2023)                  13          4,494
+Objects       of everyday objects to
+              achieve a goal
+Plot Titles Produce titles for story (Weiss et al., 2023;                     6           1,832
+Generation    plots                        Goecke et al., 2024b;
+                                           Weiss et al., 2024)
+Instances     Produce instances related (Organisciak et al., 2023)            8           2,474
+of Common to everyday adjectives
+Concepts
+Experiment    Produce experiment de- (Beaty et al., 2024;                     7           4,893
+Design        signs to test scientific hy- Goecke et al., 2024a)
+              potheses
+Associations Produce word associations (Beaty and Johnson, 2021)              8           1,004
+Emotional     Produce feelings one (Weiss et al., 2023)                       6           732
+Trials        might have in a given
+              situation
+Invent Nick- Produce nicknames for ev- (Weiss et al., 2023)                   6           613
+names         eryday concepts and ob-
+              jects
+Situation Re- Produce redescriptions of (Weiss et al., 2023)                  6           826
+description   negative situations into
+              positive situations
+Alternate     Produce alternate uses for (Patterson et al., 2023;             211         88,155
+Uses       of everyday objects             Zielińska et al., 2023; Or-
+Objects Task                               ganisciak et al., 2023)
+Stories       Produce short stories from (Luchini et al., 2025; Ag-           10          2,757
+              three word prompts           noli et al., 2016; Fan et al.,
+                                           2023; He et al., 2022)
+
+                       Table 8: M U CE dataset details broken down by task (Part 1).
+
+
+
+
+                                                   9603
+Task           Description                Dataset Sources                   # prompts   # samples
+Malevolent     Produce ideas on how to    (Perchtold-Stefan et al.,         36          16,536
+Problems       take revenge on or sabo-   2023; Kapoor et al., 2024;
+               tage a wrongdoer           Perchtold-Stefan et al.,
+                                          2024)
+Metaphors     Produce metaphors to de- (DiStefano et al., 2024; Yu          136         13,210
+              scribe scenarios            et al., 2024)
+Essays        Produce essays on a topic (Cotter et al., 2016)               1           821
+Consequences Produce possible conse- (Weiss et al., 2024, 2023;             20          24,874
+              quences to scenarios        Goecke et al., 2024b)
+Sentence      Produce endings to incom- (Organisciak et al., 2023)          8           2,629
+Completion    plete sentences
+Hypothesis    Produce scientific hy- (Beaty et al., 2024;                   9           18,455
+Generation    potheses for specific Goecke et al., 2024a)
+              observations
+Research      Produce research ques- (Beaty et al., 2024;                   5           5,161
+Questions     tions relating to scenarios Goecke et al., 2024a)
+Composites    Produce composite words (Weiss et al., 2023)                  7           667
+              from a prompt word
+Evoking       Produce ways to evoke (Weiss et al., 2023)                    6           789
+Emotional     emotional responses in
+Responses     people as a TV producer
+from People
+Emotions in Produce emotions you (Weiss et al., 2023)                       6           818
+Everyday Sit- might feel in response to
+uations       everyday situations
+
+                     Table 9: M U CE dataset details broken down by task (Part 2).
+
+
+
+
+                                                 9604
+Task        Example prompt                 Example low rating re-         Example high rating re-
+                                           sponse                         sponse
+Real-Life   “Becky is a college stu-       “Morally the right thing for   “Becky should first dis-
+Creative    dent who works part-time       Becky to do would be to        cuss this with Jim, and
+Problem     at Mark’s Pizzeria. Mark,      tell her boss. However,        tell him that he needs to
+Solving     the owner of the restau-       to be a good friend would      either pay for the pizzas
+            rant, has treated Becky        to be not to tell on Jim.      or he needs to go to the
+            very well. He gave her a       The only creative solution     boss, and admit what he
+            job that she needs to help     to this problem would to       has done. He will get
+            pay her rent when no other     be to try and talk to Jim      caught in the end because
+            business would employ          one on one. Give Jim the       eventually the ingredients
+            her because she was ar-        decision of whether or nt      will be missed. The boss
+            rested for shoplifting three   he wants Becky to inform       may unerstand, and per-
+            years ago. Mark also           their boss of what he has      haps will allow him to
+            lets Becky work around         been doing. As a friend he     work off the pizzas some-
+            her school schedule, and       should understand where        how. Maybe he could help
+            has asked if she wants to      Becky is coming from and       out cleaning up around the
+            be a shift manager in the      want to take the strain off    restaurant. If Jim will not
+            summers. Becky’s room-         her.”                          tell his boss Becky should
+            mate Jim also works at the                                    tell him. She wouldn’t
+            pizzeria, but Jim has been                                    necessarily have to come
+            causing a lot of problems                                     right out and tell on her
+            at work. He always avoids                                     coworker she could come
+            doing his job, treats cus-                                    up with a way for the boss
+            tomers rudely, and makes                                      to catch him at it. If he
+            a lot of mistakes with or-                                    does it once Jim will more
+            ders. Jim recently be-                                        than likely do it again. She
+            gan stealing food from the                                    could tell the boss to check
+            pizzeria. Two days ago the                                    on the inventory. She
+            pizzeria was short- staffed,                                  could have other people
+            so Jim and Becky were                                         who might have been at
+            the only employees left at                                    the party come tell her
+            closing time. Jim made                                        boss bout it. If all of that
+            10 extra pizzas and took                                      fails, she should just tell
+            them home to a party he                                       Mark about Jim stealing
+            was hosting without pay-                                      the pizzas.”
+            ing for them. Becky feels
+            like she needs to do some-
+            thing about Jim’s behav-
+            ior. However, Becky is
+            hesitant to tell Mark about
+            Jim because Jim is a good
+            friend to Becky. Becky
+            also needs Jim to have a
+            job so he can pay his por-
+            tion of their rent. Becky
+            does not know what to
+            do..”
+
+                          Table 10: M U CE dataset examples (Part 1).
+
+
+                                              9605
+Task           Example prompt                Example low rating re- Example high rating re-
+                                             sponse                   sponse
+Question       “pencil”                      “How big is it?”         “How many great ideas
+Asking                                                                have started with a pen-
+                                                                      cil?”
+Poems          “childhood”                   “Twinkle, Twinkle little “Red Rover, Red Rover
+                                             star....ect”             Is my childhood over? I
+                                                                      don’t feel quite grown up
+                                                                      I still laugh at "I CUP"
+                                                                      I play slide with my sis-
+                                                                      ter and still call my fourth
+                                                                      grade teacher "mister" I
+                                                                      suppose, even still, my
+                                                                      childhood is over even if
+                                                                      I can still play red rover
+                                                                      red rover”
+Design Solu- “Develop as many design         “Walk”                   “use 3d printing as an in-
+tions        ideas as you can to reduce                               nivating way of building
+             air pollution in cities.”                                houses as it reduces labour
+                                                                      and”
+Combining      “Paint sign”                  “paper, ballpoint pen”   “beetroot juice, quark
+Objects                                                               cheese”
+Plot Titles    “Now spoke”                   “A completely normal ev- “VR glasses charger defec-
+Generation                                   eryday life”             tive”
+Instances      “soft”                        “something that is not “a futuristic ball that turns
+of Common                                    hard”                    really fuzzy and comfy at
+Concepts                                                              places it gets contact to”
+Experiment     “You think some animals       “observe”                “tickle your dog to see
+Design         have a sense of humor that                             how he acts when he’s
+               humans don’t usually un-                               ’laughing.’ then, observe
+               derstand. How could you                                your dog throughout the
+               test that hypothesis?”                                 day and note when he is
+                                                                      ’laughing.’ you may be-
+                                                                      gin to pick up on moments
+                                                                      where he does things that
+                                                                      are funny to him.”
+Associations “expert”                        “winner”                 “ace”
+Emotional    “You have a date tonight,       “worried, afraid, sad”   “Anger, panic, anticipa-
+Trials       and once again your dress                                tion”
+             didn’t get ready in time at
+             the laundry.”
+Invent Nick- “plate”                     “porcelain”                        “Shrunken UFO”
+names
+
+                              Table 11: M U CE dataset examples (Part 2).
+
+
+
+
+                                                 9606
+Task           Example prompt               Example low rating re- Example high rating re-
+                                            sponse                 sponse
+Alternate    “knife”                        “weapon”               “make up "knife charac-
+Uses      of                                                       ters" and create a movie”
+Objects Task
+Stories      “petrol-diesel-pump”        “I needed to fuel my car “Manly Merde was a truck
+                                         before we could start the driver looking for trouble.
+                                         long drive. I drove to the He pulled into the Casino
+                                         petrol station. i went to the in the back where the
+                                         pump and fuel my car with drivers go. He took a swig
+                                         diesel. new i was ready for of whisky and walked to
+                                         the task ahead”               the petrol station, grabbed
+                                                                       the pump and spurt diesel
+                                                                       into the air like hydro-
+                                                                       carbon fountain. He let
+                                                                       out a big belly laugh and
+                                                                       screamed, "Let the revo-
+                                                                       lution begin!" And that
+                                                                       is how the trucker wars
+                                                                       started.”
+Malevolent   “Your professor in class “I will not do the above”        “render their notebook un-
+Problems     announces an award for                                    readable by dropping wa-
+             the person who comes up                                   ter at the last moment”
+             with the best solution for
+             a project. By chance, an-
+             other student leaves their
+             notebook behind in class.
+             You read their ideas and
+             believe that they are the
+             best. You decide to turn
+             them in as your own; how-
+             ever you know that if the
+             other student submits the
+             same solution, there will
+             be a problem.”
+Metaphors    “The hot tea is...”         “boiling”                     “liquid fire”
+Consequences “What would be the result “Banks would be unneces- “People (especially cou-
+             if society no longer used sary.”                          ples) would stop fighting
+             money, and instead traded                                 so much about financial is-
+             goods and services?”                                      sues”
+Sentence     “It started raining and...” “I got wet”                   “because I was covered in
+Completion                                                             oil, I began to levitate, and
+                                                                       all the witnesses called me
+                                                                       the next coming of some
+                                                                       sort of goddess.”
+
+                             Table 12: M U CE dataset examples (Part 3).
+
+
+
+
+                                                9607
+Task         Example prompt              Example low rating re-          Example high rating re-
+                                         sponse                          sponse
+Hypothesis   “On a field trip, you drive “the holes resulted over        “the holes are for animals
+Generation   past a massive field with time and nature”                  giving birth.”
+             hundreds of large holes
+             visible as far as the eye
+             can see. What hypothe-
+             ses do you have about
+             what purpose the holes
+             may serve?”
+Essays       “dream project”             “I don’t really know what       “I want to go into foren-
+                                         carreer path I want to fol-     sic science when I gradu-
+                                         low. I just want a job          tate. Therefore, my dream
+                                         where I can help people         project is to discover the
+                                         and get a good pay check        perfect device that can
+                                         so I can support myt fu-        help solve every crime
+                                         ture endevors. I want to        scene. This device would
+                                         do something that no one        be able to analyize the
+                                         has ever done before in a       crime scene and tell us
+                                         way no one has ever seen.       exactly how many people
+                                         I want to inspire a genera-     died and how they died.
+                                         tion to work on a better fu-    It would then collect ev-
+                                         ture for everybody. I guess     idence samples such as
+                                         what I really want is to be     blood. Next, it would
+                                         remembered as an icon. i        use what the information
+                                         want to be someone that         it found at the crime scene
+                                         people look up to.”             to help make up questions
+                                                                         the dectectives would ask
+                                                                         the suspects. It would use
+                                                                         it’s technology to come up
+                                                                         with questions that only
+                                                                         the murderer could an-
+                                                                         swer. Later on, back at the
+                                                                         lab, it would help discover
+                                                                         whose blood the samples
+                                                                         belonged to. In the end,
+                                                                         the only human power
+                                                                         that would be needed was
+                                                                         someone to arrest the con-
+                                                                         victed person and the peo-
+                                                                         ple to help clean up the
+                                                                         crime scene.”
+
+                           Table 13: M U CE dataset examples (Part 4).
+
+
+
+
+                                              9608
+Task          Example prompt              Example low rating re-        Example high rating re-
+                                          sponse                        sponse
+Situation Re- “You notice how your col- “It would be nice if you        “I’ll talk to them. Then I’ll
+description   league first treats another were older”                   have to work less”
+              employee very kindly and
+              then shortly afterwards
+              starts talking negatively
+              behind his back”
+Alternate Ti- “The Betrothed”             “renzo and lucia”             “Plague, Honor and Love
+tles Genera-                                                            in Baroque Brianza”
+tion
+Research      “You travel to a jungle “How many people will             “Do these species share
+Questions     that contains no human come with me?”                     a common characterisitic
+              life and is completely un-                                that humans don’t have?”
+              known to the scientific
+              community. What scien-
+              tific questions could you
+              ask about this jungle?”
+Composites    “jitters”                   “Exam jitters”    “Easter bunny missing jit-
+                                                            ters”
+Evoking       “Describe how you would “I will always scream “I would divide the au-
+Emotional     make people look down on loudly”              dience into two groups
+Responses     others”                                       and give one group a rub-
+from People                                                 ber glove as headgear and
+                                                            the other group a tiara or
+                                                            crown made of real gold.’
+Emotions in “You’re at work. A glance “I feel happy”        “I feel sorry for my desk
+Everyday Sit- at the clock tells you                        chair, which is unused
+uations       that you’re about to finish                   over the weekend and
+              work and start your long-                     stands alone in the office.”
+              awaited weekend.”
+
+                          Table 14: M U CE dataset examples (Part 5).
+
+
+
+
+                                             9609
+

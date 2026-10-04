@@ -26,7 +26,8 @@ def summarize_results(results: list[dict], run_role: str, split: str) -> dict:
         return any(str(f).startswith("request_error:") for f in row.get("failures", []))
 
     def is_complete(row: dict) -> bool:
-        return not is_request_error(row) and not bool(row.get("truncated"))
+        return (not is_request_error(row) and not bool(row.get("truncated"))
+                and row.get("stop_source") not in {"unknown", "loop_detected_abort", "cancelled", "request_error"})
 
     def is_length_fit(row: dict) -> bool:
         rel_error = row.get("rel_error")
@@ -68,6 +69,7 @@ def summarize_results(results: list[dict], run_role: str, split: str) -> dict:
 
 def run(args: argparse.Namespace) -> int:
     from sparkbench.client import ChatClient
+    from sparkbench.measurement import request_metadata, q8_decoding
     from sparkbench.contract import write_contract_snapshot
     from sparkbench.validators import validate_output
     from independent_eval.freeze_eval import validate_frozen_files
@@ -80,6 +82,7 @@ def run(args: argparse.Namespace) -> int:
     if any(task.get("split") != expected_marker for task in tasks):
         raise ValueError(f"任务文件不是 {expected_marker} 冻结任务")
     out_dir = Path(args.output).resolve()
+    decoding = q8_decoding(args.temperature, args.top_p, getattr(args, "top_k", 40), getattr(args, "min_p", 0.05))
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "raw").mkdir(exist_ok=True)
     write_contract_snapshot(out_dir)
@@ -96,6 +99,10 @@ def run(args: argparse.Namespace) -> int:
                 "top_p": args.top_p,
                 "max_tokens": args.max_tokens,
                 "seed": args.seed,
+                "seed_policy": "case-sha256-v1",
+                "decoding": decoding,
+                "model_file_sha256": getattr(args, "model_file_sha256", None),
+                "template_sha256": getattr(args, "template_sha256", None),
                 "model_identity_hidden_for_review": True,
             },
             ensure_ascii=False,
@@ -114,17 +121,23 @@ def run(args: argparse.Namespace) -> int:
         temperature=args.temperature,
         top_p=args.top_p,
         max_tokens=args.max_tokens,
+        top_k=decoding["top_k"], min_p=decoding["min_p"],
     )
     results = []
     for index, task in enumerate(tasks, 1):
         print(f"[{index}/{len(tasks)}] {task['task_id']}", flush=True)
         started = time.time()
+        metadata = request_metadata(task, args.seed, task["messages"], decoding)
+        metadata.update({"model_alias": args.model, "max_tokens": args.max_tokens,
+                         "model_file_sha256": getattr(args, "model_file_sha256", None),
+                         "template_sha256": getattr(args, "template_sha256", None)})
         try:
-            response = client.chat(task["messages"], seed=args.seed + index)
+            response = client.chat(task["messages"], seed=metadata["actual_seed"])
             raw = {
                 "task_id": task["task_id"],
                 "response": response,
                 "run_role": args.run_role,
+                **metadata,
             }
             (out_dir / "raw" / f"{task['task_id']}.json").write_text(
                 json.dumps(raw, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
@@ -132,6 +145,7 @@ def run(args: argparse.Namespace) -> int:
             result = validate_output(task, response["content"], response["usage"], response["finish_reason"])
             result["wall_time_s"] = round(time.time() - started, 3)
             result["run_role"] = args.run_role
+            result["stop_source"] = {"stop": "backend_stop", "length": "length_cap"}.get(response["finish_reason"], "unknown")
         except Exception as exc:  # 单题失败保留证据，整轮继续
             result = {
                 "task_id": task["task_id"],
@@ -140,7 +154,9 @@ def run(args: argparse.Namespace) -> int:
                 "failures": [f"request_error:{type(exc).__name__}"],
                 "error": str(exc),
                 "wall_time_s": round(time.time() - started, 3),
+                "stop_source": "request_error",
             }
+        result.update(metadata)
         results.append(result)
 
     (out_dir / "results.jsonl").write_text(
@@ -162,6 +178,10 @@ def main() -> int:
     parser.add_argument("--run-role", choices=("baseline", "sft"), required=True)
     parser.add_argument("--temperature", type=float, default=0.6)
     parser.add_argument("--top-p", type=float, default=0.95)
+    parser.add_argument("--top-k", type=int, default=40)
+    parser.add_argument("--min-p", type=float, default=0.05)
+    parser.add_argument("--model-file-sha256")
+    parser.add_argument("--template-sha256")
     parser.add_argument("--max-tokens", type=int, default=12288)
     parser.add_argument("--seed", type=int, default=20260913)
     parser.add_argument("--dry-run", action="store_true")

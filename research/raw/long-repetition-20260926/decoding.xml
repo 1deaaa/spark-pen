@@ -1,0 +1,635 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/kzUWQezkp59X7/U5xWHNVubc5iQ</id>
+  <title>arXiv Query: search_query=all:decoding AND all:repetition AND cat:cs.CL&amp;id_list=&amp;start=0&amp;max_results=25</title>
+  <updated>2026-09-25T18:19:48Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=all:decoding+AND+(all:repetition+AND+cat:cs.CL)&amp;start=0&amp;max_results=25&amp;id_list=" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>25</opensearch:itemsPerPage>
+  <opensearch:totalResults>141</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/2607.09791v2</id>
+    <title>Gauge dependence and structured-output corruption in sign-branched repetition penalties: measurements across models, inference stacks, and alternative repetition controls</title>
+    <updated>2026-09-02T00:55:22Z</updated>
+    <link href="https://arxiv.org/abs/2607.09791v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2607.09791v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>The multiplicative repetition penalty shipped across the LLM inference ecosystem (HuggingFace, vLLM, llama$.$cpp, and a dozen further engines) branches on the sign of each raw logit (divide positives by theta, multiply negatives). But the softmax is unchanged by adding a constant to every logit, so a model's logit zero-point is arbitrary (a gauge choice), and the sign-branch reads it. Two measurable consequences follow. (1) The penalty is not well-defined: re-centering a model's logits by a constant is a provable no-op at theta=1, yet at a routine theta=1.3 it changes 58-96% of greedy tokens, while subtractive and normalized penalties change none; real checkpoints sit at widely different zero-points, so a fixed repetition_penalty is a different operation on every model. (2) It corrupts structured output: on 200 real-world JSON schemas, theta=1.3 drops the rate of valid, schema-conformant output from 97% to 23%. Applying the penalty to normalized log-probabilities instead of raw logits removes the gauge dependence by construction; HuggingFace's beam search has applied its processor chain, penalty included, to log-probabilities since at least v4.0.0, so repetition_penalty already names two different operators depending on decoding strategy. Because equal theta is not equal strength across the two operators, we also compare them at matched suppression, calibrated per model by search: there the normalized operator is statistically no worse on any quality metric measured, but on four of seven models it cannot match the raw operator's suppression at theta &gt;= 1.15, and on six of seven at theta=1.3, the setting where the corruption was measured. This note gives the mechanism, the measurements (five models up to 7B; two code models; both effects replicated inside vLLM and llama$.$cpp through their own samplers), the per-model calibration map, and the normalized variant.</summary>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-07-09T05:11:22Z</published>
+    <arxiv:comment>10 pages, 2 figures, 6 tables. v2: adds matched-suppression comparison, per-model calibration map, and mechanism test. Code, data, per-stack survey and git genealogy: https://github.com/captainpete/repetition-penalty-gauge</arxiv:comment>
+    <arxiv:primary_category term="cs.LG"/>
+    <author>
+      <name>Peter Hollows</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2601.17585v1</id>
+    <title>Sequence Repetition Enhances Token Embeddings and Improves Sequence Labeling with Decoder-only Language Models</title>
+    <updated>2026-01-24T20:49:13Z</updated>
+    <link href="https://arxiv.org/abs/2601.17585v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2601.17585v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Modern language models (LMs) are trained in an autoregressive manner, conditioned only on the prefix. In contrast, sequence labeling (SL) tasks assign labels to each individual input token, naturally benefiting from bidirectional context. This discrepancy has historically led SL to rely on inherently bidirectional encoder-only models. However, the rapid development of decoder-only models has raised the question of whether they can be adapted to SL. While causal mask removal has emerged as a viable technique for adapting decoder-only models to leverage the full context for SL, it requires considerable changes to the base model functionality. In this work, we explore sequence repetition (SR) as a less invasive alternative for enabling bidirectionality in decoder-only models. Through fine-tuning experiments, we show that SR inherently makes decoders bidirectional, improving the quality of token-level embeddings and surpassing encoders and unmasked decoders. Contrary to earlier claims, we find that increasing the number of repetitions does not degrade SL performance. Finally, we demonstrate that embeddings from intermediate layers are highly effective for SR, comparable to those from final layers, while being significantly more efficient to compute. Our findings underscore that SR alleviates the structural limitations of decoders, enabling more efficient and adaptable LMs and broadening their applicability to other token-level tasks.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-01-24T20:49:13Z</published>
+    <arxiv:comment>Accepted at EACL 2026 Findings</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Matija Luka Kukić</name>
+    </author>
+    <author>
+      <name>Marko Čuljak</name>
+    </author>
+    <author>
+      <name>David Dukić</name>
+    </author>
+    <author>
+      <name>Martin Tutek</name>
+    </author>
+    <author>
+      <name>Jan Šnajder</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2207.00929v1</id>
+    <title>Generating Repetitions with Appropriate Repeated Words</title>
+    <updated>2022-07-03T01:21:49Z</updated>
+    <link href="https://arxiv.org/abs/2207.00929v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2207.00929v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>A repetition is a response that repeats words in the previous speaker's utterance in a dialogue. Repetitions are essential in communication to build trust with others, as investigated in linguistic studies. In this work, we focus on repetition generation. To the best of our knowledge, this is the first neural approach to address repetition generation. We propose Weighted Label Smoothing, a smoothing method for explicitly learning which words to repeat during fine-tuning, and a repetition scoring method that can output more appropriate repetitions during decoding. We conducted automatic and human evaluations involving applying these methods to the pre-trained language model T5 for generating repetitions. The experimental results indicate that our methods outperformed baselines in both evaluations.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2022-07-03T01:21:49Z</published>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Toshiki Kawamoto</name>
+    </author>
+    <author>
+      <name>Hidetaka Kamigaito</name>
+    </author>
+    <author>
+      <name>Kotaro Funakoshi</name>
+    </author>
+    <author>
+      <name>Manabu Okumura</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2112.08657v1</id>
+    <title>Taming Repetition in Dialogue Generation</title>
+    <updated>2021-12-16T06:25:46Z</updated>
+    <link href="https://arxiv.org/abs/2112.08657v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2112.08657v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>The wave of pre-training language models has been continuously improving the quality of the machine-generated conversations, however, some of the generated responses still suffer from excessive repetition, sometimes repeating words from utterance, sometimes repeating words within self-generated responses, or both. Inappropriate repetition of words can significantly degrade the quality of the generated texts. Penalized sampling is one popular solution, reducing the sampling probability of existing words during inference, however, it is highly vulnerable to the inappropriate setting of the static weight. Setting it too high can yield strange and unrealistic sentences while setting it too low makes the task of suppressing repetition trivial. To remedy the shortcomings of the above methods, we design a context-aware classifier to explicitly decide when to allow repetition and when to employ penalized sampling. Such a classifier can be easily integrated with existing decoding methods, reducing repetitions where appropriate while preserving the diversity of the text. Experimental results demonstrate that our method can generate higher quality and more authentic dialogues.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2021-12-16T06:25:46Z</published>
+    <arxiv:comment>accepted by AAAI-22 W16: Dialog System Technology Challenge (DSTC10)</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Yadong Xi</name>
+    </author>
+    <author>
+      <name>Jiashu Pu</name>
+    </author>
+    <author>
+      <name>Xiaoxi Mao</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2505.10402v1</id>
+    <title>Rethinking Repetition Problems of LLMs in Code Generation</title>
+    <updated>2025-05-15T15:26:32Z</updated>
+    <link href="https://arxiv.org/abs/2505.10402v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2505.10402v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>With the advent of neural language models, the performance of code generation has been significantly boosted. However, the problem of repetitions during the generation process continues to linger. Previous work has primarily focused on content repetition, which is merely a fraction of the broader repetition problem in code generation. A more prevalent and challenging problem is structural repetition. In structural repetition, the repeated code appears in various patterns but possesses a fixed structure, which can be inherently reflected in grammar. In this paper, we formally define structural repetition and propose an efficient decoding approach called RPG, which stands for Repetition Penalization based on Grammar, to alleviate the repetition problems in code generation for LLMs. Specifically, RPG first leverages grammar rules to identify repetition problems during code generation, and then strategically decays the likelihood of critical tokens that contribute to repetitions, thereby mitigating them in code generation. To facilitate this study, we construct a new dataset CodeRepetEval to comprehensively evaluate approaches for mitigating the repetition problems in code generation. Extensive experimental results demonstrate that RPG substantially outperforms the best-performing baselines on CodeRepetEval dataset as well as HumanEval and MBPP benchmarks, effectively reducing repetitions and enhancing the quality of generated code.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.SE" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-05-15T15:26:32Z</published>
+    <arxiv:comment>Accepted to ACL 2025 (main)</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Yihong Dong</name>
+    </author>
+    <author>
+      <name>Yuchen Liu</name>
+    </author>
+    <author>
+      <name>Xue Jiang</name>
+    </author>
+    <author>
+      <name>Zhi Jin</name>
+    </author>
+    <author>
+      <name>Ge Li</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2307.01542v1</id>
+    <title>Mitigating the Learning Bias towards Repetition by Self-Contrastive Training for Open-Ended Generation</title>
+    <updated>2023-07-04T07:53:55Z</updated>
+    <link href="https://arxiv.org/abs/2307.01542v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2307.01542v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Despite the huge progress in myriad generation tasks, pretrained language models (LMs) such as GPT2 still tend to generate repetitive texts with maximization-based decoding algorithms for open-ended generation. We attribute their overestimation of token-level repetition probabilities to the learning bias: LMs capture simple repetitive patterns faster with the MLE loss. We propose self-contrastive training to penalize the output of a premature checkpoint of the same model when it incorrectly predicts repetition, which is shown to mitigate repetition effectively while maintaining fluency on two datasets. Furthermore, we find that LMs use longer-range dependencies to predict repetitive tokens than non-repetitive ones, which may be the cause of sentence-level repetition loops.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2023-07-04T07:53:55Z</published>
+    <arxiv:comment>ACL 2023 Short Findings</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Jian Guan</name>
+    </author>
+    <author>
+      <name>Minlie Huang</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2003.11963v2</id>
+    <title>TLDR: Token Loss Dynamic Reweighting for Reducing Repetitive Utterance Generation</title>
+    <updated>2020-04-09T09:59:25Z</updated>
+    <link href="https://arxiv.org/abs/2003.11963v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2003.11963v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Natural Language Generation (NLG) models are prone to generating repetitive utterances. In this work, we study the repetition problem for encoder-decoder models, using both recurrent neural network (RNN) and transformer architectures. To this end, we consider the chit-chat task, where the problem is more prominent than in other tasks that need encoder-decoder architectures. We first study the influence of model architectures. By using pre-attention and highway connections for RNNs, we manage to achieve lower repetition rates. However, this method does not generalize to other models such as transformers. We hypothesize that the deeper reason is that in the training corpora, there are hard tokens that are more difficult for a generative model to learn than others and, once learning has finished, hard tokens are still under-learned, so that repetitive generations are more likely to happen. Based on this hypothesis, we propose token loss dynamic reweighting (TLDR) that applies differentiable weights to individual token losses. By using higher weights for hard tokens and lower weights for easy tokens, NLG models are able to learn individual tokens at different paces. Experiments on chit-chat benchmark datasets show that TLDR is more effective in repetition reduction for both RNN and transformer architectures than baselines using different weighting functions.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2020-03-26T15:01:37Z</published>
+    <arxiv:comment>9 pages, 4 figures, 1 table</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Shaojie Jiang</name>
+    </author>
+    <author>
+      <name>Thomas Wolf</name>
+    </author>
+    <author>
+      <name>Christof Monz</name>
+    </author>
+    <author>
+      <name>Maarten de Rijke</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2511.00536v1</id>
+    <title>Word Salad Chopper: Reasoning Models Waste A Ton Of Decoding Budget On Useless Repetitions, Self-Knowingly</title>
+    <updated>2025-11-01T12:46:12Z</updated>
+    <link href="https://arxiv.org/abs/2511.00536v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2511.00536v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Large Reasoning Models (LRMs) are often bottlenecked by the high cost of output tokens. We show that a significant portion of these tokens are useless self-repetitions - what we call "word salad" - that exhaust the decoding budget without adding value. Interestingly, we observe that LRMs are self-aware when trapped in these loops: the hidden states of &lt;\n\n&gt; tokens trailing each reasoning chunk exhibit patterns that allow us to detect word salad behavior on-the-fly via a single-layer linear classifier. Once detected, a simple chop appended by a straightforward regeneration prompt yields substantial length savings with minimal quality loss. Our work offers WordSaladChopper (WSC) - a lightweight, turnkey component for LRM that is minimally invasive to its reasoning trajectory by only removing semantically redundant tokens. Given its low overhead, strong savings, and the lack of semantic value of word salad tokens, we believe it is not too far-fetched to argue that WSC - or a similar component - is a must-have for all LRM applications with user experience in mind. Our code is publicly available at https://github.com/wenyaxie023/WordSaladChopper.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-11-01T12:46:12Z</published>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Wenya Xie</name>
+      <arxiv:affiliation>Henry</arxiv:affiliation>
+    </author>
+    <author>
+      <name> Shaochen</name>
+      <arxiv:affiliation>Henry</arxiv:affiliation>
+    </author>
+    <author>
+      <name> Zhong</name>
+    </author>
+    <author>
+      <name>Hoang Anh Duy Le</name>
+    </author>
+    <author>
+      <name>Zhaozhuo Xu</name>
+    </author>
+    <author>
+      <name>Jianwen Xie</name>
+    </author>
+    <author>
+      <name>Zirui Liu</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2206.02369v2</id>
+    <title>Learning to Break the Loop: Analyzing and Mitigating Repetitions for Neural Text Generation</title>
+    <updated>2022-10-09T07:53:01Z</updated>
+    <link href="https://arxiv.org/abs/2206.02369v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2206.02369v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>While large-scale neural language models, such as GPT2 and BART, have achieved impressive results on various text generation tasks, they tend to get stuck in undesirable sentence-level loops with maximization-based decoding algorithms (\textit{e.g.}, greedy search). This phenomenon is counter-intuitive since there are few consecutive sentence-level repetitions in human corpora (e.g., 0.02\% in Wikitext-103). To investigate the underlying reasons for generating consecutive sentence-level repetitions, we study the relationship between the probabilities of the repetitive tokens and their previous repetitions in the context. Through our quantitative experiments, we find that 1) Language models have a preference to repeat the previous sentence; 2) The sentence-level repetitions have a \textit{self-reinforcement effect}: the more times a sentence is repeated in the context, the higher the probability of continuing to generate that sentence; 3) The sentences with higher initial probabilities usually have a stronger self-reinforcement effect. Motivated by our findings, we propose a simple and effective training method \textbf{DITTO} (Pseu\underline{D}o-Repet\underline{IT}ion Penaliza\underline{T}i\underline{O}n), where the model learns to penalize probabilities of sentence-level repetitions from pseudo repetitive data. Although our method is motivated by mitigating repetitions, experiments show that DITTO not only mitigates the repetition issue without sacrificing perplexity, but also achieves better generation quality. Extensive experiments on open-ended text generation (Wikitext-103) and text summarization (CNN/DailyMail) demonstrate the generality and effectiveness of our method.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2022-06-06T05:51:12Z</published>
+    <arxiv:comment>Accepted by NeurIPS 2022. Code is released at https://github.com/Jxu-Thu/DITTO</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Jin Xu</name>
+    </author>
+    <author>
+      <name>Xiaojiang Liu</name>
+    </author>
+    <author>
+      <name>Jianhao Yan</name>
+    </author>
+    <author>
+      <name>Deng Cai</name>
+    </author>
+    <author>
+      <name>Huayang Li</name>
+    </author>
+    <author>
+      <name>Jian Li</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2608.04021v1</id>
+    <title>When More Becomes Less: Position-Dependent Repetition Effects in Language Models</title>
+    <updated>2026-06-24T23:57:21Z</updated>
+    <link href="https://arxiv.org/abs/2608.04021v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2608.04021v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Cloze-style probes that vary how often a target token appears implicitly assume that more copies of a target affect prediction the same way regardless of where the readout slot sits. We show this assumption fails. Our two-probe design holds a repeated-target prefix fixed and varies only the readout position: the adjacent probe places the slot immediately after the repeated block; the displaced probe places it inside a fresh sentence frame. Adjacent repetition behaves as priming intuition predicts: $P(\text{target})$ climbs with $N$ and plateaus. Displaced repetition produces an inverted-U: $P(\text{target})$ rises to an early peak and then declines as more copies are added. The displaced inverted-U shows a per-word drop with bootstrap CI excluding zero in all 13 open-access encoder and decoder models we test, and replicates across Spanish, Chinese, German, and French in 42 of 42 multilingual cells. A six-condition causal ablation isolates the effect to exact lexical repetition rather than length, generic redundancy, or semantic-neighbour exposure. A frame-pragmatics control rules out an artefact of the readout frame. Internally, per-target-token attention falls with $N$ while the total budget assigned to the repeated block grows in causal LMs but not in the masked LM we probe. Probes that vary repetition count cannot treat the readout position as orthogonal to what they measure.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-06-24T23:57:21Z</published>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Han-yu Wang</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2509.16696v1</id>
+    <title>Decoding Uncertainty: The Impact of Decoding Strategies for Uncertainty Estimation in Large Language Models</title>
+    <updated>2025-09-20T13:48:13Z</updated>
+    <link href="https://arxiv.org/abs/2509.16696v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2509.16696v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Decoding strategies manipulate the probability distribution underlying the output of a language model and can therefore affect both generation quality and its uncertainty. In this study, we investigate the impact of decoding strategies on uncertainty estimation in Large Language Models (LLMs). Our experiments show that Contrastive Search, which mitigates repetition, yields better uncertainty estimates on average across a range of preference-aligned LLMs. In contrast, the benefits of these strategies sometimes diverge when the model is only post-trained with supervised fine-tuning, i.e. without explicit alignment.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-09-20T13:48:13Z</published>
+    <arxiv:comment>Accepted at EMNLP 2025 Findings</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Wataru Hashimoto</name>
+    </author>
+    <author>
+      <name>Hidetaka Kamigaito</name>
+    </author>
+    <author>
+      <name>Taro Watanabe</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/1802.01812v1</id>
+    <title>Decoding-History-Based Adaptive Control of Attention for Neural Machine Translation</title>
+    <updated>2018-02-06T06:18:56Z</updated>
+    <link href="https://arxiv.org/abs/1802.01812v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/1802.01812v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Attention-based sequence-to-sequence model has proved successful in Neural Machine Translation (NMT). However, the attention without consideration of decoding history, which includes the past information in the decoder and the attention mechanism, often causes much repetition. To address this problem, we propose the decoding-history-based Adaptive Control of Attention (ACA) for the NMT model. ACA learns to control the attention by keeping track of the decoding history and the current information with a memory vector, so that the model can take the translated contents and the current information into consideration. Experiments on Chinese-English translation and the English-Vietnamese translation have demonstrated that our model significantly outperforms the strong baselines. The analysis shows that our model is capable of generating translation with less repetition and higher accuracy. The code will be available at https://github.com/lancopku</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2018-02-06T06:18:56Z</published>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Junyang Lin</name>
+    </author>
+    <author>
+      <name>Shuming Ma</name>
+    </author>
+    <author>
+      <name>Qi Su</name>
+    </author>
+    <author>
+      <name>Xu Sun</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2210.15097v2</id>
+    <title>Contrastive Decoding: Open-ended Text Generation as Optimization</title>
+    <updated>2023-07-10T06:08:55Z</updated>
+    <link href="https://arxiv.org/abs/2210.15097v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2210.15097v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Given a language model (LM), maximum probability is a poor decoding objective for open-ended generation, because it produces short and repetitive text. On the other hand, sampling can often produce incoherent text that drifts from the original topics. We propose contrastive decoding (CD), a reliable decoding approach that optimizes a contrastive objective subject to a plausibility constraint. The contrastive objective returns the difference between the likelihood under a large LM (called the expert, e.g. OPT-13B) and a small LM (called the amateur, e.g. OPT-125M), and the constraint ensures that the outputs are plausible. CD is inspired by the fact that the failures of larger LMs (e.g., repetition, incoherence) are even more prevalent in smaller LMs, and that this difference signals which texts should be preferred. CD requires zero additional training, and produces higher quality text than decoding from the larger LM alone. It also works across model scales (OPT-13B and GPT2-1.5B) and significantly outperforms four strong decoding algorithms (e.g., nucleus, top-k) in automatic and human evaluations across wikipedia, news and story domains.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2022-10-27T00:58:21Z</published>
+    <arxiv:comment>Main conference long paper at ACL 2023</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Xiang Lisa Li</name>
+    </author>
+    <author>
+      <name>Ari Holtzman</name>
+    </author>
+    <author>
+      <name>Daniel Fried</name>
+    </author>
+    <author>
+      <name>Percy Liang</name>
+    </author>
+    <author>
+      <name>Jason Eisner</name>
+    </author>
+    <author>
+      <name>Tatsunori Hashimoto</name>
+    </author>
+    <author>
+      <name>Luke Zettlemoyer</name>
+    </author>
+    <author>
+      <name>Mike Lewis</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/1911.03587v2</id>
+    <title>How Decoding Strategies Affect the Verifiability of Generated Text</title>
+    <updated>2020-09-29T07:39:38Z</updated>
+    <link href="https://arxiv.org/abs/1911.03587v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/1911.03587v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Recent progress in pre-trained language models led to systems that are able to generate text of an increasingly high quality. While several works have investigated the fluency and grammatical correctness of such models, it is still unclear to which extent the generated text is consistent with factual world knowledge. Here, we go beyond fluency and also investigate the verifiability of text generated by state-of-the-art pre-trained language models. A generated sentence is verifiable if it can be corroborated or disproved by Wikipedia, and we find that the verifiability of generated text strongly depends on the decoding strategy. In particular, we discover a tradeoff between factuality (i.e., the ability of generating Wikipedia corroborated text) and repetitiveness. While decoding strategies such as top-k and nucleus sampling lead to less repetitive generations, they also produce less verifiable text. Based on these finding, we introduce a simple and effective decoding strategy which, in comparison to previously used decoding strategies, produces less repetitive and more verifiable text.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2019-11-09T00:16:03Z</published>
+    <arxiv:comment>accepted at Findings of EMNLP 2020</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Luca Massarelli</name>
+    </author>
+    <author>
+      <name>Fabio Petroni</name>
+    </author>
+    <author>
+      <name>Aleksandra Piktus</name>
+    </author>
+    <author>
+      <name>Myle Ott</name>
+    </author>
+    <author>
+      <name>Tim Rocktäschel</name>
+    </author>
+    <author>
+      <name>Vassilis Plachouras</name>
+    </author>
+    <author>
+      <name>Fabrizio Silvestri</name>
+    </author>
+    <author>
+      <name>Sebastian Riedel</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2310.01041v2</id>
+    <title>Language Model Decoding as Direct Metrics Optimization</title>
+    <updated>2024-06-05T08:23:11Z</updated>
+    <link href="https://arxiv.org/abs/2310.01041v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2310.01041v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Despite the remarkable advances in language modeling, current mainstream decoding methods still struggle to generate texts that align with human texts across different aspects. In particular, sampling-based methods produce less-repetitive texts which are often disjunctive in discourse, while search-based methods maintain topic coherence at the cost of increased repetition. Overall, these methods fall short in achieving holistic alignment across a broad range of aspects. In this work, we frame decoding from a language model as an optimization problem with the goal of strictly matching the expected performance with human texts measured by multiple metrics of desired aspects simultaneously. The resulting decoding distribution enjoys an analytical solution that scales the input language model distribution via a sequence-level energy function defined by these metrics. And most importantly, we prove that this induced distribution is guaranteed to improve the perplexity on human texts, which suggests a better approximation to the underlying distribution of human texts. To facilitate tractable sampling from this globally normalized distribution, we adopt the Sampling-Importance-Resampling technique. Experiments on various domains and model scales demonstrate the superiority of our method in metrics alignment with human texts and human evaluation over strong baselines.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2023-10-02T09:35:27Z</published>
+    <arxiv:comment>33 pages, 3 figures</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <arxiv:journal_ref>The Twelfth International Conference on Learning Representations (ICLR 2024)</arxiv:journal_ref>
+    <author>
+      <name>Haozhe Ji</name>
+    </author>
+    <author>
+      <name>Pei Ke</name>
+    </author>
+    <author>
+      <name>Hongning Wang</name>
+    </author>
+    <author>
+      <name>Minlie Huang</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2011.07680v1</id>
+    <title>Reinforced Medical Report Generation with X-Linear Attention and Repetition Penalty</title>
+    <updated>2020-11-16T01:44:47Z</updated>
+    <link href="https://arxiv.org/abs/2011.07680v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2011.07680v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>To reduce doctors' workload, deep-learning-based automatic medical report generation has recently attracted more and more research efforts, where attention mechanisms and reinforcement learning are integrated with the classic encoder-decoder architecture to enhance the performance of deep models. However, these state-of-the-art solutions mainly suffer from two shortcomings: (i) their attention mechanisms cannot utilize high-order feature interactions, and (ii) due to the use of TF-IDF-based reward functions, these methods are fragile with generating repeated terms. Therefore, in this work, we propose a reinforced medical report generation solution with x-linear attention and repetition penalty mechanisms (ReMRG-XR) to overcome these problems. Specifically, x-linear attention modules are used to explore high-order feature interactions and achieve multi-modal reasoning, while repetition penalty is used to apply penalties to repeated terms during the model's training process. Extensive experimental studies have been conducted on two public datasets, and the results show that ReMRG-XR greatly outperforms the state-of-the-art baselines in terms of all metrics.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2020-11-16T01:44:47Z</published>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Wenting Xu</name>
+    </author>
+    <author>
+      <name>Chang Qi</name>
+    </author>
+    <author>
+      <name>Zhenghua Xu</name>
+    </author>
+    <author>
+      <name>Thomas Lukasiewicz</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2305.13477v2</id>
+    <title>Look-back Decoding for Open-Ended Text Generation</title>
+    <updated>2023-10-23T00:58:02Z</updated>
+    <link href="https://arxiv.org/abs/2305.13477v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2305.13477v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Given a prefix (context), open-ended generation aims to decode texts that are coherent, which do not abruptly drift from previous topics, and informative, which do not suffer from undesired repetitions. In this paper, we propose Look-back, an improved decoding algorithm that leverages the Kullback-Leibler divergence to track the distribution distance between current and historical decoding steps. Thus Look-back can automatically predict potential repetitive phrase and topic drift, and remove tokens that may cause the failure modes, restricting the next token probability distribution within a plausible distance to the history. We perform decoding experiments on document continuation and story generation, and demonstrate that Look-back is able to generate more fluent and coherent text, outperforming other strong decoding methods significantly in both automatic and human evaluations.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2023-05-22T20:42:37Z</published>
+    <arxiv:comment>EMNLP 2023</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Nan Xu</name>
+    </author>
+    <author>
+      <name>Chunting Zhou</name>
+    </author>
+    <author>
+      <name>Asli Celikyilmaz</name>
+    </author>
+    <author>
+      <name>Xuezhe Ma</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2310.14971v1</id>
+    <title>Penalty Decoding: Well Suppress the Self-Reinforcement Effect in Open-Ended Text Generation</title>
+    <updated>2023-10-23T14:20:04Z</updated>
+    <link href="https://arxiv.org/abs/2310.14971v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2310.14971v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>The decoding algorithm is critical for open-ended text generation, transforming latent representations into coherent and meaningful outputs. This paper investigates the self-reinforcement effect in text generation and the effectiveness of a repetition penalty to mitigate it. However, determining the optimal repetition penalty value is challenging. To tackle this, we propose a forgetting mechanism that disregards distant tokens, reducing the burden of penalty selection. In addition, we introduce a length penalty to address overly short sentences caused by excessive penalties. Our penalty decoding approach incorporating three strategies helps resolve issues with sampling methods deviating from factual information. Experimental results demonstrate the efficacy of our approach in generating high-quality sentences resembling human output.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2023-10-23T14:20:04Z</published>
+    <arxiv:comment>Accepted by EMNLP2023</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Wenhong Zhu</name>
+    </author>
+    <author>
+      <name>Hongkun Hao</name>
+    </author>
+    <author>
+      <name>Rui Wang</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2603.18428v1</id>
+    <title>Adaptive Decoding via Test-Time Policy Learning for Self-Improving Generation</title>
+    <updated>2026-03-19T02:44:42Z</updated>
+    <link href="https://arxiv.org/abs/2603.18428v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2603.18428v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Decoding strategies largely determine the quality of Large Language Model (LLM) outputs, yet widely used heuristics such as greedy or fixed temperature/top-p decoding are static and often task-agnostic, leading to suboptimal or inconsistent generation quality across domains that demand stylistic or structural flexibility. We introduce a reinforcement learning-based decoder sampler that treats decoding as sequential decision-making and learns a lightweight policy to adjust sampling parameters at test-time while keeping LLM weights frozen. We evaluated summarization datasets including BookSum, arXiv, and WikiHow using Granite-3.3-2B and Qwen-2.5-0.5B. Our policy sampler consistently outperforms greedy and static baselines, achieving relative gains of up to +88% (BookSum, Granite) and +79% (WikiHow, Qwen). Reward ablations show that overlap-only objectives underperform compared to composite rewards, while structured shaping terms (length, coverage, repetition, completeness) enable stable and sustained improvements. These findings highlight reinforcement learning as a practical mechanism for test-time adaptation in decoding, enabling domain-aware and user-controllable generation without retraining large models.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-03-19T02:44:42Z</published>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Asmita Bhardwaj</name>
+    </author>
+    <author>
+      <name>Yuya Jeremy Ong</name>
+    </author>
+    <author>
+      <name>Eelaaf Zahid</name>
+    </author>
+    <author>
+      <name>Basel Shbita</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2203.15721v1</id>
+    <title>On Decoding Strategies for Neural Text Generators</title>
+    <updated>2022-03-29T16:25:30Z</updated>
+    <link href="https://arxiv.org/abs/2203.15721v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2203.15721v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>When generating text from probabilistic models, the chosen decoding strategy has a profound effect on the resulting text. Yet the properties elicited by various decoding strategies do not always transfer across natural language generation tasks. For example, while mode-seeking methods like beam search perform remarkably well for machine translation, they have been observed to lead to incoherent and repetitive text in story generation. Despite such observations, the effectiveness of decoding strategies is often assessed with respect to only a single task. This work -- in contrast -- provides a comprehensive analysis of the interaction between language generation tasks and decoding strategies. Specifically, we measure changes in attributes of generated text as a function of both decoding strategy and task using human and automatic evaluation. Our results reveal both previously-observed and surprising findings. For example, the nature of the diversity-quality trade-off in language generation is very task-specific; the length bias often attributed to beam search is not constant across tasks.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2022-03-29T16:25:30Z</published>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Gian Wiher</name>
+    </author>
+    <author>
+      <name>Clara Meister</name>
+    </author>
+    <author>
+      <name>Ryan Cotterell</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2509.02170v2</id>
+    <title>Avoidance Decoding for Diverse Multi-Branch Story Generation</title>
+    <updated>2025-09-03T10:39:50Z</updated>
+    <link href="https://arxiv.org/abs/2509.02170v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2509.02170v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Large Language Models (LLMs) often generate repetitive and monotonous outputs, especially in tasks like story generation, due to limited creative diversity when given the same input prompt. To address this challenge, we propose a novel decoding strategy, Avoidance Decoding, that modifies token logits by penalizing similarity to previously generated outputs, thereby encouraging more diverse multi-branch stories. This penalty adaptively balances two similarity measures: (1) Concept-level Similarity Penalty, which is prioritized in early stages to diversify initial story concepts, and (2) Narrative-level Similarity Penalty, which is increasingly emphasized later to ensure natural yet diverse plot development. Notably, our method achieves up to 2.6 times higher output diversity and reduces repetition by an average of 30% compared to strong baselines, while effectively mitigating text degeneration. Furthermore, we reveal that our method activates a broader range of neurons, demonstrating that it leverages the model's intrinsic creativity.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-09-02T10:22:46Z</published>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Kyeongman Park</name>
+    </author>
+    <author>
+      <name>Nakyeong Yang</name>
+    </author>
+    <author>
+      <name>Kyomin Jung</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2507.21086v1</id>
+    <title>Multi-Amateur Contrastive Decoding for Text Generation</title>
+    <updated>2025-06-22T15:36:27Z</updated>
+    <link href="https://arxiv.org/abs/2507.21086v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2507.21086v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Contrastive Decoding (CD) has emerged as an effective inference-time strategy for enhancing open-ended text generation by exploiting the divergence in output probabilities between a large expert language model and a smaller amateur model. Although CD improves coherence and fluency, its dependence on a single amateur restricts its capacity to capture the diverse and multifaceted failure modes of language generation, such as repetition, hallucination, and stylistic drift. This paper proposes Multi-Amateur Contrastive Decoding (MACD), a generalization of the CD framework that employs an ensemble of amateur models to more comprehensively characterize undesirable generation patterns. MACD integrates contrastive signals through both averaging and consensus penalization mechanisms and extends the plausibility constraint to operate effectively in the multi-amateur setting. Furthermore, the framework enables controllable generation by incorporating amateurs with targeted stylistic or content biases. Experimental results across multiple domains, such as news, encyclopedic, and narrative, demonstrate that MACD consistently surpasses conventional decoding methods and the original CD approach in terms of fluency, coherence, diversity, and adaptability, all without requiring additional training or fine-tuning.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-06-22T15:36:27Z</published>
+    <arxiv:comment>This paper has been accepted for oral presentation and publication in the proceedings of the IEEE I2ITCON 2025. The conference will be organized in Pune, India, from July 4 to 5, 2025. This is the accepted version of the paper and NOT the final camera-ready version. The paper is 11 pages long and contains 5 figures and 6 tables</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Jaydip Sen</name>
+    </author>
+    <author>
+      <name>Subhasis Dasgupta</name>
+    </author>
+    <author>
+      <name>Hetvi Waghela</name>
+    </author>
+    <arxiv:doi>10.1109/I2ITCON65200.2025.11210654</arxiv:doi>
+    <link rel="related" href="https://doi.org/10.1109/I2ITCON65200.2025.11210654" title="doi"/>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2002.02492v2</id>
+    <title>Consistency of a Recurrent Language Model With Respect to Incomplete Decoding</title>
+    <updated>2020-10-02T22:36:49Z</updated>
+    <link href="https://arxiv.org/abs/2002.02492v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2002.02492v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Despite strong performance on a variety of tasks, neural sequence models trained with maximum likelihood have been shown to exhibit issues such as length bias and degenerate repetition. We study the related issue of receiving infinite-length sequences from a recurrent language model when using common decoding algorithms. To analyze this issue, we first define inconsistency of a decoding algorithm, meaning that the algorithm can yield an infinite-length sequence that has zero probability under the model. We prove that commonly used incomplete decoding algorithms - greedy search, beam search, top-k sampling, and nucleus sampling - are inconsistent, despite the fact that recurrent language models are trained to produce sequences of finite length. Based on these insights, we propose two remedies which address inconsistency: consistent variants of top-k and nucleus sampling, and a self-terminating recurrent language model. Empirical results show that inconsistency occurs in practice, and that the proposed methods prevent inconsistency.</summary>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="stat.ML" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2020-02-06T19:56:15Z</published>
+    <arxiv:comment>EMNLP 2020</arxiv:comment>
+    <arxiv:primary_category term="cs.LG"/>
+    <author>
+      <name>Sean Welleck</name>
+    </author>
+    <author>
+      <name>Ilia Kulikov</name>
+    </author>
+    <author>
+      <name>Jaedeok Kim</name>
+    </author>
+    <author>
+      <name>Richard Yuanzhe Pang</name>
+    </author>
+    <author>
+      <name>Kyunghyun Cho</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2210.13829v3</id>
+    <title>IFDID: Information Filter upon Diversity-Improved Decoding for Diversity-Faithfulness Tradeoff in NLG</title>
+    <updated>2024-05-09T12:28:04Z</updated>
+    <link href="https://arxiv.org/abs/2210.13829v3" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2210.13829v3" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Some Natural Language Generation (NLG) tasks require both faithfulness and diversity. The decoding strategy is intensively related to the quality of the generated text. Strategies such as beam search, greedy search, etc., perform with low diversity and high repetition. On the other hand, guided decoding, the solution towards diversity, may generate unfaithful expressions. To this end, this paper presents Information Filter upon Diversity-Improved Decoding (IFDID) to obtain the tradeoff between diversity and faithfulness. IFDID is a two-stage decoding strategy leveraging the proposed Enhance-Filter framework, which achieves the tradeoff by increasing the probabilities of some typical tokens being selected and subsequently filtering them by their information amount. To verify the effectiveness, we compare our method with other baselines on related CommonGEN, RocStories and AdGen benchmarks, which cover Chinese and English datasets. Our numerical experimental results and human evaluation outcomes verify the effectiveness of the proposed approach, as our approach achieves a 1.24 higher ROUGE score describing faithfulness as well as higher diversity represented by 62.5% higher upon Dist-2 than traditional approaches, demonstrating that IFDID is a novel SOTA decoding strategy for the tradeoff between diversity and faithfulness.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2022-10-25T08:14:20Z</published>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Han Meng</name>
+    </author>
+    <author>
+      <name>Xiaosong He</name>
+    </author>
+    <author>
+      <name>Zexing Chen</name>
+    </author>
+    <author>
+      <name>Feng Zhou</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2210.13729v1</id>
+    <title>Hybrid Reinforced Medical Report Generation with M-Linear Attention and Repetition Penalty</title>
+    <updated>2022-10-14T15:27:34Z</updated>
+    <link href="https://arxiv.org/abs/2210.13729v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2210.13729v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>To reduce doctors' workload, deep-learning-based automatic medical report generation has recently attracted more and more research efforts, where deep convolutional neural networks (CNNs) are employed to encode the input images, and recurrent neural networks (RNNs) are used to decode the visual features into medical reports automatically. However, these state-of-the-art methods mainly suffer from three shortcomings: (i) incomprehensive optimization, (ii) low-order and unidimensional attention mechanisms, and (iii) repeated generation. In this article, we propose a hybrid reinforced medical report generation method with m-linear attention and repetition penalty mechanism (HReMRG-MR) to overcome these problems. Specifically, a hybrid reward with different weights is employed to remedy the limitations of single-metric-based rewards. We also propose a search algorithm with linear complexity to approximate the best weight combination. Furthermore, we use m-linear attention modules to explore high-order feature interactions and to achieve multi-modal reasoning, while a repetition penalty applies penalties to repeated terms during the model's training process. Extensive experimental studies on two public datasets show that HReMRG-MR greatly outperforms the state-of-the-art baselines in terms of all metrics. We also conducted a series of ablation experiments to prove the effectiveness of all our proposed components. We also performed a reward search toy experiment to give evidence that our proposed search approach can significantly reduce the search time while approximating the best performance.</summary>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CV" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2022-10-14T15:27:34Z</published>
+    <arxiv:comment>This paper is current under peer-review in IEEE TNNLS</arxiv:comment>
+    <arxiv:primary_category term="cs.AI"/>
+    <author>
+      <name>Wenting Xu</name>
+    </author>
+    <author>
+      <name>Zhenghua Xu</name>
+    </author>
+    <author>
+      <name>Junyang Chen</name>
+    </author>
+    <author>
+      <name>Chang Qi</name>
+    </author>
+    <author>
+      <name>Thomas Lukasiewicz</name>
+    </author>
+  </entry>
+</feed>
+

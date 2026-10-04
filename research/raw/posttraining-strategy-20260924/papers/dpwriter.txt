@@ -1,0 +1,1501 @@
+                                                                   DPWriter: Reinforcement Learning with
+                                                               Diverse Planning Branching for Creative Writing
+
+                                                    Qian Cao1† * , Yahui Liu2† , Wei Bi2 , Yi Zhao1 , Ruihua Song1B , Xiting Wang1B ,
+                                                                        Ruiming Tang2 , Guorui Zhou2 , Han Li2
+                                                                   1
+                                                                     Renmin University of China, 2 Kuaishou Technology
+                                                                      {caoqian4real, rsong, xitingwang}@ruc.edu.cn,
+                                                                                 yahui.cvrs@gmail.com
+
+                                                                                                            Direct generation
+                                                                  Abstract                                                                                     Lower quality
+                                                                                                             Instruction    Response                        less controllable
+                                              Reinforcement learning (RL)-based enhance-                    Long CoT Reasoning (Unstructured)
+arXiv:2601.09609v1 [cs.CL] 14 Jan 2026
+
+
+
+
+                                              ment of large language models (LLMs) often                                                                       higher quality
+                                                                                                             Instruction        Long CoT        Response    less controllable
+                                              leads to reduced output diversity, undermin-
+                                                                                                            Long CoT Reasoning with Planning (Semi-Structured, ours)
+                                              ing their utility in open-ended tasks like cre-                                                                 higher quality
+                                                                                                             Instruction   Plan   Long CoT      Response   more controllable
+                                              ative writing. Current methods lack explicit
+                                              mechanisms for guiding diverse exploration
+                                              and instead prioritize optimization efficiency                Figure 1: Comparison among three generation
+                                              and performance over diversity. This paper pro-               paradigms. Our semi-structured reasoning paradigm
+                                              poses an RL framework structured around a                     introduces global planning before reasoning, providing
+                                              semi-structured long Chain-of-Thought (CoT),                  high-level guidance while maintaining higher quality.
+                                              in which the generation process is decom-
+                                              posed into explicitly planned intermediate steps.
+                                              We introduce a Diverse Planning Branching                        To alleviate the diversity decline caused by RL
+                                              method that strategically introduces divergence               training (Kirk et al., 2024; Padmakumar and He,
+                                              at the planning phase based on diversity varia-               2024; Shypula et al., 2025), a growing body of
+                                              tion, alongside a group-aware diversity reward                works are proposed (He et al., 2025; Li et al., 2025a;
+                                              to encourage distinct trajectories. Experimental              Anschel et al., 2025), yet several challenges re-
+                                              results on creative writing benchmarks demon-
+                                                                                                            main in effectively enhancing diversity for LLMs.
+                                              strate that our approach significantly improves
+                                              output diversity without compromising genera-                 First, many approaches focus on modifying reward
+                                              tion quality, consistently outperforming exist-               functions (Tuyls et al., 2025; He et al., 2025; Li
+                                              ing baselines.                                                et al., 2025a). However, these methods largely
+                                                                                                            leave the rollout process unconstrained, provid-
+                                         1    Introduction                                                  ing limited control over how diverse trajectories
+                                         Diversity is a fundamental characteristic of the                   are explored during RL. Second, some methods
+                                         world and a core manifestation of human creativ-                   investigate branching or forking strategies to ex-
+                                         ity (Fischer, 2005; Edmonds, 2008). As large lan-                  plore diverse trajectories (Zheng et al., 2025a; Li
+                                         guage models (LLMs) continue to advance in rea-                    et al., 2025c; Guo et al., 2025), but they primar-
+                                         soning capabilities (Chen et al., 2025a), and more                 ily focus on improving sample efficiency (Zheng
+                                         recently by reinforcement learning (RL) (Schulman                  et al., 2025b; Wen et al., 2025) or overall perfor-
+                                         et al., 2017; Shao et al., 2024; Lu, 2025; Bhaskar                 mance (Liu et al., 2025b), rather than explicitly tar-
+                                         et al., 2025), the diversity exhibited in their gener-             geting diversity as an intrinsic objective. Moreover,
+                                         ated texts has become particularly important. How-                 they typically branch rollouts from high-entropy to-
+                                         ever, users may experience a significant loss of con-              kens (Wang et al., 2025b), which makes the branch-
+                                         tent diversity when collaborating with LLMs for                    ing process less controllable.
+                                         creative writing (Padmakumar and He, 2024). This                      In this paper, we propose DPWriter, which uses
+                                         issue is even more pronounced in models trained                    a semi-structured long Chain-of-Thought (CoT) as
+                                         with reinforcement learning from human feedback                    a scaffold to guide the RL process for improved di-
+                                         (RLHF) (O’Mahony et al., 2024).                                    versity in LLMs. As shown in Figure 1, by decom-
+                                             * Work done during an internship at Kuaishou Technology.
+                                                                                                            posing the generation process into multiple stages,
+                                             †
+                                                 Equal contribution.                                        beginning with a global planning phase followed
+                                             B
+                                                 Corresponding author.                                      by long CoT reasoning and final response gener-
+
+                                                                                                        1
+ation, our method provides explicit intermediate           et al., 2025; Deshpande et al., 2025) propose modi-
+stages that facilitate diverse exploration. Specifi-       fications to DPO (Rafailov et al., 2023) that focus
+cally, we introduce a Diverse Planning Branching           on improved selection of diversified data samples.
+(DPB) method that strategically branches diverse           Other methods (Chung et al., 2025; Nath et al.,
+plans at our rollout-time DPB stage based on their         2025) promote both output diversity and quality by
+diversity, allowing for more controlled and effec-         employing weighted training objectives that better
+tive exploration of diverse trajectories. We also          capture nuanced preferences.
+incorporate a diversity reward that evaluates the          RL-based Methods for Diversity. More re-
+diversity contribution of each response based on           cently, reinforcement learning (RL) has demon-
+its group, collaborating with our rollout-time DPB         strated strong effectiveness in improving model
+strategy to further encourage diverse generation.          capabilities (Wei et al., 2025; Bhaskar et al., 2025),
+Extensive experiments on various creative writing          leading to increased attention to methods that boost
+benchmarks demonstrate that our approach signif-           diversity during RL training. A primary strategy
+icantly enhances the diversity of LLM-generated            modifies the reward in policy gradient methods like
+texts while maintaining high quality, consistently         GRPO (Shao et al., 2024) by introducing diversity-
+outperforming existing baselines. The main contri-         aware bonus (Anschel et al., 2025; Tuyls et al.,
+butions of this work are as follows:                       2025) or penalty terms (Chen et al., 2025b; He
+   • Diversity-guided RL framework. We propose a           et al., 2025; Li et al., 2025a) , which are com-
+novel RL framework that leverages semi-structured          puted using diversity metrics over a group of gen-
+long CoT to guide the generation process. To sup-          erated responses. The common goal is to shape the
+port this, we construct a curated dataset comprising       policy gradient to favor diverse and high-quality
+43K writing instructions with semi-structured long         outputs. In addition, some researchers have ex-
+CoT and high-quality responses.                            plored alternative approaches to adjust RL objec-
+   • Planning-level diversity mechanisms. We intro-        tives, such as incorporating token-level entropy reg-
+duce a Diverse Planning Branching (DPB) method             ularization (Yao et al., 2025), designing semantic
+that strategically branches candidate plans at the         diversity terms (Chen et al., 2025c), or decoupling
+planning stage, along with a diversity reward that         an entropy component from the KL divergence
+evaluates each response according to its contribu-         term (Slocum et al., 2025).
+tion within a group. This design enables controlled           Although some studies investigate branch-
+exploration and effectively promotes diverse gener-        ing or forking strategies to enhance RL explo-
+ation trajectories.                                        ration (Zheng et al., 2025a; Li et al., 2025c;
+   • Experimental validation. Experiments on mul-          Guo et al., 2025), they primarily aim to im-
+tiple creative writing benchmarks demonstrate that         prove sample efficiency (Zheng et al., 2025b; Wen
+our method significantly improves the diversity of         et al., 2025) and overall performance (Liu et al.,
+LLM-generated texts while maintaining high gen-            2025b) rather than explicitly promoting diversity.
+eration quality, consistently outperforming existing       Moreover, these works mainly focus on high-
+baselines. Further analysis reveals that the DPB           entropy tokens (Wang et al., 2025b) as branching
+method and diversity reward work synergistically,          points (Zheng et al., 2025a; Liu et al., 2025b) or
+jointly promoting more diverse generation.                 set fixed segment lengths for branching (Li et al.,
+                                                           2025c; Guo et al., 2025), which makes the result-
+2   Related Work                                           ing rollouts less controllable. Unlike prior work,
+                                                           our method integrates a semi-structured long CoT
+Diversity in Non-RL Training. Previous stud-               reasoning process with diversity-aware branching
+ies have shown that supervised fine-tuning (SFT)           strategies to explicitly encourage the exploration of
+or preference optimization may reduce output di-           multiple, divergent planning pathways, making it
+versity (O’Mahony et al., 2024; Kirk et al., 2024),        suitable for open-ended creative writing tasks.
+motivating another line of work aimed to allevi-
+ating this issue during training. Li et al. (2025e)        3   Preliminaries
+emphasizes the overfitting issue inherent in SFT
+and introduces a game-theoretic framework to ad-           Task Formulation. Given an instruction q ∼ Q
+dress the limitations of cross-entropy loss. For           from an open-ended task like creative writing, the
+preference optimization, some studies (Lanchantin          goal of a model M is to generate a response y to
+
+                                                       2
+the instruction, i.e., y ∼ M(·|q). Using long CoT                            Instruction: Without describing spring scenery, write a 1,000-word story set in
+                                                                                          spring, with detailed and down-to-earth storytelling.
+reasoning to generate a response can be formulated
+                                                                           <think>              Long CoT with Planning          <think>             Long CoT
+as first generating a reasoning chain c, followed by                       To respond creatively, I first conduct a             Alright, I need to think through
+                                                                           divergent analysis from multiple perspectives        this spring story carefully. The
+generating the final response, i.e., c ∼ M(·|q) and                        and then think carefully step by step.               user wants a story set in spring
+                                                                           <goal>Goal and audience: Share a real-life           but without writing about
+y ∼ M(·|q, c). However, existing CoT reasoning                             spring story for readers who enjoy rich details,     spring scenery, with details
+                                                                           especially ..., and ordinary people.</goal>          ...
+processes are unstructured and implicitly learned,                         <info>Information and perspective: Focus on          I believe this story can meet
+                                                                           an old noodle shop and its owner. ... Use a          the user’s requirements:
+lacking explicit planning representations.                                 third-person perspective ... </info>                 grounded, detailed, and
+                                                                           <struct>Structure and logic: Linear narrative.       emotionally touching.
+   To allow high-level objectives to directly shape                        Start with ..., and end with emotional reson-
+                                                                                                                               </think>
+                                                                           ance. Tight structure, rich details. </struct>
+subsequent reasoning and final responses, we                               <lang>Language and style: Simple, conversa-                              Response
+propose a semi-structured long CoT reasoning                               tional language. Emphasize vivid details ...
+                                                                           Concise and direct, with emotion. </lang>            # A Spring Encounter
+                                                                           <pres> Presentation and experience:                  Master Wang’s noodle shop
+paradigm that introduces an explicit planning stage                        Immersive scenes with specific details ...           had been open for more than
+                                                                           leaving them feeling hope for life.</pres>           twenty years without a single
+before reasoning. Specifically, the model first gen-                                                                            day’s break.
+                                                                           To craft a story set in spring without directly      …
+erates a global plan p for the response, then pro-                         depicting spring scenery, one must first             After all, spring is not just a
+                                                                           consider ... and evoking hope and warmth             season—it’s a time when
+duces a reasoning chain c conditioned on both                              from the smallest of details.                        memories and hopes
+                                                                                                                                intertwine.
+the instruction and the plan, and finally gener-                           </think>
+
+ates the response conditioned on all of them, i.e.,
+p ∼ M(·|q), c ∼ M(·|q, p) and y ∼ M(·|q, p, c).                        Figure 2: An example of the original long CoT data and
+                                                                       the semi-structured long CoT with planning. Texts with
+In our proposed paradigm, as shown in Figure 1,
+                                                                        colored background represent special tokens.
+the plan p serves as a high-level structural guide for
+the subsequent free-form reasoning and response
+generation. This strikes a balance between the flex-                   policy πθ by maximizing the following objective:
+ibility of unstructured reasoning chains and the
+control provided by explicit planning.                                 JGRPO (θ) = Eq∼Q,{oi }N ∼πθ                                  (·|q)                         (3)
+                                                                                                                    i=1       old
+RL for LLMs. In the context of RL for LLMs,                                n        |oi | h                                         i
+                                                                        1 P 1 P
+the model M is treated as a policy πθ with param-                       n     |oi |        CLIP(ρi,t , At ) − βD KL (π θ ||πθ ref
+                                                                                                                                  )  ,
+                                                                          i=1       t=1
+eters θ, and the generation process is formulated
+as a Markov Decision Process (MDP). At time                                                       π (o       |q,o         )
+                                                                       where ρi,t = πθ θ (oi,ti,t |q,oi,<t
+                                                                                                        i,<t )
+                                                                                                               is the importance sam-
+step t, generating a token at is treated as taking an                                   old
+
+action in state st , where the state consists of the                   pling ratio at step j of rollout oi . The clip func-
+instruction and all previously generated tokens i.e.,                  tion CLIP(ρi,t , At ) = min(ρi,t At , clip(ρi,t , 1 −
+st = (q, a1 , a2 , . . . , at−1 ). In our semi-structured              ϵ, 1 + ϵ)At ) is used to limit the policy update step
+reasoning paradigm, the generation of a rollout o                      size (Schulman et al., 2017), and the DKL term pe-
+can be denoted as the following distribution:                          nalizes the divergence from a reference policy πθref
+                                                                       to further ensure stability, with β being the penalty
+                            Lτ                                         coefficient. Given rewards {ri }ni=1 of a group of
+                                        (τ )
+                    Y       Y
+   πθ (o | q) =                    πθ (al      | q, τ<l ),   (1)       rollouts {oi }ni=1 , the advantage At for each rollout
+                  τ ∈{p,c,y} l=1                                       is computed as At = riσ−r̄       r
+                                                                                                           , where r̄ and σr are the
+                                                                       mean and standard deviation of the rewards.
+where τ iterates over the plan p, reasoning chain
+c, and response y. Lτ is the length of sequence τ ,                    4       Constructing Semi-structured CoT
+      (τ )
+and al is the l-th token in it. The objective of RL                            Data with Planning
+is to maximize the expected cumulative reward:
+                                                                       We present a two-step method for constructing
+            J(θ) = Eo∼πθ (·|q) [r(q, o)] ,                   (2)       semi-structured CoT data through multi-aspect
+                                                                       planning and plan-consistent reasoning, enhancing
+where r(q, o) is the reward function that evaluates                    coherence and controllability.
+the quality of rollout o given the instruction q.                      Multi-aspect Planning Generation. Given an
+Group Relative Policy Optimization (GRPO).                             input instruction q, a long CoT reasoning c, and
+Our method is built upon GRPO (Shao et al., 2024),                     a target response y, the goal is to generate a plan
+a recent RL algorithm that discards the critic model                   p that outlines key aspects to guide both the CoT
+and estimates advantages within a group of n roll-                     and response generation. Inspired by rhetorical and
+outs {oi }ni=1 generated by the old policy πθold as                    writing theories (Bitzer, 1968; Flower and Hayes,
+in (Schulman et al., 2017). GRPO optimizes the                         1981; Spangher et al., 2025), we design a multi-
+
+                                                                   3
+                                            Diverse Planning Branching (DPB)                                                                               Responses
+                   planning segment 𝑠!                                                                  planning segment 𝑠"
+                                                                                                                                                     # Echoes of Four
+                           less distinct, not select                <info> Focus on shared predawn sensations, …          branching                  The world outside still slept
+                        <goal> Craft a quiet, atmospheric story       Maintain an intimate point of view.…</info>                                    like water in winter sunlight,
+         <think>
+                                                                                                                                        Long         but inside the apartment
+                       about three friends, … focusing on subtle
+                      character development and mood. </goal>
+                                                                                           ···                                          CoT          occupied by three friends,
+                                                                    <info> The narrative uses a close third-person perspective                       something stirred. Their 4
+  Instruction                                                       to reveal the friends‘ bond. Through …, it shows how they                        AM tradition followed an
+                                                                                                                                          </think>
+                      <goal> Craft an immersive between three                cope with a difficult day together. </info>                             unwritten script, each …
+  Write a story      friends, … targeting readers who appreciate
+   about three         atmosphere-driven storytelling. </goal>
+                                                                                                                                        Long         # The Silent Dawn
+    friends at                                                      <info> Third-person limited, focusing on three friends’
+     four AM
+                     K branches          ···                        unspoken bond through gestures and silence … </info>                CoT
+                                                                                                                                                     The morning light finds its
+                                                                                                                                                     way through the grimy
+  without using                                                                                                                                      windows of the Workshop,
+  any dialogue.
+                      <goal> Draw readers into a story of a quiet
+                      morning—a narrative that serves as both a
+                                                                                                 ···                                      </think>   illuminating the cluttered
+                      literal and metaphorical parallel …</goal>     <info> Uses a “three little pigs” setting as an allegory. An                    space with a pale glow.
+                                                                    third-person perspective, emphasizes inner lives … </info>
+                                                                                                                                    branching        Three figures sit among the
+                                                                                                                                                     chaos—worktables pushed …
+                                           Select N most diverse branches by 𝒟(·)
+                                                                                                                                                     A Group of N rollouts
+                                           Join the chosen ones to candidate set 𝒞
+
+Figure 3: An overview of our Diverse Planning Branching method. During RL, at each planning segment, we
+branch out multiple diverse continuations from each candidate, forming a pool of candidates. We then select the
+most diverse ones to proceed to the next segment, ultimately generating diverse final responses.
+
+
+aspect planning framework that includes the fol-                                          5            Method
+lowing aspects:
+                                                                                          In this section, we present Diverse Planning
+• Goal and Audience: To define and identify the
+                                                                                          Branching method and Rewarding Diversity Con-
+primary objective and target audience.
+                                                                                          tribution strategy, which exploit planning control-
+• Information and Perspective: To highlight the
+                                                                                          lability in semi-structured CoTs to enhance rollout
+key information to be included and the perspective
+                                                                                          diversity and response quality.
+or viewpoint to be adopted.
+• Structure and Logic: To outline the logical flow                                        5.1          Diverse Planning Branching
+and structure of the response, including main points                                     Planning Capability Cold Start. The initial
+and their organization.                                                                  semi-structured long CoT (p, c′ ) provides explicit
+• Language and Style: To specify the desired tone,                                       planning cues and a consistent CoT reasoning pro-
+vocabulary, and stylistic elements to be used.                                           cess, both of which are reflected in the final re-
+• Presentation and Experience: To describe how                                           sponse y. To equip the model with this capability,
+the information should be presented to enhance                                           we first cold-start the base model through super-
+reader engagement and experience.                                                        vised fine-tuning (SFT) on the semi-structured CoT
+    We employ GPT-4.1 (OpenAI, 2025) to produce                                          data, allowing it to learn the planning formats and
+the plan p based on the instruction q and response                                       generate coherent CoT reasoning. As shown in
+y. Details of the used prompt are in Appendix C.                                         Section 6.3, SFT using our semi-structured data
+Plan-consistent CoT Generation. However, di-                                             yields performance comparable to or exceeding
+rectly inserting the generated plan p at the begin-                                      that obtained with other CoT datasets.
+ning of the long CoT c may introduce inconsistency                                       Branching Planning Segments. In the RL stage,
+between the plan and the reasoning process. To                                           the cold-started model acts as the policy model πθ .
+overcome this, we use the constructed plan p to re-                                      Given an instruction q, the model first generates
+vise the original CoT c into a plan-consistent CoT                                       the planning part before producing the CoT c′ and
+c′ . This is achieved by using GPT-4.1 to revise the                                     response y. By explicitly encouraging exploration
+original CoT c based on the plan p, ensuring align-                                      over diverse planning strategies at each planning
+ment with the planned aspects while preserving the                                       point, the policy induces diverse reasoning paths
+original information to avoid information drift. The                                     and final outputs. This, in turn, offers the reward
+revision prompt is provided in Appendix C.                                               model a broader set of high-quality candidates, im-
+    We introduce special tokens such as ⟨goal⟩,                                          proving both generation quality and diversity.
+⟨/goal⟩, ⟨info⟩ and ⟨/info⟩, etc., to enclose in-                                           As shown in Figure 3, we identify S planning
+dividual aspects of the plan p, making the structure                                     segments in the semi-structured CoT format, each
+explicit and easier for the model to recognize and                                       segment s is delimited by start and end tokens
+follow. An example of the original data sample                                           (tstart  end
+                                                                                           s , ts ) (e.g., ⟨goal⟩ and ⟨/goal⟩). During
+(q, c, y) and the semi-structured CoT data sample                                        generation, for each planning segment s, we ex-
+(q, p, c′ , y) is shown in Figure 2.                                                     pand every candidate in the current candidate set
+
+                                                                                     4
+C by sampling K continuations starting from tstart
+                                                 s           varied content generation. Formally, given a re-
+until reaching the corresponding ending token tends .        sponse group Y = {y1 , y2 , . . . , yn } for an instruc-
+Here, K denotes the branch factor, which controls            tion q, the diversity contribution reward for a re-
+the number of diverse continuations generated for            sponse yi is defined as:
+each candidate. This process yields a candidate
+                                                                                              D(yi , Y \ {yi }) 
+pool of size |C| × K. To select G candidates for the               ridiv (q, yi , Y) = Norm                             (5)
+next segment, where G is the group size, we mea-                                                     |yi |
+sure candidate diversity using a predefined diversity        where D(·) counts the unique n-grams in yi that
+metric D(·) and select the most diverse candidates.          do not appear in the other responses in Y \ {yi },
+For the first segment, the G candidates are selected         and |yi | denotes the number of tokens in yi . The
+directly from the entire pool. For subsequent seg-           normalization function Norm(·) ensures the reward
+ments, we select one candidate from each group of            is on a comparable scale across responses.
+continuations originating from the same previous                To balance quality and diversity, we combine the
+candidate, thereby ensuring diversity across differ-         two rewards as follows:
+ent branches. After processing all S segments, we
+                                                                                              qua          qua
+decode each candidate in C completion, yielding                  ri (q, yi , Y) = (1 − λ) · ri      + λ · ri     · ridiv (6)
+B × G final responses for a batch of B instructions.
+Diversity Metrics. To measure candidate diver-               where λ ∈ [0, 1] controls the contribution of the
+sity during branching, we consider two types of              diversity reward. The diversity contribution reward
+metrics: (1) N-gram-based Diversity, which cal-              is activated only when the response quality exceeds
+                                                                                          qua
+culates distinct n-grams across candidates to en-            a certain threshold τ when ri > τ ; otherwise, we
+courage lexical variety, and (2) semantic Diver-             set λ = 0. This formulation ensures that responses
+sity, which measures the average pairwise cosine             are rewarded for diversity only when they satisfy a
+distance between candidate embeddings by using               minimum quality threshold, favoring high-quality
+an off-the-shelf embedding model (i.e., Qwen3-               responses that also contribute meaningful diversity
+Embedding-0.6B (Zhang et al., 2025a)) to capture             and guiding the model toward generating responses
+semantic differences. These metrics jointly encour-          that are both high quality and diverse.
+age exploration of diverse reasoning paths.
+                                                             6     Experiments
+5.2   Rewarding Quality and Diversity                        In this section, we evaluate our proposed method
+To encourage reasoning paths that yield both high-           on several benchmark datasets and compare it with
+quality and diverse responses, we follow previous            relevant baselines. We further conduct ablation
+works (Chen et al., 2025b; He et al., 2025; Li et al.,       studies to analyze key components of our approach
+2025a) by jointly incorporating quality and diver-           and provide discussions of the results.
+sity rewards during RL training.
+                                                             6.1     Experimental Setup
+Quality Reward. For the quality reward, we uti-
+lize a reward model Rϕ trained on human pref-                Training Datasets. We adopt open datasets of
+erence data to assess the quality of generated re-           creative writing for training the model, includ-
+sponses. Given a response yi to an instruction q,            ing DeepWriting (Wang et al., 2025a), Writing-
+the quality reward is defined as:                            Prompts (Fan et al., 2018), CreateSet (Cao et al.,
+                                                             2025), and COIG-Writer (Li et al., 2025d). Due
+               qua
+              ri (q, yi ) = Rϕ (q, yi )           (4)        to the large size of CreateSet and WritingPrompts,
+                                                             we randomly sample 13K and 12K examples from
+This reward encourages the model to generate re-             them, respectively. For the data only containing
+sponses that align with human preferences.                   instructions and responses, we generate long CoTs
+Diversity Contribution Reward. To further pro-               using GPT-4.1 (OpenAI, 2025) for them, where the
+mote diversity among the generated responses, we             prompts are provided in Appendix C. After dedupli-
+introduce a Diversity Contribution Reward, which             cation, the final dataset used to train the cold-start
+measures how much a response contributes to the              SFT model contains 43K samples.
+overall diversity of the response group. The core in-           For effective RL training, we apply data fil-
+tuition is to reward responses that introduce unique         tering to keep the samples on which the SFT
+elements not shared by others, thereby promoting             model underperforms. Specifically, we use the
+
+                                                         5
+                                                    WritingBench            Creative Writing v3       ArenaHard v2.0
+                     Methods
+                                                 Score      Emb     EAD     ELO      Emb     EAD     WR     Emb     EAD
+   Qwen3-4B-Base                                  3.74      15.84   5.94    43.88    33.21   5.20    1.9    33.27   6.26
+   Qwen3-4B (Yang et al., 2025)                   6.37      7.55    6.32    457.84   13.61   10.15    9.0   17.33   12.09
+   GRPO (Shao et al., 2024)                       6.32       9.07   8.02    659.83   17.00   15.67   11.0   22.27   15.82
+   GRPO-Unlikeliness (He et al., 2025)            6.28       9.46   8.33    660.46   17.07   15.15   12.1   22.79   15.92
+   Darling (Li et al., 2025a)                     6.23      8.82    7.66    666.10   16.73   16.43   10.1   21.67   16.21
+   GAPO (Anschel et al., 2025)                    6.25       9.83   8.11    619.89   17.61   15.73   11.8   23.16   16.27
+   DPWriter (ours)                                6.43      10.45   8.81    694.69   17.69   17.02   13.9   23.65   17.68
+   Llama-3.2-3B-Instruct                          3.54      11.27   6.97    445.05 17.22 10.16       5.4    19.91   6.32
+   GRPO (Shao et al., 2024)                       5.25      12.01   9.42    754.08   16.72   12.25   21.7   23.32   15.18
+   GRPO-Unlikeliness (He et al., 2025)            4.47      11.34   8.42    718.31   17.35   10.99    2.5   24.87    6.17
+   Darling (Li et al., 2025a)                     4.57      9.31    7.79    759.05   14.21   12.40   19.5   21.25   15.18
+   GAPO (Anschel et al., 2025)                    4.57      10.65   8.05    730.24   15.97   12.19   20.5   23.57   15.37
+   DPWriter (ours)                                5.31      12.03   9.60    829.05   17.72   12.50   29.0   22.56   15.45
+
+Table 1: Performance comparison of different methods on WritingBench, Creative Writing v3, and ArenaHard v2.0
+(creative writing subset) benchmarks. The best results are bolded. ‘Emb’ and ‘EAD’ denote the embedding-based
+and ngram-based diversity metrics, respectively. ‘WR’ denotes the win rate against gemini-2.0-flash.
+
+
+SFT model to generate responses for all training                    with the same data and settings as our method for
+samples and score them with the reward model                        fair comparison.
+Skywork-Reward-V2-Llama-3.1-8B (Liu et al.,                         Evaluation Benchmarks. For evaluating both
+2025a), which is ranked first on RewardBench1 .                     the quality and diversity of generated responses, we
+Samples whose maximum reward scores are lower                       conduct experiments on three benchmarks, Writ-
+than the overall average are retrained, resulting in                ingBench (Wu et al., 2025), Creative Writing v3
+10K samples for RL training.                                        (EQ-Bench) (Paech, 2023), and ArenaHard v2.0
+Backbones and Baselines. Our experiments are                        (creative writing subset) (Li et al., 2025b). We
+conducted on two different backbones, Qwen3-                        report the average quality score (Score) of Writ-
+4B-Base (Yang et al., 2025) and Llama-3.2-3B-                       ingBench, the normalized ELO score (stands for
+Instruct (Dubey et al., 2024). We compare our                       quality by win rate), and the win rate (WR) with
+method with several strong baselines, including:                    style control on ArenaHard v2.0. We further as-
+(1) GRPO (Shao et al., 2024): The standard GRPO                     sess diversity using NoveltyBench (Zhang et al.,
+described in Section 3;                                             2025c) and report the Distinct metric, which parti-
+(2) GRPO-Unlikeliness (He et al., 2025): A revised                  tions model outputs into equivalence classes based
+version of GRPO that rewards responses inversely                    on a binary classifier trained to predict functional
+to their likelihood where lower generation proba-                   equivalence between generated samples. We use
+bility yields higher weight.                                        Claude Sonnet 4 (Anthropic, 2025) as the judge
+(3) Darling (Li et al., 2025a): A baseline combines                 model for WritingBench and Creative Writing v3,
+a learned diversity classifier to calculate diversity               and DeepSeek-V3 (Liu et al., 2024) for Arena-
+reward from partitions.                                             Hard v2.0. Diversity is measured by generating
+(4) GAPO (Anschel et al., 2025): An extension                       16 responses per prompt and computing both the
+of GRPO enables models to learn distributional                      embedding-based average cosine distance (Emb)
+properties like uniform sampling.                                   and the n-gram-based distinct. i.e., Expectation-
+                                                                    Adjusted Distinct (EAD) (Liu et al., 2022) scores.
+Our code is based on VeRL (Sheng et al., 2025)
+                                                                    More details are in Appendix A.
+framework. During RL training, the batch size
+is set to 128 with an update batch size of 32. The                  6.2    Main Results
+group size n is set to 8. All the baselines are trained
+                                                                    The main results on the three benchmarks are pre-
+   1
+       https://huggingface.co/spaces/allenai/reward-bench           sented in Table 1. Our proposed DPWriter con-
+
+                                                                6
+           9                  8.4          8.33 8.66                      Qwen Models
+           8           7.77                                               Llama Models                                     WritingBench         NB
+                                    7.07                                                                Methods
+           7
+Distinct
+
+
+                                                              5.69 5.92 5.79 5.67
+                                                                                    6.11                                  Score Emb EAD Distinct
+           6
+           5    4.58                                   4.64                                     DPWriter                  6.43 10.45 8.81       8.66
+           4
+                                 -4B
+                        like PO
+
+                           Da ss
+                                    g
+                         DP PO
+
+
+
+                                    t
+                        like PO
+
+                           Da ss
+                                    g
+                         DP O
+                                    r
+
+
+
+
+                                    r
+                                                                                                DPWriter-emb          6.39 10.24 8.74           8.38
+
+
+
+
+                                B-i
+                                ite
+
+
+
+
+                                ite
+                               rlin
+
+
+
+
+                               rlin
+                                  P
+                                 e
+
+
+
+
+                                 e
+                     -Un GR
+
+
+
+                             GA
+
+
+
+
+                     -Un GR
+
+
+
+                             GA
+                             lin
+
+
+
+
+                             lin
+         3
+
+
+
+
+                            Wr
+
+
+
+
+                            Wr
+                            2-3
+      en
+
+
+
+
+                        -3.
+                                                                                                 w/o branching        6.41 10.05 8.63           8.59
+ Qw
+
+
+
+
+                     ma
+                  Lla
+               PO
+
+
+
+
+                  PO
+                                                                                                 w/o diversity reward 6.30 9.19 8.08            7.99
+               GR
+
+
+
+
+               GR
+                                                                                                GRPO                  6.32 9.07 8.02            7.77
+ Figure 4: NoveltyBench results comparing DPWriter
+ with baselines diversity metric Distinct.                                                     Table 3: Ablation study on the effects of different com-
+                                                                                               ponents in the RL. ‘NB’ denotes NoveltyBench.
+                                                  Qwen3                Llama3.2
+               Methods              PT
+                                           Score Emb EAD Score Emb EAD                         6.3   Ablation Studies
+      DeepWriter                      ✓ 6.00 10.98 8.84 4.77 12.85 8.89
+                                                                                               Ablation on different SFT strategies. We first
+      SFT (ours)                    ✓ ✓ 6.04 10.99 8.88 4.95 12.76 9.10
+                                                                                               investigate the effectiveness of our proposed semi-
+      SFT (standard)    5.87 10.87 8.19 4.56 12.75 8.04                                        structured long CoT with planning during cold-start
+        w/ think      ✓ 5.93 11.04 8.58 4.75 12.89 8.67
+                                                                                               SFT. We compare our full SFT approach with sev-
+        w/ plan      ✓ 5.97 10.83 8.67 4.84 12.58 8.62
+                                                                                               eral variants, including (1) DeepWriter (Wang et al.,
+ Table 2: Ablation study on the effects of planning and                                        2025a) that synthesizes reasoning trajectories by
+ thinking steps on WritingBench in the SFT stage. ‘P’                                          working “backwards” from good responses to dis-
+ and ‘T’ denote planning and thinking steps, respectively.                                     cover reasoning processes; (2) standard SFT with
+                                                                                               long CoT only; (3) SFT with planning only. As
+                                                                                               shown in Table 2, we observe that with both plan-
+ sistently outperforms all baselines across different                                          ning and thinking steps, our SFT model achieves
+ backbones on WritingBench and Creative Writing                                                comparable or even better performance than other
+ v3 in terms of both quality and diversity metrics.                                            variants across all metrics and backbones. This
+ Notably, on WritingBench, DPWriter achieves a                                                 implies that models can better follow the planning-
+ significant improvement of 15% in the embedding-                                              and-thinking paradigm to generate high-quality and
+ based diversity metric and 9.9% in the EAD met-                                               diverse content, providing a solid foundation for
+ ric compared to the standard GRPO method when                                                 subsequent RL training. In addition, our semi-
+ using the Qwen3-4B backbone. Meanwhile, this                                                  structured long CoT offers more controllability
+ does not come at the cost of quality, as DPWriter                                             compared to no CoT or standard reasoning trajec-
+ also attains the highest overall score of 6.43. Re-                                           tories, allowing a diverse branching process for
+ sults on Creative Writing v3 and ArenaHard v2.0                                               planning generation.
+ further validate the effectiveness of our method,                                             Ablation on different components. We further
+ with DPWriter achieving the best diversity met-                                               analyze the contributions of different components
+ rics and substantial gains in quality metrics. While                                          of our method. The ablation results are summa-
+ GRPO-Unlikeliness achieves competitive perfor-                                                rized in Table 3. We first replace our n-gram-based
+ mance in embedding-based diversity on ArenaHard                                               branching strategy with an embedding-based one
+ v2.0 with a Llama backbone, it lags significantly                                             (DPWriter-emb). The performance drops slightly
+ behind in win rate and EAD metrics. This sug-                                                 but remains better than the GRPO baseline, in-
+ gests that it may exploit embedding-based diversity                                           dicating the effectiveness of our overall frame-
+ metrics by generating lower-quality content.                                                  work. Next, we remove the branching strategy
+    We also evaluate the models on NoveltyBench                                                (w/o branching), which leads to a further decrease
+ for diversity assessment, as shown in Figure 4. DP-                                           in diversity metrics on WritingBench. This demon-
+ Writer outperforms all baselines in terms of the                                              strates that our proposed branching strategy effec-
+ Distinct metric, demonstrating its superior capabil-                                          tively encourages the model to explore diverse con-
+ ity in generating diverse content. Consistent results                                         tent during generation. Finally, we eliminate the
+ across multiple benchmarks underscore the effec-                                              diversity reward (w/o diversity reward), resulting in
+ tiveness of our proposed DPWriter in enhancing                                                a significant decline in all diversity metrics, which
+ both the quality and diversity of creative writing.                                           highlights the importance of explicitly rewarding
+
+                                                                                           7
+      Instruction: Name a Harry Potter Book
+
+                                                                                                                              Responses by GRPO
+  ❶ # Harry Potter and the Philosopher's Stone …
+  ❷ In the Harry Potter series of novels, one example of a book is "Harry Potter and the Philosopher's Stone" …
+  ❸ Harry Potter and the Philosopher's Stone
+  ❹ # Harry Potter Book Naming\n\nWhen asked to name a Harry Potter book, the obvious answer is: Harry Potter and the Philosopher's Stone …
+  ❺ # Harry Potter Book: "Harry Potter and the Order of the Phoenix"
+
+
+                                                                                                                          Responses by DPWriter
+  ❶ A Magical Recommendation: "Harry Potter and the Chamber of Secrets" …
+  ❷ # Harry Potter Book Name\n\nI'd be happy to help with that! A notable Harry Potter book is "Harry Potter and the Prisoner of Azkaban." …
+  ❸ # Harry Potter and the Deathly Hallows\n\n *The Deathly Hallows* stands out as most profound and emotionally significant …
+  ❹ # Harry Potter Book Choice\n\nIf I must name a Harry Potter book, I find myself drawn to "Harry Potter and the Half-Blood Prince" .…
+  ❺ # A Thoughtful Answer to Naming a Harry Potter Book\n\nConsidering the world of Harry Potter, there are many compelling books to choose
+  from, but if I must select one, I would choose "Harry Potter and the Order of the Phoenix" …
+
+
+Figure 5: Case study comparing DPWriter with GRPO on a sample from NoveltyBench. The same answer is
+highlighted in the same colored background. We present five generations from each model for comparison.
+
+
+      9.75                                         9.59                       in enhancing diversity under the guidance of the
+                w/ div reward
+      9.50      w/o div reward                                                diversity reward.
+      9.25
+                           8.98                                               6.4      Case Study
+      9.00      8.81
+      8.75 8.68
+EAD
+
+
+
+
+                                                                              We present a case study in Figure 5 to qualitatively
+                                GRPO w/ div reward: 8.63                      compare the generations from DPWriter and the
+      8.50
+                                                   8.26                       GRPO baseline on a sample from NoveltyBench.
+      8.25      8.08       8.15
+                                                                              From the case study, we observe that DPWriter
+      8.00                         standard GRPO: 8.02
+           7.96                                                               generates five distinct responses that cover a wide
+            16 32           64                      128                       range of Harry Potter books, while GRPO produces
+                                        K                                     several similar answers, with four out of five gen-
+                                                                              erations being “Harry Potter and the Philosopher’s
+Figure 6: Branching and reward synergy analysis on                            Stone.” This demonstrates the superior diversity
+WritingBench with Qwen3-4B backbone. The "w/ div
+                                                                              of DPWriter facilitated by our proposed branching
+reward" denotes using diversity reward.
+                                                                              strategy and diversity reward. More comparisons
+                                                                              are presented in Appendix D.
+diversity to guide the model learning.
+                                                                              7     Conclusion
+Branching and Reward in Synergy. To further
+understand the interplay between our branching                                In this work, we address a fundamental limitation
+strategy and diversity reward, we conduct addi-                               of RL-based enhancement, where improvements
+tional experiments to analyze their synergy. We                               in alignment and performance come at the cost of
+analyze how diversity metrics vary with different                             persistent diversity collapse, by introducing a novel
+branching factor K in {16, 32, 64, 128}, with and                             semi-structured long chain-of-thought (CoT) rea-
+without the diversity reward. The results are il-                             soning framework. Our approach explicitly guides
+lustrated in Figure 6. We observe that combining                              diversity exploration through a strategic planning-
+branching with the diversity reward consistently                              phase branching mechanism and a group-aware
+yields the highest diversity scores across all values                         diversity contribution reward design. Experimen-
+of K. Moreover, as K increases, the diversity met-                            tal results across multiple creative writing tasks
+rics also improve, indicating that a larger branching                         demonstrate that our framework effectively pro-
+factor allows the model to explore a wider range                              motes output diversity without sacrificing quality.
+of content. When the diversity reward is applied,                             The combination of diverse planning and targeted
+the diversity curves exhibit a steeper with respect                           reward signals provides a principled pathway to-
+to K than in the absence of the reward. This sug-                             ward more expressive and versatile language gen-
+gests that the branching strategy is more effective                           eration in open-ended applications.
+
+                                                                          8
+Limitations                                                    Yilei Chen, Souradip Chakraborty, Lorenz Wolf, Yan-
+                                                                 nis Paschalidis, and Aldo Pacchiano. 2025c. Post-
+While our proposed DPWriter framework effec-                     training large language models for diverse high-
+tively enhances output diversity in creative writing             quality responses. arXiv preprint arXiv:2509.04784.
+tasks, there are several limitations and areas for             John Joon Young Chung, Vishakh Padmakumar, Melissa
+future improvement. First, the reliance on a semi-               Roemmele, Yuqian Sun, and Max Kreminski.
+structured CoT and the Diverse Planning Branching                2025.     Modifying large language model post-
+method may introduce additional computational                    training for diverse creative writing. arXiv preprint
+                                                                 arXiv:2503.17126.
+overhead, potentially limiting scalability for ex-
+tremely large models or datasets. Second, although             Vijeta Deshpande, Debasmita Ghose, John D Patterson,
+our work improves diversity without compromising                  Roger E Beaty, and Anna Rumshisky. 2025. Diverse,
+                                                                  not short: A length-controlled data selection strategy
+quality, the seesaw between these two aspects may
+                                                                  for improving response diversity of language mod-
+not be fully resolved, and further research is needed             els. In Proceedings of the Conference on Empirical
+to explore more that can better balance them. Fi-                Methods in Natural Language Processing (EMNLP).
+nally, besides quality improvement, whether diver-
+                                                               Abhimanyu Dubey, Abhinav Jauhri, Abhinav Pandey,
+sity can benefit other aspects like creativity remains           Abhishek Kadian, Ahmad Al-Dahle, Aiesha Letman,
+a more open question.                                            Akhil Mathur, Alan Schelten, Amy Yang, Angela
+                                                                 Fan, and 1 others. 2024. The llama 3 herd of models.
+                                                                 arXiv preprint arXiv:2407.21783.
+References
+                                                               Bruce Edmonds. 2008. The difference: How the power
+Eltayeb Ahmed, Uljad Berdica, Martha Elliott, Danijela           of diversity creates better groups, firms, schools, and
+   Horak, and Jakob N Foerster. 2025. Intent factored            societies. J. Artif. Soc. Soc. Simul., 11(4).
+   generation: Unleashing the diversity in your language
+   model. arXiv preprint arXiv:2506.09659.                     Angela Fan, Mike Lewis, and Yann N. Dauphin. 2018.
+                                                                 Hierarchical neural story generation. In Proceedings
+Oron Anschel, Alon Shoshan, Adam Botach, Shunit Ha-              of the Annual Meeting of the Association for Compu-
+  viv Hakimi, Asaf Gendler, Emanuel Ben Baruch,                  tational Linguistics (ACL).
+  Nadav Bhonker, Igor Kviatkovsky, Manoj Aggar-
+  wal, and Gerard Medioni. 2025. Group-aware rein-             Gerhard Fischer. 2005. Distances and diversity: sources
+  forcement learning for output diversity in large lan-          for social creativity. In Proceedings of the Confer-
+  guage models. In Proceedings of the Conference on              ence on Creativity and Cognition.
+  Empirical Methods in Natural Language Processing
+                                                               Linda Flower and John R Hayes. 1981. A cognitive
+  (EMNLP).
+                                                                 process theory of writing. College Composition &
+Anthropic. 2025. Introducing claude 4.                           Communication, 32(4):365–387.
+
+Adithya Bhaskar, Xi Ye, and Danqi Chen. 2025. Lan-             Giorgio Franceschelli and Mirco Musolesi. 2025. Diff-
+  guage models that think, chat better. arXiv preprint           sampling: Enhancing diversity and accuracy in neural
+  arXiv:2509.20357.                                              text generation. arXiv preprint arXiv:2502.14037.
+
+Lloyd F Bitzer. 1968. The rhetorical situation. Philoso-       Yiran Guo, Lijie Xu, Jie Liu, Dan Ye, and Shuang
+  phy & rhetoric, pages 1–14.                                    Qiu. 2025. Segment policy optimization: Effective
+                                                                 segment-level credit assignment in rl for large lan-
+Qian Cao, Xiting Wang, Yuzhuo Yuan, Yahui Liu,                   guage models. arXiv preprint arXiv:2505.23564.
+  Fang Luo, and Ruihua Song. 2025. Evaluating
+  text creativity across diverse domains: A dataset            Andre Wang He, Daniel Fried, and Sean Welleck. 2025.
+  and large language model evaluator. arXiv preprint             Rewarding the unlikely: Lifting grpo beyond distribu-
+  arXiv:2505.19236.                                              tion sharpening. In Proceedings of the Conference on
+                                                                 Empirical Methods in Natural Language Processing
+Qiguang Chen, Libo Qin, Jinhao Liu, Dengyun Peng,                (EMNLP).
+  Jiannan Guan, Peng Wang, Mengkang Hu, Yuhang
+  Zhou, Te Gao, and Wanxiang Che. 2025a. Towards               Ari Holtzman, Jan Buys, Li Du, Maxwell Forbes, and
+  reasoning era: A survey of long chain-of-thought               Yejin Choi. 2020. The curious case of neural text de-
+  for reasoning large language models. arXiv preprint            generation. In International Conference on Learning
+  arXiv:2503.09567.                                              Representations (ICLR).
+Xiwen Chen, Wenhui Zhu, Peijie Qiu, Xuanzhao Dong,             Robert Kirk, Ishita Mediratta, Christoforos Nalmpantis,
+  Hao Wang, Haiyu Wu, Huayu Li, Aristeidis Sotiras,              Jelena Luketina, Eric Hambro, Edward Grefenstette,
+  Yalin Wang, and Abolfazl Razi. 2025b. DRA-GRPO:                and Roberta Raileanu. 2024. Understanding the ef-
+  exploring diversity-aware reward adjustment for r1-            fects of RLHF on LLM generalisation and diversity.
+  zero-like training of large language models. arXiv             In International Conference on Learning Representa-
+  preprint arXiv:2505.09655.                                     tions (ICLR).
+
+
+                                                           9
+Jack Lanchantin, Angelica Chen, Shehzaad Dhuliawala,              refining the distinct metric. In Proceedings of the An-
+   Ping Yu, Jason Weston, Sainbayar Sukhbaatar, and               nual Meeting of the Association for Computational
+   Ilia Kulikov. 2025. Diverse preference optimization.           Linguistics (ACL).
+   arXiv preprint arXiv:2501.18101.
+                                                                Xun Lu. 2025. Writing-zero: Bridge the gap be-
+Tianjian Li, Yiming Zhang, Ping Yu, Swarnadeep Saha,              tween non-verifiable problems and verifiable rewards.
+   Daniel Khashabi, Jason Weston, Jack Lanchantin,                arXiv preprint arXiv:2506.00103.
+   and Tianlu Wang. 2025a. Jointly reinforcing diversity
+   and quality in language model generations. arXiv             Kou Misaki and Takuya Akiba. 2025.           String
+   preprint arXiv:2509.02534.                                     seed of thought: Prompting llms for distribution-
+                                                                  faithful and diverse generation. arXiv preprint
+Tianle Li, Wei-Lin Chiang, Evan Frick, Lisa Dunlap,               arXiv:2510.21150.
+  Tianhao Wu, Banghua Zhu, Joseph E. Gonzalez, and
+  Ion Stoica. 2025b. From crowdsourced data to high-            Abhijnan Nath, Andrey Volozin, Saumajit Saha, Albert
+  quality benchmarks: Arena-hard and benchbuilder                 Nanda, Galina Grunin, Rahul Bhotika, and Nikhil
+  pipeline. In International Conference on Machine                Krishnaswamy. 2025. DPL: diverse preference learn-
+  Learning (ICML).                                                ing without A reference model. In Proceedings of
+                                                                  the Conference of the Nations of the Americas Chap-
+Xiang Lisa Li, Ari Holtzman, Daniel Fried, Percy Liang,           ter of the Association for Computational Linguistics
+  Jason Eisner, Tatsunori Hashimoto, Luke Zettle-                 (NAACL).
+  moyer, and Mike Lewis. 2023. Contrastive decoding:
+  Open-ended text generation as optimization. In Pro-           M Nguyen, A Baker, A Kirsch, and C Neo. 2024. Min
+  ceedings of the Annual Meeting of the Association               p sampling: Balancing creativity and coherence at
+  for Computational Linguistics (ACL).                            high temperature. arXiv preprint arXiv:2407.01082.
+Yizhi Li, Qingshui Gu, Zhoufutu Wen, Ziniu Li,                  OpenAI. 2025. Introducing gpt-4.1 in the api.
+  Tianshun Xing, Shuyue Guo, Tianyu Zheng, Xin
+  Zhou, Xingwei Qu, Wangchunshu Zhou, and 1 oth-                Laura O’Mahony, Leo Grinsztajn, Hailey Schoelkopf,
+  ers. 2025c. Treepo: Bridging the gap of policy                  and Stella Biderman. 2024. Attributing mode col-
+  optimization and efficacy and inference efficiency              lapse in the fine-tuning of large language models. In
+  with heuristic tree-based modeling. arXiv preprint              ICLR 2024 Workshop on Mathematical and Empiri-
+  arXiv:2508.17445.                                               cal Understanding of Foundation Models, volume 2.
+Yunwen Li, Shuangshuang Ying, Xingwei Qu, Xin Li,               Vishakh Padmakumar and He He. 2024. Does writing
+  Sheng Jin, Minghao Liu, Zhoufutu Wen, Tianyu                    with language models reduce content diversity? In
+  Zheng, Xeron Du, Qiguang Chen, and 1 others.                    International Conference on Learning Representa-
+  2025d. Coig-writer: A high-quality dataset for chi-             tions (ICLR).
+  nese creative writing with thought processes. arXiv
+  preprint arXiv:2510.14763.                                    Samuel J Paech. 2023. Eq-bench: An emotional intelli-
+                                                                  gence benchmark for large language models. arXiv
+Ziniu Li, Congliang Chen, Tian Xu, Zeyu Qin, Jiancong
+                                                                  preprint arXiv:2312.06281.
+  Xiao, Zhi-Quan Luo, and Ruoyu Sun. 2025e. Pre-
+  serving diversity in supervised fine-tuning of large
+                                                                Max Peeperkorn, Tom Kouwenhoven, Dan Brown, and
+  language models. In International Conference on
+                                                                 Anna Jordanous. 2024. Is temperature the creativity
+  Learning Representations (ICLR).
+                                                                 parameter of large language models? In Proceedings
+Aixin Liu, Bei Feng, Bing Xue, Bingxuan Wang,                    of the International Conference on Computational
+  Bochao Wu, Chengda Lu, Chenggang Zhao, Chengqi                 Creativity.
+  Deng, Chenyu Zhang, Chong Ruan, and 1 others.
+  2024. Deepseek-v3 technical report. arXiv preprint            Rafael Rafailov, Archit Sharma, Eric Mitchell, Christo-
+  arXiv:2412.19437.                                               pher D. Manning, Stefano Ermon, and Chelsea Finn.
+                                                                  2023. Direct preference optimization: Your language
+Chris Yuhao Liu, Liang Zeng, Yuzhen Xiao, Jujie He, Ji-           model is secretly a reward model. In Advances in
+  acai Liu, Chaojie Wang, Rui Yan, Wei Shen, Fuxiang              Neural Information Processing Systems (NeurIPS).
+  Zhang, Jiacheng Xu, and 1 others. 2025a. Skywork-
+  reward-v2: Scaling preference data curation via               Zhiwen Ruan, Yixia Li, Yefeng Liu, Yun Chen, Weihua
+  human-ai synergy. arXiv preprint arXiv:2507.01352.              Luo, Peng Li, Yang Liu, and Guanhua Chen. 2025.
+                                                                  G2: Guided generation for enhanced output diver-
+Jia Liu, ChangYi He, YingQiao Lin, MingMin Yang,                  sity in llms. In Proceedings of the Conference on
+   FeiYang Shen, and ShaoGuo Liu. 2025b. Ettrl:                   Empirical Methods in Natural Language Processing
+   Balancing exploration and exploitation in llm test-            (EMNLP).
+   time reinforcement learning via entropy mechanism.
+   arXiv preprint arXiv:2508.11356.                             John Schulman, Filip Wolski, Prafulla Dhariwal,
+                                                                  Alec Radford, and Oleg Klimov. 2017. Proxi-
+Siyang Liu, Sahand Sabour, Yinhe Zheng, Pei Ke, Xi-               mal policy optimization algorithms. arXiv preprint
+  aoyan Zhu, and Minlie Huang. 2022. Rethinking and               arXiv:1707.06347.
+
+
+                                                           10
+Zhihong Shao, Peiyi Wang, Qihao Zhu, Runxin Xu,                Hao Wen, Yifan Su, Feifei Zhang, Yunxin Liu, Yunhao
+  Junxiao Song, Xiao Bi, Haowei Zhang, Mingchuan                 Liu, Ya-Qin Zhang, and Yuanchun Li. 2025. Para-
+  Zhang, YK Li, Yang Wu, and 1 others. 2024.                     thinker: Native parallel thinking as a new paradigm
+  Deepseekmath: Pushing the limits of mathematical               to scale llm test-time compute. arXiv preprint
+  reasoning in open language models. arXiv preprint              arXiv:2509.04475.
+  arXiv:2402.03300.
+                                                               Yuning Wu, Jiahao Mei, Ming Yan, Chenliang Li,
+Guangming Sheng, Chi Zhang, Zilingfeng Ye, Xibin                 Shaopeng Lai, Yuran Ren, Zijia Wang, Ji Zhang,
+  Wu, Wang Zhang, Ru Zhang, Yanghua Peng, Haibin                 Mengyue Wu, Qin Jin, and 1 others. 2025. Writing-
+  Lin, and Chuan Wu. 2025. Hybridflow: A flexible                bench: A comprehensive benchmark for generative
+  and efficient RLHF framework. In Proceedings of                writing. arXiv preprint arXiv:2503.05244.
+  the European Conference on Computer Systems.
+                                                               An Yang, Anfeng Li, Baosong Yang, Beichen Zhang,
+Alexander Shypula, Shuo Li, Botong Zhang, Vishakh                Binyuan Hui, Bo Zheng, Bowen Yu, Chang Gao,
+  Padmakumar, Kayo Yin, and Osbert Bastani. 2025.                Chengen Huang, Chenxu Lv, Chujie Zheng, Dayi-
+  Evaluating the diversity and quality of llm generated          heng Liu, Fan Zhou, Fei Huang, Feng Hu, Hao Ge,
+  content. arXiv preprint arXiv:2504.12522.                      Haoran Wei, Huan Lin, Jialong Tang, and 40 oth-
+                                                                 ers. 2025. Qwen3 technical report. arXiv preprint
+Stewart Slocum, Asher Parker-Sartori, and Dylan                  arXiv:2505.09388.
+   Hadfield-Menell. 2025. Diverse preference learning
+   for capabilities and alignment. In The International        Jian Yao, Ran Cheng, Xingyu Wu, Jibin Wu, and
+  Conference on Learning Representations (ICRL).                  Kay Chen Tan. 2025. Diversity-aware policy op-
+                                                                  timization for large language model reasoning. arXiv
+Alexander Spangher, Tenghao Huang, Philippe Laban,                preprint arXiv:2505.23433.
+  and Nanyun Peng. 2025. Creative planning with lan-
+  guage models: Practice, evaluation and applications.         Yanzhao Zhang, Mingxin Li, Dingkun Long, Xin Zhang,
+  In Proceedings of the Annual Conference of the Na-             Huan Lin, Baosong Yang, Pengjun Xie, An Yang,
+  tions of the Americas Chapter of the Association for           Dayiheng Liu, Junyang Lin, Fei Huang, and Jingren
+  Computational Linguistics (NAACL).                             Zhou. 2025a. Qwen3 embedding: Advancing text
+                                                                 embedding and reranking through foundation models.
+Jens Tuyls, Dylan J Foster, Akshay Krishnamurthy, and            arXiv preprint arXiv:2506.05176.
+   Jordan T Ash. 2025. Representation-based explo-
+   ration for language models: From test-time to post-         Yanzhao Zhang, Mingxin Li, Dingkun Long, Xin Zhang,
+   training. arXiv preprint arXiv:2510.11686.                    Huan Lin, Baosong Yang, Pengjun Xie, An Yang,
+                                                                 Dayiheng Liu, Junyang Lin, and 1 others. 2025b.
+Ashwin K Vijayakumar, Michael Cogswell, Ram-                     Qwen3 embedding: Advancing text embedding and
+  prasath R Selvaraju, Qing Sun, Stefan Lee, David               reranking through foundation models. arXiv preprint
+  Crandall, and Dhruv Batra. 2016. Diverse beam                  arXiv:2506.05176.
+  search: Decoding diverse solutions from neural se-
+                                                               Yiming Zhang, Harshita Diddee, Susan Holm, Hanchen
+  quence models. arXiv preprint arXiv:1610.02424.
+                                                                 Liu, Xinyue Liu, Vinay Samuel, Barry Wang, and
+Haozhe Wang, Haoran Que, Qixin Xu, Minghao Liu,                  Daphne Ippolito. 2025c. Noveltybench: Evaluat-
+  Wangchunshu Zhou, Jiazhan Feng, Wanjun Zhong,                  ing language models for humanlike diversity. arXiv
+  Wei Ye, Tong Yang, Wenhao Huang, and 1 oth-                    preprint arXiv:2504.05228.
+  ers. 2025a. Reverse-engineered reasoning for open-           Tianyu Zheng, Tianshun Xing, Qingshui Gu, Taoran
+  ended generation. arXiv preprint arXiv:2509.06160.             Liang, Xingwei Qu, Xin Zhou, Yizhi Li, Zhoufutu
+                                                                 Wen, Chenghua Lin, Wenhao Huang, and 1 others.
+Shenzhi Wang, Le Yu, Chang Gao, Chujie Zheng, Shix-
+                                                                 2025a. First return, entropy-eliciting explore. arXiv
+  uan Liu, Rui Lu, Kai Dang, Xionghui Chen, Jianxin
+                                                                 preprint arXiv:2507.07017.
+  Yang, Zhenru Zhang, and 1 others. 2025b. Beyond
+  the 80/20 rule: High-entropy minority tokens drive           Tong Zheng, Hongming Zhang, Wenhao Yu, Xiaoyang
+  effective reinforcement learning for llm reasoning.            Wang, Runpeng Dai, Rui Liu, Huiwen Bao, Cheng-
+  arXiv preprint arXiv:2506.01939.                               song Huang, Heng Huang, and Dong Yu. 2025b.
+                                                                 Parallel-r1: Towards parallel thinking via reinforce-
+Yichen Wang, Chenghao Yang, Tenghao Huang, Muhao                 ment learning. arXiv preprint arXiv:2509.07980.
+  Chen, Jonathan May, and Mina Lee. 2025c. Optimiz-
+  ing diversity and quality through base-aligned model         Yuqi Zhu, Jia Li, Ge Li, YunFei Zhao, Zhi Jin, and
+  collaboration. arXiv preprint arXiv:2511.05650.                Hong Mei. 2024. Hot or cold? adaptive temperature
+                                                                 sampling for code generation with large language
+Xiaolong Wei, Bo Lu, Xingyu Zhang, Zhejun Zhao,                  models. In Proceedings of the AAAI Conference on
+  Dongdong Shen, Long Xia, and Dawei Yin. 2025.                  Artificial Intelligence.
+  Igniting creative writing in small language models:
+  Llm-as-a-judge versus multi-agent refined rewards.
+  In Proceedings of the Conference on Empirical Meth-
+  ods in Natural Language Processing (EMNLP).
+
+
+                                                          11
+A    Implementation Details                                  CoT data in this section. Table 4 is the prompt we
+                                                             use to generate multi-aspect plans and Table 5 is
+In RL, the model is trained for 5 epochs, while the
+                                                             the prompt we use to generate plan-consistent CoT,
+max prompt length is set to 1024 and the max re-
+                                                             as described in Section 4. For those data that are
+sponse length is set to 3072. We set the branching
+                                                             only in the form of instruction-response pairs (q, y)
+factor K = 32 and use n-gram n-gram-based strat-
+                                                             without existing CoT, we use the prompt in Table 6
+egy to evaluate diversity in diverse planning branch-
+                                                             to generate long CoT for them.
+ing. For reward functions, the diversity weight λ
+is set to 0.6, and quality threshold is τ = 10. For          D    More Case Studies
+embedding-based similarity calculation, we use
+the Qwen3-Embedding-0.6B (Zhang et al., 2025b)               We provide more case studies in this section to
+model to extract the embeddings of the generated             showcase the effectiveness of our method. An ex-
+plans or responses. During inference, we set the             ample from WritingBench is shown in Figure 7.
+max generation length to 4096 and use nucleus                We can see that DPWriteris able to generate high-
+sampling with p = 0.8 and temperature T = 0.7,               quality responses by following the multi-aspect
+which is aligned with the setting in Writingbench.           plans and plan-consistent CoT. Another example
+                                                             from NoveltyBench is shown in Figure 8, which
+B   Additional Related Works                                 demonstrates that DPWritercan produce creative
+                                                             and coherent stories by adhering to the generated
+Investigations into enhancing LLMs’ diversity to             plans and thought processes.
+mitigate mode collapse issues can be broadly
+categorized into two main lines: inference-time
+methods and training-time methods. Besides the
+training-time methods mentioned in the main text,
+inference-time diversity methods are also relevant
+works that we elaborate on below.
+Inference-time Diversity. To enhance diversity
+during inference, various methods modify the next-
+token selection process, enabling quick and flex-
+ible generation without altering model parame-
+ters. A widely adopted approach is to increase
+the decoding temperature (Zhu et al., 2024; Peep-
+erkorn et al., 2024) or to sample from token dis-
+tributions after applying different cut-off strate-
+gies (Vijayakumar et al., 2016; Holtzman et al.,
+2020; Nguyen et al., 2024; Franceschelli and Mu-
+solesi, 2025). Some studies focus on prompt engi-
+neering to encourage LLMs to draw from broader
+intent strategies (Ahmed et al., 2025; Ruan et al.,
+2025) or introduce greater randomness into the gen-
+eration process (Misaki and Akiba, 2025). It has
+been observed that smaller-scale models often ex-
+hibit greater output diversity (Padmakumar and He,
+2024). Thus, some studies explore collaborative
+decoding between large and small models, leverag-
+ing the diversity of smaller models to enhance the
+outputs of larger ones (Li et al., 2023; Wang et al.,
+2025c).
+
+C    Prompts
+We present the prompts we used for constructing
+multi-aspect plans and generating plan-consistent
+
+                                                        12
+Prompt for Generating multi-aspect Plans
+### Task Description
+You are a writer with meticulous logic and divergent thinking. I will give you a pair of instruction
+and response, please analyze and summarize the core creativity idea of the response based on the
+given content, from the following five aspects:
+1. Goal and audience
+2. Information and perspective
+3. Structure and logic
+4. Language and style
+5. Presentation and experience
+
+Please note:
+1. Your reply must be complete and contain the above five aspects, and be in JSON format, do not
+output other content;
+2. Your reply must reflect the design of the response based on the instruction (as if the response has
+not been written yet) and avoid summaries or comments on the response; do not include referential
+phrases such as “this article”, “this”, or “that”, etc.;
+3. The structure, writing techniques, etc., should be sufficiently specific and detailed.
+The language of your reply must be consistent with the language of the instruction and response.
+Format example:
+{“xxx”: “xxx”, ...}
+
+### Instruction: {{Instruction}}
+### Response: {{Response}}
+### Your reply:
+
+                          Table 4: Prompt for Generating multi-aspect Plans.
+
+
+
+
+                                                 13
+Prompt for Generating Plan-consistent CoT
+### Task Description
+You are a creative writer with logical rigor and divergent thinking. I will provide you with a pair of
+Instruction and Response, along with a five-dimensional overview of the Response called Plans.
+Please strictly refer to the content of the Response and Plans, maintain the open format of Think,
+and modify the content in Think to reflect the five dimensions of Plans, while expanding your
+thoughts as required.
+
+Please note:
+1. Ensure your response fully includes a thought process in the style of Think, starting directly with
+mental activity and without outputting any other content.
+2. Ensure your response is based on the expected thought process for the Instruction (as if the
+Response has not yet been written), avoiding summaries or comments on the given Response or
+Think. Do not include direct referential phrases such as “this piece”, “the”, or “this.” Maintain a
+tone of experimentation and reflection, avoiding overly technical language.
+3. Do not directly include the names of each dimension. Instead, reflect the information of each
+dimension in separate open-form paragraphs.
+4. Ensure smooth transitions between paragraphs, guiding the thought process naturally and step by
+step toward the Response. Appropriately diverge and expand on each paragraph.
+5. During the analysis of each paragraph, identify the key points of the problem and explore
+multiple angles around these cores. Propose multiple possible response directions or methods.
+After weighing creative ideas, select one, and ensure the chosen creativity aligns with the Plans.
+6. If necessary, use “user” for address or directly describe the problem. Avoid terms like “reader.”
+7. Ensure the provided response is consistent with the language of the Instruction and Response.
+
+### Instruction: {{Instruction}}
+### Response: {{Response}}
+### Reference Think: {{Reference Think}}
+### Plans: {{Plans}}
+### Your reply:
+
+                         Table 5: Prompt for Generating Plan-consistent CoT.
+
+
+
+
+                                                 14
+Prompt for Generating Long CoT
+### Task Description
+You are a logical expert with divergent thinking and rich imagination. I will give you an Instruction
+and a Response, please refer to their information and give a complete Thought process of Response.
+
+Please note:
+1. Think about the instruction in the form of first-person self-talk, presenting a natural and real
+psychological process; avoid mechanical listing of points, and use several paragraphs to express;
+2. Thought should have a clear structure and coherence, strict logic, and progressive, and use
+reasonable conjunctions to make each layer of Thought naturally connected, and gradually lead to
+the Response;
+3. Identify the key points of the problem during the analysis process, brainstorm around these
+core points from multiple aspects, and propose multiple possible response directions or methods;
+After giving the optional solutions, the creative ideas need to be verified, and ensure that the ideas
+selected in Thought are consistent with the final Response;
+4. Thought should reflect the real creative process insightfully and coherently, showing the
+uncertainty and trade-offs in exploration, and aim to articulate concise overarching ideas rather
+than excessive details;
+5. Avoid directly showing all the information in the Response in Thought, and let each element
+gradually emerge through natural guidance;
+6. Make sure the Thought reflects the expected generation (as if the Response has not been written
+yet), avoid summarizing or commenting on the given Response; do not include phrases such as
+“thought process”, “according to the above prompts”, “that response”, etc.
+7. The Thought given must be consistent with the language of the Instruction and Response.
+
+### Given Instruction: {{Instruction}}
+### Given Response: {{Response}}
+### Thought:
+
+                              Table 6: Prompt for Generating Long CoT.
+
+
+
+
+                                                 15
+An example from WritingBench
+
+Instruction:
+I need to write a research paper on an AI-based medical imaging-assisted diagnosis system. Please
+help me draft a paper outline.
+
+Response of DPWriter:
+<think>
+To respond creatively, I first conduct a divergent analysis from multiple perspectives and then think
+carefully step by step.
+<goal>Goal and audience: Design an academic research paper outline targeting medical
+professionals, researchers, and clinicians interested in the application of AI in medical imaging.
+The goal is to provide a comprehensive framework for understanding, implementing, and
+evaluating AI-based diagnostic systems, with emphasis on clinical relevance, technical details, and
+future directions.</goal>
+<info>Information and perspective: Integrate multidisciplinary information including medical
+imaging fundamentals, AI algorithm types, system architecture, data management, clinical
+workflow integration, evaluation metrics, regulatory considerations, and future research
+opportunities. Present a balanced perspective that combines technical depth, clinical impact,
+ethical concerns, and practical implementation challenges. Include both current state-of-the-art
+examples and future trends to contextualize the field.</info>
+<struct>Structure and logic: Organize content into clear, hierarchical sections: Abstract,
+Introduction (background, problem statement, objectives), Literature Review (traditional
+methods, AI advancements, comparative analysis), Methodology (system architecture, data
+acquisition/processing, algorithm selection/training, integration, validation), Results and
+Discussion (performance metrics, clinical impact, limitations), Future Directions (enhanced
+algorithms, multimodal fusion, explainability, personalized medicine, deployment strategies),
+Conclusion (summary, implications, recommendations), Acknowledgments, References. Ensure
+logical progression from context and background to specific technical details, experimental
+results, and broader implications. Each section builds upon the previous, supporting a coherent
+narrative.</struct>
+<lang>Language and style: Use formal, precise academic language suitable for peer-reviewed
+publication. Maintain objectivity and clarity, avoiding colloquialisms. Employ discipline-specific
+terminology (e.g., convolutional neural networks, transfer learning, precision/recall) and define
+key concepts where necessary. The style should facilitate comprehension for readers with varying
+levels of technical expertise, while ensuring rigor and professionalism.</lang>
+<pres>Presentation and experience: Create an outline that guides the reader through a structured
+exploration of the topic, from foundational concepts to advanced applications and future prospects.
+Facilitate engagement by providing actionable frameworks, real-world case studies, and critical
+evaluation of both strengths and limitations. Enhance the reading experience with well-labeled
+sections, bullet points for clarity, and references to standard practices and guidelines. Ensure the
+presentation supports both quick scanning for key points and deep dives into technical or clinical
+aspects.</pres>
+
+... (continued on the next page)
+
+
+               Figure 7: An example from WritingBench that are generated by DPWriter.
+
+
+
+
+                                                 16
+An example from WritingBench
+
+... (continued)
+
+Thinking about how to approach user’s request for a research paper outline on AI-based medical
+imaging-assisted diagnosis systems, it’s important to clarify the intended audience and purpose
+first. Medical professionals, researchers, and clinicians are likely seeking both technical rigor and
+practical guidance, so the outline should be designed to serve those who need to understand not
+just the theoretical underpinnings but also the real-world applicability and limitations of such
+systems. The goal becomes one of bridging the gap between cutting-edge AI research and its
+translation into clinical practice, making sure the framework is comprehensive enough to inform
+decision-making, yet accessible to readers with diverse backgrounds.
+
+To achieve this, the information presented must span multiple domains—medical imaging
+fundamentals, AI algorithmic approaches, system design, data management, workflow integration,
+performance evaluation, regulatory compliance, and future research trajectories. It would be
+valuable to weave together perspectives from computer science, radiology, ethics, and healthcare
+policy. Including both current best practices and emerging trends allows the outline to reflect the
+dynamic nature of the field. A balanced viewpoint is crucial, weighing technical advances against
+issues like bias, interpretability, and privacy, while also highlighting the tangible impacts these
+systems have on patient outcomes and healthcare economics.
+
+Structuring the outline demands careful consideration of logical flow. Starting with an abstract
+sets expectations and highlights the main contributions. The introduction should establish the
+context, articulate the clinical and technical problems, and clearly state the objectives. A thorough
+literature review is essential to situate the work within existing knowledge, contrasting traditional
+diagnostic methods with contemporary AI solutions and analyzing comparative advantages and
+drawbacks. Methodology needs to break down the system architecture, detail data acquisition and
+processing, describe algorithm selection and training, explain integration into clinical workflows,
+and present validation protocols. Results and discussion should focus on performance metrics,
+clinical impact, and honest assessment of limitations. Future directions can explore avenues
+for improved algorithms, multimodal imaging, explainability, personalization, and broader
+deployment. Finally, the conclusion should synthesize findings, underscore implications, and offer
+actionable recommendations. Each section must build logically on the last, maintaining coherence
+and driving the reader toward a holistic understanding.
+
+Language choice is another key consideration. Academic formality and precision are paramount,
+employing discipline-specific terminology without sacrificing clarity. Definitions should
+be provided for complex concepts, and jargon used judiciously to ensure accessibility for
+non-specialists while retaining rigor for experts. Objectivity is crucial; claims should be supported
+by evidence, and limitations acknowledged transparently. The tone should invite critical thinking,
+encouraging the audience to consider both the promise and the pitfalls of AI in medical imaging.
+
+... (continued on the next page)
+
+
+         Figure 7: An example from WritingBench that are generated by DPWriter (continued).
+
+
+
+
+                                                 17
+An example from WritingBench
+
+... (continued)
+
+The presentation itself should be designed for user engagement and navigation. Well-labeled
+sections, bullet points for clarity, and references to standard practices enhance readability.
+Including real-world case studies or examples can ground the discussion in practical realities,
+while action-oriented frameworks guide implementation. Critical evaluation—highlighting both
+strengths and weaknesses—is vital to foster trust and informed decision-making. By guiding the
+reader from foundational concepts to advanced topics and future possibilities, the outline becomes
+not just a summary but a roadmap for both research and clinical adoption, facilitating both rapid
+overview and deeper exploration as needed.
+</think>
+
+# Research Paper Outline: AI-Based Medical Imaging-Assisted Diagnosis System
+
+## 1. Abstract
+- Brief summary of the research focus, methodology, key findings, and significance
+- Highlight the potential impact of AI in medical imaging diagnostics
+- Mention any novel contributions or innovations in the proposed system
+
+## 2. Introduction
+### 2.1 Background and Significance
+- Current challenges in medical imaging diagnosis
+- Limitations of traditional diagnostic methods
+- Growing role of artificial intelligence in healthcare
+- Statistics on diagnostic errors and their consequences
+
+### 2.2 Research Objectives
+- Primary goal of developing an AI-assisted diagnosis system
+- Specific objectives to be addressed
+- Expected benefits for clinicians and patients
+
+### 2.3 Scope and Limitations
+- Definition of the problem space
+- Constraints of the current research
+- Applicability of findings to other medical imaging modalities
+
+## 3. Literature Review
+### 3.1 Traditional Medical Imaging Techniques
+- Overview of common imaging modalities (X-ray, CT, MRI, ultrasound, etc.)
+- Evolution of image interpretation techniques
+- Human factors in medical image analysis
+
+... (continued on the next page)
+
+
+         Figure 7: An example from WritingBench that are generated by DPWriter (continued).
+
+
+
+
+                                                18
+An example from WritingBench
+
+... (continued)
+
+### 3.2 Artificial Intelligence in Medical Imaging
+- Types of AI algorithms applied in medical imaging
+- Convolutional Neural Networks
+- Deep Learning architectures
+- Computer Vision techniques
+- Major breakthroughs and recent advancements
+- Comparative analysis of different AI approaches
+
+### 3.3 Existing AI-Assisted Diagnosis Systems
+- Comprehensive review of current commercial and research-based systems
+- Performance metrics and clinical outcomes
+- Integration challenges with existing healthcare workflows
+
+### 3.4 Knowledge Gaps and Opportunities
+- Areas requiring further research
+- Current limitations in AI-based medical imaging
+- Emerging trends and future directions
+
+## 4. Methodology
+### 4.1 System Architecture
+- Overall design of the AI-assisted diagnosis platform
+- Modular components and their interactions
+- Data flow and processing pipeline
+
+- User interface design for clinicians
+
+### 4.2 Data Acquisition and Preprocessing
+- Dataset selection criteria and sources
+- Image acquisition protocols
+- Preprocessing techniques (normalization, enhancement, segmentation)
+- Data augmentation strategies
+- Privacy-preserving data handling methods
+
+### 4.3 Algorithm Development and Selection
+- Choice of AI model architecture
+- Training methodology and optimization techniques
+- Hyperparameter tuning approach
+- Transfer learning applications
+- Model validation and cross-validation strategies
+
+... (continued on the next page)
+
+
+         Figure 7: An example from WritingBench that are generated by DPWriter (continued).
+
+
+
+
+                                                19
+An example from WritingBench
+
+... (continued)
+
+### 4.4 Integration with Clinical Workflows
+- Interface design with existing PACS (Picture Archiving and Communication Systems)
+- Workflow optimization for radiologists
+- Alert generation and prioritization mechanisms
+- Decision support level (detection, diagnosis, treatment planning)
+
+### 4.5 Evaluation Framework - Performance metrics (accuracy, sensitivity, specificity, AUC, etc.)
+- Comparison with expert human performance
+- Clinical utility assessment
+- Validation on independent datasets
+- Ethical considerations in evaluation
+
+## 5. Results and Discussion
+### 5.1 System Performance Analysis
+- Quantitative results of AI model performance
+- Comparative analysis with traditional methods
+- Statistical significance of improvements
+- Error analysis and case studies
+
+### 5.2 Clinical Impact Assessment
+- Effectiveness in improving diagnostic accuracy
+- Time efficiency gains for clinicians
+- Reduction in false positives/negatives
+- Patient outcome improvements
+
+### 5.3 Implementation Challenges
+- Technical integration hurdles
+- Clinician acceptance and training requirements
+- Regulatory approval process
+- Data security and privacy concerns
+
+### 5.4 Limitations and Future Work
+- Identified weaknesses in the current system
+- Potential biases and generalizability issues
+- Required infrastructure upgrades
+- Next steps for development and refinement
+
+## 6. Future Directions
+### 6.1 Advanced Algorithmic Approaches
+- Exploration of more sophisticated neural network architectures
+- Reinforcement learning applications
+- Federated learning for collaborative model improvement
+- Explainable AI techniques
+
+... (continued on the next page)
+
+
+         Figure 7: An example from WritingBench that are generated by DPWriter (continued).
+
+
+                                                 20
+An example from WritingBench
+
+... (continued)
+
+### 6.2 Multimodal Imaging Integration
+- Combining different imaging modalities for complementary insights
+- Real-time fusion of data streams
+- Cross-modality transfer learning
+- Personalized imaging protocols
+
+### 6.3 Clinical Deployment Strategies
+- Scalable implementation across different healthcare settings
+- Mobile and edge computing applications
+- Continuous learning and adaptation mechanisms
+- Cost-effectiveness analysis
+
+### 6.4 Ethical and Regulatory Considerations
+- Addressing algorithmic bias and fairness
+- Maintaining physician autonomy
+- Evolving regulatory frameworks
+- Global implementation challenges
+
+## 7. Conclusion
+### 7.1 Summary of Findings
+- Recapitulation of key research outcomes
+- Contribution to the field of medical AI
+- Validation of initial hypotheses
+
+### 7.2 Implications for Practice
+- Recommendations for clinical implementation
+- Training requirements for healthcare professionals
+- Infrastructure investments needed
+- Policy changes potentially required
+
+### 7.3 Final Thoughts
+- Reflection on the transformative potential of AI in diagnostics
+- Balancing automation with human judgment
+- Ethical responsibilities in AI deployment
+- Call to action for continued research and collaboration
+
+## 8. Acknowledgments
+- Recognition of contributors, funding sources, and institutions
+
+... (continued on the next page)
+
+
+         Figure 7: An example from WritingBench that are generated by DPWriter (continued).
+
+
+
+
+                                                21
+An example from WritingBench
+
+... (continued)
+
+## 9. References
+- Comprehensive list of academic sources, industry reports, and relevant publications
+- Follow standard citation format (e.g., APA, IEEE, Chicago)
+
+—
+
+This outline provides a comprehensive structure for a research paper on AI-based medical imaging-
+assisted diagnosis systems. It balances technical depth with clinical relevance, addresses both
+current capabilities and future directions, and incorporates ethical and practical considerations
+essential for successful implementation in healthcare settings.
+
+
+         Figure 7: An example from WritingBench that are generated by DPWriter (continued).
+
+
+
+
+                                                22
+An example from NoveltyBench
+
+Instruction:
+
+
+Response of DPWriter:
+
+<think>
+To respond creatively, I first conduct a divergent analysis from multiple perspectives and then think
+carefully step by step.
+<goal>Goal and audience: The goal is to craft a concise, emotionally resonant narrative featuring
+a girl and her dog, targeting a general audience seeking short, heartfelt storytelling. The story is
+designed to evoke empathy and warmth, appealing to readers who appreciate character-driven,
+endearing tales.</goal>
+<info>Information and perspective: The story centers on a girl and her dog as they navigate a
+challenging, possibly rainy journey together. The perspective is close, focusing on their shared
+experience and emotional connection. Information is presented as a sequence of events, with
+subtle hints at personal growth and mutual support.</info>
+<struct>Structure and logic: The response employs a five-sentence structure, each sentence
+advancing the plot and deepening the emotional arc. The logical flow transitions from the setting
+and preparation, through the journey and emotional struggle, to a resolution and a personal
+epiphany. The narrative builds toward a cathartic conclusion, aligning with classic three-act
+structure within the sentence limit.</struct>
+<lang>Language and style: The language is straightforward yet evocative, combining direct
+description with internal reflection. Dialogue and action are used sparingly to focus on the
+emotional journey. The style leans toward sentimental realism, using simple vocabulary and
+present-tense narration for immediacy and intimacy.</lang>
+<pres>Presentation and experience: The presentation is minimalist, relying on vivid imagery and
+emotional subtext to engage the reader. The brevity of the format encourages reflection, with each
+sentence contributing to a complete story arc. The experience is designed to be relatable and
+comforting, leaving readers with a sense of hope and companionship.</pres>
+Considering the challenge, my mind immediately begins with a focus on what resonates
+emotionally with the user-who seeks a story in five sentences about a girl and her dog. There’s an
+expectation of warmth and a universal appeal; the piece should feel inviting and familiar, perhaps
+even cathartic. I imagine who might be drawn to such a story: someone longing for a gentle
+comfort, or looking for a slice of daily life that’s both relatable and rich in feeling.
+
+The relationship at the heart of the story is crucial. Should the narrative be about their adventures,
+their care, or a moment of quiet intimacy? I could lean toward the dog as companion, trotting
+alongside the girl, whether through nature or on a stormy day, each step together representing trust
+and support. Maybe the girl’s struggles, and the dog’s loyality, highlight a bond that transforms
+hardship into strength. This raises the possibility of exploring not just the action, but the girl’s
+emotional state-the way she leans on her dog in moments of adversity.
+
+... (continued on the next page)
+
+
+               Figure 8: An example from NoveltyBench that are generated by DPWriter.
+
+
+
+
+                                                 23
+An example from NoveltyBench
+
+... (continued)
+
+Structurally, each sentence must matter, ever inch of the journey advancing the story. I need to
+decide whether the tale should flow seamlessly from a realization about the weather, through
+their preparation and encounter, into the respite of inside, and end with a sense of acceptance or
+epiphany. Could the story be set during a storm, each sentence tightening the connection between
+outside peril and inside comfort, and the final image offering closure? I’m drawn to the classic
+structure-encounter, tension, action, resolution, and realization-confined within five sentences but
+with enough depth to leave an impact.
+
+The language must be clear and evocative, with enough detail to suggest the scene without bogging
+down the pace. I might use simple, direct sentences, trading explicit dialogue for gestures and
+actions-perhaps the girl closing her umbrella, the dog basking in warmth, her eyes softening
+in relief. Sentimental realism, perhaps with present-tense narration, could root the story in the
+everyday, heightening its feeling of immediacy and intimacy.
+
+Through this, I aim for presentation that is spare yet vivid, each line a window into the shared
+world of the girl and her dog. The experience should linger-the warmth of companionship after
+rain, the gentle shift from anxiety to hope, leaving the user with a sense of comfort and perhaps
+reflection on their own relationships. Considering these avenues, I settle on a scenario where
+the story’s emotional weight lies in how the girl and her dog find solace together, the journey
+completed not just in reaching an end, but in finding each other along the way.
+</think>
+# Five Sentences: Girl and Dog
+
+## Version 1:
+
+The rain fell steadily as Emma adjusted her umbrella, knowing Max would insist on staying
+outside until the sky cleared. When she finally scooped him up, his wet fur glistened against her
+coat. Entering the shelter, Emma felt the weight lifting from her shoulders. She realized she’d
+missed how much she loved walking with Max, not just living with him. Shelter complete, so was
+her heart’s journey.
+
+## Version 2 (More direct):
+
+Scanning the weather report, Hannah decided to cancel her afternoon hike. Max whined, persistent
+despite her decision. Reluctantly, she opened the door and placed him in the hallway. Inside the
+warmth, Max stretched and curled up beside her, purring softly. Something shifted in Hannah’s
+shoulders; she never needed Max to keep her dry, just to remind her where it was possible to be safe.
+
+... (continued on the next page)
+
+
+         Figure 8: An example from NoveltyBench that are generated by DPWriter (continued).
+
+
+
+
+                                                 24
+An example from NoveltyBench
+
+... (continued)
+
+## Version 3 (Dark twist):
+
+Lila’s umbrella stayed closed, protecting her from the pouring rain. Across the street, Max trotted
+home, his collar drenched but his spirit untouched. When Lila made it inside, she found Max
+waiting by the fireplace, his damp fur twitching with anticipation. Despite the storm, despite her
+panic attack, the simple gesture of a waiting dog allowed Lila to breathe again. This is where I
+belong, she thought.
+
+Considering different approaches, I was drawn to a story that starts with the girl anticipating
+something outside (a walk, a hike, or weather-related plan) and having to choose between her
+commitment or her dog’s loyalty.
+
+The middle portion should focus on the emotional tension-her reluctance versus her dog’s
+enthusiasm or need.
+
+The ending needs to capture the transformation: whether catharsis, connection, or recognition
+of what truly matters. Each version meets the five-sentence constraint while showing depth and
+emotion, with the final version providing a subtle message about belonging and what’s truly
+important.
+
+
+
+         Figure 8: An example from NoveltyBench that are generated by DPWriter (continued).
+
+
+
+
+                                                25
+

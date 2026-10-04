@@ -1,0 +1,1325 @@
+                                        ConWriter: Transition-Constrained Stateful Long-Form Story Generation
+                                                with Lightweight Neuro-Symbolic Consistency Control
+
+                                                       Jindong Li1,a , Yang Yang1 , Zihao Liu1 , Yutao Yue1 , Menglin Yang1,b *
+                                                        1
+                                                          The Hong Kong University of Science and Technology (Guangzhou)
+                                                         a
+                                                           jli839@connect.hkust-gz.edu.cn b menglinyang@hkust-gz.edu.cn
+
+
+
+                                                                Abstract                           Existing Long-Form Story Generation                                                                                                                         ConWriter
+                                                                                                   Long stories accumulate inconsistency over time.                                                                                Static Memory
+                                                                                                                                                                                                                                       Immutable              Transition Planning +
+                                                                                                                                                                                                                                                          Lightweight Neuro-Symbolic
+                                             Long-form story generation requires models to         Prompt /
+                                                                                                 Initial Setup   Scene 1                Scene 2                    Scene 3               Scene 4
+                                                                                                                                                                                                                                        narrative
+                                                                                                                                                                                                                                       constraints             Consistency Control         Scene Generation
+arXiv:2608.05169v2 [cs.CL] 4 Sep 2026
+
+
+
+
+                                             preserve narrative consistency across extended                      A small wooden cabin   A winding path leads
+                                                                                                                                        t hr oug h q uiet p in e
+                                                                                                                                                                   An old stone bridge
+                                                                                                                                                                   reaches a castle
+                                                                                                                                                                                         A grand castle rises
+                                                                                                                                                                                         beyond the journey’s
+                                                                                                                                                                                                                …                  Dynamic Memory
+
+                                                                                                                                                                                                                                         Evolving
+                                                                                                                                                                                                                                                                    Operator &
+                                                                                                                                                                                                                                                                  execution spec
+
+                                                                                                                                                                                                                                                                   Dual checking
+                                                                                                                 stands beneath snowy
+                                                                                                                                                                   gate. ……              end. ……
+                                                                                                                                                                                                                        From
+                                             contexts, yet existing prompting-based meth-
+                                                                                                                 mountains. ……          woods. ……
+
+                                                                                                                                                                                                                                        story state
+                                                                                                                                                                                                                    accumulation
+                                                                                                                                                                                                                      of errors
+
+                                             ods often accumulate temporal, factual, charac-       1
+                                                                                                                                Memory Drift
+                                                                                                                               Character / world
+                                                                                                                                                                                                                                                                    Consistency Checking
+
+
+                                                                                                                                  facts drift                                                                                                                  Symbolic                     Uncertainty
+                                             ter, commonsense, and stylistic errors as the                                                                                                                               To
+                                                                                                                                                                                                                     controlled
+                                                                                                                                                                                                                                                               violation
+                                                                                                                                                                                                                                                               anchors
+                                                                                                                                                                                                                                                                                                risk
+                                                                                                                                                                                                                                                                                              signals
+                                                                                                                                                                                                                      stateful
+
+                                             story grows. We propose C ON W RITER, a               2
+                                                                                                                           Transition Inconsistency
+                                                                                                                             Events or state changes
+                                                                                                                                                                                                                     generation
+
+                                                                                                                              become inconsistent                                                                                                                                            Patch only
+                                                                                                                                                                                                                                                          Sentence-level
+                                             training-free framework for consistency-aware                                                                                                                                                                 Patch Repair
+                                                                                                                                                                                                                                                                                           conflict-bearing
+                                                                                                                                                                                                                                                                                             sentences
+
+
+                                             long-form story generation. C ON W RITER                                      Global Rewrite Burden                                                                                                                 Memory Update / Commit
+                                                                                                   3
+                                             writes stories incrementally at the scene level,                               A local error often triggers
+                                                                                                                             large-scale regeneration                                                                                                 Stateful generation with localized repair
+                                                                                                                                                                                                                                                      instead of full generation.
+                                             guided by static story requirements, dynamic
+                                             narrative memory, symbolic state reasoning,
+                                                                                                                                    Figure 1: Challenges and motivation.
+                                             and uncertainty-aware risk signals. Rather
+                                             than treating long-story generation as a sin-
+                                             gle free-form decoding process, C ON W RITER
+                                             maintains evolving story states, checks whether    commonsense relations, and stylistic commitments
+                                             new scenes satisfy required narrative transi-      across thousands of words. Unlike short-form gen-
+                                             tions, and uses uncertainty-aware risk sig-        eration, where local fluency is often sufficient, long
+                                             nals to prioritize validation and localized re-    stories require persistent global constraints and re-
+                                             pair. This enables consistency control dur-        liable state tracking. Recent benchmarks such as
+                                             ing generation, before local errors propagate
+                                                                                                ConStory-Bench (Li et al., 2026) show that even
+                                             into later scenes. We evaluate C ON W RITER
+                                             on ConStory-Bench across four long-story
+                                                                                                advanced LLMs still suffer from substantial consis-
+                                             tasks, three target lengths, and multiple base     tency bugs in extended narratives.
+                                             LLMs following the official evaluation proto-         These consistency bugs become more severe as a
+                                             col. Across models and story lengths, C ON -       story grows. A model may forget established facts,
+                                             W RITER consistently matches or improves           shift character attributes or motivations, violate
+                                             upon direct generation and outperforms the
+                                                                                                temporal order, introduce implausible causal tran-
+                                             recent training-free baseline DOME in narra-
+                                             tive consistency. These results demonstrate
+                                                                                                sitions, or drift from the intended style. ConStory-
+                                             the effectiveness of lightweight neuro-symbolic    Bench (Li et al., 2026) categorizes these failures
+                                             consistency control for training-free long-form    into timeline, characterization, basic facts, com-
+                                             story generation. Code is available on GitHub.     monsense, and style errors. Since local inconsis-
+                                                                                                tencies can propagate into later scenes, long-story
+                                                                                                generation requires mechanisms that track evolv-
+                                        1    Introduction
+                                                                                                ing narrative states and control consistency during
+                                        Large language models (LLMs) (OpenAI, 2025a)            generation.
+                                        have demonstrated strong capabilities in open-             Existing approaches provide only partial solu-
+                                        ended text generation, including creative writing       tions. Outline- and plan-based methods introduce
+                                        and story generation (Yang et al., 2023; Wang et al.,   high-level structure for long stories (Yang et al.,
+                                        2025). However, long-form story generation re-          2023; Park et al., 2024), while memory-enhanced
+                                        mains a challenging setting: a model must maintain      methods further organize long-form generation
+                                        coherent characters, events, timelines, world facts,    with dynamic outlines or persistent context (Wang
+                                            * Corresponding author.                             et al., 2025, 2026). Other work studies constrained
+or reflection-driven long-form generation (Wan           evaluation protocol. This setting allows us to study
+et al., 2025; Wu et al., 2025b), and recent multi-       whether generation-time memory tracking, sym-
+agent systems decompose story writing into spe-          bolic validation, uncertainty-aware checking, and
+cialized agents (Xia et al., 2025). However, plan-       local repair improve consistency across models and
+ning, memory, or reflection alone does not explic-       story lengths. Our main contributions are summa-
+itly verify whether each generated scene realizes        rized as follows:
+a valid transition from the current narrative state.
+Long-story generation therefore still lacks a unified        • We formulate long-story generation as a
+training-free framework that combines structured               constraint-guided incremental writing prob-
+memory tracking, symbolic state validation, risk-              lem, where consistency is controlled during
+aware checking, and targeted local repair during               scene-level generation rather than only evalu-
+generation (see Figure 1).                                     ated after generation.
+   To address this problem, we propose
+C ON W RITER, a training-free framework                      • We propose C ON W RITER, a training-free
+for consistency-aware long story generation. The               framework with dual-memory stateful nar-
+central idea is to treat long-story writing as a               rative modeling, separating immutable static
+constraint-guided incremental generation process.              memory from evolving dynamic memory.
+Instead of generating the whole story in a single
+                                                             • We introduce lightweight neuro-symbolic con-
+pass, C ON W RITER writes the story scene by scene,
+                                                               sistency control with dual checking, represent-
+maintaining static story requirements and dynamic
+                                                               ing each scene as a state transition and validat-
+narrative states throughout generation. At each
+                                                               ing it with structured checks and uncertainty-
+step, it derives symbolic transition constraints,
+                                                               aware risk signals.
+generates a scene under the current memory and
+constraints, and verifies whether the generated
+                                                             • We develop dual-guided sentence-level patch
+scene realizes a valid narrative transition before
+                                                               repair, which uses symbolic violation anchors
+proceeding.
+                                                               and uncertainty-aware risk signals to patch
+   C ON W RITER integrates four lightweight control
+                                                               conflict-bearing sentences rather than regener-
+mechanisms. First, dual-memory modeling sepa-
+                                                               ate entire scenes.
+rates immutable story commitments from evolving
+events, entity states, relations, timelines, and pend-       • We conduct extensive experiments on
+ing constraints. Second, symbolic state-transition             ConStory-Bench across four tasks, three
+reasoning represents each scene as a checkable                 target lengths, and multiple base LLMs,
+transition over narrative states. Third, dual con-             showing that C ON W RITER consistently
+sistency assurance combines structured validation              matches or improves upon direct generation
+with uncertainty-aware risk monitoring, allowing               and outperforms the recent training-free
+both explicit violations and weakly grounded seg-              baseline DOME in narrative consistency.
+ments to be inspected. Fourth, sentence-level patch
+repair revises only conflict-bearing sentences be-
+fore accepted scenes are committed into dynamic          2     Methodology
+memory. In this way, consistency control is inte-
+grated into the writing process rather than applied      2.1    Problem Formulation
+only after the full story has already been produced.     Given a story specification x, long-story genera-
+   We evaluate C ON W RITER on ConStory-                 tion aims to produce a coherent narrative Y =
+Bench (Li et al., 2026), covering four long-story        {y1 , . . . , yT }, where each yt denotes a scene. Un-
+tasks: continuation, generation, expansion, and          like short-form generation, each scene should sat-
+completion. Due to the high cost of long-form            isfy not only local fluency but also long-range con-
+generation and LLM-based evaluation, we use the          sistency constraints over characters, events, tem-
+first five cases from each task and test three target    poral order, world facts, commonsense relations,
+lengths: 3K, 6K, and 12K words. Experiments are          and style. We formulate long-story generation as
+conducted across three base LLM families, includ-        an incremental state-transition process:
+ing Qwen3.5-Plus, DeepSeek-V4-Flash, and GPT-
+5.4-nano, following the official ConStory-Bench                      yt ∼ Gθ (yt | x, st , Mt , Ct ) ,      (1)
+  Story Input                   Story Planning                Dual Memory                      Lightweight Neuro-
+                                                                                                                                                       Scene Generation                            Dual Consistency
+                                                                                                Symbolic Control                                                                                                                                     Sentence-Level
+                                                               A. Static Memory                                                                                LLM scene                              Assurance
+                                    Story Planner                  Immutable narrative                   (a) Story State                                       realization                                Dual checking
+                                                                                                                                                                                                                                                      Patch Repair
+         Prompt /                                                     constraints
+         Premise                          Hierarchical                                                                                                           State 𝑡
+                                                                                                          ✓ Synthesized story state
+                                                              ✓ Story spec                                                                                                                                                                              (a) Patch Planner
+                                           Planning                                                       ✓ Character / world /
+                                                              ✓ Character profiles
+                                                              ✓ World invariants                                                                               Scene draft                                                                           ✓ Target sentence IDs
+                                                                                                             timeline snapshots
+                                                              ✓ Plot commitments                                                                                                                                                                     ✓ Repair scope
+                                                              ✓ Factual constraints                       ✓ Active constraints                                                              A. Structured              B. Uncertainty                ✓ Preservation penalty
+                                                              ✓ Style constraints                                                                        Candidate state 𝑡 + 1               Validation                    Monitor
+                                                              ✓ …                                                                                                                                                                                    ✓ Weighted repair objective
+       Character &                   Scene Plan
+       World Setup                                                                               (b) Transition Reasoning                                                                 ✓ Constraint checker       ✓ Token/text uncertainty
+
+                                                                                                                                                                                          ✓ Transition validator     ✓ Sentence risk scores
+                                ➢ Objective                                                   ✓ State reasoning       ➢ Preconditions                                                                                                                   (b) Local Repairer
+                                ➢ Key events                  B. Dynamic Memory               ✓ Symbolic state graph ➢ Postconditions
+                                                                                                                                                                                          ✓ Consistency report       ✓ High-risk spans
+
+                                ➢ Required characters              Evolving story state       ✓ Transition operator   ➢ Forbidden effects               Scene Extractor                   ✓ Violation anchors        ✓ Repair escalation
+                                                                                                                                                                                                                                                     ✓ Patch only conflict-bearing
+                                                                                                                                                                                                                                                        sentences
+                                ➢ Required constraints         ✓ Entity states
+                                                                                                                                                                                                                                                     ✓ Protected context
+                                ➢ Forbidden constraints        ✓ Relations
+        Outline /                                              ✓ World state                                                                                                                                                                         ✓ Minimal patch
+       Story Goals              ➢ Expected state               ✓ Event timeline                      (c) Execution Spec                                 ➢ Sentences
+                                                                                                                                                                                                                                                     ✓ Preservation audit
+                                    changes                    ✓ Plot threads                          ✓ Required events                                ➢ Entities                          Violation Context & Risk Profile                         ✓ Changed vs untouched
+                                ➢ Dependencies                 ✓ Current state / state
+                                                                                                       ✓ Required entities                              ➢ Events                                                                                        sentences
+                                                                 history                                                                                                                    Type     Location      Severity    Repair hints
+                                ➢ Target words                 ✓ Inferred constraints                  ✓ Required state changes                         ➢ Sentence grounding
+                                ➢ …                            ✓ …                                     ✓ Generation control context                                                                      Linked Sentence IDs
+                                                                                                                                                                                                                                                                            Repaired
+          Scene t                                                                                                                                                                                                                                   Draft     Patch
+                                                                                                                                                                                                                                                                             scene
+         Context
+         (history)
+                                                                                                                              Local Replanner
+                                                                                                                        ✓ Revise next 1…k scene plans
+                                                                                                                        ✓ Preserve high-priority constraints
+                                                                                                                        ✓ Replan future scenes
+
+                                                                                                                                                                                                                              Memory Update /
+       Symbolic State & Uncertainty Signals                                                                                                                                                                                      Commit
+                                                                                                                                                                                                                                                                 Accepted
+        Symbolic State                 Uncertainty / Risk Signal                                    Model-Specific Experience Bank                                                Long Story Output                                                               State 𝑡
+
+                                                                                             Recurring                  Model-specific                                                                                    ✓ Apply / reject memory
+  𝑆0     𝑆1      𝑆2        𝑆3   …                                                                                                                      Repair hints /
+                                                                                           error patterns                   pitfalls               prompting guidance                                                         delta
+                                                                                                                                                                                                                          ✓ Update states
+                                                                                                                                                                                                                          ✓ Events
+                                                                                                                                                                                    Scene-by-scene
+                State / fact                                                                                                                                                      iterative generation                    ✓ Relations
+
+                Transition            Risk spike                                          Iterative Scene-Level Loop Across the Story:                                                                                    ✓ Timeline
+                                                                                                                                                                                                                          ✓ Reports
+               Constraint
+                                                                                                               Scene t, Scene t+1, …
+
+
+
+
+                                                                              Figure 2: The overview of C ON W RITER.
+
+
+where Gθ denotes the base LLM, st is the current                                                                                            does not introduce a separately trained neural con-
+scene specification, Mt is the narrative memory be-                                                                                         sistency verifier. When necessary, C ON W RITER
+fore scene t, and Ct denotes consistency constraints                                                                                        applies localized sentence-level repair and commits
+active at scene t.                                                                                                                          the scene to dynamic memory only after it passes
+   The generated scene is accepted only if it induces                                                                                       consistency checks. Furthermore, Algorithm 1 in
+a valid transition from the current story state to the                                                                                      Appendix B provides the entire procedure of C ON -
+next story state:                                                                                                                           W RITER.
+                                                                                                                                               Formally, each step is decomposed into five op-
+                           Mt+1 = Update(Mt , yt ),                                                                                         erations:
+                                                                                                                      (2)
+                          Valid (Mt , yt , Mt+1 ) = 1.                                                                                                                       Rt = Retrieve(st , Mt ),
+                                                                                                                                                                                 ot = Reason(st , Rt ),
+Thus, C ON W RITER treats long-story generation
+as constrained incremental writing rather than one-                                                                                                                          ŷt = Gθ (x, st , Rt , ot , Et ),                                                                    (3)
+shot free-form decoding.                                                                                                                                                (vt , rt ) = Assure(ŷt , Mt , ot ),
+                                                                                                                                                                yt = AcceptOrRepair(ŷt , vt , rt ).
+2.2       Overview of C ON W RITER
+                                                                                                                                            Here, Rt is the bound memory context, ot is the
+Figure 2 illustrates the overall framework of C ON -
+                                                                                                                                            symbolic transition operator, Et denotes the scene-
+W RITER. Rather than generating a long story in
+                                                                                                                                            specific experience guidance selected from the
+a single pass, C ON W RITER wraps a base LLM
+                                                                                                                                            model-specific experience bank Eθ , vt denotes ex-
+with generation-time consistency control. At each
+                                                                                                                                            plicit violation signals, and rt denotes uncertainty-
+step, it grounds the current scene in static and dy-
+                                                                                                                                            aware risk signals. These operations define the
+namic memory, derives symbolic transition con-
+                                                                                                                                            core control loop of C ON W RITER: generation is
+straints, and asks the base LLM to generate a draft
+                                                                                                                                            allowed to proceed only after the current scene has
+scene under these constraints and model-specific
+                                                                                                                                            been checked and, if necessary, repaired.
+experience guidance. The draft is then examined
+by dual consistency assurance, where structured                                                                                             2.3         Structured Narrative Memory
+validation checks explicit transition violations and                                                                                        C ON W RITER represents narrative memory as the
+uncertainty-aware risk monitoring identifies unsta-                                                                                         combination of static and dynamic memory:
+ble segments for stronger inspection. The uncer-
+tainty branch serves as an auxiliary risk signal and                                                                                                                              Mt = (Ms , Mdt ).                                                                               (4)
+Static memory Ms stores global commitments that          2.5   Experience-Guided Scene Generation
+should remain stable throughout the story:               The base LLM generates a draft scene under mem-
+             Ms = {P, W, A, S, I} ,               (5)    ory and transition constraints:
+
+where P is the premises, W denotes world rules,                       ŷt = Gθ (x, st , Rt , ot , Et ) ,      (11)
+A denotes character attributes, S denotes style con-
+straints, and I denotes task-specific instructions.      where Eθ denotes the model-specific experience
+   Dynamic memory Mdt records the evolving               bank. The bank stores recurring failure patterns
+story state before scene t:                              from the base model Gθ :
+
+           Mdt = Ht , Zt , Rent                                     Eθ = {ek = (ak , ck , hk )}K
+                                        
+                             t , Tt , Qt ,       (6)                                           k=1 ,          (12)
+
+where Ht stores accumulated events, Zt stores en-        where ak is an observed error pattern, ck is its
+tity states, Rent
+              t   stores entity relations, Tt stores     applicable context, and hk is a corrective hint. For
+temporal information, and Qt stores unresolved           scene t, relevant experience items are selected by:
+future constraints.
+   For scene t, C ON W RITER constructs a compact         Et = {ek ∈ Eθ | sim(ck , st , ot , Rt ) > τe } . (13)
+scene-conditioned memory context:
+                                                         where τe is the experience-selection threshold.
+             Rt = Retrieve(st , Mt ),             (7)    Here, sim(·) denotes an implementation-level com-
+                                                         patibility score over factors such as model identity,
+where Retrieve(·) selects the involved entities,
+                                                         task type, generation stage, conflict type, frequency,
+active constraints, recent events, unresolved plot
+                                                         confidence, and recency, rather than a learned em-
+threads, and relevant static commitments for the
+                                                         bedding similarity. The selected items Et are in-
+current scene. In implementation, the context size
+                                                         jected as lightweight guidance. They do not deter-
+is controlled using deterministic filtering, recency-
+                                                         mine whether a scene is consistent; they only help
+based selection, and fixed top-k caps over memory
+                                                         the generator avoid known model-specific failure
+fields.
+                                                         modes.
+2.4   Symbolic State-Transition Reasoning
+                                                         2.6   Uncertainty-Aware Risk Monitoring
+To make scene generation checkable, the model de-
+                                                         Symbolic transition constraints provide explicit
+rives a symbolic transition operator for each scene:
+                                                         consistency checks, but they may miss uncertain
+           ot = (Pret , Postt , Forbidt ) .       (8)    or weakly grounded regions. To complement
+                                                         symbolic validation, C ON W RITER introduces an
+Here, Pret specifies conditions that should hold         uncertainty-aware risk monitor as an auxiliary con-
+before writing the scene, Postt specifies required       trol signal. When model-side token log probabili-
+state changes after the scene, and Forbidt specifies     ties are available, the monitor estimates token-level
+invalid or contradictory changes.                        uncertainty from the returned probability distri-
+   The operator is feasible only if its preconditions    bution. Otherwise, it falls back to a text-derived
+are supported by the current memory:                     sentence-level uncertainty proxy based on lexical
+   Feasible(ot , Mt ) = 1 [∀c ∈ Pret , Mt |= c] .        dispersion and punctuation density. In both cases,
+                                                 (9)     the resulting risk signal is used to prioritize valida-
+Feasibility checking ensures that the framework          tion and localized repair, rather than serving as a
+does not ask the generator to execute a transition       standalone consistency judgment. In the full C ON -
+that contradicts the current story state.                W RITER setting, the uncertainty layer remains en-
+   The expected post-scene state is then represented     abled throughout generation; when token log prob-
+as:                                                      abilities are unavailable, the text-derived proxy is
+                                         
+          M⋆t+1 = Apply Mdt , Postt .           (10)     used instead.
+                                                            Given a draft scene ŷt = {ut,1 , . . . , ut,n } com-
+During generation, ot is converted into explicit writ-   posed of sentences, the monitor computes sentence-
+ing constraints. During verification, the same op-       level risk score ρt,i by the function UncRisk:
+erator becomes the basis for checking whether the
+generated scene realizes the intended transition.         ρt,i = UncRisk (ut,i , Rt , ot ) , i = 1, . . . , n. (14)
+The scene-level risk rt is aggregated as:               where F includes timeline, characterization, basic
+             n                                          facts, commonsense, style, etc.
+          1X                                               The draft is accepted when no blocking consis-
+rt = α·         ρt,i +β ·max ρt,i +γ ·Spike(ρt,1:n ),
+          n                i                            tency violation remains after assurance:
+            i=1
+                                                 (15)
+                                                                  Accept(ŷt ) = 1,       if Vt = 0.    (22)
+where the average term captures global instabil-
+ity, the maximum term captures localized high-risk         The resulting violation signals provide explicit
+sentences, and the spike term captures abrupt un-       anchors for localized repair. When any blocking vi-
+certainty changes, with α, β, and γ as weighting        olation remains, the draft is forwarded to the patch
+hyperparameters.                                        repair module together with its violated constraints
+   The risk signal rt is not used as a direct con-      and diagnostic evidence.
+sistency judgment. This distinction prevents the
+uncertainty monitor from being misinterpreted as        2.8   Dual-Guided Sentence-level Patch Repair
+a hard verifier. Instead, it controls the strength of   ConWriter repairs generated scenes at the sentence
+later checking and repair:                              level, guided jointly by symbolic violation anchors
+                                                        and uncertainty-aware risk signals.
+              bt = b0 + η · 1[rt > τr ],        (16)       When blocking violations are detected, C ON -
+                                                        W RITER constructs a repair specification, while
+where bt is the verification or repair budget allo-
+                                                        uncertainty-aware risk signals are used to prioritize
+cated to scene t, and τr is the risk threshold used
+                                                        high-risk sentences during repair:
+to allocate additional assurance budget to high-risk
+scenes. A high risk signal alone does not trigger
+                                                                       ψt = (Bt , Dt , Kt , Nt ) ,      (23)
+repair.
+                                                        where Bt contains violated constraints, Dt contains
+2.7    Consistency Verification                         diagnostic evidence, Kt contains content that must
+After draft generation, C ON W RITER verifies           be preserved, and Nt contains forbidden changes.
+whether the scene satisfies memory constraints and      The repair objective is:
+symbolic transition constraints. The violation score
+                                                        yt = arg min [Dist(y, ŷt ) + µV (y) + ν Risk(y)] ,
+is defined as:                                                     y
+                                                                                                        (24)
+      Vt = VPre + VPost + VForbid + VFacet ,    (17)    where Dist(y, ŷt ) penalizes unnecessary rewriting,
+                                                        V (y) measures remaining consistency violations,
+where each corresponds to different violation types.    and Risk(y) measures residual uncertainty. This
+  Precondition violation checks whether the scene       objective serves as a design-level repair criterion
+contradicts the required previous states:               rather than an exact optimization over the full text
+                                                        space. In implementation, C ON W RITER approx-
+                   1 [ŷt ̸|= c ∧ Mt |= c] .
+              X
+     VPre =                                     (18)
+              c∈Pret
+                                                        imates it through bounded sentence-level patch-
+                                                        target selection, localized LLM rewriting, and sub-
+Postcondition violation checks whether required         sequent re-verification. The resulting bounded
+state changes are realized:                             rewriting process is formulated as:
+
+                            1 [ŷt ̸|= c] .
+                       X                                                                            
+                                                               (j)          (j−1)    (j)
+           VPost =                          (19)             ỹt = Gθ ỹt         , ψt , Rt , ot , Et , (25)
+                       c∈Postt
+                                                                (0)
+                                                        where ỹt = ŷt and j is the retry index. The
+Forbidden-state violation checks whether the scene
+                                                        bounded repair loop terminates when the repaired
+introduces invalid changes:
+                                                        scene passes verification or the retry budget is ex-
+                             1 [ŷt |= c] .
+                       X
+         VForbid =                            (20)      hausted. A repaired scene is accepted only when
+                       c∈Forbidt                        no blocking consistency violation remains:
+                                                                                          
+                                                                         (j)           (j)
+Facet-level violation checks broader consistency                  yt = ỹt , if V ỹt        = 0.      (26)
+categories:
+                                                      If no candidate passes verification within the retry
+            X
+   VFacet =      wf · Errf ŷt , Ms , Mdt , (21)        budget, the scene is rejected and does not update
+              f ∈F                                      the dynamic memory.
+                                                      Task 1                  Task 2                  Task 3                 Task 4
+                                                                                                                                                         Overall
+   Target   Foundation                            Continuation             Generation               Expansion             Completion
+   Length     Model             Method
+                                                 Avg.     Avg.           Avg.     Avg.           Avg.     Avg.          Avg.     Avg.           Avg.          Avg.
+                                                                 (↓)                     (↓)                     (↓)                    (↓)                              (↓)
+                                                Words     CED           Words     CED           Words     CED           Words    CED           Words          CED
+            Grok-4-Fast         Direct          3183.8     0.6163       3178.4     0.6303       3140.8     1.8930      3131.2     2.4257      3158.55          1.3913
+            Qwen3-32B           Direct          3153.2     0.6109       3193.2     1.2771       3145.2       0.0       3178.8       0.0       3167.60          0.4720
+            DeepSeek-V3.2       Direct          3102.2     2.5691       3083.6     0.6386       3099.2       0.0       3142.8     0.6623      3106.95          0.9675
+            GPT-4o-mini         Direct          3131.6       0.0        3117.6     0.6441       3105.4       0.0       3157.0     1.2676      3127.90          0.4779
+            GPT-5-mini          Direct          3163.6       0.0        3131.8     0.6351       3088.2       0.0       3136.0     0.6274      3129.90          0.3156
+                                Direct          3427.6     0.6371       3188.8       0.0        3334.0     0.6194      3234.0       0.0       3296.10          0.3141
+            GPT-5               C ON W RITER    5217.8       0.0        4728.4     0.2733       6436.0       0.0       4238.8       0.0       5155.25          0.0683
+                                ∆CED              -       -0.6371         -        0.2733         -       -0.6194         -         0.0          -        -0.2458 (78.26% ↓)
+                                Direct          3101.2     0.6629       3028.2       0.0        3065.4       0.0       3564.2       0.0       3189.75          0.1657
+                                DOME            3463.4     1.1120       3322.4     1.2038       3549.6       0.0       3545.4     1.1024      3470.20          0.8546
+            Qwen3.5-Plus        ∆CED              -        0.4491         -        1.2038         -          0.0          -       1.1024         -        0.6889 (415.75% ↑)
+   3K                           C ON W RITER    5840.0     0.1407       3471.4       0.0        6311.4       0.0       3820.8       0.0       4860.90          0.0352
+                                ∆CED              -       -0.5222         -          0.0          -          0.0          -         0.0          -        -0.1305 (78.76% ↓)
+                                Direct          5030.2     2.3460       4457.2     0.9877       4326.4     0.4820      4255.4     0.4492      4517.30          1.0662
+                                DOME            3315.6     1.2520       3369.0       0.0        4532.2     0.6050      4085.4     0.9313      3825.55          0.6971
+            DeepSeek-V4-Flash   ∆CED              -       -1.0940         -       -0.9877         -        0.1230         -       0.4821         -        -0.3691 (34.62% ↓)
+                                C ON W RITER    3481.4     0.5340       3245.0       0.0        3662.6       0.0       4181.0       0.0       3642.50          0.1335
+                                ∆CED              -       -1.8120         -       -0.9877         -       -0.4820         -      -0.4492         -        -0.9327 (87.48% ↓)
+                                Direct          3120.2       0.0        4605.2       0.0        4268.0       0.0       4592.2       0.0       4146.40            0.0
+                                DOME            3950.0       0.0        4263.2       0.0        4423.2     0.5165      4308.0       0.0       4236.10          0.1291
+            GPT-5.4-nano        ∆CED              -          0.0          -          0.0          -        0.5165         -         0.0          -          0.1291 (–% ↑)
+                                C ON W RITER    6451.8       0.0        4974.2       0.0        6382.2       0.0       5196.4       0.0       5751.15            0.0
+                                ∆CED              -          0.0          -          0.0          -          0.0          -         0.0          -               0.0
+            Grok-4-Fast         Direct          6232.4       0.0        6230.2     0.9546       6236.2     0.3257      6268.2     0.6350      6241.75          0.4788
+            Qwen3-32B           Direct          6395.2     0.2783       6997.8     0.9598       6162.8     0.9833      6218.4     2.5921      6443.55          1.2034
+            DeepSeek-V3.2       Direct          6062.0     0.3318       6233.6     0.6191       6220.0     0.3108      6241.4     0.6403      6189.25          0.4755
+            GPT-4o-mini         Direct          6074.6       0.0        6063.4     0.9868       6120.6     0.3312      6081.8     0.6596      6085.10          0.4944
+            GPT-5-mini          Direct          6180.2       0.0        6171.4       0.0        6216.2       0.0       6166.0     0.3292      6183.45          0.0823
+            GPT-5               Direct          6368.4       0.0        6361.2     0.6258       6329.6       0.0       6394.0       0.0       6363.30          0.1565
+                                Direct          6268.6       0.0        6077.4       0.0        7252.6     0.8251      7285.6     0.8183      6721.05          0.4109
+                                DOME            6081.0       0.0        6393.6     0.6546       6473.8     0.6072      6207.2     0.6217      6288.90          0.4709
+            Qwen3.5-Plus        ∆CED              -          0.0          -        0.6546         -       -0.2179         -      -0.1966         -         0.0600 (14.60% ↑)
+                                C ON W RITER    6415.6       0.0        6976.8       0.0        9427.2     0.2910      6829.4       0.0       7412.25          0.0728
+   6K                           ∆CED              -          0.0          -          0.0          -       -0.5341         -      -0.8183         -        -0.3381 (82.28% ↓)
+                                Direct          7981.6     1.1761       8104.2       0.0        8433.2     0.9619      8576.0     0.4305      8273.75          0.6421
+                                DOME            7087.6     1.0973       7527.8       0.0        7154.8       0.0       6159.4     0.3316      6982.40          0.3572
+            DeepSeek-V4-Flash   ∆CED              -       -0.0788         -          0.0          -       -0.9619         -      -0.0989         -        -0.2849 (44.37% ↓)
+                                C ON W RITER    6604.0     0.3071       7209.4     0.2841       6704.0     0.3317      6764.2     0.2643      6820.40          0.2968
+                                ∆CED              -       -0.8690         -        0.2841         -       -0.6302         -      -0.1662         -        -0.3453 (53.78% ↓)
+                                Direct          6223.0     0.6538       6448.0     0.3563       6480.6       0.0       6440.6       0.0       6398.05          0.2525
+                                DOME            6678.0       0.0        6707.0     0.6088       6756.0       0.0       7353.4       0.0       6873.60          0.1522
+            GPT-5.4-nano        ∆CED              -       -0.6538         -        0.2525         -          0.0          -         0.0          -        -0.1003 (39.73% ↓)
+                                C ON W RITER   10605.6     0.0883       8460.0       0.0        8834.8     0.1299      7810.4       0.0       8927.70          0.0546
+                                ∆CED              -       -0.5655         -       -0.3563         -        0.1299         -         0.0          -        -0.1979 (78.38% ↓)
+            Grok-4-Fast         Direct         12169.6     0.3319      12194.8     0.4911      12265.4     0.4929      12146.0    0.3313      12193.95         0.4118
+            Qwen3-32B           Direct         12235.4     0.3282      12395.2     0.6522      12247.4     0.1621      12198.4    0.3318      12269.10         0.3686
+            DeepSeek-V3.2       Direct         12130.0     0.8260      12092.8     0.1652      12297.2     0.3195      12213.6    0.1666      12183.40         0.3693
+            GPT-4o-mini         Direct         12143.8       0.0       12105.6     0.6616      12150.2     0.1663      12138.2    0.1644      12134.45         0.2481
+            GPT-5-mini          Direct         12209.2     0.1611      12275.4     0.1590      12151.6       0.0       12321.0    0.1649      12239.30         0.1213
+            GPT-5               Direct         12561.4       0.0       12571.0     0.1585      12449.6     0.3273      12366.2    0.3286      12487.05         0.2036
+                                Direct         12074.4     0.3327      12208.8     0.1639      12037.8     0.3328      12242.0    0.4916      12140.75         0.3303
+                                DOME           12909.6     0.1639      12738.8     0.4833      12131.8     0.1708      12332.6    0.4907      12528.20         0.3272
+            Qwen3.5-Plus        ∆CED              -       -0.1688         -        0.3194         -       -0.1620         -      -0.0009         -        -0.0031 (0.94% ↓)
+                                C ON W RITER   22015.2     0.0526      16252.6     0.1454      14961.0       0.0       12704.2    0.4536      16483.25         0.1629
+   12K                          ∆CED              -       -0.2801         -       -0.0185         -       -0.3328         -      -0.0380         -        -0.1674 (50.68% ↓)
+                                Direct         12100.0     0.4965      12120.8     1.3187      12083.0     0.1664      12119.4    0.6591      12105.80         0.6602
+                                DOME           12143.6     0.8525      12929.2     0.4815      12452.8     0.4762      12455.0    1.1443      12495.15         0.7386
+            DeepSeek-V4-Flash   ∆CED              -        0.3560         -       -0.8372         -        0.3098         -       0.4852         -         0.0784 (11.88% ↑)
+                                C ON W RITER   12479.8     0.3262      12758.8     0.3398      12225.0     0.3303      12790.6    0.3081      12563.55         0.3261
+                                ∆CED              -       -0.1703         -       -0.9789         -        0.1639         -      -0.3510         -        -0.3341 (50.61% ↓)
+                                Direct         12210.0     0.1598      12250.4       0.0       13164.6       0.0       12344.4    0.1572      12492.35         0.0793
+                                DOME           12212.4     0.1676      12244.2       0.0       12179.4       0.0       12617.4      0.0       12313.35         0.0419
+            GPT-5.4-nano        ∆CED              -        0.0078         -          0.0          -          0.0          -      -0.1572         -        -0.0374 (47.16% ↓)
+                                C ON W RITER   19334.8       0.0       15315.0     0.1296      16416.2       0.0       14997.4      0.0       16515.85         0.0324
+                                ∆CED              -       -0.1598         -        0.1296         -          0.0          -      -0.1572         -        -0.0469 (59.14% ↓)
+
+
+Table 1: Main results on ConStory-Bench (Li et al., 2026) under different target story lengths. All methods are
+evaluated under the forced-length setting defined in Section 3.1, where each generated story must satisfy the specified
+target length. Lower Avg. CED values indicate fewer consistency errors.
+
+
+2.9      Dynamic Memory Update                                                        The memory update is committed only when no
+                                                                                      blocking transition or constraint violation is de-
+Only accepted scenes are allowed to update dy-                                        tected in the candidate state:
+namic memory. Given the final scene yt , C ON -                                                                  h         i
+W RITER extracts state updates:                                                           Commit ∆Mdt = 1 Vtblock = 0 .             (28)
+
+                                                                                    Here, Vtblock denotes the blocking violations identi-
+      ∆Mdt = Extract                       s
+                                    yt , M , Mdt , ot           .       (27)          fied by the transition and constraint validators over
+                                                                     Task 1                    Task 2                                          Task 3                            Task 4
+                                                                                                                                                                                                                                                            Overall
+                                                                 Continuation               Generation                                      Expansion                         Completion
+                             Variant
+                                                                Avg.     Avg.             Avg.     Avg.                                   Avg.     Avg.                     Avg.     Avg.                                        Avg.                                  Avg.
+                                                                               (↓)                        (↓)                                             (↓)                               (↓)                                                                             (↓)
+                                                               Words     CED             Words     CED                                   Words     CED                     Words     CED                                        Words                                  CED
+                             Full C ON W RITER                 3481.4     0.5340         3245.0       0.0                                3662.6       0.0                  4181.0       0.0                                     3642.5                                 0.1335
+                             w/o Dynamic Memory                8554.2     0.2938         5409.0     0.9135                               6045.0     1.6309                 6942.6     0.1615                                    6737.7                                 0.7499
+                             w/o Structured Validation         8395.8     0.6143         6773.0     0.4481                               8885.6     0.1754                 6842.0     1.4995                                    7724.1                                 0.6843
+                             w/o Uncertainty Monitoring        8839.6     1.0350         8654.6     0.6471                               8057.0     0.3106                 4910.8     0.1925                                    7615.5                                 0.5463
+
+
+                           Table 2: Ablation results of C ON W RITER under the 3K forced-length setting with DeepSeek-V4-Flash.
+
+                                                                                                                                                  Qwen3.5-Plus                                            DeepSeek-V4-Flash                                             GPT-5.4-nano
+                     1.4
+                                                                                                                                                           Direct                                                                                          0.25
+                                                                                                                                       0.8                                                     1.0
+                                                                                                                                                           DOME
+
+
+
+
+                                                                                                                Overall Avg. CED (↓)
+
+
+
+
+                                                                                                                                                                        Overall Avg. CED (↓)
+
+
+
+
+                                                                                                                                                                                                                                    Overall Avg. CED (↓)
+                     1.2                                                                                                                                   ConWriter                                                                                       0.20
+                                                                                                                                       0.6                                                     0.8
+                                                                               Grok-4-Fast
+                                                                               Qwen3-32B                                                                                                                                                                   0.15
+                     1.0                                                       DeepSeek-V3.2                                                                                                   0.6
+                                                                               GPT-4o-mini                                             0.4
+                                                                                                                                                                                                                                                           0.10
+Overall Avg. CED ↓
+
+
+
+
+                                                                               GPT-5-mini
+                                                                               GPT-5                                                                                                           0.4
+                     0.8                                                       GPT-5 + ConWriter                                       0.2                                                                                                                 0.05
+                                                                               Qwen3.5-Plus
+                                                                               Qwen3.5-Plus + DOME
+                                                                                                                                                                                               0.2
+                                                                                                                                                                                                                                                           0.00
+                     0.6                                                       Qwen3.5-Plus + ConWriter                                0.0
+                                                                               DeepSeek-V4-Flash                                             3K    6K             12K                                3K       6K              12K                                 3K     6K             12K
+                                                                               DeepSeek-V4-Flash + DOME                                           Target Length                                             Target Length                                               Target Length
+                                                                               DeepSeek-V4-Flash + ConWriter
+                     0.4                                                       GPT-5.4-nano
+                                                                               GPT-5.4-nano + DOME
+                                                                               GPT-5.4-nano + ConWriter
+
+                     0.2                                                                                       Figure 4: Overall Avg. CED across target lengths. C ON -
+                     0.0
+                                                                                                               W RITER consistently yields lower CED across the three
+                            3K            6K                           12K                                     base LLM families.
+                                               Target Length
+
+
+
+
+                           Figure 3: All models Avg. CED versus length.
+                                                                                                               work (e.g., DOC (Yang et al., 2023), DOME (Wang
+                                                                                                               et al., 2025)) evaluates on 20 generated long stories.
+the repaired scene and its candidate memory state.                                                             Following this controlled evaluation setting, we
+Then the dynamic memory is updated as:                                                                         select the first five cases from each of the four
+                                                                                                               tasks, resulting in 20 long-story evaluation cases in
+                                        Mdt+1 = Mdt ⊕ ∆Mdt ,                                        (29)       total. More details are provided in Appendix C.1.
+where ⊕ denotes conflict-aware memory merging.
+                                                                                                               Target lengths. We evaluate each method with
+  The final story is obtained by concatenating all
+                                                                                                               minimum target lengths of 3K, 6K, and 12K words.
+accepted scenes:
+                                                                                                               Unlike the original ConStory-Bench setting, we
+                                                                                                               adopt a forced-length setting where each story is
+                                       Y = Concat (y1 , . . . , yT ) .                              (30)
+                                                                                                               required to reach at least the specified minimum
+   Overall, these components form a closed-loop                                                                target length, while outputs are allowed to exceed it.
+neuro-symbolic generation framework: each scene                                                                This makes consistency control more challenging.
+is planned, generated by the base LLM, checked                                                                 More details are provided in Appendix C.2.
+against symbolic transition constraints, repaired
+when necessary, and committed only after passing                                                               Baselines. Direct Generation. The base LLM
+consistency checks. By updating dynamic mem-                                                                   directly generates the full story from the input
+ory with only accepted scenes, C ON W RITER pre-                                                               specification, including Grok-4-Fast (xAI, 2025),
+vents local inconsistencies from being propagated                                                              Qwen3-32B (Yang et al., 2025), DeepSeek-V3.2
+into later story development. This design enables                                                              (DeepSeek-AI et al., 2025), GPT-4o-mini (OpenAI,
+training-free, symbolic-state-guided consistency                                                               2024), GPT-5-mini (OpenAI, 2025a) and GPT-5
+control during long-form generation, whose effec-                                                              (OpenAI, 2025a). Training-Free Baseline. We use
+tiveness is evaluated in the following experiments.                                                            DOME (Wang et al., 2025) as a recent training-free
+                                                                                                               baseline for long story generation.
+3                          Experiment
+                                                                                                               Base models. We test three base LLM families:
+3.1                          Experimental Setup                                                                Qwen3.5-Plus (Qwen Team, 2026; Alibaba Cloud,
+Dataset. We evaluate C ON W RITER on                                                                           2026), DeepSeek-V4-Flash (DeepSeek-AI et al.,
+ConStory-Bench (Li et al., 2026), a benchmark                                                                  2026), and GPT-5.4-nano (OpenAI, 2026). For
+designed for long-form story generation. Since                                                                 each base model, we compare direct generation
+long-form story generation and consistency                                                                     with the corresponding C ON W RITER-wrapped
+evaluation are computationally expensive, prior                                                                generation.
+                                                                                                                                                                                                                                                                                                                                                                                          Overall Avg. CED Radar across Models and Target Lengths
+                                                                           Radar of CED at 3K                                                                                                              Radar of CED at 6K                                                                                  Radar of CED at 12K                                                                                                                                               Direct
+                                                                                                                             Direct                                                                                                                    Direct                                                                                                 Direct
+                                                                                                                                                                                                                                                                                                                                                                                                                          Qwen3.5-Plus                                           DOME
+                                                                                Continuation                                 DOME                                                                             Continuation                             DOME                                                         Continuation                              DOME                                                            3K                                                 ConWriter
+                                                                                                                             ConWriter                                                                                                                 ConWriter                                                                                              ConWriter
+
+                                                                                                                                                                                                                                                                                                                                                                                            GPT-5.4-nano                                             DeepSeek-V4-Flash
+                                                                                                                                                                                                                                                                                                                                                                                                12K                                                         3K
+
+
+
+
+                                              Overall Avg.                                                           Generation                                                Overall Avg.                                                       Generation       Overall Avg.                                                                       Generation
+                                                                                                                                                                                                                                                                                                                                                                            DeepSeek-V4-Flash                                                                         GPT-5.4-nano
+                                                                                                                                                                                                                                                                                                                                                                                  12K                                                                                      3K
+
+
+                                                                                      0.00     0.28      0.55   0.83      1.10                                                                                       0.00     0.28   0.55    0.83     1.10                                                                0.00     0.28   0.55     0.83      1.10                                                 Closer to center0.00
+                                                                                                                                                                                                                                                                                                                                                                                                                                   = lower 0.23    0.47
+                                                                                                                                                                                                                                                                                                                                                                                                                                           CED = better   0.70     0.94   1.17
+
+
+
+
+                                                                                                                                                                                                                                                                                                                                                                                   Qwen3.5-Plus                                                                   Qwen3.5-Plus
+                                                                                                                                                                                                                                                                                                                                                                                      12K                                                                             6K
+
+
+
+
+                                                             Completion                                  Expansion                                                                            Completion                             Expansion                                                    Completion                              Expansion
+                                                                                                                                                                                                                                                                                                                                                                                                           GPT-5.4-nano               DeepSeek-V4-Flash
+                                                                                                                                                                                                                                                                                                                                                                                                                6K                           6K
+
+
+
+
+Figure 5: Radar views of CED across tasks, target lengths, and base LLM families. Lower values closer to the
+center indicate better consistency.
+
+                                                                                                                                                                              100
+                                                                                                      Qwen3.5-Plus                                                                                                                                                                                                               DeepSeek-V4-Flash-3K                                                                                                                            Direct
+                                                                                                                                                                                        83.1%
+ Relative CED Reduction over Direct (%) (↑)
+
+
+
+
+                                                                                                      DeepSeek-V4-Flash
+                                              80
+                                                                                                      GPT-5.4-nano                                                                                                                                                                                                                                                                                                                                                               DOME
+                                                                                                                                                                                                                                                                                                  1.0
+                                                                                                                                                                               80
+                                                                                                                                     Avg. CED Reduction over Direct (%) ( )
+
+
+
+
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 ConWriter
+                                                                                                                                                                                                                71.5%
+                                              60
+                                                                                                                                                                               60                                                       53.5%                                                                      Qwen3.5-Plus-3K
+                                                                                                                                                                                                                                                                                                  0.8
+                                              40                                                                                                                                                                                                                                                                                                                                                                                      DeepSeek-V4-Flash-12K
+
+                                                                                                                                                                               40                                                                                                                                      DeepSeek-V4-Flash-3K
+
+
+
+
+                                                                                                                                                                                                                                                                           Overall Avg. CED (↓)
+                                                                                                                                                                                                                                                                                                                                                                           DeepSeek-V4-Flash-6K                                  DeepSeek-V4-Flash-12K
+                                              20
+                                                                                                                                                                                                                                                                                                  0.6
+                                                                                                                                                                               20
+                                                    GPT-5.4-nano 3K: n/a
+                                                    Direct CED = 0                                                                                                                  3K excludes GPT-5.4-nano
+                                               0
+                                                                                                                                                                                    because Direct CED = 0                                                                                                                                         Qwen3.5-Plus-6K
+
+                                                                                                                                                                                0                                                                                                                                                                         Qwen3.5-Plus-6K
+                                                   3K                     6K                                           12K                                                                    3K                   6K                       12K                                                   0.4
+                                                                               Target Length                                                                                                                  Target Length                                                                                                                                 DeepSeek-V4-Flash-6K                                   Qwen3.5-Plus-12K                              Qwen3.5-Plus-12K
+                                                                                                                                                                                                                                                                                                                                                           DeepSeek-V4-Flash-6K                                                DeepSeek-V4-Flash-12K
+
+                                                                                                                                                                                                                                                                                                                                                    GPT-5.4-nano-6K
+
+Figure 6: Relative CED reduction of C ON W RITER                                                                                                                                                                                                                                                  0.2          Qwen3.5-Plus-3K
+                                                                                                                                                                                                                                                                                                                   DeepSeek-V4-Flash-3K
+                                                                                                                                                                                                                                                                                                                                 GPT-5.4-nano-3K
+                                                                                                                                                                                                                                                                                                                                                            GPT-5.4-nano-6K
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                          Qwen3.5-Plus-12K
+
+
+                                                                                                                                                                                                                                                                                                                                                                                   GPT-5.4-nano-6K
+over Direct across target lengths.                                                                                                                                                                                                                                                                0.0
+                                                                                                                                                                                                                                                                                                                                 Qwen3.5-Plus-3K
+                                                                                                                                                                                                                                                                                                                                                             Qwen3.5-Plus-6K
+                                                                                                                                                                                                                                                                                                                                                 GPT-5.4-nano-3K
+                                                                                                                                                                                                                                                                                                                                                                                                                                    GPT-5.4-nano-12K
+                                                                                                                                                                                                                                                                                                                                                                                                                                   GPT-5.4-nano-12K                 GPT-5.4-nano-12K
+                                                                                                                                                                                                                                                                                                                       GPT-5.4-nano-3K
+
+
+                                                                                                                                                                                                                                                                                                                   4000                   6000                      8000                10000                        12000                          14000                        16000
+                                                                                                                                                                                                                                                                                                                                                                              Average Words
+
+
+
+Evaluation metrics. We follow the ConStory-                                                                                                                                                                                                                                                       Figure 7: Average words versus overall Avg. CED.
+Bench (Li et al., 2026) evaluation protocol and
+report the overall consistency error density and
+facet-level error densities. Following ConStory-                                                                                                                                                                                                                         W RITER acts as a generation-time consistency-
+Bench, we use o4-mini (OpenAI, 2025c) as the                                                                                                                                                                                                                             control layer: it provides larger gains when narra-
+evaluation model in ConStory-Checker to detect                                                                                                                                                                                                                           tive errors are frequent, while avoiding degradation
+and categorize consistency errors. Lower values                                                                                                                                                                                                                          when the base model is already strong.
+indicate better consistency. More details are in                                                                                                                                                                                                                            Figures 3, 4, and 5 provide complementary vi-
+Appendix C.3.                                                                                                                                                                                                                                                            sual evidence. They show that length-dependent
+                                                                                                                                                                                                                                                                         inconsistency remains under forced-length genera-
+3.2                                                     Main Results                                                                                                                                                                                                     tion, and that C ON W RITER stays more stable than
+Table 1 reports the full results under the forced-                                                                                                                                                                                                                       Direct and DOME across model families and target
+length setting. Overall, C ON W RITER consistently                                                                                                                                                                                                                       lengths. Figure 6 further shows that C ON W RITER
+matches or reduces Overall Avg. CED across                                                                                                                                                                                                                               achieves substantial relative reductions over Di-
+the three wrapped base LLM families and all tar-                                                                                                                                                                                                                         rect, although the average relative gain decreases
+get lengths. For Qwen3.5-Plus, it reduces Avg.                                                                                                                                                                                                                           as the target length increases, indicating that longer
+CED by 78.76%, 82.28%, and 50.68% under 3K,                                                                                                                                                                                                                              stories remain more challenging. Compared with
+6K, and 12K, respectively. For DeepSeek-V4-                                                                                                                                                                                                                              DOME, which sometimes increases CED, C ON -
+Flash, the reductions are 87.48%, 53.78%, and                                                                                                                                                                                                                            W RITER consistently lowers Overall Avg. CED,
+50.61%. For GPT-5.4-nano, direct generation al-                                                                                                                                                                                                                          supporting the importance of generation-time mem-
+ready reaches 0.0 Avg. CED at 3K, but C ON -                                                                                                                                                                                                                             ory tracking, transition validation, and localized
+W RITER preserves this ceiling score and further                                                                                                                                                                                                                         repair. More details are in Appendix C.4.
+reduces Avg. CED by 78.38% and 59.14% at 6K
+and 12K.                                                                                                                                                                                                                                                                 3.3                                   Ablation Study
+   The gains are larger when the base model ex-                                                                                                                                                                                                                          Table 2 shows that removing any major component
+hibits clear consistency errors. DeepSeek-V4-                                                                                                                                                                                                                            degrades consistency. Dynamic memory is neces-
+Flash has relatively high direct-generation CED,                                                                                                                                                                                                                         sary for tracking evolving narrative states, struc-
+and C ON W RITER substantially reduces it across                                                                                                                                                                                                                         tured validation makes scene transitions checkable,
+all lengths. In contrast, GPT-5.4-nano is already                                                                                                                                                                                                                        and uncertainty monitoring helps identify weakly
+highly consistent in several settings, leaving less                                                                                                                                                                                                                      grounded segments for stronger inspection or re-
+room for improvement. This suggests that C ON -                                                                                                                                                                                                                          pair. The full C ON W RITER achieves the lowest
+Overall Avg. CED, confirming that the gains come          evaluation to more prompts and narrative domains.
+from the combined control loop rather than a sin-         Second, C ON W RITER introduces additional in-
+gle isolated module. More details are provided in         ference overhead because it performs scene-level
+Appendix C.5.                                             planning, validation, risk monitoring, and local-
+                                                          ized repair. This cost is a natural trade-off for
+3.4    Analysis and Discussion                            generation-time consistency control. Third, the
+Figure 7 compares average output length with Over-        framework is most suitable for capable base LLMs
+all Avg. CED. C ON W RITER often generates com-           that can follow long-form writing, correction, and
+parable or longer stories while maintaining lower         length-control instructions. For some strong but
+CED, showing that its gains are not caused by             less repair-compliant models, repeated feedback
+shorter outputs. The results also reveal a base-          from the checking module may conflict with length
+model-dependent effect. C ON W RITER brings               control or targeted revision. Finally, since high-
+larger gains when direct generation has clear con-        quality storytelling is the primary goal, we focus
+sistency errors, such as DeepSeek-V4-Flash, while         on contemporary strong LLMs rather than weak
+the improvement is naturally smaller under ceiling-       generators, where failures may reflect general gen-
+effect settings such as GPT-5.4-nano at 3K. This          eration limitations rather than long-story consis-
+suggests that C ON W RITER acts as a robustness           tency control.
+layer for generation-time consistency control.
+Discussion. Planning and memory are helpful only          Ethical Considerations
+when reliably controlled: for weaker LLMs they            C ON W RITER is designed for consistency-aware
+provide useful structure, while for stronger LLMs a       long-form story generation and creative writing
+loose pipeline may introduce noise, as seen in some       assistance. Like other LLM-based generation sys-
+DOME settings. This motivates our training-free           tems, it may inherit biases, unsafe assumptions,
+agent-style design, which targets strong contempo-        or hallucinated details from the base model. Its
+rary LLMs and improves consistency through state          consistency-control mechanisms reduce narrative
+tracking, transition validation, and local repair with-   contradictions but do not guarantee factuality, fair-
+out model training. Although longer stories usually       ness, or safety. Users should avoid applying the
+increase consistency risk, CED is not strictly mono-      system to generate deceptive, harmful, or copyright-
+tonic due to model-specific behavior and length           infringing content. Our experiments use the official
+normalization. More details are in Appendix C.7.          ConStory-Bench protocol and evaluate generated
+                                                          stories only for research purposes.
+4     Conclusion
+We propose C ON W RITER, a training-free frame-
+                                                          References
+work for consistency-aware long story genera-
+tion. C ON W RITER formulates long-form writing           Alibaba Cloud. 2026. Alibaba Cloud Model Studio:
+                                                            Model list. https://www.alibabacloud.com/hel
+as an incremental state-transition process and in-
+                                                            p/en/model-studio/models. Accessed: 2026-05-
+tegrates structured memory, symbolic reasoning,             25.
+uncertainty-aware risk monitoring, model-specific
+experience guidance, and local repair. Experi-            Prateek Chhikara, Dev Khant, Saket Aryan, Taranjeet
+                                                            Singh, and Deshraj Yadav. 2025. Mem0: Building
+ments on ConStory-Bench evaluate its effective-             production-ready ai agents with scalable long-term
+ness across four tasks, multiple story lengths, and         memory. arXiv preprint arXiv:2504.19413.
+different base LLMs.
+                                                          DeepSeek-AI, Aixin Liu, Aoxue Mei, Bangcai Lin,
+Limitations                                                 Bing Xue, Bingxuan Wang, Bingzheng Xu, Bochao
+                                                            Wu, Bowei Zhang, Chaofan Lin, Chen Dong,
+This work has several limitations. First, due to            Chengda Lu, Chenggang Zhao, Chengqi Deng, Chen-
+                                                            hao Xu, Chong Ruan, Damai Dai, Daya Guo, Dejian
+the high cost of long-form story generation and             Yang, and 245 others. 2025. Deepseek-v3.2: Pushing
+official consistency evaluation, we conduct experi-         the frontier of open large language models. Preprint,
+ments on a controlled subset of ConStory-Bench.             arXiv:2512.02556.
+This setting allows us to compare multiple target         DeepSeek-AI, Anyi Xu, Bangcai Lin, Bing Xue, Bingx-
+lengths and base LLM families under the same                uan Wang, Bingzheng Xu, Bochao Wu, Bowei Zhang,
+protocol, but future work can further scale the             Chaofan Lin, Chen Dong, Chenchen Ling, Chengda
+  Lu, Chenggang Zhao, Chengqi Deng, Chengyu Hou,             outlining with memory-enhancement. In Proceed-
+  Chenhao Xu, Chenze Shao, Chong Ruan, Conner                ings of the 2025 Conference of the Nations of the
+  Sun, and 300 others. 2026. Deepseek-v4: Towards            Americas Chapter of the Association for Computa-
+  highly efficient million-token context intelligence.       tional Linguistics: Human Language Technologies
+  Preprint, arXiv:2606.19348.                                (Volume 1: Long Papers), pages 1352–1391.
+
+Yuyang Hu, Shichun Liu, Yanwei Yue, Guibin Zhang,          Xu Wang, Jiaju Kang, Puyu Han, Zeyu Ai, and Luqi
+  Boyang Liu, Fangyi Zhu, Jiahang Lin, Honglin Guo,          Gong. 2026. Octopus: Entropy-controlled science
+  Shihan Dou, Zhiheng Xi, Senjie Jin, Jiejun Tan, Yan-       fiction literature generation with persistent memory-
+  bin Yin, Jiongnan Liu, Zeyu Zhang, Zhongxiang              context binding. In Proceedings of the AAAI Con-
+  Sun, Yutao Zhu, Hao Sun, Boci Peng, and 28 others.         ference on Artificial Intelligence, volume 40, pages
+  2025. Memory in the age of ai agents. Preprint,            40480–40486.
+  arXiv:2512.13564.
+                                                           Yaxiong Wu, Sheng Liang, Chen Zhang, Yichao Wang,
+Junjie Li, Xinrui Guo, Yuhao Wu, Roy Ka-Wei Lee,             Yongyue Zhang, Huifeng Guo, Ruiming Tang, and
+  Hongzhi Li, and Yutao Xie. 2026. Lost in stories:          Yong Liu. 2025a. From human memory to ai mem-
+  Consistency bugs in long story generation by llms.         ory: A survey on memory mechanisms in the era of
+  In Findings of the Association for Computational           llms. arXiv preprint arXiv:2504.15965.
+  Linguistics: ACL 2026, pages 8400–8428.
+                                                           Yuhao Wu, Yushi Bai, Zhiqiang Hu, Roy Ka-Wei Lee,
+OpenAI. 2024. GPT-4o mini: Advancing cost-efficient          and Juanzi Li. 2026. Longwriter-zero: Mastering
+  intelligence. https://openai.com/index/gpt-4               ultra-long text generation via reinforcement learn-
+  o-mini-advancing-cost-efficient-intellige                  ing. In The Fourteenth International Conference on
+  nce/. Official model announcement, released July           Learning Representations.
+  18, 2024. Accessed: May 25, 2026.
+                                                           Yuhao Wu, Yushi Bai, Zhiqiang Hu, Juanzi Li, and Roy
+OpenAI. 2025a. GPT-5 system card. https://cdn.op             Ka-Wei Lee. 2025b. Superwriter: Reflection-driven
+  enai.com/gpt-5-system-card.pdf. System card,               long-form generation with large language models.
+  released August 13, 2025. Accessed: May 25, 2026.          arXiv preprint arXiv:2506.04180.
+                                                           xAI. 2025. Grok 4 fast. https://x.ai/news/grok
+OpenAI. 2025b. Introducing codex. https://open
+                                                            -4-fast. Official model announcement, released
+  ai.com/index/introducing-codex/. Accessed:
+                                                             September 2025. Accessed: May 25, 2026.
+  August 29, 2026.
+                                                           Haotian Xia, Hao Peng, Yunjia Qi, Bin Xu, Juanzi Li,
+OpenAI. 2025c. OpenAI o3 and o4-mini system card.            Hou Lei, and Xiaozhi Wang. 2025. Storywriter: A
+  https://cdn.openai.com/pdf/2221c875-02d                    multi-agent framework for long story generation. In
+  c-4789-800b-e7758f3722c1/o3-and-o4-min                     Proceedings of the 34th ACM International Confer-
+  i-system-card.pdf. System card, released April             ence on Information and Knowledge Management,
+  16, 2025. Accessed: May 15, 2026.                          CIKM ’25, page 6559–6563, New York, NY, USA.
+                                                             Association for Computing Machinery.
+OpenAI. 2026. Introducing GPT-5.4 mini and nano.
+  https://openai.com/index/introducing-gpt                 Wujiang Xu, Zujie Liang, Kai Mei, Hang Gao, Juntao
+ -5-4-mini-and-nano/. Official model announce-              Tan, and Yongfeng Zhang. 2025. A-Mem: Agentic
+  ment, released March 17, 2026. Accessed: August           memory for LLM agents. In Advances in Neural
+  29, 2026.                                                 Information Processing Systems, volume 38, pages
+                                                            17577–17604.
+Kyeongman Park, Nakyeong Yang, and Kyomin Jung.
+  2024. Longstory: Coherent, complete and length           An Yang, Anfeng Li, Baosong Yang, Beichen Zhang,
+  controlled long story generation. In Pacific-Asia Con-     Binyuan Hui, Bo Zheng, Bowen Yu, Chang Gao,
+  ference on Knowledge Discovery and Data Mining,            Chengen Huang, Chenxu Lv, Chujie Zheng, Day-
+  pages 184–196.                                             iheng Liu, Fan Zhou, Fei Huang, Feng Hu, Hao
+                                                             Ge, Haoran Wei, Huan Lin, Jialong Tang, and 41
+Qwen Team. 2026. Qwen3.5: Towards native multi-              others. 2025. Qwen3 technical report. Preprint,
+ modal agents. https://qwen.ai/blog?id=qwen3.                arXiv:2505.09388.
+ 5. Accessed: 2026-05-25.
+                                                           Kevin Yang, Dan Klein, Nanyun Peng, and Yuandong
+Kaiyang Wan, Honglin Mu, Rui Hao, Haoran Luo,                Tian. 2023. Doc: Improving long story coherence
+  Tianle Gu, and Xiuying Chen. 2025. A cognitive             with detailed outline control. In Proceedings of the
+  writing perspective for constrained long-form text         61st Annual Meeting of the Association for Compu-
+  generation. In Findings of the Association for Com-        tational Linguistics (Volume 1: Long Papers), pages
+  putational Linguistics: ACL 2025, pages 9832–9844.         3378–3465.
+Qianyue Wang, Jinwu Hu, Zhengping Li, Yufeng Wang,         Zhenkui Zhang, Wendong Bu, Kaihang Pan, Bingchen
+  Daiyuan Li, Yu Hu, and Mingkui Tan. 2025. Gen-             Miao, Wenqiao Zhang, Guoming Wang, Wei Ji, Rui
+  erating long-form story using dynamic hierarchical         Tang, Juncheng Li, and Siliang Tang. 2026. Evolving
+  generalist virtual agents with generative and associa-
+  tive memory. In Proceedings of the AAAI Conference
+  on Artificial Intelligence, volume 40, pages 13006–
+  13014.
+Wanjun Zhong, Lianghong Guo, Qiqi Gao, He Ye, and
+ Yanlin Wang. 2024. Memorybank: Enhancing large
+  language models with long-term memory. In Pro-
+  ceedings of the AAAI conference on artificial intelli-
+  gence, volume 38, pages 19724–19731.
+Jinchang Zhu, Jindong Li, Cheng Zhang, Jiahong Liu,
+   and Menglin Yang. 2026. Hela-mem: Hebbian learn-
+   ing and associative memory for llm agents. In Pro-
+   ceedings of the 64th Annual Meeting of the Associa-
+   tion for Computational Linguistics (Volume 1: Long
+   Papers), pages 13757–13769.
+Appendix Contents                                       form generation from a cognitive writing perspec-
+                                                        tive, emphasizing the role of structured constraints
+A Related Work                                   12     in guiding extended writing. SuperWriter (Wu
+  A.1 Long-Form Story Generation . . .           12     et al., 2025b) explores reflection-driven generation,
+  A.2 LLM/Agent Memory . . . . . . .             12     where the model iteratively evaluates and revises its
+                                                        own outputs. Storywriter (Xia et al., 2025) is a col-
+B Additional Methods                             13     laborative multi-agent framework, designing out-
+                                                        lining, planning, and writing agents for long story
+C Additional Experiment                          13
+                                                        generation. LongWriter-Zero (Wu et al., 2026)
+  C.1 Dataset . . . . . . . . . . . . . .        13
+                                                        takes a different direction by improving ultra-long
+  C.2 Target-Length Setting . . . . . . .        14
+                                                        text generation through reinforcement learning.
+  C.3 Evaluation . . . . . . . . . . . . .       14
+                                                           These methods demonstrate the importance of
+  C.4 Additional Main Results Analysis           14
+                                                        planning, memory, reflection, and training for long-
+  C.5 Additional Ablation Study Analysis         16
+                                                        form generation. However, most of them focus on
+  C.6 Computational Cost Analysis . . .          16
+                                                        improving global coherence or output length, rather
+  C.7 Additional Discussion . . . . . . .        16
+                                                        than explicitly verifying whether each generated
+       C.7.1 Planning and memory can
+                                                        scene satisfies evolving narrative states. In contrast,
+              help, but only when the
+                                                        C ON W RITER focuses on training-free generation-
+              control pipeline is reliable.      16
+                                                        time consistency control. It writes stories incremen-
+       C.7.2 Why evaluate on strong
+                                                        tally at the scene level, maintains structured nar-
+              contemporary LLMs? . . .           17
+                                                        rative memory, performs symbolic state-transition
+       C.7.3 Length usually increases
+                                                        checking, uses uncertainty-aware risk monitoring,
+              risk, but CED is not
+                                                        and applies local repair before committing new
+              strictly monotonic. . . . .        17
+                                                        content into dynamic memory.
+       C.7.4 Repair compliance under
+              strong LLMs. . . . . . . .         17     A.2   LLM/Agent Memory
+
+D LLM Usage Statement                            17     Memory has become a central component of LLM
+                                                        agents, especially for long-horizon interaction, per-
+A     Related Work                                      sonalization, task continuity, and context-aware
+                                                        reasoning (Zhu et al., 2026). Recent surveys sum-
+A.1    Long-Form Story Generation                       marize memory mechanisms from both human-
+Long-form story generation requires models to           inspired and agent-system perspectives. The
+maintain coherent plots, stable characters, consis-     human-memory perspective (Wu et al., 2025a) re-
+tent timelines, and long-range narrative dependen-      lates AI memory to cognitive notions such as short-
+cies across extended contexts. Existing studies         term, long-term, episodic, semantic, and procedural
+have explored this problem from several perspec-        memory. The agent-system perspective (Hu et al.,
+tives, including outline control, memory-enhanced       2025) further discusses how memory supports au-
+generation, cognitive writing, reflection-based re-     tonomous agents through storage, retrieval, update,
+vision, and training-based long-text generation.        reflection, and long-term adaptation.
+For instance, DOC (Yang et al., 2023) improves             Representative memory systems instantiate these
+long-story coherence by decomposing story gener-        ideas in different ways. For instance, Memory-
+ation into detailed outline construction and outline-   Bank (Zhong et al., 2024) equips LLMs with long-
+guided writing. LongStory (Park et al., 2024) com-      term memory to preserve user-related information
+bines context-weight calibration with structural        across interactions, supporting more personalized
+position modeling, improving length-controlled          and consistent responses. Mem0 (Chhikara et al.,
+story generation. More recent work introduces           2025) provides a scalable memory framework for
+more adaptive planning and memory mechanisms.           production-ready AI agents, emphasizing efficient
+DOME (Wang et al., 2025) generates stories with         storage, retrieval, and update of relevant memories.
+dynamic hierarchical outlines and memory en-            A-MEM (Xu et al., 2025) combines Zettelkasten-
+hancement, allowing the model to organize long-         style knowledge linking with agent-driven mem-
+form content at multiple levels of abstraction. Cog-    ory update mechanisms for long-term memory.
+Writer (Wan et al., 2025) studies constrained long-     CA3Mem (Zhang et al., 2026) transforms agent
+memory from passive experience storage into a            Algorithm 1 Procedure of C ON W RITER
+generative graph-based mechanism, enabling asso-         Require: Story input x, base LLM Gθ , experience bank Eθ
+                                                         Ensure: Long-Form story output Y
+ciative and generative memory.                           1: Construct scene specifications {s1 , . . . , sT } from x
+   These works show that memory is essential for         2: Initialize static memory Ms , dynamic memory Md1 , and Y ← [ ]
+                                                         3: for t = 1 to T do
+extending LLMs beyond single-turn generation.            4:      Mt ← (Ms , Md        t)
+                                                         5:      Rt ← Retrieve(st , Mt )
+However, general agent memory systems are often          6:      ot ← Reason(st , Rt )          ▷ derive symbolic transition constraints
+designed for personalization, retrieval augmenta-        7:      Select scene-specific experience guidance Et from Eθ
+                                                         8:      ŷt ← Gθ (x, st , Rt , ot , Et )
+tion, or knowledge organization. C ON W RITER            9:      (vt , rt ) ← Assure(ŷt , Mt , ot )
+                                                         10:       yt ← AcceptOrRepair(ŷt , vt , rt ) ▷ bounded sentence-level
+uses memory for a more specific purpose: narrative           repair if needed
+consistency control in long story generation. Static     11:       if yt is accepted then
+                                                         12:           ∆Md                          s      d
+                                                                              t ← Extract(yt , M , Mt , ot )
+memory preserves global story commitments such           13:           if Commit(∆Md      t ) = 1 then
+as premise, character profiles, world rules, and style   14:                Md            d
+                                                                               t+1 ← Mt ⊕ ∆Mt
+                                                                                                    d
+
+                                                         15:                Y. append(yt )
+constraints, while dynamic memory records evolv-         16:           else
+ing events, entity states, relations, timelines, and     17:                Md t+1 ← Mt
+                                                                                          d
+
+                                                         18:           end if
+unresolved constraints. This dual-memory design          19:       else
+                                                         20:           Md  t+1 ← Mt
+                                                                                       d
+enables C ON W RITER to verify scene transitions         21:       end if
+and repair local inconsistencies before they propa-      22: end for
+                                                         23: return Concat(Y )
+gate into later parts of the story.
+
+B     Additional Methods                                     • Continuation: extending a given story frag-
+Algorithm 1 summarizes the inference procedure                 ment while preserving established facts and
+of C ON W RITER. Given a story input, the frame-               states.
+work first constructs scene specifications and ini-          • Expansion: expanding a concise plot outline
+tializes static and dynamic memory. For each                   into a detailed long-form story.
+scene, it retrieves relevant memory, derives sym-
+bolic transition constraints, generates a draft with         • Completion: filling the missing middle part
+model-specific experience guidance, and applies                between predefined beginning and ending con-
+dual consistency assurance. During verification,               straints.
+C ON W RITER internally constructs a provisional
+                                                            In the original ConStory-Bench setting, prompts
+candidate state from the current scene without
+                                                         are designed to elicit stories of approximately
+committing it to dynamic memory. If blocking
+                                                         8,000–10,000 words. In our experiments, we in-
+violations are detected, C ON W RITER performs
+                                                         stead adopt a controlled forced-length setting with
+bounded sentence-level repair, with uncertainty-
+                                                         three target lengths: 3K, 6K, and 12K words. This
+aware risk signals used to prioritize high-risk seg-
+                                                         design allows us to evaluate how narrative con-
+ments during repair.
+                                                         sistency changes as the required output length in-
+   We omit detailed prompt templates because they
+                                                         creases. The 3K setting tests short-to-medium-
+contain implementation-specific control instruc-
+                                                         range consistency, the 6K setting evaluates mid-
+tions. The algorithm, memory structure, transition
+                                                         range narrative tracking, and the 12K setting
+operators, validation criteria, and repair procedure
+                                                         stresses long-range dependencies over extended
+are described in the main paper and Algorithm 1.
+                                                         story development.
+C     Additional Experiment                                 For each target length, all compared methods
+                                                         are given the same prompts and the same length
+C.1    Dataset                                           requirement. This ensures that consistency differ-
+We evaluate C ON W RITER on ConStory-Bench (Li           ences are not caused by different output-length in-
+et al., 2026), a long-form story generation bench-       structions. Since longer stories naturally introduce
+mark designed to evaluate narrative consistency.         more entities, events, temporal relations, and stylis-
+ConStory-Bench contains 2,000 prompts and cov-           tic commitments, the multi-length setting provides
+ers four task scenarios:                                 a more controlled way to analyze length-dependent
+                                                         consistency errors.
+    • Generation: writing a complete story from a           Due to the high cost of long-story generation and
+      minimal plot setup.                                automatic consistency checking, we adopt a con-
+trolled evaluation subset. Specifically, we select          • Timeline: temporal order, duration, simul-
+the first five cases from each task type, resulting           taneity, and causal progression.
+in 20 evaluation cases in total. This scale is con-
+sistent with prior long-form story generation work          • Characterization: character memory, knowl-
+such as DOME (Wang et al., 2025), which also                  edge, skills, personality, and abilities.
+evaluates on 20 generated long stories. All com-
+                                                            • Basic Facts: names, appearances, quantities,
+pared methods use the same prompts, task types,
+                                                              locations, objects, and factual details.
+and length requirements. We do not modify the
+original ConStory-Bench prompts or task defini-             • Commonsense: physical plausibility, world
+tions.                                                        rules, social norms, and causal commonsense.
+
+C.2   Target-Length Setting                                 • Style: narrative perspective, tone, and stylistic
+We evaluate each method under three target lengths:           consistency.
+3K, 6K, and 12K words. For each setting, the gen-
+                                                            We report the overall consistency error density
+erated story is required to reach the corresponding
+                                                         and facet-level error densities. Let ei denote the
+target length rather than stopping at the model’s nat-
+                                                         number of detected consistency errors in story i,
+urally preferred length. This differs from the orig-
+                                                         and wi denote the number of words in the generated
+inal reporting setting in ConStory-Bench, where
+                                                         story. The consistency error density is computed
+prompts are designed to elicit long stories but are
+                                                         as:
+not evaluated under the same controlled forced-                                       ei
+length protocol.                                                        CEDi =              .          (31)
+                                                                                  wi /10000
+   Our forced-length setting makes the task stricter.
+                                                            The final score is averaged over all evaluated
+As the required length increases, a model must in-
+                                                         stories:
+troduce more events, entities, temporal relations,                                  N
+and stylistic commitments while preserving previ-                               1 X
+                                                                       CED =          CEDi ,          (32)
+ously established facts and narrative states. This                              N
+                                                                                    i=1
+creates more opportunities for memory drift, transi-     where N is the number of evaluation cases. Lower
+tion inconsistency, and long-range factual conflicts.    CED indicates better narrative consistency.
+Therefore, the overall CED values in our experi-
+                                                            Length normalization is necessary because
+ments may be higher than those reported under less
+                                                         longer stories naturally provide more opportuni-
+length-constrained generation settings.
+                                                         ties for contradictions. Therefore, when a model
+   This design allows us to compare methods under        generates a much shorter story than requested, we
+the same output-length requirement and analyze           interpret its CED together with output length to
+how consistency changes as the target length in-         avoid overestimating consistency due to under-
+creases. Since CED is length-normalized, we also         generation.
+report average output words together with CED to
+avoid overestimating methods that generate shorter       C.4   Additional Main Results Analysis
+or simpler stories.
+                                                         Table 1 reports the main results on ConStory-Bench
+                                                         under the forced-length setting. Overall, C ON -
+C.3   Evaluation
+                                                         W RITER consistently reduces consistency error
+We follow the official ConStory-Bench (Li et al.,        density across the three evaluated base LLM fami-
+2026) evaluation protocol and use ConStory-              lies, especially when the base model exhibits non-
+Checker to detect consistency errors in gener-           trivial consistency errors under direct generation.
+ated stories. ConStory-Checker is an evidence-           This shows that generation-time state tracking,
+grounded LLM-as-a-judge pipeline. It first extracts      symbolic transition checking, and localized repair
+contradiction-prone spans, then pairs potentially        can improve long-form story consistency beyond
+conflicting spans, and finally outputs structured er-    simply prompting the same model to generate a
+ror reports with textual evidence and explanations.      longer story.
+   Following ConStory-Bench, we use o4-                     For Qwen3.5-Plus, C ON W RITER improves the
+mini (OpenAI, 2025c) as the judge model. The             overall Avg. CED from 0.1657 to 0.0352 at 3K,
+evaluation covers five consistency facets:               from 0.4109 to 0.0728 at 6K, and from 0.3303 to
+                            Overall Avg. CED Radar (3K)                                            Overall Avg. CED Radar (6K)                                            Overall Avg. CED Radar (12K)
+                          Lower is Better (Closer to Center)                                     Lower is Better (Closer to Center)                                     Lower is Better (Closer to Center)
+                                                                      Direct                                                                 Direct                                                                  Direct
+                                     Qwen3.5-Plus                     DOME                                  Qwen3.5-Plus                     DOME                                  Qwen3.5-Plus                      DOME
+                                           1.15                                                                   1.15                                                                   1.15
+                                                                      ConWriter                                                              ConWriter                                                               ConWriter
+
+                                           0.92                                                                   0.92                                                                   0.92
+
+
+                                           0.69                                                                   0.69                                                                   0.69
+
+
+                                           0.46                                                                   0.46                                                                   0.46
+
+
+                                           0.23                                                                   0.23                                                                   0.23
+
+
+                                           0.00                                                                   0.00                                                                   0.00
+
+
+
+
+           GPT-5.4-nano                                   DeepSeek-V4-Flash       GPT-5.4-nano                                   DeepSeek-V4-Flash       GPT-5.4-nano                                    DeepSeek-V4-Flash
+
+
+
+
+Figure 8: Length-wise radar visualization of Overall Avg. CED under the forced-length setting. Each axis
+corresponds to one target length, and lower values closer to the center indicate better consistency.
+
+                                  Target Length                Method                     Qwen3.5-Plus                     DeepSeek-V4-Flash                  GPT-5.4-nano                      Avg.
+
+                                                               Direct                             0.1657                              1.0662                        0.0000                      0.4106
+                                  3K                           DOME                               0.8546                              0.6971                        0.1291                      0.5603
+                                                               C ON W RITER                       0.0352                              0.1335                        0.0000                      0.0562
+
+                                                               Direct                             0.4109                              0.6421                        0.2525                      0.4352
+                                  6K                           DOME                               0.4709                              0.3572                        0.1522                      0.3268
+                                                               C ON W RITER                       0.0728                              0.2968                        0.0546                      0.1414
+
+                                                               Direct                             0.3303                              0.6602                        0.0793                      0.3566
+                                  12K                          DOME                               0.3272                              0.7386                        0.0419                      0.3692
+                                                               C ON W RITER                       0.1629                              0.3261                        0.0324                      0.1738
+
+
+Table 3: Overall Avg. CED of Direct, DOME, and C ON W RITER across three base LLM families and target lengths.
+The Avg. column reports the mean over the three base LLM families. Lower values indicate better consistency.
+
+
+0.1629 at 12K. These results correspond to rela-                                                                           is 0.0. This creates a ceiling-effect setting in which
+tive reductions of 78.76%, 82.28%, and 50.68%,                                                                             further improvement is difficult to observe. Even
+respectively. The improvement is particularly clear                                                                        under this condition, C ON W RITER remains com-
+at 6K, where direct generation produces higher con-                                                                        petitive: it preserves 0.0 Avg. CED at 3K, reduces
+sistency errors in expansion and completion, while                                                                         Avg. CED from 0.2525 to 0.0546 at 6K, and re-
+C ON W RITER substantially reduces both. Com-                                                                              duces Avg. CED from 0.0793 to 0.0324 at 12K.
+pared with DOME, C ON W RITER is also more                                                                                 These results suggest that C ON W RITER is most
+stable: DOME increases the overall Avg. CED                                                                                beneficial when the base model has observable con-
+at 3K and 6K, while C ON W RITER consistently                                                                              sistency errors, while still avoiding degradation
+reduces it.                                                                                                                when the base model is already highly consistent.
+   For DeepSeek-V4-Flash, C ON W RITER obtains                                                                                The results also reveal the importance of consid-
+larger gains. The overall Avg. CED is reduced from                                                                         ering output length together with CED. Under the
+1.0662 to 0.1335 at 3K, from 0.6421 to 0.2968 at                                                                           forced-length setting, all methods are required to
+6K, and from 0.6602 to 0.3261 at 12K. These cor-                                                                           satisfy the specified target length, which makes con-
+respond to relative reductions of 87.48%, 53.78%,                                                                          sistency control more difficult than unconstrained
+and 50.61%. This result is important because                                                                               generation. In several cases, C ON W RITER gener-
+DeepSeek-V4-Flash produces relatively long out-                                                                            ates longer stories than direct generation while still
+puts under direct generation, but longer outputs                                                                           reducing Avg. CED. For example, with Qwen3.5-
+also expose more opportunities for timeline, fac-                                                                          Plus at 6K, C ON W RITER increases the average
+tual, and transition-level inconsistencies. C ON -                                                                         output length from 6721.05 to 7412.25 words and
+W RITER mitigates this issue by validating each                                                                            reduces Avg. CED from 0.4109 to 0.0728. With
+scene before committing it into dynamic memory,                                                                            GPT-5.4-nano at 12K, it increases the average out-
+rather than allowing local errors to propagate into                                                                        put length from 12492.35 to 16515.85 words and
+later scenes.                                                                                                              still reduces Avg. CED from 0.0793 to 0.0324.
+  For GPT-5.4-nano, direct generation is already                                                                           This indicates that the improvement is not merely
+very strong, especially at 3K where its Avg. CED                                                                           caused by generating shorter or simpler stories. In-
+stead, the framework can maintain lower consis-        identify unstable or weakly grounded sentences
+tency error density while supporting extended story    that deserve stronger validation or localized repair.
+development.                                           Without this signal, some risky segments may pass
+   Across all settings, the strongest improvements     through the generation loop without sufficient in-
+appear when direct generation suffers from accumu-     spection, leading to more residual errors.
+lated state drift or transition inconsistency. These      The full C ON W RITER achieves the best overall
+gains support the central hypothesis of this work:     result among all variants, with an Avg. CED of
+long-story consistency requires explicit generation-   0.1335. The ablation results show that the three
+time control over memory, state transitions, and       components play complementary roles. Dynamic
+local repair, rather than relying only on a stronger   memory provides stateful narrative context, struc-
+base LLM or a longer context window.                   tured validation turns scene generation into a check-
+                                                       able transition process, and uncertainty monitoring
+C.5   Additional Ablation Study Analysis               prioritizes high-risk regions for additional verifica-
+Table 2 reports the ablation results under the 3K      tion and repair. Removing any of them weakens
+forced-length setting with DeepSeek-V4-Flash. We       the overall consistency-control loop.
+choose this setting because DeepSeek-V4-Flash ex-
+hibits clear consistency errors under direct genera-   C.6     Computational Cost Analysis
+tion, making it suitable for analyzing the contribu-   We further analyze the inference cost of C ON -
+tion of each component.                                W RITER using the first five cases of Task 1 (Contin-
+   Removing dynamic memory leads to a substan-         uation). Table 4 reports the average output length,
+tial degradation. The overall Avg. CED increases       number of API calls, and token consumption per
+from 0.1335 to 0.7499. The degradation is espe-        generated story. Compared with Direct genera-
+cially clear on the generation and expansion tasks,    tion and DOME, C ON W RITER introduces addi-
+where Avg. CED increases from 0.0 to 0.9135 and        tional inference overhead because its scene-level
+from 0.0 to 1.6309, respectively. This confirms that   generation pipeline performs planning, consistency
+dynamic memory is essential for tracking evolv-        checking, and localized repair. The magnitude of
+ing events, entity states, relations, and unresolved   this overhead varies across base LLMs, reflecting
+constraints. Without dynamic memory, the system        differences in instruction following, revision be-
+cannot reliably determine whether a newly gener-       havior, and the number of required generation and
+ated scene is compatible with the current narrative    repair steps. We therefore view the additional com-
+state, and later scenes are more likely to introduce   putational cost as a trade-off for generation-time
+contradictions.                                        consistency control.
+   Removing structured validation also causes a
+                                                       C.7     Additional Discussion
+large performance drop, increasing the overall Avg.
+CED from 0.1335 to 0.6843. This variant still          C.7.1     Planning and memory can help, but
+has access to memory, but it lacks explicit tran-                only when the control pipeline is
+sition checking and violation anchoring. As a re-                reliable.
+sult, the model may retrieve relevant story informa-   Our results show that planning and memory mech-
+tion but fail to verify whether the generated scene    anisms are useful for base LLMs whose direct gen-
+actually satisfies required preconditions, postcon-    eration is less stable. For such models, external
+ditions, and forbidden constraints. The strongest      scaffolding can provide explicit structure, remind
+degradation appears in the completion task, where      the model of previous story states, and reduce un-
+Avg. CED increases from 0.0 to 1.4995, suggesting      controlled narrative drift. However, this effect is
+that structured validation is particularly important   not guaranteed for stronger LLMs. When a model
+when the generated content must bridge strict be-      already has strong implicit planning, memory track-
+ginning and ending constraints.                        ing, and reasoning ability, a weakly constrained
+   Removing uncertainty monitoring increases the       planning or memory pipeline may become a source
+overall Avg. CED from 0.1335 to 0.5463. This           of interference rather than assistance. For exam-
+shows that uncertainty-aware risk signals provide      ple, DOME sometimes improves direct generation,
+useful complementary information beyond sym-           but it can also increase CED under several settings.
+bolic checks. Although the uncertainty monitor is      This suggests that simply adding a plan or memory
+not treated as a hard consistency judge, it helps      is insufficient; the external pipeline must also verify
+        Base LLM               Method           Avg. words/story     Avg. API calls/story   Avg. tokens/story
+                               Direct                   16,086.0                    27.0             375,833.0
+        Qwen3.5-Plus           DOME                     12,583.6                    31.6             181,758.6
+                               C ON W RITER             17,204.2                    79.8           1,158,532.2
+                               Direct                   16,082.8                    20.6             62,957.8
+        DeepSeek-V4-Flash      DOME                     11,904.2                    31.6             90,067.0
+                               C ON W RITER             14,778.0                    53.2            495,749.6
+                               Direct                   16,228.8                     9.6             39,362.0
+        GPT-5.4-nano           DOME                     12,647.0                    16.0             54,453.2
+                               C ON W RITER             19,103.0                    32.8            508,538.6
+
+Table 4: Computational cost on the first five cases of Task 1 (Continuation). Values are averaged per generated story.
+
+
+whether generated scenes actually satisfy evolving           generation is easier; rather, CED is affected by
+narrative states. C ON W RITER addresses this is-            model-specific generation behavior, task difficulty,
+sue by combining dynamic memory with symbolic                local story structure, and the limited controlled sub-
+transition validation and localized repair, making           set. Since CED is length-normalized, a longer story
+the additional control more targeted and less dis-           can also dilute a small number of detected errors
+ruptive.                                                     if the generation remains coherent. Therefore, we
+                                                             interpret length as a general risk factor rather than
+C.7.2    Why evaluate on strong contemporary                 a deterministic predictor of CED. The main find-
+         LLMs?                                               ing remains that C ON W RITER reduces CED more
+We focus on relatively strong base LLMs because              consistently than Direct and DOME across model
+long-form story generation requires broad language           families and target lengths.
+modeling, narrative planning, commonsense rea-
+soning, stylistic control, and long-range coherence.         C.7.4    Repair compliance under strong LLMs.
+Very weak models are unlikely to generate high-              We also observe an interesting failure mode for
+quality long stories, so their errors may reflect gen-       GPT-5 and GPT-5-mini. Although these models
+eral generation failure rather than the specific con-        have strong planning, memory, and reasoning abil-
+sistency problem studied in this paper. Meanwhile,           ities under direct generation, they are less stable
+training or fine-tuning a weaker model for long-             when repeatedly corrected by the dual-checking
+story generation would require substantial data,             module in longer C ON W RITER runs. When many
+computation, and engineering cost. In contrast,              violations are reported, the model sometimes fails
+a training-free LLM-agent framework is more prac-            to revise the specified errors, or revises them at the
+tical: it treats the base LLM as a capable generator         cost of violating the required target length. This
+and improves reliability through generation-time             suggests a conflict between local corrective feed-
+memory, validation, and repair. This setting also            back and global length control: repeated repair
+better reflects realistic usage, where strong closed-        instructions can make a strong model over-focus
+source or API-based models are commonly used                 on satisfying the verifier, while weakening its ad-
+for long-form writing but still suffer from consis-          herence to the long-form generation requirement.
+tency drift.                                                 As a result, GPT-5 C ON W RITER is feasible in the
+                                                             3K setting, but does not reliably converge under
+C.7.3    Length usually increases risk, but CED
+                                                             the 6K and 12K settings. We therefore report only
+         is not strictly monotonic.
+                                                             the feasible GPT-5 C ON W RITER result in Table 1.
+A natural expectation is that longer stories should
+produce higher consistency error density because             D     LLM Usage Statement
+they introduce more events, entities, temporal re-
+lations, and factual commitments. This tendency              We use LLM-based tools to assist with language
+appears in several settings, especially when the             polishing, grammar checking, and minor presen-
+base model accumulates state drift over longer gen-          tation support, such as refining figure captions
+erations. However, the trend is not strictly mono-           and helping design small visual elements for fig-
+tonic for every model. Some models obtain lower              ures. We develop, select, and verify the research
+CED at 12K than at 3K. This does not mean longer             idea, problem formulation, method design, experi-
+mental setup, analysis, and final scientific claims.
+LLM tools do not autonomously generate the core
+research contributions or determine experimental
+conclusions. OpenAI Codex (OpenAI, 2025b) is
+additionally used for limited implementation assis-
+tance and code-level inspection, and we review and
+validate all resulting code changes and experimen-
+tal pipelines.
+

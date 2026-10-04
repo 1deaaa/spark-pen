@@ -30,6 +30,9 @@ if str(Path(__file__).resolve().parent) not in sys.path:
 import p3_training_smoke as p3
 import b11_loss as b11
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmark"))
+from sparkbench.measurement import derive_seed, request_metadata, digest_json
+
 
 PROJECT_ROOT = p3.PROJECT_ROOT
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -938,6 +941,12 @@ def generate_eval(
             "prompt_ids": prompt_ids,
             "assistant_prefix": assistant_prefix,
             "context_remaining": context_remaining,
+            "measurement": request_metadata(row, getattr(args, "seed", 3407), prompt_messages, {
+                **sampling, "top_k": getattr(args, "top_k", 40), "min_p": getattr(args, "min_p", 0.05),
+                "repetition_penalty": 1.0,
+                "presence_penalty": "unsupported_by_hf", "frequency_penalty": "unsupported_by_hf",
+                "dry_multiplier": "unsupported_by_hf",
+            }),
         })
 
     requested_batch_size = int(getattr(args, "eval_batch_size", 1))
@@ -976,16 +985,34 @@ def generate_eval(
             "do_sample": sampling["do_sample"],
             "use_cache": True,
             "pad_token_id": pad_token_id,
+            "repetition_penalty": 1.0,
         }
         if sampling["do_sample"]:
             generation_kwargs.update(
                 {
                     "temperature": sampling["temperature"],
                     "top_p": sampling["top_p"],
+                    "top_k": getattr(args, "top_k", 40),
+                    "min_p": getattr(args, "min_p", 0.05),
                 }
             )
-        with torch.inference_mode():
-            output_ids = model.generate(**generation_kwargs)
+        # 串行质量评测逐题重置；批量仅作吞吐诊断，不承诺逐行抽样等价。
+        actual_seed = (batch[0]["measurement"]["actual_seed"] if len(batch) == 1 else
+                       int(digest_json([item["measurement"]["actual_seed"] for item in batch])[:8], 16) % (2**31))
+        set_seed(actual_seed, torch)
+        try:
+            with torch.inference_mode():
+                output_ids = model.generate(**generation_kwargs)
+        except Exception as exc:
+            for item in batch:
+                append_jsonl(output_path, {
+                    "task_id": item["task_id"], **item["measurement"], "actual_seed": actual_seed,
+                    "stop_source": "request_error", "finish_reason": "error", "content": "",
+                    "model_path": str(getattr(args, "model", "unknown")),
+                    "adapter_path": str(getattr(args, "adapter", None)),
+                    "error": {"type": type(exc).__name__, "message": str(exc)},
+                })
+            raise
         if torch.cuda.is_available():
             torch.cuda.synchronize()
         batch_elapsed = time.perf_counter() - batch_started
@@ -1021,7 +1048,7 @@ def generate_eval(
             else:
                 generated_ids = raw_generated_ids
                 generation_limit_hit = len(raw_generated_ids) >= effective_max_new_tokens
-                finish_reason = "length" if generation_limit_hit else "stop"
+                finish_reason = "length" if generation_limit_hit else "unknown"
                 finish_reason_source = (
                     "generation_limit" if generation_limit_hit else "model_returned_without_eos"
                 )
@@ -1034,6 +1061,13 @@ def generate_eval(
             # ``</think>``，与 llama.cpp/OpenAI 风格的完整 assistant content 不同。
             content = item["assistant_prefix"] + raw_continuation
             result = {
+                **item["measurement"],
+                "actual_seed": actual_seed,
+                "model_path": str(getattr(args, "model", "unknown")),
+                "adapter_path": str(getattr(args, "adapter", None)),
+                "prompt_token_ids_sha256": digest_json(prompt_ids),
+                "template_sha256": digest_json(getattr(tokenizer, "chat_template", None)),
+                "stop_source": "natural_eos" if first_eos_index is not None else ("length_cap" if generation_limit_hit else "unknown"),
                 "task_id": task_id,
                 "batch_index": batch_index,
                 "batch_size": len(batch),
@@ -1563,6 +1597,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     evaluate.add_argument("--sentinel-min-short-chars", type=int, default=840)
     evaluate.add_argument("--seed", type=int, default=3407)
+    evaluate.add_argument("--top-k", type=int, default=40)
+    evaluate.add_argument("--min-p", type=float, default=0.05)
     evaluate.add_argument("--allow-existing", action="store_true")
     evaluate.add_argument("--execute", action="store_true", help="必须显式提供，防止误加载模型")
     args = parser.parse_args(argv)

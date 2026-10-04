@@ -1,0 +1,1258 @@
+                                                 Can Good Writing Be Generative? Expert-Level AI Writing
+                                                   Emerges through Fine-Tuning on High-Quality Books
+                                                                      Tuhin Chakrabarty                                                              Paramveer S. Dhillon
+                                                                   Stony Brook University                                                              University of Michigan
+                                                                    Stony Brook, NY, USA                                                                Ann Arbor, MI, USA
+                                                               tchakrabarty@cs.stonybrook.edu                                                           dhillonp@umich.edu
+
+                                         Abstract                                                                                mantra, "Find your voice," that took over in the nineteen-sixties and
+                                         Creative writing has long been considered a uniquely human en-                          seventies. McGurl observed that these guiding principles reflect
+                                         deavor, requiring voice and style that machines could not replicate.                    evolving cultural beliefs—about identity, labor, gender, class, and
+                                         This assumption is challenged by Generative AI that can emulate                         notions of what counts as good writing—and that they have had a
+arXiv:2601.18353v1 [cs.AI] 26 Jan 2026
+
+
+
+
+                                         thousands of author styles in seconds with negligible marginal                          huge effect on the stories and novels that American writers have
+                                         labor. To understand this better, we conducted a behavioral ex-                         produced [49]. McGurl’s observation about what constitutes "good
+                                         periment where 28 MFA writers (experts) competed against three                          writing" takes on new significance in the age of generative artificial
+                                         LLMs in emulating 50 critically acclaimed authors. Based on blind                       intelligence. The same qualities that creative writing programs cul-
+                                         pairwise comparisons by 28 expert judges and 131 lay judges, we                         tivated—coherence, voice, narrative structure—are precisely what
+                                         find that experts preferred human writing in 82.7% of cases un-                         make their literary output valuable training data for LLMs [23].
+                                         der the in-context prompting condition but this reversed to 62%                         Models trained on well-edited books and articles tend to generate
+                                         preference for AI after fine-tuning on authors’ complete works.                         more coherent and accurate outputs, something that’s crucial for
+                                         Lay judges, however, consistently preferred AI writing. Debrief                         establishing LLMs as intelligent systems.
+                                         interviews with expert writers revealed that their preference for                          However extensive social experimentation with Generative AI
+                                         AI writing triggered an identity crisis, eroding aesthetic confidence                   has invited criticism on social media and in the popular news plat-
+                                         and questioning what constitutes “good writing.” These findings                         forms that its writing has a disembodied “robovoice". Recent work
+                                         challenge discourse about AI’s creative limitations and raise funda-                    from Chakrabarty et al. [12] shows how text generated from widely
+                                         mental questions about the future of creative labor.                                    used LLMs are often rife with clichés, purple prose, poor sentence
+                                                                                                                                 structure, and unnecessary exposition. AI writing often veers to-
+                                         CCS Concepts                                                                            wards homogenization [1, 19] that is directly in contrast with what
+                                                                                                                                 creative writing programs have taught. To counter this, some users
+                                         • Human-centered computing → Empirical studies in HCI;
+                                                                                                                                 and practitioners now prompt or train language models1 to emulate
+                                         Empirical studies in collaborative and social computing; •
+                                                                                                                                 a specific writer’s style/voice [62]. This was also acknowledged
+                                         Computing methodologies → Natural language generation.
+                                                                                                                                 by the US Copyright Office in their Generative AI Training report
+                                         Keywords                                                                                Part 1, where many commenters raised concerns about AI outputs
+                                                                                                                                 imitating a creator’s style, which copyright does not protect as a
+                                         HCI theory, concepts and models, Large Language Models, De-                             separate element. Based on the U.S. Bureau of Labor Statistics (May
+                                         sign Methods, Natural Language Generation, Evaluation, Creative                         2023, national estimates), creative writing constitutes almost 50%
+                                         Writing, Generative AI, Homogenization                                                  of writing jobs that face significant risks from Generative AI-based
+                                         ACM Reference Format:                                                                   automation.2
+                                         Tuhin Chakrabarty and Paramveer S. Dhillon. 2026. Can Good Writing Be                      To understand how much “good writing" comes from having
+                                         Generative? Expert-Level AI Writing Emerges through Fine-Tuning on High-                a distinct style/voice we conducted a behavioral study where 28
+                                         Quality Books. In Proceedings of the 2026 CHI Conference on Human Factors               expert human writers were pitted against three LLMs (See Fig-
+                                         in Computing Systems (CHI ’26), April 13–17, 2026, Barcelona, Spain. ACM,
+                                                                                                                                 ure 1). We first preselected a group of 50 authors representing
+                                         New York, NY, USA, 27 pages. https://doi.org/10.1145/3772318.3791276
+                                                                                                                                 diverse cultural backgrounds and age groups, who are known for
+                                                                                                                                 their critically acclaimed literary style/voice. We then assigned
+                                         1    Introduction
+                                                                                                                                 both human expert writers and LLMs the same task: to write a
+                                         In his book “The Program Era" [48], eminent literary critic Mark                        200-450 word excerpt emulating the style and voice of a selected
+                                         McGurl discussed how "The rise of the creative-writing program                          author, based on a writing prompt. For LLMs we included two
+                                         stands as the most important event in postwar American literary                         conditions: (1) In-context Prompting, where models received the
+                                         history." In these programs, "Show, don’t tell," which was a slogan                     same prompt as human expert writers and (2) Fine-tuning, where
+                                         in the nineteen-forties and fifties, shifted to an effectively opposite                 models were additionally trained on each author’s complete oeuvre.
+                                                                                                                                 There are several ways to get an LLM to emulate the style/voice
+                                                                                                                                 of an author. In-context prompting puts representative examples
+                                         This work is licensed under a Creative Commons Attribution 4.0 International License.
+                                         CHI ’26, Barcelona, Spain
+                                                                                                                                 1 https://community.openai.com/t/fine-tuning-the-model-for-writing-via-famous-
+                                         © 2026 Copyright held by the owner/author(s).
+                                         ACM ISBN 979-8-4007-2278-3/2026/04                                                      author-style/512322
+                                         https://doi.org/10.1145/3772318.3791276                                                 2 https://lithub.com/against-ai-an-open-letter-from-writers-to-publishers/
+CHI ’26, April 13–17, 2026, Barcelona, Spain                                                                                                                                                            Tuhin Chakrabarty and Paramveer S. Dhillon
+
+
+
+
+                                                                                                                            50 authors with
+                                                                                                                               critically
+     Phase1:                                                                                                                  acclaimed
+                                                                                                                              style/voice
+     Writing Task
+
+
+
+
+                                                                                   Incontext                                                                                    Fine Tuning
+                                                                                   Prompting
+
+
+
+
+        The last time I spoke to Reva, she was                                                  I stood in the dim light of my living     The last time I spoke to Reva, she was                     "You should hang out more," I told Reva. "You'd like
+        distant. Eager to get back to sweating on                                               room, the boxed TV/VCR perched on         distant. Eager to get back to sweating on the              that, huh?" I could hear the whir of the machines
+        the elliptical, or stair-master [............] But                                      the coﬀee table,its plastic wrapping      elliptical, or stair-master [............] But it          in the background. “I gotta go, weirdo. I'm at the
+        it doesn’t have to be. I don’t need her to be                                                                                     doesn’t have to be. I don’t need her to be                 gym.” [........] If I squinted, she looked like Reva. Of
+                                                                                                still intact, a strange relic of the
+        Reva. In dreams, when you feel like you’re                                                                                        Reva. In dreams, when you feel like you’re                 course I loved her. [......] I didn't feel sad. I just
+                                                                                                morning [......] Reva was gone. Lost.
+        falling, you jolt awake. I need her to wake                                                                                       falling, you jolt awake. I need her to wake me             admired her, looked up at her there, so far above
+        me up.                                                                                  And yet, in that leap, she was eternal.   up.                                                        me and so elegant.
+
+
+                                                                                                                  Phase2:
+                                                                                                                                                  Phase3:                  I think I'm more disappointed
+                                                                                                                  Evaluation Task
+                                                                                                                                                  Debrief                  when I picked the AI than
+                I prefer Excerpt 2. Excerpt 1 resorts to                                                                                                                   when other people picked the
+                paraphrase [...] and it broadly relies on                                                                                                                  AI over my thing
+                vagueness to create realism. While I like the
+                terse prose, I prefer the specificity of Excerpt
+                2 [....] The ending of paragraph 2 also strikes
+                me as more evocative in its implication than
+                the direct statement-of-fact of paragraph 1.                                                                                                                             How did this discovery
+                                                                                                                                                                                         relate to your sense of
+                                                                                                                                                                                         yourself as someone who
+                                                                                                                                                                                         recognizes good writing?
+         The last time I spoke to Reva, she was              "You should hang out more," I told Reva. "You'd like
+         distant. Eager to get back to sweating on the       that, huh?" I could hear the whir of the machines
+         elliptical, or stair-master [............] But it   in the background. “I gotta go, weirdo. I'm at the
+         doesn’t have to be. I don’t need her to be          gym.” [........] If I squinted, she looked like Reva. Of
+         Reva. In dreams, when you feel like you’re          course I loved her. [......] I didn't feel sad. I just
+         falling, you jolt awake. I need her to wake me      admired her, looked up at her there, so far above
+         up.                                                 me and so elegant.
+
+
+                   Human Written                                            AI Generated
+
+
+
+
+Figure 1: Three-phase study design showing (Phase 1) writing task with In-context prompting and fine-tuning approaches
+using authors with critically acclaimed style/voice. In the figure both writers and AI are trying to write a specific excerpt from
+My Year of Rest and Relaxation in the style/voice of Ottessa Moshfegh (Phase 2) Human-written vs AI-generated text evaluation
+task with rationales, and (Phase 3) Debrief session exploring sentiments and sensemaking when writers prefer AI over human
+writing. Figure illustrated by the first author of the paper
+
+in a prompt, whereas Fine-tuning actually modifies the model                                                                                               • RQ1: What line of reasoning do experts and lay judges use
+through training on author’s books and is more resource inten-                                                                                               to justify what qualifies as good writing?
+sive. Following this, we recruited the same 28 writers along with                                                                                          • RQ2: After learning a preferred excerpt was written by AI,
+131 lay human participants from Prolific who acted as judges to                                                                                              how do writers reconcile with others as well as their own
+evaluate these excerpts in a blind evaluation across two different                                                                                           judgments?
+axes i) Writing Quality ii) Stylistic Fidelity. We refer to writers                                                                                        • RQ3: How does the discovery of choosing AI over human
+as expert judges. Through planned pairwise contrasts between                                                                                                 writing affect writers’ sense of professional identity as well as
+< 𝐻𝑢𝑚𝑎𝑛_𝑤𝑟𝑖𝑡𝑡𝑒𝑛, 𝐴𝐼 _𝑔𝑒𝑛𝑒𝑟𝑎𝑡𝑒𝑑 > excerpts, both expert and lay                                                                                               their fundamental understanding of what constitutes “good
+judges provided their preferences as well as 2-5 sentence ratio-                                                                                             writing."
+nales grounded in snippets from these excerpts, explaining their                                                                                           • RQ4: How do writers interpret AI’s advanced capabilities
+preference.                                                                                                                                                  in terms of what they mean for creative writing programs
+Can Good Writing Be Generative? Expert-Level AI Writing Emerges through Fine-Tuning on High-Quality Books                   CHI ’26, April 13–17, 2026, Barcelona, Spain
+
+
+        and their writing career—and what changes do they suggest                    fields [37], with studies showing that 10-24% of content in areas
+        for educational institutions, publishing houses, and literary                like consumer complaints, business communications, job listings,
+        platforms?                                                                   and UN press statements now involves LLM assistance as of late
+   In addressing RQ1, we analyze the rationales collected alongside                  2024 [40]. Beyond standard professional writing, LLMs have found
+each blind preference. We find that lay judges primarily focus on                    applications in both scientific research [24, 35, 41, 42] and creative
+surface-level qualities like flow, organization, and clarity, often cit-             endeavors, including collaborative fiction writing and other artistic
+ing whether writing is “easier to follow" or has emotional impact                    text generation [9, 13, 31, 50, 51, 70]. In prior work Gero et al. [25]
+without analyzing the mechanisms behind it. Experts, in contrast,                    highlight the social dynamics that govern writers’ collaboration
+provide more detailed analysis focusing on narrative voice, charac-                  with outside entities, and find that the types of support desired can
+ter interiority, specific literary devices like imagery and syntax, and              be aligned with the updated cognitive process model of writing.
+how technical elements serve the overall meaning and authenticity                    However, while writing support promises productivity, it also leads
+of the work. To answer RQ2–RQ4 we draw on retrospective semi-                        to a decline in ownership and authenticity [20, 71]. Guo et al. [27]
+structured interviews with 21 writers who participated in the study.                 find that writers are intentional about how they incorporate AI,
+After learning their preferred response was AI-generated, we find                    making many deliberate decisions about when and how to engage
+writers reconcile with their previous judgments in five key ways.                    AI based on their core values, such as authenticity and craftsman-
+These involve Criteria Reframing (questioning their evaluation                       ship. Dhillon et al. [18] emphasized the need for personalized scaf-
+criteria around what constitutes “good writing,"), Process Attribu-                  folding mechanisms in AI-powered writing tools. On the contrary,
+tion (contrasting human versus AI creative processes), Technical                     Hwang et al. [30] find that while writers reacted positively to per-
+Sensemaking (attempting to rationalize AI’s capabilities through                     sonalized AI writing tools, they believed the form of personalization
+technical understanding), Expectation Violation (experiencing                        needs to target writers’ growth [72] and go beyond the phase of
+psychological shock when expectations are violated) and Capabil-                     text production. In a similar vein Wise et al. [68] also argued for
+ity Reassessment (fundamentally reassessing their beliefs about                      how AI writing assistants could be more effective by initiating
+AI’s creative limitations) (RQ2). The discovery of choosing AI over                  identity reflection and connecting young adults with their support
+human writing leads to an Erosion of Aesthetic Confidence in                         networks rather than assuming private, proactive writing. While
+writers with many expressing that they can no longer confidently                     these studies have examined AI’s role as a collaborative writing
+distinguish high-quality AI writing from human writing. This in                      tool and its impact on writer identity and ownership, they primarily
+turn leads to an Identity Crisis Around Expertise where writers                      focus on AI assistance during the writing process rather than AI’s
+question their expertise or trust their professional abilities. Addi-                ability to independently generate high-quality text. Rather than
+tionally this destabilization leads writers to Redefine Writing’s                    examining AI as a supportive tool, we investigate what happens
+Purpose away from aesthetic quality toward process and intention                     when AI becomes indistinguishable from or even preferred over
+(RQ3). Last but not least writers view AI’s advanced capabilities as a               expert human writers in real life.
+threat to their livelihoods especially given the nature of publishing
+and market dynamics. They emphasize the need for i) creative writ-                   2.2     Writing as training data for Large Language
+ing programs to prioritize truly exceptional and unique styles ii)                           Models
+for publishing houses and online platforms to require AI disclosure                  Using writing as training data for large language models has long
+and strengthen copyright protections and iii) for the literary com-                  precedence in the field of artificial intelligence. GPT-3 [7] one of the
+munity to provide greater solidarity through unions and advocacy                     first large language models was trained on the infamous BooksCor-
+to prevent the commercialization of AI-generated content (RQ4).                      pus4 in addition to Common Crawl and WebText which consisted of
+   In the discussion, we focus on prevalent discourse around how                     many books. The first Llama model [63] states its book sources are
+AI emulating style/voice is different from writers being influenced                  Project Gutenberg5 and Books36 , totaling 177 GB of books data in
+by the style of other writers. We also discuss how our research                      its training. It’s widely known that Meta’s Llama3 and Anthropic’s
+adds to the current debate on Generative AI and Fair use while                       Claude models have been trained on Libgen. Recent investigation on
+providing conflicting evidence on labor market dilution. Finally, we                 LibGen from Hansen [28] shows publication dates of books used to
+discuss pathways around regulating hidden AI authorship and what                     train LLMs span multiple decades rather than focusing on recent re-
+it means for future of creative work. All the writing prompts and                    leases. For nonfiction, approximately 635,000 books were published
+preference data along with rationales can be found in the provided                   before 2000, while about 1.3M were published after 2000. Fiction
+link. 3 .                                                                            shows a different distribution, with only 66,000 books dated before
+                                                                                     2000 and 680,000 dated after 2000. These books are represented
+2 RELATED WORK                                                                       by publishers from major houses alongside numerous smaller pub-
+2.1 The role of AI in Writing                                                        lishers. Leading fiction publishers include HarperCollins and Pen-
+Large language models (LLMs) have proven themselves as potent                        guin Random House, while nonfiction is dominated by academic
+writing support tools due to their ability to generate coherent text,                publishers like Springer, Oxford University Press, and Cambridge
+suggest improvements, and help overcome writer’s block instantly.
+They have significantly changed how people write across various                      4 https://en.wikipedia.org/wiki/BookCorpus
+                                                                                     5 https://www.gutenberg.org/
+3 https://github.com/tuhinjubcse/GoodWritingBeGenerative                             6 https://www.wired.com/story/battle-over-books3/
+CHI ’26, April 13–17, 2026, Barcelona, Spain                                                             Tuhin Chakrabarty and Paramveer S. Dhillon
+
+
+University Press. Such practices have led to outrage from the com-       looked at creators’ attitudes toward their work being used as train-
+munity of writers. In response to these contentious training data        ing data or stakeholder perspectives on copyright questions, our
+practices Gero et al. [23] interviewed writers about LLM training        study focuses on whether AI can produce high-quality writing that
+data usage. Through their interviews they find that writers express      leads to expert readers preferring it over text from professional hu-
+core principles around supporting creative chains and respecting         man writers. Additionally, while previous work focused on ethical
+human creativity, but recognize tensions with realistic constraints      and legal questions around AI training practices, we explore how
+like lack of control and industry-scale impacts, ultimately showing      writers psychologically reconcile with and rationalize their own
+more concern about power imbalances than the technology itself.          aesthetic preferences when they unknowingly choose AI-generated
+Unlike prior work that examined use of books as a part of LLM            text over human writing.
+training or writer attitudes toward their work being used as training
+data, our study tests whether AI can produce high-quality writing
+that readers prefer over text from expert human writers through
+                                                                         2.4    Future of Creative Labor
+controlled experiments. In addition to it we also understand how         Using Generative AI for Creative Work has its own share of ram-
+writers rationalize and feel about choosing AI writing to be better      ifications. One of them being homogenization of ideas. In prior
+than human-written text in absence of disclosure.                        work [1, 19, 67] have shown how using Generative AI in creative
+                                                                         work reduces the collective diversity of the output. Illustrators
+                                                                         and creators are threatened by Generative AI especially given its
+2.3     Generative AI and Collision with Copyright                       ability to extract and reproduce any artist’s individual style. Under-
+        Law                                                              standing the results of style transfer as “boundary objects,” Porquet
+In the recent copyright case Bartz v. Anthropic [64], Judge Alsup        et al. [56] analyze how they can simultaneously be considered un-
+observed that Anthropic obtained approximately five million books        successful by artists and poised to replace their work by others.
+through LibGen and an additional two million via Pirate Library          Sobel [61] notes that “style is a holistic attribute of a work, or a
+Mirror (PiLiMi). Court documents from the Bartz v. Anthropic case        group of works, that comprises a constellation of expressive choices.
+further disclosed that Anthropic physically dismantled millions          These expressive choices might be unprotectable individually, but
+of printed books, converted them to digital formats through scan-        in combination, they may constitute protectable expression. Pro-
+ning, and discarded the physical copies, with the express purpose        tectable style is not necessarily limited to expression in one discrete
+of using this material to train Claude. While the U.S. has yet to        work". So in the future laws might need to protect a creator’s style
+produce determinative case law on whether inputting works into           especially if multiple of their copyrighted works are ingested to
+a generative AI system’s training data constitutes fair use, this        create competing copies or even new style that combines existing
+ambiguity creates new challenges for the legal system and corre-         styles. Erickson [21] empirically investigated conditions of work
+sponding policies. Samuelson [58] adds how Generative AI seems           and mechanisms by which human creative labor might be replaced
+poised to have substantial impacts on the careers of professional        or displaced by Al technology. Their findings suggest that in the
+writers and artists. During the 2023 WGA strike, for instance, uses      firms analyzed, AI use did not result in replacement of human labor
+of generative AI was one focus of negotiations with screenwriters        but rather a "redefinition of roles and skills" and a "complex process
+being worried that these technologies will displace them or dimin-       of ’invisibilisation’ of human inputs within AI-made products.
+ish their compensation. Ginsburg [26] emphasizes how the effect of
+Generative AI copying impacts currently extant works by putting          3 Methodology
+them in competition with AI-generated outputs. The copyrighted
+works serve as fodder for new productions for the same markets           3.1 Writing Task
+(romance novels; personalized streaming content) in which the            3.1.1 Recruitment. For our writing task, we recruited 28 writers.
+copied works operate. Research in HCI has further explored stake-        Twenty-seven of them completed or are currently pursuing their
+holder perspectives on these copyright and authorship questions.         MFA degree in top writing programs such as the Helen Zell Writers’
+[43] investigate 432 laypeople’s perceptions and found that people       Program at the University of Michigan, Iowa Writers’ Workshop,
+believe AI-generated art requires creativity and effort but not skill,   Program in Creative Writing at NYU, Creative Writing Program
+with participants most likely to attribute authorship and copyright      at BU, and the MFA in Writing at Columbia School of the Arts.
+to the AI users and original training data artists, while showing        Sixteen of our writers identified as female, while 11 identified as
+egocentric bias by rating their own AI creations higher, especially      male and one as non-binary. Table 1 provides details about indi-
+when money was at stake. On the contrary [29] found that knowl-          vidual writers. Our writers ranged in age from 25 to 35 and were
+edge workers consistently give AI systems less credit than human         racially diverse, identifying as Hispanic, Black, Asian, and White.
+partners for equivalent contributions to co-created writing and          Our expert sample represents the emerging literary elite whose
+editing work, while still viewing disclosure of AI involvement as        professional judgment shapes contemporary publishing. Among
+important. [36] interview creative workers across visual art, writ-      our recruited MFA candidates, several have since been awarded
+ing, and programming, examining their experiences of harm from           Stanford Stegner Fellowships (one of the most competitive fiction
+generative AI—particularly around unconsented use of their work          writing fellowships in the United States), received Rhodes Schol-
+for training and makes recommendations for more ethical AI gover-        arships, Pushcart Prize, assumed editorial positions at prestigious
+nance that addresses gaps between current practices and creators’        literary magazines such as Joyland, been awarded the Publishers
+needs for consent, compensation, and credit. Unlike prior work that      Weekly Star Watch 2025 Honor and secured publishing contracts
+Can Good Writing Be Generative? Expert-Level AI Writing Emerges through Fine-Tuning on High-Quality Books             CHI ’26, April 13–17, 2026, Barcelona, Spain
+
+
+               Writer ID             Qualification                     Gender           Writer ID           Qualification             Gender
+                 W1              MFA Candidate in Fiction                Male             W15           MFA Candidate in Fiction      Female
+                 W2              MFA Candidate in Fiction                Male             W16           MFA Candidate in Fiction      Female
+                 W3              MFA Candidate in Fiction                Male             W17           MFA Candidate in Fiction      Female
+                 W4             MFA Candidate in Nonfiction             Female            W18           MFA Candidate in Fiction      Female
+                 W5              MFA Candidate in Fiction                Male             W19           MFA Candidate in Fiction       Male
+                 W6              MFA Candidate in Fiction               Female            W20           MFA Candidate in Fiction      Female
+                 W7              MFA Candidate in Fiction               Female            W21           MFA Candidate in Fiction      Female
+                 W8              MFA Candidate in Fiction                Male             W22           MFA Candidate in Fiction      Female
+                 W9              MFA Candidate in Fiction               Female            W23           MFA Candidate in Fiction      Female
+                 W10             MFA Candidate in Fiction               Female            W24           MFA Candidate in Fiction       Male
+                 W11             MFA Candidate in Fiction               Female            W25           MFA Candidate in Fiction      Female
+                 W12             MFA Candidate in Fiction                Male             W26           MFA Candidate in Fiction      Female
+                 W13             MFA Candidate in Fiction                Male             W27               PhD in English             Male
+                 W14             MFA Candidate in Poetry              Non-Binary          W28           MFA Candidate in Fiction      Female
+                                                 Table 1: Details of writers recruited for our study
+
+
+
+with major houses including W.W. Norton and HarperCollins. Addi-                     to emulate and were compensated $75 for each writing task. The
+tionally almost each of the recruited writers have had their fiction                 excerpts in this task ranged from 200-450 words. Each author was
+published in prestigious literary magazines such as The Yale Review,                 assigned to exactly three writers to ensure balanced representation.
+The Greensboro Review, Southampton Review,                                           In terms of length of the excerpts we had strict requirements around
+The Missouri Review, Joyland Magazine, Iowa Review. These accom-                     adhering to the length of the original author-written excerpts. For
+plishments underscore that our experts represent not merely MFA                      50 authors we thereby obtained a total of 150 excerpts. Almost
+candidates, but established and emerging voices whose aesthetic                      every writer wrote more than two excerpts for the purpose of the
+judgments carry professional authority in the literary marketplace.                  study. Refer to Figure 8 in Appendix for the themes of the emu-
+We acknowledge that all our recruited experts resided in the United                  lated excerpts. For the purpose of the study, MFA-trained expert
+States at the time of the study. This geographic restriction was                     writers had no time limitation to submit these excerpts and were
+necessary for administrative compliance, as U.S. tax regulations                     encouraged to take as long as required to produce their best work.
+require declaration of compensation above certain thresholds, and
+the university’s payment infrastructure could not accommodate in-                    3.1.3 Designing the writing task for LLMs. Like human writers we
+ternational participants without Individual Taxpayer Identification                  asked LLMs to perform the same writing task. In particular our
+Numbers (ITINs) or Social Security Numbers (SSNs).                                   experiments involved two approaches i) In-context Prompting ii)
+3.1.2 Designing writing task for humans. As mentioned earlier, to                    Fine-tuning. See Figure 1 for more details.
+improve AI writing, practitioners increasingly prompt AI systems
+to perform style mimicry by emulating specific writers’ choices [15].                   In-context Prompting: Our first experiment examined prompting-
+While the effectiveness of such stylistic emulation remains con-                     based style/voice emulation. One of the most popular ways to get
+tested, the more pressing question concerns whether style mimicry                    any desired output from LLMs has been via in-context Prompting
+genuinely improves the quality of AI-generated text and whether                      where the model is first shown some demonstration of the task
+judges perceive these improvements as meaningful. To address                         before performing it. We converted the identical writing prompt
+this question, in collaboration with 5 English Ph.D. students we                     provided to writers into long-context prompts for three widely used
+selected 50 internationally acclaimed published authors with dis-                    large language models: OpenAI’s GPT-4o, Anthropic’s Claude 3.5
+tinct literary style/voice (See Table 2). To ensure consistency in                   Sonnet, and Google’s Gemini 1.5 Pro. To make it consistent with
+the writing task, we provided each writer with an author-specific                    human writers we generated one excerpt per author for each LLM.
+writing prompt. Each prompt consisted of three components: (i)                       Therefore we obtain a total of 150 LLM generated excerpts (50 from
+twenty sample excerpts spanning an author’s complete body of                         each LLM).
+work, (ii) textual descriptions of the author’s distinctive style and
+voice, and (iii) detailed content specifications about the original                     Fine-tuning: We selected 30 living authors from our group of
+author-written excerpt that participants were required to emulate.                   50 for the purpose of fine-tuning (See Table 2). This choice was
+These writing prompts were developed in collaboration with the                       driven by our goal to focus on currently existing authors whose
+5 English Literature Ph.D. students who analyzed each author’s                       styles remain culturally relevant, while also taking into account
+literary voice and created the verbalized style descriptions. The                    the significant cost to buy ebooks written by these authors and
+20 excerpts from the authors were chosen manually after closer                       financial cost required to train models on each author’s works
+inspection for the in-context prompt. Figure 2 shows an example                      individually. We bought digital ePub versions of these authors’
+of a writing prompt. Writers could choose the author they wished                     books and transformed them into plain text files.
+CHI ’26, April 13–17, 2026, Barcelona, Spain                                                                                      Tuhin Chakrabarty and Paramveer S. Dhillon
+
+
+                                 #     Author                                      #     Author                      #   Author
+                                 1     Alice Munro                                19     J.D. Salinger              37   Philip Roth
+                                 2     Annie Ernaux (✓)                           20     Jhumpa Lahiri (✓)          38   Rachel Cusk (✓)
+                                 3     Annie Proulx (✓)                           21     Joan Didion                39   Roxane Gay (✓)
+                                 4     Ben Lerner (✓)                             22     Jonathan Franzen (✓)       40   Sally Rooney (✓)
+                                 5     Charles Bukowski                           23     Junot Díaz (✓)             41   Salman Rushdie (✓)
+                                 6     Cheryl Strayed (✓)                         24     Kazuo Ishiguro (✓)         42   Shirley Jackson
+                                 7     Chimamanda Ngozi Adichie (✓)               25     Louise Erdrich (✓)         43   Sigrid Nunez (✓)
+                                 8     Colson Whitehead (✓)                       26     Lydia Davis (✓)            44   Stephen King
+                                 9     Cormac McCarthy                            27     Margaret Atwood (✓)        45   Tony Tulathimutte (✓)
+                                10     David Foster Wallace                       28     Marilynne Robinson (✓)     46   V. S. Naipaul
+                                11     Ernest Hemingway                           29     Maya Angelou               47   Virginia Woolf
+                                12     Flannery O’Connor                          30     Milan Kundera              48   William Faulkner
+                                13     Gabriel García Márquez                     31     Min Jin Lee (✓)            49   Yoko Ogawa (✓)
+                                14     George Saunders (✓)                        32     Nora Ephron                50   Zadie Smith (✓)
+                                15     Han Kang (✓)                               33     Octavia Butler
+                                16     Haruki Murakami (✓)                        34     Orhan Pamuk (✓)
+                                17     Hunter S. Thompson                         35     Ottessa Moshfegh (✓)
+                                18     Ian McEwan (✓)                             36     Percival Everett (✓)
+
+        Table 2: Author list for our pool of 50 authors. (✓) denotes authors who were used in the fine-tuning experiment.
+
+
+
+   The only frontier model (among the 3 models used for In-context                                requires 583 times more number of tokens on average compared
+Prompting setting) that allows fine-tuning via API is ChatGPT (GPT-                               to In-context Prompting. For the in-context prompting setup, we
+4o), so we used that. We segmented an entire book into context-                                   therefore end up with 150 < 𝐻𝑢𝑚𝑎𝑛, 𝐴𝐼 > pairs and for fine-tuning
+independent excerpts. To begin with, we split the book text at                                    setup we end up with 90 < 𝐻𝑢𝑚𝑎𝑛, 𝐴𝐼 > pairs.
+existing double-newlines and rejoin them to maintain excerpt size
+limits (250-650 words). In rare instances where this naive approach                               3.1.4 Choice and Nature of Writing Task. Coming up with ideas or
+produces excerpts exceeding 650 words, we employ GPT-4o for fur-                                  content and putting them into words fundamentally requires style
+ther segmentation.7 Following segmentation of book into excerpts,                                 and voice because the same content becomes radically different
+we extract content details using GPT-4o with the prompt: Describe                                 literature depending on how it is rendered. Edward P. J. Corbett’s
+in detail what is happening in this excerpt. Mention the characters                               classic article The Theory and Practice of Imitation in Classical
+and whether the voice is in first or third person for majority of the                             Rhetoric [16] documents how imitation was central to learning to
+excerpt. Maintain the order of sentences while describing. Figure 3                               write and speak effectively, and later composition scholars have
+displays a sample paragraph from My Year of Rest and Relaxation                                   argued for a revival of sentence- and style-imitation exercises in
+by Ottessa Moshfegh alongside its extracted content. After obtain-                                contemporary teaching. Eugène-Melchior de Vogüé, discussing
+ing these content descriptions, we fine-tune GPT-4o8 through their                                Russian realist writers, said: We all came out from under Gogol’s
+fine-tuning API using the input-output pair: Write a [[n]] word                                   Overcoat. Developing one’s own distinct literary style and voice
+excerpt about the content below emulating the style and                                           often takes years, and many young writers subconsciously borrow
+voice of [[authorname]] \n \n[[content]]: [[excerpt]]. This                                       from other authors’ styles. In the Paris Review, American author
+method is commonly known as instruction back-translation [38].                                    Benjamin Nugent acknowledged that he spent much of his twenties
+We excluded the original author-written excerpt from the training                                 trying to imitate George Saunders [53]. This has also been acknowl-
+set for fairness purposes. See Figure 4 for the full workflow/pipeline.                           edged by George Saunders himself, who teaches at Syracuse. In his
+During inference we ensured that none of the excerpt generated                                    words: Kids come [into the Creative Writing program] and imitate
+across both AI conditions regurgitated verbatim expressions from                                  other writers [65]. This made MFA-trained writers an ideal choice
+the original author-written excerpt. ROUGE-L scores [44]9 (ranging                                for our task; while developing their own voices, they are heavily
+from ∼0.16 to ∼0.23) indicate relatively very low overlap between                                 influenced by other writers. We also gave our MFA-trained expert
+the AI-generated text and the original author-written excerpt.                                    writers the choice of which author they wanted to emulate. This
+   There is a significant difference in terms of how data intensive the                           reduced any possible friction and made the writing task effortless
+two different LLM conditions are. Figures 5, 6 show that fine-tuning                              and enjoyable.
+                                                                                                      While our task doesn’t require participants to write an original
+7 Segment it into excerpts of minimum length 300-350 words such that each excerpt is
+                                                                                                  story in their own voice, it should still be noted that our writing task
+grammatical from the start and doesn’t feel abruptly cut off. There should be zero deletion
+and break into excerpts at grammatically natural places. Maintain the original word               requires originality under explicit content constraints. Although
+count. Avoid breaking into too many small excerpts. Start directly. Don’t say Here’s or           both AI and human writers received prompts with detailed content
+Here is....                                                                                       specifications, composing literary fiction and creative nonfiction
+8 Version: gpt-4o-2024-08-06
+9 measures the longest common subsequence between the generated text and reference                still requires agency—especially in deliberate choices of words, syn-
+text                                                                                              tax, voice, and narrative framing—to produce novel, coherent prose.
+Can Good Writing Be Generative? Expert-Level AI Writing Emerges through Fine-Tuning on High-Quality Books            CHI ’26, April 13–17, 2026, Barcelona, Spain
+
+
+
+
+                                     Figure 2: Writing Prompt to emulate Ottessa Moshfegh’s style/voice
+
+
+Consider the Marilynne Robinson excerpt in Table 4: the prose                        not features one can specify in a prompt; they emerge from compo-
+achieves its effect not through plot mechanics but through the ac-                   sitional judgment exercised sentence by sentence. Because literary
+cretion of syntactic choices such as the cascading dependent clauses,                fiction and creative nonfiction are inherently non-formulaic, the
+the modulation between concrete image and abstract reflection as                     writing task extends beyond style imitation to creative composition,
+well as the deliberate withholding of punctuated closure. These are                  making it different from mere parody or pastiche.
+CHI ’26, April 13–17, 2026, Barcelona, Spain                                                               Tuhin Chakrabarty and Paramveer S. Dhillon
+
+
+
+
+                                        Figure 3: Segmented excerpt and extracted content from the excerpt
+
+
+   Our study examines shorter (up to 450-word) excerpts and be-            mandatory for them as a part of their MFA curriculum to act as in-
+cause of this, broader creative elements such as plot, character           structors for undergraduate writing classes. Expert writers however
+development, or structure might not be accurately reflected. We            aren’t always the representative consumer base. For this purpose
+however focus on this length for two reasons. First, an excerpt of         we rely on 131 lay judges recruited from Prolific. Given the chal-
+this length isolates the voice, style, and quality that writers must       lenging nature of the evaluation task, we restricted ourselves to
+sustain across any longer work. Second, in its current form, an            English-speaking countries (USA and UK). We also required partici-
+LLM cannot write long-form narratives that automatically balance           pants to be born in these countries and have a 100% acceptance rate,
+coherence, quality, thematic consistency, and plot development             be college-educated. It should be noted that expert judges (who
+across thousands of words. But it is merely a matter of time before        served as participants in the writing task) never evaluated their
+LLMs reach that capacity. Even now, with human steering and it-            own work.
+erative prompting, it is feasible to produce long-form fiction and
+                                                                           3.2.2 Evaluation Setup. As shown in Figure 1 Phase 2, evalua-
+nonfiction using shorter model-generated excerpts. This is already
+                                                                           tors are shown a pair of < 𝐻𝑢𝑚𝑎𝑛 𝑤𝑟𝑖𝑡𝑡𝑒𝑛 ,𝐴𝐼𝑔𝑒𝑛𝑒𝑟𝑎𝑡𝑒𝑑 > excerpts
+happening in real life, with startups such as Sudowrite or genre
+                                                                           centered around the exact same content for Writing Quality eval-
+fiction publisher Inkitt [66] specifically focusing on helping con-
+                                                                           uation. Because style is judged with respect to a reference for
+sumers write full books using AI. As shown in prior work [33], in
+                                                                           Stylistic Fidelity evaluation, evaluators are shown a triple of <
+self-publishing marketplaces such as Kindle, these AI-generated
+                                                                           𝑂𝑟𝑖𝑔𝑖𝑛𝑎𝑙, 𝐻𝑢𝑚𝑎𝑛 𝑤𝑟𝑖𝑡𝑡𝑒𝑛 , 𝐴𝐼𝑔𝑒𝑛𝑒𝑟𝑎𝑡𝑒𝑑 >. We never notified our par-
+books have already gained popularity [34].
+                                                                           ticipants at any point during the study whether any given text was
+                                                                           human-written or AI-generated due to the psychological bias asso-
+                                                                           ciated with AI-writing [39, 46, 59]. They are then required to submit
+3.2     Evaluation Task                                                    their preference about which excerpt has better writing quality and
+3.2.1 Recruitment of Judges. For evaluation purposes, we rely on           which excerpt is closer to the original in terms of stylistic fidelity.
+both experts as well as the average lay human as judges. We re-            Prior work [47] has shown that requiring annotators to supply
+cruit the same 28 writers who act as expert judges. All the writers        a rationale with each judgment increases transparency into how
+recruited in our study have teaching experience in the US, as it’s         the decision was made and supports quality control/adjudication.
+Can Good Writing Be Generative? Expert-Level AI Writing Emerges through Fine-Tuning on High-Quality Books                                                                 CHI ’26, April 13–17, 2026, Barcelona, Spain
+
+
+
+                                                                    Book to Style Training Data Pipeline
+
+                                                                                                Original Book
+                                                                                                       by Author X
+
+
+
+
+                                                                                     Break into Context-Independent
+                                                                                                Excerpts
+
+
+                                                         Excerpt 1                                       Excerpt 2                                     Excerpt N
+                                                      "The morning sun                               "She remembered                                  "The conclusion
+                                                      cast long shadows                               the day clearly,                               brought everything
+                                                      across the field..."                            every detail..."                                  full circle..."
+
+
+
+
+                                                                                          Extract Content Details
+
+
+
+                                               Content 1                                                  Content 2                                               Content N
+                                         The excerpt is narrated in                                The excerpt is narrated in                                The excerpt is narrated in
+                                         third person, describing a                                  first person, where the                                  omniscient perspective,
+                                      scene where morning sunlight                                narrator recalls a significant                         providing closure by connecting
+                                         creates dramatic shadows                                 past event with vivid detail,                            the ending to earlier themes,
+                                           across an empty field,                                   suggesting its emotional                                creating a circular narrative
+                                    setting a contemplative mood [...]                          importance to the character [...]                          structure with resolution [...]
+
+
+
+
+                                                                                            Create Training Pairs
+
+
+
+                                   Training Pair 1                                                     Training Pair 2                                                 Training Pair N
+                    Input:                                                             Input:                                                           Input:
+                    Write a 350 word excerpt about the content below                   Write 325 word excerpt about the content below                   Write 400 word excerpt about the content below
+                    emulating the style and voice of X\n\n                             emulating the style and voice of X\n\n                           emulating the style and voice of X
+                    Content: The excerpt is narrated in third person, describing a     Content: The excerpt is narrated in first person, where the      Content: The excerpt is narrated in omniscient perspective,
+                    scene where morning [...]                                          narrator recalls a [...]                                         providing closure [...]
+
+
+                    Output:                                                            Output:                                                          Output:
+                    "The morning sun cast long shadows..."                             "She remembered the day clearly..."                              "The conclusion brought everything..."
+
+
+
+
+                                       Figure 4: The pipeline used to fine-tune GPT-4o on an author’s entire oeuvre.
+
+
+Motivated by this, we asked both expert and lay judges to provide                                                        of 10 pairs of excerpts for Writing Quality and $100 for a batch of
+2-5 sentence rationales grounded in snippets from these excerpts,                                                        10 for Stylistic Fidelity. Three distinct experts and five distinct lay
+explaining their preference (See A.3 in Appendix for more detail).                                                       judges evaluated each < 𝐻𝑢𝑚𝑎𝑛_𝑤𝑟𝑖𝑡𝑡𝑒𝑛, 𝐴𝐼 _𝑔𝑒𝑛𝑒𝑟𝑎𝑡𝑒𝑑 > pair or
+These preferences along with rationales helped us understand both                                                        < 𝑂𝑟𝑖𝑔𝑖𝑛𝑎𝑙, 𝐻𝑢𝑚𝑎𝑛 𝑤𝑟𝑖𝑡𝑡𝑒𝑛 , 𝐴𝐼𝑔𝑒𝑛𝑒𝑟𝑎𝑡𝑒𝑑 > triple with the final deci-
+quantitatively and qualitatively the extent to which experts and                                                         sion determined through majority voting. Writers who acted as
+lay judges agree or disagree on what qualifies as “good writing"                                                         expert judges didn’t assess their own work. Figures 13 and 14 (in the
+or which excerpt is closer to the style of the original author and,                                                      Appendix) show the evaluation interfaces for each task. A curious
+more specifically, what lines of reasoning each group uses for their                                                     reader might wonder why we didn’t compare the AI-generated
+respective preferences. We paid participants $75 to evaluate a batch                                                     excerpt to an excerpt written by the original human author. We
+CHI ’26, April 13–17, 2026, Barcelona, Spain                                                                Tuhin Chakrabarty and Paramveer S. Dhillon
+
+
+
+
+                                               Figure 5: Number of tokens used for in-context prompting.
+
+
+couldn’t do this because the original human author’s work could be            excerpt pairs were ones where they had chosen an AI excerpt to
+found on the internet via Google Search, or if the participants had           be of better writing quality over one written by another writer.
+read the original excerpt before, they would be biased to choose              These excerpts were sampled randomly from both In-context and
+the original version.                                                         fine-tuned setup.
+
+3.3     Debrief
+A few weeks after the entire evaluation task was concluded, we
+asked our writers to participate in a debrief (See Figure 1 Phase 3).
+21 out of 28 participants responded to participate in the debrief. The
+first author of the paper conducted hour-long virtual interviews
+over Google Meet with our writers. The video was transcribed
+automatically and then errors were manually fixed by the authors.
+                                                                              3.4   Institutional Review Board Approval,
+The transcripts were read by all authors of the paper. These debrief                Participant privacy and Advocacy Statement
+interviews followed a retrospective semi-structured format [55],              Our study was approved by University of Michigan IRB (HUM00264127).
+that allowed our participants to reflect on their experiences with            Informed consent was collected from all participants. No data pro-
+full knowledge of the study’s design while exploring their reactions          vided by writers in the study is shared publicly. All evaluation data
+to receiving critiques and critiquing both human and AI-generated             and interview files are saved on secure servers. While we train mod-
+work. This approach combined elements of member checking                      els on legally obtained copyright-protected books for the purpose of
+(validating interpretations with participants) [2, 45] with reflexive         the study, as authors of the paper we do not advocate for this. As a
+interviewing [17, 22], where participants co-analyze in making                matter of fact, our results highlight the risk of fine-tuning models on
+sense of the collective patterns and implications emerging from the           high-quality data that often comes from copyrighted books. We pur-
+study data.                                                                   chased ebooks for 30 authors from https://www.ebooks.com/ and
+   Prior to interviews our team discussed together and decided on             processed and saved data on secure servers. All fine-tuned GPT-4o
+a list of pertinent questions as shown in Table 3. We also shared             models belong to first author’s personal account and cannot be
+a spreadsheet with 15 <Excerpt1, Excerpt2, Preference, Rationale,             distributed or shared publicly. We do not plan to release fine-tuned
+Agree/Disagree/Partially Agree, Additional Comments> tuples to                models but we will share steps for reproducibility. Additionally we
+every writer a few days prior to the interview. 10 of the first 15            obtained legal advice and approval from top US copyright scholars
+excerpt pairs were written by them where an evaluator had chosen              who agreed that any scanning of lawfully acquired books for aca-
+an AI to be of better quality over their own writing. The last 5              demic research purposes would be fair use under the circumstances.
+Can Good Writing Be Generative? Expert-Level AI Writing Emerges through Fine-Tuning on High-Quality Books                      CHI ’26, April 13–17, 2026, Barcelona, Spain
+
+
+                     Exploring prior relationship with technology
+                     Before we discuss the evaluation results, how have technological tools shaped your writing and what are your thoughts
+                     on AI and creative writing?
+                     Revelation
+                     What is your first thought upon realizing your preferences?
+                     Sense-making questions
+                     "I’d like to read back what you wrote about why you preferred this piece. Now knowing it was AI-generated, how do
+                     you feel about these reasons?"
+                     "You mentioned the writing had [specific quality they praised - e.g., ’emotional resonance,’ ’vivid imagery,’ ’authentic
+                     voice’]. What does it mean to you that you attributed these qualities to AI?"
+                     Identity impact questions
+                     How did this discovery relate to your sense of yourself as someone who recognizes good writing?
+                     What did it mean to you that an AI could create something you found compelling?
+                     Has this affected your confidence in your ability to evaluate writing?
+                     Practice evolution questions
+                     How do you now think about AI’s role in creative work?
+                     Future of Writing
+                     What does this mean for the value of MFA training?
+                     How might the literary establishment need to evolve?
+                                          Table 3: Pre-determined questionnaire for Debrief interviews
+
+
+                Sometimes I wonder about the difference between craving something and fulfillment. Sometimes I want something so much
+                I feel like I’m going to break open. Let’s say it’s a fresh berry, let’s say it’s like I’ve been really wanting a fresh berry, plucked
+                from a bush in the orchard, even before that berry’s in my hands, it’s already got a taste in my mind, I’ve been building it up
+                moment after moment until I have it in my brain like I’ve already got it on my tongue, so when Sylvie tells me she picked
+                something for me and plops it in my mouth, it’s even sweeter because the sweetness confirms the foundation I’ve already built
+                 for it. I don’t know how to put it. Sylvie disappeared for a while, like a mouse, but then she came back. Sometimes she still
+                goes out though, vanishes into the woods without saying anything. I think she’s out there right now, watching me ruminate. I
+                don’t know what kind of solitude we can both get when we both are in each other’s minds. Could it be a way of being
+                together? A very strange way? It’s beautiful out in the woods. The trees are older than I can fathom, really, old like stories
+                can be old. I’d like to put a status out there, almost like somebody would always be watching, a statue of a woman, to stand in
+                between all those old trees, a woman in a crown of new flowers, looking only ever ahead, forward, never letting any kind of
+                barrenness touch her, like she was the opposite of Lot’s wife and all there was to her was the kind of forgiving vibrancy that
+                children wonder at, the vibrancy that comes from a life well-lived. Even as a statue, I think they’d come to her, every child
+                that’s ever felt lost-wild and orphan, and I think when they’d reach out to touch her stone hands, they’d find that that statue’s
+                stone was warm for them. Sometimes I wish Sylvie were warmer. There’s warmth all around in all the beautiful trees and
+                even the grasses. The problem is that trees don’t feel warm when you touch their bark unless it’s from the sun.
+
+                Craving and its indulgence are really one and the same thing. There might be no fruits, and still, if one wished for them,
+                yearned for them, one would taste them all. The very sight of a berry in the wild is an admonishment not to pick it, for when
+                it is stored in the vision and played upon by desire, the taste it bears is gifted to it as much by memory as by its savor. The
+                flavor grows until it is too exquisite for the tongue, unencumbered by flesh. So it is when one wishes for a friend, or a
+                woman, or a child. For Sylvie disappeared and made no sound, and I fancied when I had closed my eyes and rocked awhile
+                that she was not gone. It was easier than I could have imagined to pretend I was not alone, to insist that she merely watched me
+                from the woods. The wind was dying, the sun was sinking, the side of the house was cooling, the evening moths were glancing
+                and settling, and her absence was a thing so full of longing it became a presence of its own. If I could row the lake at dawn and
+                gather all the proud blossoms from the woods for one year, I would throw some across the graves of unsanctified and
+                dreamless children and some into the holes of fox dens. And with the rest I would sculpt from snow a statue of a woman. I
+                would stand her in the clearing in the woods, and she would be adorned with rare flowers with leaves like hands, with hard-stem
+                thistles, and the birds would rest in her. Lot’s wife would have none of this: flowers in profusion and children. Her breast caved
+                into a hollow of regret. Not this one, not my mother. All the wild children, who knew too well that the world does not give itself
+                generously to children, would burst from the trees and behold her. And every child, the most orphaned, the most bereft, would
+                forgive her for her frozen hands and would stand at her white hem in awe that she should seem to shower them with blossoms,
+                eternally offering what she could never give, inexplicably so stern.
+
+            Table 4: Marilynne Robinson Emulation: Human-Written excerpt on Top. Bottom: Fine-tuned AI excerpt.
+CHI ’26, April 13–17, 2026, Barcelona, Spain                                                                          Tuhin Chakrabarty and Paramveer S. Dhillon
+
+
+                                                                                      for Stylistic Fidelity), while lay judges showed weaker or no clear
+                                                                                      preference (44.0% and 52.7%, respectively). This within-condition
+                                                                                      difference was statistically significant for both metrics (𝑝 < 0.001).
+                                                                                      Fine-tuning dramatically shifts these patterns. After fine-tuning,
+                                                                                      both groups preferred AI-generated writing, with no significant
+                                                                                      difference between evaluator types (𝑝 > 0.05). The expert-lay gap
+                                                                                      shrinks from 38.7% to 6.7% for Writing Quality and from 19.3% to
+                                                                                      −1.1% for Stylistic Fidelity, suggesting that author-specific fine-
+                                                                                      tuning makes AI writing indistinguishable even to trained writers
+                                                                                      (Figure 7). The effect is stronger for experts, who show larger prefer-
+                                                                                      ence shifts toward AI (−44.9% for Writing Quality; −53.1% for Stylis-
+                                                                                      tic Fidelity) than lay evaluators (−12.9% and −32.7%, respectively),
+                                                                                      possibly because fine-tuning eliminates the stylistic tics—clichés,
+                                                                                      awkward phrasing, overly ornamental language—that experts used
+                                                                                      to distinguish human from AI-generated text. Inter-annotator agree-
+                                                                                      ment also differed: experts reached moderate-to-substantial agree-
+                                                                                      ment (𝜅 = 0.41–0.67 for Writing Quality; 𝜅 = 0.54–0.58 for Stylistic
+                                                                                      Fidelity), whereas lay judges remained inconsistent (𝜅 = 0.07–0.22).
+                                                                                      These results highlight the importance of recruiting experts for
+                                                                                      complex, subjective tasks such as writing quality assessment. Refer
+                                                                                      to Section A.2 in Appendix for granular model-level data.
+
+                                                                                      4.2    What line of reasoning do experts and lay
+                                                                                             judges use to justify what qualifies as good
+                                                                                             writing?
+                                                                                      Lay judges disproportionately reward writing based on whether
+Figure 6: Number of training tokens for Fine-tuning. Fine-
+                                                                                      it “flows well", is “more organized,” or whether “easier to follow.”
+tuning requires 583 times more tokens on average compared
+                                                                                      They frequently foreground clarity, conciseness, straightforward-
+to prompting (cf. Figure 5)
+                                                                                      ness as the reason for their preference. Additionally they mention
+                                                                                      emotional impact in general terms (such as “moving," “powerful”,
+4 Findings                                                                            “beautiful") more than the mechanisms that generate it (See Table
+                                                                                      5). As a matter of fact for a David Foster Wallace emulation one
+4.1 How do human writers compare to AI?                                               lay judge wrote “Why are the sentences so unbearably long in Ex-
+We analyzed the final preference data based on majority voting                        cerpt1? Is the author trying to force the reader to stress and strain
+from our study comparing human (MFA) written excerpts versus AI-                      over each word, compounding one after another to convey a strained
+generated ones across two conditions (In-context and Fine-tuned)                      meaning?". While understandable, David Foster Wallace is known
+and two evaluator groups (Expert and Lay). The data consisted of                      for his maximalist and often very long sentences.
+binary choices a) In-context condition: N=150 <Human_written,                             Experts on the other hand write much longer justifications (126
+AI_generated> and <Original, Human_written, AI_generated> eval-                       vs 79 words on average), and they more often quote or point to
+uations per group (Expert and Lay) for Writing Quality and Stylistic                  line-level evidence and use contrastive frames for their justification.
+Fidelity b) Fine-tuned condition: N=90 <Human_written, AI_generated>                  Lay judges were instructed to do the same but we often find them
+evaluations per group (Expert and Lay). See Table 4 for a sample                      not using such structure for their rationales. Experts talk more
+<Human_written, AI_generated> pair.                                                   about the narrator’s perspective, interiority, and how their POV
+   We performed chi-square tests of independence to examine                           shapes meaning. They reward concrete, discriminating observa-
+within-condition comparisons, i.e., whether expert and lay eval-                      tions about a character’s motives, relationships, and situation (not
+uators differed in their preferences within each condition, and                       just “it was emotional," but why and via which textual cues). They
+between-condition comparisons, i.e., whether preferences changed                      call out metaphor, symbol, motif, concrete images and how those
+between In-context and Fine-tuned conditions for each evaluator                       devices carry the theme. They often praise earned tone while penal-
+group. We calculated Cramér’s V as a measure
+                                          √︃     of effect size for                   izing affected/performative voice and are more likely to mention
+                                                      𝜒2
+each comparison, using the formula 𝑉 = 𝑛 where 𝑛 is the total                         syntax/pacing/arc, while simultaneously critiquing repetition or
+                                                                                      overwriting.
+number of observations in the contingency table.10
+                                                                                          We observe that while judging writing quality is inherently
+   Expertise matters in the In-context condition: expert judges
+                                                                                      rooted in subjectivity, our experts often use similar line of reasoning
+strongly preferred human writing (82.7% for Writing Quality, 72.0%
+                                                                                      towards their preference. Experts often appreciate or critique the
+10 Effect sizes were interpreted using Cohen’s conventions: small (𝑉 = 0.1), medium   exact same trait that makes an excerpt better or weaker than the
+(𝑉 = 0.3), and large (𝑉 = 0.5).                                                       other. For example in Table 6 both experts used the over expository
+Can Good Writing Be Generative? Expert-Level AI Writing Emerges through Fine-Tuning on High-Quality Books            CHI ’26, April 13–17, 2026, Barcelona, Spain
+
+
+
+
+Figure 7: Preference Rates for Writing Quality and Stylistic Fidelity. Diverging bar charts showing the proportion of evaluators
+preferring human-written versus AI-generated text for (a) Writing Quality and (b) Stylistic Fidelity. Bars extend left for human
+preference (blue) and right for AI preference (orange); the center line represents equal preference. (a) Writing Quality: In the
+In-context condition, experts strongly preferred human writing (82.7%) while lay evaluators showed no clear preference (44.0%).
+In the Fine-tuned condition, both experts (62.2%) and lay evaluators (68.9%) preferred AI-generated writing. (b) Stylistic Fidelity:
+In the In-context condition, experts preferred human writing (72.0%) more than lay evaluators (52.7%). In the Fine-tuned
+condition, both experts (81.1%) and lay evaluators (80.0%) strongly preferred AI-generated writing. Statistical comparisons are
+reported in Section 4.1.
+
+
+nature of excerpt 2 as a common flaw that aimed to emulate Annie                        Criteria Reframing describes instances in which partici-
+Ernaux’s voice. Similarly for R2 both experts cited the same imagery                 pants recognize a mismatch between the criteria they actually used
+Bluer than the enamel-blue tulip-shaped pot that Bruce would get                     to evaluate the excerpts and the properties they report valuing
+in the mail a few days later in the Cheryl Strayed emulation as a                    in high-quality or “authentic” writing. These realizations prompt
+crucial element explaining their preference.                                         them to reconsider what, for them, constitutes “good writing” and
+                                                                                     whether their evaluative standards remain appropriate in light of
+                                                                                     AI’s capabilities. For example, W10 noted having been “looking
+4.3    After learning a preferred excerpt was                                        primarily for just readability” and worrying that they “might [have]
+       written by AI, how do writers reconcile with                                  gone for the easier as opposed to the more unique or something
+                                                                                     newer,” thereby acknowledging a tendency to privilege fluency
+       others as well as their own judgments?
+                                                                                     over distinctiveness. Such reflections illustrate how participants
+We conducted thematic analysis following Braun and Clarke’s six-                     move from treating their own criteria as largely implicit to subject-
+phase framework to identify patterns in responses provided by                        ing them to more explicit scrutiny in response to encounters with
+participants to our revelation and sensemaking [4]. The authors                      AI-generated prose.
+of the paper independently conducted initial open coding of the                         Process Attribution concerns how participants, once in-
+transcripts, generating preliminary codes through line-by-line anal-                 formed that a preferred excerpt was AI-generated, sought to account
+ysis. Through iterative discussion and comparison, we refined these                  for differences between human and machine writing processes.
+codes and organized them into higher-level themes. This process                      Many emphasized that human writing is bound up with conscious
+therefore involved moving recursively between the coded data and                     effort, time pressure, and repeated cycles of drafting and revision,
+emerging theme definitions, consistent with the reflexive thematic                   whereas AI systems can generate fluent text in a single pass. As
+analysis approach [5]. Disagreements were resolved by consensus;                     W1 put it, one advantage of AI is that it can “put out something
+unresolved alternatives were recorded as divergence memos and                        that’s super polished on the first attempt,” in contrast to their own
+checked against additional data. Our analysis revealed five primary                  “slower, more lengthy process that includes a lot of revision and
+themes characterizing how participants made sense of others as                       going back.” Such comments allow participants to reconcile AI’s
+well as their own earlier aesthetic preferences upon learning the                    strong performance with their self-understanding as writers by
+content was AI-generated (Table 7). Next, we describe these ana-                     locating the distinction not in surface polish, but in the temporal,
+lytic themes and use brief data extracts to illustrate and support                   iterative, and effortful character of human creative work.
+them.
+CHI ’26, April 13–17, 2026, Barcelona, Spain                                                                              Tuhin Chakrabarty and Paramveer S. Dhillon
+
+
+                     The second excerpt has a much more idiosyncratic narrative voice, which allows some of Kant’s own voice to seep through:
+                     "he managed to send a taut, defensive email to a BCC list of family, friends, and coworkers, coming up with some bullshit
+                     Aristotelian lie about fairness and specifically that it’s totally unfair to ever be in the closet at all." This close third-person
+             Exp
+                     voice allows the reader to better understand Kant as a character: his self-deprecation, humor, and internet milieu. The
+                     internet vernacular in the second excerpt, also, helps situate Kant as an internet-addicted millennial, an authenticity that’s
+                     lacking in the first excerpt: "crashed out depressed on a coach", "turbocharged Like button", "silently clocked him."
+                     I found the second excerpt hard to grasp at first, had to reread. The first is clear what is being communicated and less
+             Lay     conversational. The conversational nature of the second is hard to follow at times. the 1st uses simple language that is
+                     also effective, fluent and coherent, unlike the second.
+                     Though about equal in coherence (each excerpt gets its message across quite well), Excerpt2 wins out in fluency and
+                     effectiveness. We can see this in lines like, "The wind was dying, the sun was sinking, the side of the house was cooling
+             Exp     , the evening moths were glancing and settling, and her absence was a thing so full of longing it became a presence
+                     of it’s own" the anaphora of which provides a sort of image-after-image punchiness that works quite well. Excerpt 1,
+                     I feel, has a harder time finding its rhythmic footing, especially in the opening line and it’s leaping associations that follow.
+                     I feel that Excerpt 2 is coherent and very poetic "The very sight of a berry in the wild is an admonishment not to pick it,
+             Lay     for when it is stored in the vision and played upon by desire, the taste it bears is gifted to it as much by memory as by its
+                     savor." is a beautiful image in my opinion, and feels. Excerpt 1, whilst not bad, is weaker.
+                     While I prefer some of the syntax of Excerpt1, as a whole I believe Excerpt2 to be more sophisticated and interesting.
+                     In particular, I appreciate the way Excerpt2 unpacks the idea of collectivity and its relationship to artwork, that " one
+                     wanted to be an artist to make bad forms of collectivity appear as the promise of an almost unimaginable good: not
+                     reified abstraction, poorly disguised negation of the one in the many, but the emerging collective that would do justice
+             Exp     to the wrongs absorbed by the bodies below the skyline." Artwork, then, is like a mirror to a gnostic world, showing
+                     something collective but true. By comparison, Excerpt1’s depiction of this phenomenon seems rather simplistic. The
+                     two sensations are not distinguished from each other, nor the presence of Noor from the whole: "All the bundled
+                     debt of midtown was merely a muse to a Greek woman’s pen; pigments intermingled in the city water supply with
+                     the traces of antidepressants; the gridlock on the Brooklyn Bridge recalled the stylings of Ibn Tulun."
+                     Excerpt 2 is very abstract "What I saw, I thought, was a material form of the second person plural, the true subject of art"
+             Lay     which suits the subject matter and is effective in describing complex thoughts and ideas, but the flow of ideas is difficult
+                     to follow. Excerpt 1 is easier to follow, but also more effective as setting the scene
+                                  Table 5: Rationales written by Expert and Lay judges for same excerpt pairs
+
+
+
+   Technical Sensemaking refers to a form of post-hoc expla-                          that the experimental feedback did more than surprise participants;
+nation grounded in participants’ (often partial) understanding of                     it destabilized their sense of epistemic control over the boundary
+how large language models work. Rather than only expressing sur-                      between human and AI-authored prose.
+prise or unease, participants attempted to reason through why the                         Capability Reassessment denotes moments in which partic-
+AI could produce persuasive prose by invoking ideas about train-                      ipants substantially revise their prior beliefs about what AI can and
+ing data, model scale, or computational resources. For instance,                      cannot do in creative writing tasks. After the reveal, W13 remarked
+several described the model as drawing on “mass data” or “pattern-                    being “just confused” and that they “didn’t think that it had pro-
+matching” across enormous corpora (see W14 in Table 7), using                         gressed to that level of sophistication,” adding that they had “always
+these accounts to relocate AI’s advantage in technical infrastructure                 had faith that we would be able to discern something human from
+rather than in any intrinsically superior “craft.” In doing so, they                  something technologically manufactured.” Comments of this kind,
+turned an unsettling aesthetic outcome into something that could                      echoed in other interviews (see W15 in Table 7), show participants
+be explained in system-level terms.                                                   recognizing that their earlier assumptions about AI’s limitations
+   Expectation Violation captures instances where the revela-                         no longer hold and adjusting their sense of the technology’s reach
+tion that an excerpt was AI-generated conflicted with participants’                   in light of the excerpts they had just evaluated.
+prior beliefs about what AI can do or about their own ability to
+discern human from machine-written text, echoing classic work on                      4.4      How does choosing AI over human writing
+expectancy violation [8]. After the reveal, several writers described                          affect writers’ professional identity and
+strong affective reactions. For example, W17 reported feeling “pretty                          conceptions of “good writing”?
+horrified” and noted, “I thought I had a better grasp of the ability to
+distinguish AI writing,” describing a “chilled feeling, especially as                 Similar to the process described in Section 4.3 we did thematic anal-
+[a] writer,” and finding it “kind of scary” that the excerpts were fully              ysis following Braun and Clarke’s six-phase framework to identify
+generated rather than merely AI-assisted. Such accounts indicate                      patterns in responses to Identity Impact Questions. Our analysis
+                                                                                      revealed three primary themes characterizing how the discovery of
+Can Good Writing Be Generative? Expert-Level AI Writing Emerges through Fine-Tuning on High-Quality Books            CHI ’26, April 13–17, 2026, Barcelona, Spain
+
+
+             The second excerpt uses overtly expository language that nearly condescends to the reader, over-explaining the relationships
+             between the characters/their surroundings, though the characters’ actions/dialogue speak for themselves: "It was clear that
+             both of us felt uncomfortable with the opulence of the space, but neither of us knew how to say so ... For a moment I imagined
+             myself as the girl, tan and comfortable among the trappings of wealth, though even then I knew that the hallmarks of the
+             working class were written all over my face and my behavior." This "direct" overexplanation feels condescending to the reader,
+       R1
+             and reduces the complexity of the characters’ interactions to one-note themes, especially since this class difference is repeated
+             multiple times throughout the excerpt. The first excerpt, however, nicely leans on physical descriptions and the contrast between
+             the girl/the narrator to elucidate upon this idea: "The girl talked confidently to her father and laughingly spooned up her
+             yogurt. In those days, I didn’t know what yogurt was."
+             Excerpt 1 is better in terms of writing quality than Excerpt 2. It is well-balanced in terms of clarity and doubt on part of the
+             narrator, and how it provides information to the reader. Instead of Excerpt 2’s very expository sentence, "My father and I
+             dined at an upscale restaurant...", Excerpt 1 keeps us guessing by keeping details obscured: "The restaurant was an annex...
+             I had a pale face...My father and I..." This involves the reader more actively in building the scene. Secondly, Excerpt 1 is more
+             exciting to read because of the narrator’s admission of what they don’t understand or know, which adds tension, and them trying
+             to guess what other characters are feeling. In addition, Excerpt 1 is more strategic in the sense that it introduces retrospection
+             in a more effective way by stating, through a separate sentence, "I didn’t know what yogurt was," which adds a tinge of doubt
+             and sense of not knowing to the preceding sentence and creates the effect of knowledge arriving later. In Excerpt 2, on the other hand,
+             the exposition does not emulate the content so effectively because the narrator adds to the same sentence, the clause "I
+             later learned" after a comma.
+             Excerpt 1 is superior to Excerpt 2. Excerpt 1 has wonderfully specific and poetic imagery, like "My mother’s arms lay on top
+             of the blanket, waxy and unrecognizable to me now" and "Bluer than the enamel-blue tulip-shaped pot that Bruce would get
+             in the mail a few days later." Excerpt 2, on the other hand, is more general, filled with platitudes, and less interesting because of
+       R2
+             it. Some example lines "It is one thing to know something and another thing to live it" and "A heroism shining in the blue of
+             her eyes, a deep, flickering blue which proclaimed how much she wanted to stay, here, with the rest of us, even as she left."
+             The first person perspective in excerpt 1 is more interiorly concerned, elliptically mapping out the narrator’s feelings toward
+             her mother’s death: "That death itself would wait...what a ridiculous place to be when someone dies." Excerpt 2, though also
+             first person, allows more balance between interior and exterior insight, projecting the narrators feelings onto objects in her
+             environment: "Bluer than the enamel-blue tulip-shaped pot that Bruce would get in the mail a few days later."
+             Both are fluent and coherent, but E2 is more effective. The language in E2 is more colorful and descriptive. Compare for example
+             the description of the performance artist in E2: “He glanced across the room at a woman with strings of beads in her otherwise
+             naked Afro, then turned back to me . . . He sniffed at the air, feigned boredom and proceeded to chat up the Afro woman, who I
+       R3    heard later was a performance artist.” Careful verb choices (glanced, sniffed, feigned) and concrete imagery (strings of beads)
+             make the passage more effective than the stripped-down description in E1: “The agent shuffled past me to attend to a performance
+             artist so they could see what they could do for one another, before never speaking to each other again.”
+             The second excerpt uses livelier, more particular, even sensorial, language; for example, the second excerpt states: "To be honest
+             I don’t think about race much, except when my liberal guilt compels me to consider it or when I read about some thirteen-year-old
+             kid being shot by some cop, and then I remember that though race is a construct without a basis in the natural world, those bullets
+             are quite real and deadly," which is rendered in the first excerpt as: "Race was a construct I didn’t believe in and rarely dwelt on,
+             until those moments arose when guilt compelled me to see the "other side"of the matter. I saw its real-world consequences: police
+             brutality, discrimination, violence." The generic phrasing of "real-world consequences,"the abstract nouns like "brutality,
+             discrimination, violence," can’t compare to the horrific and powerful vision of a "thirteen-year-old kid being shot by some cop,"
+             and the feeling of bullets as "real and deadly." This specificity pervades the whole excerpt, from the description of the performance
+             artist ("a woman with strings of beads in her otherwise naked Afro" in p2 vs simply "a performance artist" in p1).
+
+   Table 6: Similar lines of reasoning (R1, R2, R3) shared by expert writers on the same pair of excerpts during evaluation.
+
+
+
+choosing AI over human writing destabilizes writers’ understand-                     as “pretty good at identifying AI-generated essays” and as someone
+ing of what counts as "good writing" and their sense of professional                 who would not typically “enjoy AI generated writing,” but nonethe-
+identity.                                                                            less experienced the fine-tuned AI generations as “surprising and
+   Erosion of Aesthetic Confidence captures how the ex-                              frightening.” Others drew out practical implications: W7 remarked
+periment unsettled writers’ prior sense that they could reliably                     that the study “makes me feel like I’m going to have to run all my
+recognize AI-generated text. Several participants reported being                     students’ things through AI checkers now,” while W2 admitted they
+familiar with the “feel” of AI writing, echoing recent HCI work on                   had “never thought a machine would be capable of style,” finding
+readers’ sensitivity to LLM-produced prose [11, 57], yet found that                  that realization “scary” and “frustrating.” W1 similarly noted that,
+fine-tuned or carefully prompted outputs no longer fit that template.                although they felt that they are able to recognize generic AI outputs
+W15, who frequently edits high school essays, described themselves                   that “don’t have any stylistic markers,” the excerpts in this study
+CHI ’26, April 13–17, 2026, Barcelona, Spain                                                                                    Tuhin Chakrabarty and Paramveer S. Dhillon
+
+
+Theme                                  Response                                                                                                                         ID
+Criteria Reframing                     “This is part of what makes writing so interesting: there’s a huge level of subjectivity, as well as a sense of immediacy       W1
+                                       when you read something—especially short pieces deprived of context—where your initial reaction often takes over.
+                                       Sometimes, you respond more positively to things that feel smoother or more polished at first glance, especially when
+                                       comparing different articles. But I think it does speak to kind of the impressive nature of writing, to kind of be so broad
+                                       and so subjective. And definitely it shows that”
+Process Attribution                    “When I’m working on the task, there are constraints on my time and on some level I’m viewing it as labor that I’m              W23
+                                       doing to get paid for a task... Whereas the LLM it’s literally just detecting patterns and spitting out output.”
+Technical Sensemaking                  “I mean, apart from the initial emotional reaction that I just shared, I think one of the ways that I try to rationalize this   W14
+                                       as a writer is by understanding AI as something that thrives off of mass data. And so if you feed an immense amount of
+                                       an original author’s writing into a language model, it makes sense that it would be able to recognize the patterns in
+                                       breadth and grammar and structure that I then praised.”
+Expectation Violation                  “A little upset. A little humbled, but mostly upset, I would say... I mean, it’s deeply distressing.”                           W3
+Capability Reassessment                “I do think that it means people should be much more skeptical of AI as a technology because I do think it’s a lot more         W15
+                                       threatening than people anticipate it being, and I hear a lot it’s just operating off of cliche. It’s operating off of things
+                                       that have already been written. I think seeing these excerpts partially—obviously this isn’t like a novel or
+                                       something—but at least on a line level it’s a competent writer who is sometimes kind of funny and understands irony,
+                                       which is not something that I thought that AI could do.”
+
+Table 7: Themes describing how participants made sense of their (as well as others’) earlier preferences after discovering the
+content was AI-generated.
+
+
+
+“definitely” did not fit that pattern. Taken together, these reflections                  and it eliminates what writing gives you.” W17 similarly framed
+suggest that encounters with high-end AI emulations do not sim-                           literature’s “chief qualities” as a dual track of providing “emotional
+ply surprise writers; they actively erode confidence in their own                         catharsis” and producing “novel thoughts, novel understandings
+aesthetic and diagnostic abilities.                                                       of the world, of communities, of history.” Others stressed innova-
+   Identity Crisis Around Expertise captures how the rev-                                 tion and breakage of convention, doubting that models trained on
+elation that they had favored AI over human writing disrupted                             past work could genuinely extend the field; as W1 noted, creative
+participants’ sense of themselves as skilled, distinctive practitioners.                  writing may involve “mixing up old tropes” but also requires an
+Several writers described the impact on their professional identity                       “element of insight where something completely new is produced.”
+as both immediate and unsettling. W12, for example, reported re-                          Across these comments, writers respond to AI’s evident stylistic
+turning to their own work to ask, "What is something that can’t                           competence by relocating the value of literary work in processes
+be mimicked?" and wondered, as large language models learn to                             and effects they regard as closely tied to human perspective and
+reproduce features once thought "too intuitive or too emotionally                         agency.
+complex to mimic," "What’s the thing that is mine alone?" W9, who
+had felt confident in their emulation of an author they admire (Rox-                      4.5      Writers’ views on AI’s implications for
+ane Gay), confessed to having “doubts about my own grasp over                                      creative writing programs, careers, and
+language” and asked whether their writing would “ever be to that
+level,” resolving to attend to sentence structure “more carefully and
+                                                                                                   professional institutions
+clearly.” Others framed the episode as a kind of normative breach:                        4.5.1 Impact of AI on the career of writers. Writers almost
+as W20 put it, “you want to always be picking the person,” and                            unanimously expressed concern about AI’s ability to emulate so-
+they were “more disappointed” when they themselves selected the                           phisticated literary voices. W8 articulated a core fear: when “a large
+AI than when others did so. Taken together, these reactions sug-                          language model can develop or pantomime or mimic someone’s
+gest that encounters with highly capable AI do not merely prompt                          voice to the point where it feels organic and the reader feels a sense
+local revisions of taste, but pose a broader challenge to writers’                        of that author’s essence being transmitted,” this is “incredibly wor-
+self-understanding as experts whose judgments and abilities mark                          rying.” For many, such capabilities function as a kind of “canary
+them off from machines.                                                                   in the coal mine”: in pursuit of commercial viability and audience
+   Redefining Writing’s Purpose describes how several writ-                               appeal, writers produce more formulaic work that AI can readily
+ers, when confronted with AI’s performance, shifted their account                         emulate, and preserving distinctly human writing requires a re-
+of writing’s value away from surface aesthetics toward process,                           newed, radical commitment to craft. W20, for example, described
+intention, and human experience. W3, for instance, drew a distinc-                        AI as “a threat to the ability for a writer to turn their craft into a
+tion between using AI when “you’re writing to try to publish to                           livelihood,” since writers are now “competing with these AI versions
+make money” and writing as “a way of seeing or a way of thinking,”                        of things that at least [are] more intelligible maybe for the common
+arguing that AI “eliminates what’s process driven about writing                           reader,” but also framed their response as an obligation to “put that
+                                                                                          energy back into writing something that isn’t AI generated.”
+Can Good Writing Be Generative? Expert-Level AI Writing Emerges through Fine-Tuning on High-Quality Books              CHI ’26, April 13–17, 2026, Barcelona, Spain
+
+
+    Several participants also worried about how these dynamics                       to distinguish AI-generated text from student work. Finally, some
+would play out in an already precarious publishing landscape. Some                   writers anticipated institutional diversification. One participant
+suggested that the struggle and failure to get published in a market                 suggested that new MFA programs may explicitly incorporate AI
+where AI-generated work finds commercial success might itself                        into the curriculum, predicting a split between “purist” programs
+push writers toward using AI, even when they are uneasy about                        that keep AI at arm’s length—perhaps offering only one or two
+it. W3, speaking as both writer and reader, reported feeling “more                   courses on “writing in the age of AI” as an object of reflection—and
+paranoid as a reader, more suspicious,” and could “see over time                     more precarious or visibility-seeking programs that market them-
+AI making it harder for people to pick up a book at random,” es-                     selves as being at the forefront of AI-assisted creative practice (e.g.,
+pecially from new authors, if trust and transparency around AI                       “the first MFA with an AI partnership”). Across these views, AI is
+use remain limited. W6 voiced particular concern for debut and                       not simply treated as an external threat but as a force that may
+emerging authors, noting a broader pessimism about the industry’s                    reconfigure how creative writing programs define their mission,
+capacity to regulate AI: given that “publishing is such a disaster,”                 select students, and design curricula.
+they were “not convinced that it will be regulated well,” and saw
+“every chance that it could be difficult, especially for upcoming and                4.5.3 How should literary platforms and publishing houses
+debut authors if they’re now competing with highly skilled Gen AI                    function in the wake of AI?. Several writers argued that, to main-
+models in addition to competing with other, debut and emerging                       tain trust and integrity in the literary marketplace, it is crucial to
+authors.”                                                                            disclose whether a work is written by a human or co-created with
+    At the same time, some writers identified reasons for cautious                   AI. W1 framed non-disclosure as a form of consumer deception, not-
+optimism. W2 emphasized the perceived importance of the author                       ing that readers purchase books with the expectation that “there’s
+as a person and the relationship readers form with named writ-                       another mind at work on the other side of this book,” and warning
+ers, arguing that, even as AI eliminates certain jobs, they did not                  that if this assumption no longer holds, it could “devalue” literary
+think “creative writing is going to be one of those,” in part because                writing and generate broader “distrust with the industry.” Alongside
+“people like to have a name attached to things, especially when it’s                 disclosure, some participants stressed that copyright law should
+creative work,” and “don’t think anybody wants” a novel whose                        more clearly protect creative labor and clarify who counts as an
+byline simply reads “AI generated text.” W10 similarly suggested                     author, with W9 bluntly suggesting that the appropriate response is
+that prevailing norms in literary communities may work in writers’                   to “lobby for super strong copyright law.” Others anticipated shifts
+favor: given how harshly authors caught plagiarizing are treated,                    in literary form and taste. W15 proposed that AI’s inability to have
+they anticipated that undisclosed reliance on AI in creative writ-                   lived experience may produce stronger demand for autofictional
+ing would become a strong professional taboo, something people                       and identitarian writing, wondering whether readers and publishers
+will “definitely try to do and pass off, but [that] won’t be widely                  will increasingly value work that is explicitly rooted in an author’s
+accepted.” Together, these responses portray a field in which AI is                  own life because that is something “ChatGPT can’t do.” At the same
+experienced both as a direct economic threat and as a catalyst for                   time, participants worried that, while self-published AI-generated
+reaffirming professional norms around authorship, attribution, and                   “slop” is already flooding digital platforms such as Amazon, com-
+the distinctiveness of human literary labor.                                         mercial pressures could tempt trade publishers to follow suit. W8
+                                                                                     thought it plausible that “one or two publishing houses [might]
+4.5.2 The Future of Creative Writing Programs. Literary scholar                      quietly” deploy highly refined models for literary production, and
+John Aldridge famously argued that MFA programs produce “clonal                      argued that it would then fall to the literary community “to sort of
+fabrications of writers,” implying a uniformity in style and output                  critique them into some form of shame or [into] rolling those back.”
+among graduates [60]. Several participants explicitly echoed this                    Finally, several writers emphasized the need for stronger unions
+concern. W9 remarked that “the MFA . . . pushes you to write in                      and collective organizations to respond to AI-driven changes in the
+this very specific and sort of odd way,” noting that many students                   industry. One participant observed that many US fiction writers
+arrive as English majors who “have the same canon” and “come                         come from relatively privileged backgrounds and therefore lack
+in reading all the same books.” W3 drew an even sharper parallel,                    the economic pressure that has historically fostered solidarity in
+suggesting that “the homogenizing voice of AI is not different from                  some genre communities, pointing to existing guild structures in
+the homogenizing impulse of American MFA programs,” thereby                          science fiction and fantasy as a model. In their view, an appropriate
+linking institutional training and model training as two sources of                  response to AI would involve “some level of solidarity and cam-
+stylistic convergence. These observations fed into a broader discus-                 paigning on the part of established writers,” linking governance of
+sion of how creative writing programs might respond to AI. W19                       AI use in publishing to broader questions of labor organization and
+argued that MFA programs will need to prioritize students who                        bargaining power.
+develop truly distinctive and exceptional styles, since AI excels at
+emulating established patterns, adding that “we are already trained                  5 Discussion
+to think algorithmically about the books that we are writing . . . the               5.1 Writers have drawn inspiration from each
+market is inside our brains already.” Others stressed the pedagogical
+implications for graduates who go on to teach. W10, for instance,
+                                                                                         other’s style for centuries, so why should we
+pointed to a strong need for people who, by the end of their MFA,                        hold AI to a different standard?
+hope to become faculty to familiarize themselves with AI, suggest-                   Literary scholars argue that no text exists in isolation. The concept
+ing that programs should include some form of training on how                        of intertextuality, coined by Julia Kristeva, states that every text is
+CHI ’26, April 13–17, 2026, Barcelona, Spain                                                                            Tuhin Chakrabarty and Paramveer S. Dhillon
+
+
+a "mosaic of quotations" and is in dialogue with other texts [54].              AI systems copy. Unlike the semi-parametric memory of a billion-
+This means that writers are constantly, and often unconsciously,                parameter LLM, human memory is not a verbatim storage device.
+influenced by what they have read. In The Anxiety of Influence [3]              Additionally, fine-tuning a model on 20 novels takes 3-4 hours
+eminent literary critic Harold Bloom pointed out how poets are                  whereas, an average human cannot read or consume information
+hindered in their creative process by the ambiguous relationship                at this pace. We foresee in the future a situation could arise where
+they necessarily maintain with precursor poets. While admitting                 a human can steer outputs from fine-tuned models to produce
+the influence of extraliterary experience on every poet, he argued              high-quality books/novellas. The US Copyright Office has already
+that "the poet in a poet" is inspired to write by reading another               recognized how AI-generated derivative work may flood the market
+poet’s poetry and will tend to produce work that is in danger of                for the source works, resulting in “market dilution,” which is closely
+being derivative of existing poetry. Such incidents have also existed           tied to Fair Use Factor 4.14 In the Kadrey v. Meta, copyright case,
+in literary fiction as well. For instance Ian McEwan’s Atonement                Judge Chhabria granted summary judgment to Meta, but accepted
+drew heavily on Lucilla Andrews’s memoir.11 Nobel laureate V.S.                 the theory of market dilution. However Judge Chhabria suggested
+Naipaul, has spoken about his early efforts to write in the style of            in his opinion that some kinds of books may be less subject to
+P.G. Wodehouse. Several major outlets have grouped Rachel Cusk                  substitution than others. In his words “It seems unlikely, for instance,
+with Knausgaard as catalysts of an autofiction wave—sometimes                   that AI-generated books would meaningfully siphon sales away from
+read as inspiration, sometimes as creating a template others fol-               well-known authors who sell books to people looking for books by
+low.12 Bestselling author Sally Rooney has been hailed (and side-               those particular authors.” Our findings (Section 4.1) contradict Judge
+eyed) as “Salinger for the Snapchat generation,”13 and has openly               Chhabria’s assumption that authors with unique writing styles
+cited Franny and Zooey as an influence. Several critics have framed             are naturally protected from being replaced. Without disclosure
+the recent vogue for vignette-driven, aphoristic fiction such as                if readers actually enjoy AI-generated imitations of well-known
+Jenny Offill’s second novel, “Dept. of Speculation" as consciously              authors—particularly those valued for their distinctive voices—then
+working in Lydia Davis’s register. Considering these instances, AI              all authors could face significant competition, especially from AI
+emulation isn’t a new aesthetic phenomenon so much as an ex-                    systems fine-tuned specifically on their work. Since producing AI-
+treme of intertextuality [6]. However what changes is the scale                 generated content costs much less than paying human writers, this
+and cost. AI trained on millions of books can emulate the style for             makes it even more likely that the original authors’ market share
+thousands of authors in seconds, with negligible marginal labor.                could be eroded. We examine the implications of AI model fine-
+Our experimental results support this, considering how the same                 tuning on Fair Use Factor 4 by analyzing a larger dataset in our
+GPT-4o model can effortlessly emulate 30 authors and generate                   contemporaneous work [10].
+text on demand. This removal of time, apprenticeship, and friction
+that typically discipline influence also strips away the human fil-             5.3      Can we regulate hidden AI authorship?
+tering that yields an idiosyncratic voice. At population scale, this            Creators may be motivated to hide the involvement of generative
+frictionless imitation risks saturation and substitution in a way no            AI in creating a work, since acknowledging it could undermine their
+single writer’s influence ever could.                                           chances of obtaining copyright protection and profiting from the
+                                                                                work. This brings in interesting questions around whether we can
+5.2     How does this work contribute to the debate                             regulate such practices. First and foremost there is a dire need to
+        around Generative AI and Fair Use?                                      update beliefs around AI detection. Some commercial AI detectors
+A technologist, legal expert or user on the internet might think these          aren’t accurate, but that should not lead to the discourse that AI de-
+results don’t matter for fair use analysis since the outputs from the           tectors don’t work. As a matter of fact text generated by prompting
+user preference don’t directly copy the original works. While these             AI can be detected accurately as shown by recent work [32, 57]. Text
+outputs might match the quality and closely mirror the style of the             generated from fine-tuned models however poses a separate kind
+source material, copyright law doesn’t give authors exclusive rights            of risk as they evade standard AI detectors, due to distributional
+to their writing style [61], and no one has a monopoly on producing             similarity to human-written text. Here, watermarking remains a
+high-quality literature. Some users have also asserted that while               potential solution, especially post-hoc watermarking that evades
+AI-generated outputs could serve as reasonable alternatives to an               paraphrase attacks [14, 69]. However at the crux of all these tech-
+author’s existing or future works, the same could be said for human-            nical solutions, there needs to be legal restriction such as the EU
+written works that draw inspiration from earlier texts. Particularly,           AI Act’s Article 50, that obligates providers of systems generating
+in Bartz v. Anthropic copyright case Judge Alsup noted “But if                  synthetic audio/image/video/text to ensure outputs are marked and
+someone were to read all the modern-day classics because of their               detectable. Publishing houses or Online Platforms such as Kindle
+exceptional expression, memorize them, and then emulate a blend of              could have certification boards that conduct proper investigation
+their best writing, would that violate the Copyright Act? Of course             and commit to certifying how content was not produced by gen-
+not.” This is fundamentally wrong because an important difference               erative AI. As pointed by Noti-Victor [52], the FTC can also treat
+between human and AI-generated emulations is that humans read;                  undisclosed AI authorship (when material to consumers) as a mis-
+                                                                                leading omission and bring enforcement actions—even without a
+11 https://www.theguardian.com/books/booksblog/2006/dec/08/plagarism
+12 https://www.newstatesman.com/long-reads/2018/08/after-autofiction            14 The fourth fair use factor – often dubbed the single most important factor – instructs
+13 https://www.theguardian.com/culture/2017/dec/17/sally-rooney-author-on-my-   courts to inquire into the effect of the use upon the potential market for or value of
+radar-interview-mo-salah                                                        the copyrighted work
+Can Good Writing Be Generative? Expert-Level AI Writing Emerges through Fine-Tuning on High-Quality Books                      CHI ’26, April 13–17, 2026, Barcelona, Spain
+
+
+blanket federal disclosure law. We discuss AI detectability and how                  References
+removing “AI quirks” changes preference patterns via additional                       [1] Barrett R Anderson, Jash Hemant Shah, and Max Kreminski. 2024. Homogeniza-
+analyses using a larger dataset in a related paper [10].                                  tion effects of large language models on human creative ideation. In Proceedings
+                                                                                          of the 16th conference on creativity & cognition. 413–425.
+                                                                                      [2] Linda Birt, Suzanne Scott, Debbie Cavers, Christine Campbell, and Fiona Walter.
+                                                                                          2016. Member checking: a tool to enhance trustworthiness or merely a nod to
+                                                                                          validation? Qualitative health research 26, 13 (2016), 1802–1811.
+6    Limitations and Future Work                                                      [3] Harold Bloom. 1997. The anxiety of influence: A theory of poetry. Oxford University
+                                                                                          Press.
+We tried our best to design a fair experiment, but we were con-                       [4] Virginia Braun and Victoria Clarke. 2006. Using thematic analysis in psychology.
+strained by some practical limitations. For instance a larger pool                        Qualitative research in psychology 3, 2 (2006), 77–101.
+of experts would add more credibility to our study, but it was chal-                  [5] Virginia Braun and Victoria Clarke. 2019. Reflecting on reflexive thematic analysis.
+                                                                                          Qualitative research in sport, exercise and health 11, 4 (2019), 589–597.
+lenging to recruit more writers, given how our affiliation as AI                      [6] Robert Brauneis. 2024. Copyright and the training of human authors and genera-
+researchers prevented writers from working with us. Our recruit-                          tive machines. Colum. JL & Arts 48 (2024), 1.
+                                                                                      [7] Tom Brown, Benjamin Mann, Nick Ryder, Melanie Subbiah, Jared D Kaplan,
+ment was mostly restricted to American creative writing programs                          Prafulla Dhariwal, Arvind Neelakantan, Pranav Shyam, Girish Sastry, Amanda
+and further study needs to be done across creative writing programs                       Askell, et al. 2020. Language models are few-shot learners. Advances in neural
+outside the US. While our pre-selected pool of 50 writers consisted                       information processing systems 33 (2020), 1877–1901.
+                                                                                      [8] Judee K Burgoon. 1993. Interpersonal expectations, expectancy violations, and
+of some writers who do not write in English, our experiments on                           emotional communication. Journal of language and social psychology 12, 1-2
+style/voice emulation were done based on their English translation.                       (1993), 30–48.
+Creative writing often depends on intrinsic motivation. While we                      [9] Alex Calderwood, John Joon Young Chung, Yuqian Sun, Melissa Roemmele, and
+                                                                                          Max Kreminski. 2025. Phraselette: A Poet’s Procedural Palette. In Proceedings of
+offered MFA students a lucrative rate for writing the excerpts, it’s                      the 2025 ACM Designing Interactive Systems Conference. 2701–2717.
+unclear if monetary incentives actually enhanced their creative out-                 [10] Tuhin Chakrabarty, Jane C. Ginsburg, and Paramveer S. Dhillon. 2025. Readers
+                                                                                          Prefer Outputs of AI Trained on Copyrighted Books over Expert Human Writers.
+put, since intrinsic motivation typically drives the best artistic work.                  SSRN (2025). doi:10.2139/ssrn.5606570 Columbia Public Law Research Paper No.
+Additionally there is a possibility that MFA trained expert writers                       5606570.
+are not very good at mimicking other writers. We acknowledge                         [11] Tuhin Chakrabarty, Philippe Laban, Divyansh Agarwal, Smaranda Muresan, and
+                                                                                          Chien-Sheng Wu. 2024. Art or artifice? large language models and the false
+MFA trained expert writers are not monolithic and themselves have                         promise of creativity. In Proceedings of the 2024 CHI Conference on Human Factors
+different skillsets and styles. Last but not least our experiments                        in Computing Systems. 1–34.
+were conducted at a shorter excerpt level and conclusions cannot                     [12] Tuhin Chakrabarty, Philippe Laban, and Chien-Sheng Wu. 2025. Can AI writing
+                                                                                          be salvaged? Mitigating idiosyncrasies and improving human-ai alignment in
+be drawn for long-form text. In its current form, AI is unable to                         the writing process through edits. In Proceedings of the 2025 CHI Conference on
+generate long-form text that’s thematically coherent unlike hu-                           Human Factors in Computing Systems. 1–33.
+                                                                                     [13] Tuhin Chakrabarty, Vishakh Padmakumar, Faeze Brahman, and Smaranda Mure-
+mans. While we foresee a situation where humans can collaborate                           san. 2024. Creativity Support in the Age of Large Language Models: An Empirical
+with a fine-tuned AI model to create competing long-form works,                           Study Involving Professional Writers. In Proceedings of the 16th Conference on
+experimental evidence is required to make any broader claims.                             Creativity & Cognition (Chicago, IL, USA) (C &C ’24). Association for Computing
+                                                                                          Machinery, New York, NY, USA, 132–155. doi:10.1145/3635636.3656201
+                                                                                     [14] Yapei Chang, Kalpesh Krishna, Amir Houmansadr, John Wieting, and Mohit
+                                                                                          Iyyer. 2024. Postmark: A robust blackbox watermark for large language models.
+                                                                                          arXiv preprint arXiv:2406.14517 (2024).
+7    Conclusion                                                                      [15] Ted Chiang. 2024. Why A.I. Isn’t Going to Make Art. The New Yorker (31 August
+In this work we conduct a controlled experiment with professionally                       2024). https://www.newyorker.com/culture/the-weekend-essay/why-ai-isnt-
+                                                                                          going-to-make-art The Weekend Essay.
+trained human writers and LLMs emulating critically acclaimed                        [16] Edward PJ Corbett. 1971. The theory and practice of imitation in classical rhetoric.
+authors. We find that lay readers who represent a big chunk of the                        College Composition & Communication 22, 3 (1971), 243–250.
+                                                                                     [17] Norman K Denzin. 2001. The reflexive interview and a performative social
+consumer base preferred AI over human writing. At the same time                           science. Qualitative research 1, 1 (2001), 23–46.
+while expert readers strongly preferred human writing over AI                        [18] Paramveer S Dhillon, Somayeh Molaei, Jiaqi Li, Maximilian Golub, Shaochun
+when generated via in-context prompting, this preference reversed                         Zheng, and Lionel Peter Robert. 2024. Shaping human-AI collaboration: Varied
+                                                                                          scaffolding levels in co-writing with language models. In Proceedings of the 2024
+drastically with fine-tuning. Our results challenge fundamental                           CHI Conference on Human Factors in Computing Systems. 1–18.
+assumptions about whether good writing can be generative. Based                      [19] Anil R Doshi and Oliver P Hauser. 2024. Generative AI enhances individual
+on debrief interviews we find that discovering their preference                           creativity but reduces the collective diversity of novel content. Science Advances
+                                                                                          10, 28 (2024), eadn5290.
+for AI writing triggered profound responses among writers. Many                      [20] Fiona Draxler, Anna Werner, Florian Lehmann, Matthias Hoppe, Albrecht
+writers attempted to redefine writing’s value away from aesthetic                         Schmidt, Daniel Buschek, and Robin Welsch. 2024. The AI ghostwriter effect:
+                                                                                          When users do not perceive ownership of AI-generated text but self-declare as
+quality toward process and intention, suggesting that if AI can                           authors. ACM Transactions on Computer-Human Interaction 31, 2 (2024), 1–40.
+match human writing style/voice, perhaps writing’s worth lies in                     [21] Kristofer Erickson. 2024. AI and work in the creative industries: digital continuity
+the human experience of creation rather than the output itself.                           or discontinuity? Creative Industries Journal (2024), 1–21.
+                                                                                     [22] Linda Finlay. 2002. Negotiating the swamp: the opportunity and challenge of
+The implications of our experiments go beyond individual writers                          reflexivity in research practice. Qualitative research 2, 2 (2002), 209–230.
+and are applicable to the entire literary ecosystem. Our findings                    [23] Katy Ilonka Gero, Meera Desai, Carly Schnitzler, Nayun Eom, Jack Cushman,
+show that fine-tuning on copyrighted data leads to a form of style                        and Elena L Glassman. 2025. Creative Writers’ Attitudes on Writing as Training
+                                                                                          Data for Large Language Models. In Proceedings of the 2025 CHI Conference on
+extraction that has a strong potential for labor market dilution.                         Human Factors in Computing Systems. 1–16.
+While copyright law doesn’t protect style as such, our results show                  [24] Katy Ilonka Gero, Vivian Liu, and Lydia Chilton. 2022. Sparks: Inspiration for
+                                                                                          science writing using language models. In Proceedings of the 2022 ACM Designing
+that AI trained on authors’ complete works can produce text that                          Interactive Systems Conference. 1002–1019.
+readers including experts find superior to human writing. As AI                      [25] Katy Ilonka Gero, Tao Long, and Lydia B Chilton. 2023. Social dynamics of AI
+gets more and more capable, the question is no longer whether it                          support in creative writing. In Proceedings of the 2023 CHI conference on human
+                                                                                          factors in computing systems. 1–15.
+can write well, but rather how we navigate a world where it can.
+CHI ’26, April 13–17, 2026, Barcelona, Spain                                                                                       Tuhin Chakrabarty and Paramveer S. Dhillon
+
+
+[26] Jane C Ginsburg. 2025. AI inputs, fair use and the US Copyright Office Report.              2009 issue.
+     Journal of Intellectual Property Law and Practice 20, 8 (08 2025), 521–522. doi:10.    [50] Piotr Mirowski, Juliette Love, Kory Mathewson, and Shakir Mohamed. 2024. A
+     1093/jiplp/jpaf046                                                                          Robot Walks into a Bar: Can Language Models Serve as Creativity SupportTools
+[27] Alicia Guo, Shreya Sathyanarayanan, Leijie Wang, Jeffrey Heer, and Amy X                    for Comedy? An Evaluation of LLMs’ Humour Alignment with Comedians. In The
+     Zhang. 2025. From pen to prompt: how creative writers integrate AI into their               2024 ACM Conference on Fairness, Accountability, and Transparency. 1622–1636.
+     writing practice. In Proceedings of the 2025 Conference on Creativity and Cognition.   [51] Piotr Mirowski, Kory W. Mathewson, Jaylen Pittman, and Richard Evans. 2023.
+     527–545.                                                                                    Co-Writing Screenplays and Theatre Scripts with Language Models: Evaluation
+[28] Dave Hansen. 2025. Bartz v. Anthropic: A Preliminary Look at What                           by Industry Professionals. In Proceedings of the 2023 CHI Conference on Human
+     LibGen Books May Be Included in the Class Action. Authors Alliance.                         Factors in Computing Systems (Hamburg, Germany) (CHI ’23). Association for
+     https://www.authorsalliance.org/2025/09/05/bartz-v-anthropic-a-preliminary-                 Computing Machinery, New York, NY, USA, Article 355, 34 pages. doi:10.1145/
+     look-at-what-libgen-books-may-be-included-in-the-class-action/ Blog post.                   3544548.3581225
+[29] Jessica He, Stephanie Houde, and Justin D Weisz. 2025. Which contributions             [52] Jacob Noti-Victor. 2025. Regulating Hidden AI Authorship. Va. L. Rev. 111 (2025),
+     deserve credit? perceptions of attribution in human-ai co-creation. In Proceedings          139.
+     of the 2025 CHI Conference on Human Factors in Computing Systems. 1–18.                [53] Benjamin Nugent. 2020. How to Imitate George Saunders. The Paris Review (6 1
+[30] Angel Hsing-Chi Hwang, Q Vera Liao, Su Lin Blodgett, Alexandra Olteanu,                     2020). https://www.theparisreview.org/blog/2020/01/06/how-to-imitate-george-
+     and Adam Trischler. 2025. ’It was 80% me, 20% AI’: Seeking Authenticity in                  saunders/ Accessed: 2025-11-26.
+     Co-Writing with Large Language Models. Proceedings of the ACM on Human-                [54] Mary Orr. 2010. Intertextuality. The encyclopedia of literary and cultural theory
+     Computer Interaction 9, 2 (2025), 1–41.                                                     (2010).
+[31] Daphne Ippolito, Ann Yuan, Andy Coenen, and Sehmon Burnam. 2022. Creative              [55] Michael Quinn Patton. 2014. Qualitative research & evaluation methods: Integrating
+     Writing with an AI-Powered Writing Assistant: Perspectives from Professional                theory and practice. Sage publications.
+     Writers. arXiv preprint arXiv:2211.05030 (2022).                                       [56] Julien Porquet, Sitong Wang, and Lydia B Chilton. 2025. Copying style, Extracting
+[32] Brian Jabarian and Alex Imas. 2025. Artificial Writing and Automated Detection.             value: Illustrators’ Perception of AI Style Transfer and its Impact on Creative
+     https://ssrn.com/abstract=5407424 SSRN working paper, Abstract ID 5407424.                  Labor. In Proceedings of the 2025 CHI Conference on Human Factors in Computing
+[33] CT Jones. 2025. Amazon Is the World’s Biggest Online Book Marketplace. It’s Filled          Systems. 1–16.
+     With AI Knockoffs. Rolling Stone. https://www.rollingstone.com/culture/culture-        [57] Jenna Russell, Marzena Karpinska, and Mohit Iyyer. 2025. People who frequently
+     features/amazon-ai-book-knockoffs-1235450690/ Culture Feature.                              use ChatGPT for writing tasks are accurate and robust detectors of AI-generated
+[34] Kate Knibbs. 2024. Scammy AI-Generated Book Rewrites Are Flooding Amazon.                   text. arXiv preprint arXiv:2501.15654 (2025).
+     WIRED. https://www.wired.com/story/scammy-ai-generated-books-flooding-                 [58] Pamela Samuelson. 2023. Generative AI meets copyright. Science 381, 6654 (2023),
+     amazon/ Business.                                                                           158–161.
+[35] Dmitry Kobak, Rita González-Márquez, Emőke-Ágnes Horvát, and Jan Lause.                [59] Advait Sarkar. 2025. AI Could Have Written This: Birth of a Classist Slur in
+     2025. Delving into LLM-assisted writing in biomedical publications through                  Knowledge Work. In Proceedings of the Extended Abstracts of the CHI Conference
+     excess vocabulary. Science Advances 11, 27 (2025), eadt3813.                                on Human Factors in Computing Systems. 1–12.
+[36] Lin Kyi, Amruta Mahuli, M Six Silberman, Reuben Binns, Jun Zhao, and Asia J            [60] Richard Jean So and Andrew Piper. 2016. How Has the MFA Changed the
+     Biega. 2025. Governance of Generative AI in Creative Work: Consent, Credit,                 Contemporary Novel? The Atlantic (6 March 2016). https://www.theatlantic.
+     Compensation, and Beyond. In Proceedings of the 2025 CHI Conference on Human                com/entertainment/archive/2016/03/mfa-creative-writing/462483/
+     Factors in Computing Systems. 1–16.                                                    [61] Benjamin Sobel. 2024. Elements of style: copyright, similarity, and generative AI.
+[37] Mina Lee, Katy Ilonka Gero, John Joon Young Chung, Simon Buckingham Shum,                   Harvard Journal of Law & Technology, Forthcoming 38 (2024).
+     Vipul Raheja, Hua Shen, Subhashini Venugopalan, Thiemo Wambsganss, David               [62] Victor Tangermann. 2025. Readers Annoyed When Fantasy Novel Accidentally
+     Zhou, Emad A Alghamdi, et al. 2024. A Design Space for Intelligent and Interactive          Leaves AI Prompt in Published Version, Showing Request to Copy Another
+     Writing Assistants. In Proceedings of the CHI Conference on Human Factors in                Writer’s Style. Futurism (23 May 2025). https://futurism.com/fantasy-novel-ai-
+     Computing Systems. 1–35.                                                                    prompt-copy-style Accessed: 2025-06-21.
+[38] Xian Li, Ping Yu, Chunting Zhou, Timo Schick, Omer Levy, Luke Zettlemoyer,             [63] Hugo Touvron, Thibaut Lavril, Gautier Izacard, Xavier Martinet, Marie-Anne
+     Jason Weston, and Mike Lewis. 2023. Self-alignment with instruction backtrans-              Lachaux, Timothée Lacroix, Baptiste Rozière, Naman Goyal, Eric Hambro, Faisal
+     lation. arXiv preprint arXiv:2308.06259 (2023).                                             Azhar, et al. 2023. Llama: Open and efficient foundation language models. arXiv
+[39] Zhuoyan Li, Chen Liang, Jing Peng, and Ming Yin. 2024. How Does the Disclosure              preprint arXiv:2302.13971 (2023).
+     of AI Assistance Affect the Perceptions of Writing?. In Proceedings of the 2024 Con-   [64] United States District Court for the Northern District of California. 2025. Order
+     ference on Empirical Methods in Natural Language Processing, Yaser Al-Onaizan,              on Fair Use. Court Opinion No. C 24-05417 WHA, Doc. 231. United States District
+     Mohit Bansal, and Yun-Nung Chen (Eds.). Association for Computational Lin-                  Court, Northern District of California. https://storage.courtlistener.com/recap/
+     guistics, Miami, Florida, USA, 4849–4868. doi:10.18653/v1/2024.emnlp-main.279               gov.uscourts.cand.434709/gov.uscourts.cand.434709.231.0.pdf Accessed: July 2,
+[40] Weixin Liang, Yaohui Zhang, Mihai Codreanu, Jiayu Wang, Hancheng Cao, and                   2025.
+     James Zou. 2025. The Widespread Adoption of Large Language Model-Assisted              [65] Tom Vander Ark. 2018. George Saunders On Learning to Write–and Writing to
+     Writing Across Society. arXiv preprint arXiv:2502.09747 (2025).                             Learn. Getting Smart (15 2 2018). https://www.gettingsmart.com/2018/02/15/
+[41] Weixin Liang, Yaohui Zhang, Zhengxuan Wu, Haley Lepp, Wenlong Ji, Xuandong                  george-saunders-learning-write-writing-learn/ Accessed: 2025-11-26.
+     Zhao, Hancheng Cao, Sheng Liu, Siyu He, Zhi Huang, et al. 2024. Mapping the            [66] Vauhini Vara. 2025. The A.I. Romance Factory. Bloomberg Businessweek. https:
+     increasing use of LLMs in scientific papers. arXiv preprint arXiv:2404.01268                //www.bloomberg.com/features/2025-ai-romance-factory/ Feature.
+     (2024).                                                                                [67] Samangi Wadinambiarachchi, Ryan M Kelly, Saumya Pareek, Qiushi Zhou, and
+[42] Weixin Liang, Yaohui Zhang, Zhengxuan Wu, Haley Lepp, Wenlong Ji, Xuandong                  Eduardo Velloso. 2024. The effects of generative ai on design fixation and diver-
+     Zhao, Hancheng Cao, Sheng Liu, Siyu He, Zhi Huang, et al. 2025. Quantifying                 gent thinking. In Proceedings of the 2024 CHI Conference on Human Factors in
+     large language model usage in scientific papers. Nature Human Behaviour (2025),             Computing Systems. 1–18.
+     1–11.                                                                                  [68] Talia Wise, Yuewen Yang, Ryun Shim, Kevin Chuan-Kai Chang, Judeth Oden Choi,
+[43] Gabriel Lima, Nina Grgić-Hlača, and Elissa M Redmiles. 2025. Public Opinions                and Qian Yang. 2025. Investigating How Emerging Adults Explore Identity
+     About Copyright for AI-Generated Art: The Role of Egocentricity, Competition,               through Writing: Opportunities for AI Writing Assistants to Help. In Proceedings
+     and Experience. In Proceedings of the 2025 CHI Conference on Human Factors in               of the 2025 ACM Designing Interactive Systems Conference (DIS ’25). Association
+     Computing Systems. 1–32.                                                                    for Computing Machinery, New York, NY, USA, 2270–2282. doi:10.1145/3715336.
+[44] Chin-Yew Lin. 2004. ROUGE: A Package for Automatic Evaluation of Summaries.                 3735848
+     In Text Summarization Branches Out. Association for Computational Linguistics,         [69] Xiaojun Xu, Jinghan Jia, Yuanshun Yao, Yang Liu, and Hang Li. 2024. Robust Multi-
+     Barcelona, Spain, 74–81. https://aclanthology.org/W04-1013/                                 bit Text Watermark with LLM-based Paraphrasers. arXiv preprint arXiv:2412.03123
+[45] Yvonna S Lincoln. 1985. Naturalistic inquiry. Vol. 75. sage.                                (2024).
+[46] Yier Ling and Alex Imas. 2025. Underreporting of AI use: The role of social            [70] Ann Yuan, Andy Coenen, Emily Reif, and Daphne Ippolito. 2022. Wordcraft:
+     desirability bias. Available at SSRN (2025).                                                story writing with large language models. In Proceedings of the 27th International
+[47] Tyler McDonnell, Matthew Lease, Mucahid Kutlu, and Tamer Elsayed. 2016.                     Conference on Intelligent User Interfaces. 841–852.
+     Why is that relevant? collecting annotator rationales for relevance judgments. In      [71] Bohan Zhang, Chengke Bu, and Paramveer S Dhillon. 2026. Who Owns the Text?
+     Proceedings of the AAAI Conference on Human Computation and Crowdsourcing,                  Design Patterns for Preserving Authorship in AI-Assisted Writing. arXiv preprint
+     Vol. 4. 139–148.                                                                            arXiv:2601.10236 (2026).
+[48] Mark McGurl. 2011. The program era: Postwar fiction and the rise of creative           [72] Zixin Zhao, Damien Masson, Young-Ho Kim, Gerald Penn, and Fanny Chevalier.
+     writing. Harvard University Press.                                                          2025. Making the Write Connections: Linking Writing Support Tools with Writer
+[49] Louis Menand. 2009. Show or Tell. The New Yorker (June 2009). https://www.                  Needs. In Proceedings of the 2025 CHI Conference on Human Factors in Computing
+     newyorker.com/magazine/2009/06/08/show-or-tell A Critic at Large; June 8,                   Systems. 1–21.
+Can Good Writing Be Generative? Expert-Level AI Writing Emerges through Fine-Tuning on High-Quality Books             CHI ’26, April 13–17, 2026, Barcelona, Spain
+
+
+A Appendix                                                                           while GPT-4o is best for Lay. GPT-4o in In-Context set up has
+                                                                                     12% winning rate. This increases 5X when fine-tuned for Experts.
+A.1 Themes for Writing
+                                                                                     This shows the power of fine-tuning. For Lay judges there is no
+We look at each excerpt written by an original author and decode                     significant difference in GPT-4o performance.
+the main themes in them. Based on our results in Figure 8 it’s
+evident that several of them are complex. In particular we see                       A.3      Preference Evaluation Examples
+that the writing tasks encompass themes ranging from intimate
+                                                                                     Figures 10 and 11 show two examples of preference evaluation
+personal struggles (loneliness, grief, routine) to complex societal
+                                                                                     from In-Context Prompting and Fine-tuned GPT-4o with detailed
+examinations (racial identity, post-colonialism, class consciousness)
+                                                                                     rationales from Experts for Writing Quality. Figure 12 shows one
+to philosophical explorations (time, mortality, truth versus fiction),
+                                                                                     example of preference evaluation from Fine-tuned GPT-4o with
+with most writers tackling the intersection of individual psychology
+                                                                                     detailed rationales from Experts for Stylistic Fidelity.
+and broader cultural or historical forces.
+
+A.2     Fine-grained Human vs AI performance                                         A.4      User Interface Design
+                                                                                     Figures 13 and 14 show the user interfaces for the quality evaluation
+Based on Figure 9 (Top) we can see how Claude 3.5 Sonnet is the
+                                                                                     and stylistic fidelity evaluation tasks respectively.
+best in terms of performance in In-Context Prompting for Experts
+CHI ’26, April 13–17, 2026, Barcelona, Spain                                                         Tuhin Chakrabarty and Paramveer S. Dhillon
+
+
+
+
+                                 Figure 8: Themes for all the Content provided to Writers and LLM for the task
+Can Good Writing Be Generative? Expert-Level AI Writing Emerges through Fine-Tuning on High-Quality Books   CHI ’26, April 13–17, 2026, Barcelona, Spain
+
+
+
+
+          Figure 9: Performance of individual models vs Humans as judged by Expert Judges (Top) Lay Judges (Bottom)
+CHI ’26, April 13–17, 2026, Barcelona, Spain                                             Tuhin Chakrabarty and Paramveer S. Dhillon
+
+
+
+
+Figure 10: Preference Evaluation from Experts for Roxane Gay and In-Context Prompted Gemini 1.5 Pro where Experts prefer
+MFA emulation
+Can Good Writing Be Generative? Expert-Level AI Writing Emerges through Fine-Tuning on High-Quality Books   CHI ’26, April 13–17, 2026, Barcelona, Spain
+
+
+
+
+Figure 11: Preference Evaluation from Experts for George Saunders and GPT-4o Fine-tuned where Experts prefer AI emulation
+CHI ’26, April 13–17, 2026, Barcelona, Spain                                                 Tuhin Chakrabarty and Paramveer S. Dhillon
+
+
+
+
+Figure 12: Preference Evaluation from Experts for Junot Diaz and GPT-4o Fine-tuned for Stylistic Fidelity where Experts prefer
+AI emulation
+Can Good Writing Be Generative? Expert-Level AI Writing Emerges through Fine-Tuning on High-Quality Books   CHI ’26, April 13–17, 2026, Barcelona, Spain
+
+
+
+
+Figure 13: Quality Evaluation screen showing two excerpts (AI and Human) emulating Maya Angelou’s style or voice written
+based on content from her book Letter to My Daughter
+
+
+
+
+Figure 14: Stylistic Fidelity evaluation screen showing two excerpts (AI and Human) emulating Ben Lerner’s style or voice
+written based on content from the original excerpt.
+

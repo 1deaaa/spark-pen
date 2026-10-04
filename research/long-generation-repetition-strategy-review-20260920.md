@@ -4,6 +4,8 @@
 结论状态：Astra 研究验收  
 证据范围：13 篇已核验论文全文、B10/B11 原始生成、正式 validator 与重算结果
 
+> 2026-09-24 更新：本文 §3.5 和 §6 的“SFT→DPO→RL”是当时针对 SparkPen 现有协议能力与预算的候选工程顺序，**不是文学能力后训练的普遍必要顺序**。新近 POLARIS、CHI 2026 以及 B10/B11 原文复核的完整判断见 [`posttraining-capability-boundaries-20260924.md`](posttraining-capability-boundaries-20260924.md)；执行时以该文的上下文归因门和各方法适用条件为准。
+
 ## 1. 执行结论
 
 SparkPen 的总方向没有被证伪。论文支持以下主链：

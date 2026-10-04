@@ -4,6 +4,13 @@
 审查角色：Astra  
 实验身份：`sparkpen-r2-r3-b1-96-20260916-official`
 
+> 身份更正（2026-10-03）：本文历史表格中的“旧 B1 true-merged Q8”是
+> `D:/unsloth-workspace/runs/true-merged-q8-eval-20260914/`，对应首轮 27 条 A3，
+> 不是 2026-09-15 的 32 条 B1。原始分数与路径不改；涉及 B1 的比较必须以
+> `artifacts/b1-20260915-unattended/output/` 为准。本文的 96 条结论不因此自动改变。
+> 下文“稳定”仅限该冻结八题的格式表现，不代表跨采样稳定；步骤选择是历史决定，
+> 当前执行入口以 `execution-plan.md` §0 的 M0/M1 为准。
+
 ## 1. 决策结论
 
 本轮证明了一个明确但有限的结果：96 条 `final_only_v1` SFT 能让 Qwopus3.5-9B-v3
@@ -65,7 +72,7 @@ dev 用于决策，blind 未被读取。
 评测在本地 RTX 4070 Ti SUPER 上运行，使用 final 的 true-merged Q8_0、llama.cpp
 build 10566、65,536 context、全 GPU layers、Flash Attention、Jinja 模板和 greedy
 解码。固定参数为 `temperature=0`、`top_p=1`、`seed=20260913`，单题上限为 12,288
-completion tokens。原版 baseline、旧 B1 true-merged Q8_0 与本轮 final 使用相同的
+completion tokens。原版 baseline、A3（27 条）true-merged Q8_0 与本轮 final 使用相同的
 公开 dev、解析器和后端，排除了上一阶段 HF INT8+adapter 与 llama.cpp Q8 混比的问题。
 
 `hard_pass` 只表示协议/格式通过；`usable` 定义为
@@ -73,7 +80,7 @@ completion tokens。原版 baseline、旧 B1 true-merged Q8_0 与本轮 final �
 
 ## 4. 机器结果
 
-| 指标 | 原版 Q8 baseline | 旧 B1 true-merged Q8 | 96 条 final Q8 |
+| 指标 | 原版 Q8 baseline | A3（27 条）true-merged Q8 | 96 条 final Q8 |
 |---|---:|---:|---:|
 | hard pass | 3/8 | 6/8 | 8/8 |
 | 严格 ARC | 0/4 | 2/4 | 4/4 |
@@ -99,11 +106,11 @@ completion tokens。原版 baseline、旧 B1 true-merged Q8_0 与本轮 final �
 
 ## 5. Astra 文学抽样
 
-评审在揭示模型身份前阅读了与旧 B1 配对的 ARC 1,200、1,800、3,600 和小说 1,200、
+评审在揭示模型身份前阅读了与 A3（27 条）配对的 ARC 1,200、1,800、3,600 和小说 1,200、
 2,600、3,600 样本。96 条 final 在两个 1,200 档有局部改善：结构完整、场景更聚焦，
 未因协议学习明显损害可读性。ARC 1,800 两边都偏模板化，本轮没有明确文学优势。
 
-小说 2,600 的本轮输出出现重复台词、不必要的角色扩展和说明书式解释，弱于旧 B1。
+小说 2,600 的本轮输出出现重复台词、不必要的角色扩展和说明书式解释，弱于 A3。
 ARC 3,600 反复循环同三段“测量夹角”；小说 3,600 将同一组“刻痕—铁门—回廊”循环
 约 28 次。两个样本的失败同时破坏逻辑推进、节奏、人物行动和自然终止，不能解释为“篇幅
 更充分”。
@@ -136,5 +143,5 @@ ARC 3,600 反复循环同三段“测量夹角”；小说 3,600 将同一组“
 - 官方训练与部署产物：`artifacts/r2-r3-b1-96-20260916-official/`
 - 完整 dev：`D:\unsloth-workspace\runs\sparkpen-96-q8-eval-20260916\full-dev`
 - 对原版比较：`D:\unsloth-workspace\runs\sparkpen-96-q8-eval-20260916\compare-vs-baseline`
-- 对旧 B1 比较：`D:\unsloth-workspace\runs\sparkpen-96-q8-eval-20260916\compare-vs-b1-q8`
+- 对 A3 比较（目录名保留历史 b1）：`D:\unsloth-workspace\runs\sparkpen-96-q8-eval-20260916\compare-vs-b1-q8`
 - 隐藏身份评审包：`D:\unsloth-workspace\runs\sparkpen-96-q8-eval-20260916\paired-vs-b1-q8`

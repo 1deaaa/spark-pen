@@ -1,5 +1,157 @@
 # SparkPen 全局进度与执行队列
 
+> **2026-10-03 判读补充，不改变下面的开机就绪状态：**任务指导已同步区分有效扩写收益
+> 与篇幅遵循。超软目标不单独判整体失败；`[0.85, 1.18]` 只是近等长诊断标记。
+> 主 Agent 才能依据原文签署文学收益，子 Agent 不自动删稿/压缩/重写。循环、触顶、
+> 格式、单元边界及冻结数据验收不放宽。旧 Hit@30%、usable、失败和产品门原样保留；
+> 下一步仍为已有 B1/B10 转换、同步关机及本地 M1，不扩产、不重训、不进入 DPO/RL。
+> 决策见 `review_decision.md` 顶部，依据见 `research/length-quality-tradeoff-review-20261003.md`。
+
+## 2026-10-03 开机就绪：M0 修复与 M1 转换包已完成
+
+- 公共测量契约：`benchmark/sparkbench/measurement.py`，逐题 SHA256 派生实际 seed；
+  不含模型身份和题序。HF 串行生成前重置，Q8 不再使用 seed+index。批量 HF 仍只作吞吐
+  诊断，不宣称与串行质量评测等价。训练随机种子与 loss 未改。
+- Q8 显式发送 k40/min_p.05/presence0/frequency0/repeat1/DRY0；HF 明确 k40/min_p.05/
+  repetition1，并记录 presence/frequency/DRY 不受 HF 支持，不冒充后端等价。
+  行级记录实际 seed、消息摘要、解码和停止来源；取消/未知终态不计完成。
+- 本地冻结包：`artifacts/measurement-review-20261003/m1-package/`，两个真实 adapter
+  的权重哈希与 finite 检查通过；基座逐 shard、配置、tokenizer 指纹齐全。任务集四题，
+  repeat seeds 3407–3410，共 48 次，M1 尚未运行。包约 330MiB。
+- 尚无 B1/B10 的可靠 true-merged Q8。本机约 24GiB 空闲 RAM，不用 CPU 分页合并去赌。
+  下一步开云仅做已有候选 true merge/Q8 转换，复用 `p3_training_smoke.py` MTP 与 export
+  gate、`diagnose_adapter_once.sh` 有限性/真实加载门。不是下一轮训练。
+- 命令入口：`autodl/run_m1_conversion_once.sh`；操作单：
+  `autodl/README.m1-conversion.zh-CN.md`。默认 dry-run，不自动关机，完成同步校验由
+  监控任务关机。数据盘需约 75GB 空闲，不足报告，禁止删除历史产物。
+- 两候选 Q8 下载合计约 18–20GB，BF16 merged 留云端，不下载。同步三份 PASS 报告、
+  Q8、输入清单、加载日志与 SHA256SUMS 后关机，再跑本地同后端多 seed 评测。
+- 本轮没有访问付费实例或启动 GPU。远端路径/解释器/磁盘和实际转换必须开机后验证；
+  本地 dry-run 不代表远端部署门已过。主项目与 Git 状态均未修改。
+- 测试证据：定向测量、HF runner、停止分类、转换身份、MTP/整模/finite/validator 回归
+  通过；扩大测试发现 `unsloth` 环境缺 FastAPI，影响历史数据装配四例及冻结委任测试的
+  收集，不修改主项目或给环境补装无关依赖。详细计数见本轮最终汇报。
+
+## 2026-10-03 当前主线：测量复核完成，进入 M0 与本地同后端多 seed 准备
+
+主 Agent 已核验用户提供的独立审计，正式决定见 `review_decision.md` 顶部、
+`execution-plan.md` §0 和 `research/measurement-and-route-review-20261003.md`。
+
+- 撤销下一次 B10 单题付费反事实入口；当前先修逐题 seed/解码记录，再做匹配部署对照。
+- 事实纠偏：96 条报告的“旧 B1 Q8”是 27 条 A3，不是 32 条 B1。两个 B10 单 seed 结果
+  同 adapter/预算却因题目位置和未重置 RNG 等存在混杂，不能用于锚点因果归因。
+- B1 与 B10 原始 adapter 实际都在本地 Git 忽略目录，权重 SHA256 与训练清单匹配：
+  `artifacts/b1-20260915-unattended/output/sft/checkpoints/adapter/`、
+  `artifacts/b10-stop-anchor-112-20260916-official/sft/checkpoints/adapter/`。
+  无需为了取权重开 AutoDL；匹配 Q8 部署仍待核验，不能默认 LoRA GGUF 与 true merge 等价。
+- B1 旧生成用当前 validator 重算仍为 ARC `4/4`、自然结束 `7/8`、Hit@30%/usable `6/8`。
+  这是旧 HF greedy/6,144 预算的结果，不与 B10 sampling/12,288 直接相减。
+  派生结果在 `artifacts/measurement-review-20261003/b1-current-validator/`，未覆盖旧分数。
+- 下一执行顺序：M0 纯 CPU 代码/测试 → 本地部署身份与完整性 → M1 四公开题 × 基座/B1/B10
+  × 四 repeat seeds，共 48 次；只给必要的比较补到八 seeds，不读 blind、不扩 AGY、不重训。
+- 本轮没有修改评测运行代码，没有加载 GPU、训练或远端操作；仅研究落盘和历史离线重算。
+  不能把 M0/M1 标为已完成。本轮未查询 AutoDL 实时状态；旧关机证据保留在历史节点。
+- 文档检查发现既有非本轮入口的三个断链：`research/paper-roadmap-and-novelty-audit.md`
+  （两处引用）与 `research/post-training-beginner-guide.md`（一处引用）。当前文件不存在，
+  未擅自删除引用或编造替代文档；新研究入口链接另行验证。
+
+## 2026-09-26 历史主线：本地题面反事实已完成（后续放行已被 10-03 撤销）
+
+同 HF INT8、同 seed、同真实 SparkArc context 的基座/B10 哨兵已完成并关机。B10 在
+`dev_real_01_l1200` 上通过严格格式和反退化门，正文 `1,033/1,200`；在
+`dev_real_07_l3600` 上完成约 `1,641` 个计数字符后进入“`一秒。`”机械循环，最终触顶，
+正文 `8,325`，8-gram 重复 `0.8475`，重复段比例 `0.9858`。完整原始产物位于
+`artifacts/autodl/sparkpen-matched-public-20260926/`，AutoDL 已停机。
+
+训练集只读审计没有发现对应的表面复读：去除 ARC 结构行后，52 条剧本的重复段均值为
+`0.0005`、最大 `0.0143`；精确短句“`一秒。`”和“`秒针每隔一秒跳动一次`”在 112 条
+assistant target 中均为 0 次。随后在本地 Q8 基座上只替换 guidance 中重复的当前单元关键对白：
+正文由 `2,170` 增至 `2,744`，8-gram 重复率由 `0.0294` 降至 `0.0132`，两者均自然 EOS；
+这支持题面锚点会改变字面展开倾向，但未在基座上重现 B10 的无限循环。详见
+`execution-plan.md` §0.6、`research/b10-training-repetition-audit-20260926.md` 与
+`research/b10-anchor-counterfactual-result-20260926.md`。
+
+下一步只准备一次 B10 adapter 的同 HF INT8、同 seed/采样/65K/12K 单题反事实配对；不跑完整
+dev、不扩 AGY 数据、不恢复 EOS 搜索、DPO/RL 或 27B 迁移。AutoDL 当前仍关机，未产生云端费用。
+执行入口为 `autodl/run_b10_anchor_counterfactual_once.sh`；它默认 dry-run，显式 `--execute`
+后只运行一条 B10 adapter 反事实题，并在输出中保留原始生成、评测报告、输入哈希和显存字段。
+
+## 2026-09-25 历史主线：匹配对照准备中
+
+路线已从“再造一题并继续容量诊断”切换为一次有限、可归因的公开对照。已有 B10 adapter
+与身份明确的未训练 `Qwopus3.5-9B-v3` 必须使用同一 HF INT8 后端、chat template、真实
+SparkArc context、65K/12K 生成信封、`temperature=0.6`、`top_p=0.95` 和固定 seed。
+第一阶段先使用现有 8 条公开 dev，两个模型各跑 2 个 seed；先用 4 个哨兵检查载入、解析、
+严重循环、截断和工具/保存闭合。哨兵通过后才考虑增加 4 条训练项目隔离的公开 Story Unit，
+避免为了凑数量先产生云端费用。
+
+本轮报告拆成流程完成率、生成可靠性、任务/篇幅遵循和文学偏好四层。窄字数命中不能代表
+文学质量，单篇普通审美争议不能阻塞批量；触顶、严重复读、工具未落盘、跨单元和数据/模型
+身份错误属于阻塞项。已有身份不匹配的结果可以作为历史证据，不能直接计算 SFT 增益。
+
+**执行顺序：**先在本地准备并冻结 manifest、任务隔离、模板/mask/EOS、采样和输出目录；
+若本地无法运行 HF INT8，再启动 AutoDL，只执行上述匹配对照或一个已批准训练候选。云端
+必须保留原始生成、评分、显存和退出码，完成后关机。当前不启动 B11、EOS 搜索、AGY 扩产、
+DPO/RL、blind 调参或 27/32B 迁移。
+
+云端执行脚本已准备为 `autodl/run_matched_public_probe_once.sh`。它要求传入全新
+`SPARKPEN_OUTPUT`，默认寻找 `/root/autodl-tmp/unsloth/models/qwopus-v3` 和
+`/root/autodl-tmp/unsloth/inputs/b10-d2-adapter/adapter`；若 B10 adapter 不在持久数据盘，
+先同步 adapter，再运行脚本的 `--dry-run`。本轮 formal runner 只评测正文和确定性指标，
+工具/保存闭合字段会明确记录为 `NOT_MEASURED_BY_FORMAL_RUNNER`。
+
+## 2026-09-24 最新执行节点：多事件高容量 Story Unit 本地诊断完成，未授权开云
+
+- 从未进入当前 dev/blind 的 `real_09` 真实种子构造独立 `capacity_real_09_attic_l6000`；真实 SparkArc prompt、世界观、角色卡、StoryMemory 和 novel parser 均复用，未进入训练集或正式分数。
+- 本地 `qwopus-v3-q8_0.gguf` 运行：llama-server `n_ctx_slot=65,536`、Flash Attention、单 slot、`temperature=0.6/top_p=0.95`、seed `3407`、`max_tokens=12,288`。服务日志确认 65K 实际生效，单题 `50.5s`，完成后自动停服。
+- 结果：正文 `2,739/6,000`，自然 EOS、未触顶、严格格式 PASS、8-gram 重复 `0.0093`、段落重复 `0`；相对短缺 `54.35%`。原文发现第二张显影画面提前出现祖母/父亲，属于上下文边界风险，机器格式门无法覆盖。
+- 结论：多事件题仍在约 2,700 字收束，支持当前基座存在长端停止/事件展开不足信号，但单题单 seed、无同后端 adapter，不能计算 SFT 增益或排除提示词构造因素。
+- 下一节点：若要付费，只在 AutoDL 用同一 HF INT8 后端做原版基座 vs B10 adapter 的同题同 seed 哨兵；若 B10 不明显延长，转向长端数据分布/事件密度；不恢复 EOS 权重搜索、DPO/RL 或大批量训练。
+- 证据：`research/local-capacity-calibration-20260924.md`、`artifacts/local-capacity-calibration-20260924/capacity-diagnostic-manifest.json`、`artifacts/local-capacity-calibration-20260924/q8-baseline/`。
+
+## 2026-09-24 最新执行节点：本地 Q8 容量校准已完成，未授权开云
+
+- 使用公开 `dev_real_07_l3600`，原版 `qwopus-v3-q8_0.gguf`，llama-server 65K 上下文、
+  `temperature=0.6/top_p=0.95`、实际 seed `3407`，只运行一题。
+- 基座自然 EOS，严格格式 PASS，正文 `2,170/3,600`，无触顶，8 字 n-gram 重复
+  `0.0294`，耗时 `40.388s`；长度门和 `usable` 仍 FAIL。
+- 该结果与 B10 HF INT8 + LoRA 的 `2,204/3,600` 接近，但后端和 adapter 不同，不能写成
+  SFT 对照结论。更合理的解释是旧题自然事件容量约在 2,000 多字。
+- 原始报告：`research/local-capacity-calibration-20260924.md` 和
+  `artifacts/local-capacity-calibration-20260924/`；本地 Q8 服务已停止。
+- 当前仍不启动 AutoDL。下一步先本地冻结一条多事件、明确离场的新 Story Unit 题并完成容量/边界审计。
+
+## 2026-09-24 最新执行节点：同 adapter context A/B 已完成，云端已关机
+
+- 入口：`autodl/run_context_projection_probe_once.sh`；投影构造：
+  `benchmark/independent_eval/project_current_unit.py`。公开原题和历史 A 结果均未覆盖。
+- 两个候选分别以自身 adapter、相同题/seed/sampling/65K/12K/batch 1 运行投影组。
+  B10：`2,204→3,213` 字符，均自然 EOS；B11：`14,955→15,484` 字符，均触顶。
+  B11 投影组没有提前引入笑脸实体，但仍严重循环；B10 新增长度含机械枚举，不能写成
+  文学质量提升。研究结论见 `research/context-projection-ab-result-20260924.md`。
+- 原始生成、报告、score、投影 manifest、运行日志与退出码已同步至
+  `artifacts/context-projection-ab-20260924/`；本地逐项 JSON/任务/配置/adapter 核对通过。
+  云端退出码 `0`，独立 SSH 检查显示连接已关闭。AutoDL 控制台是否停止计费仍以平台显示为准。
+- 指定的 GPT 6 Luna max 子 Agent 连续遇到模型服务 503，未能实际接管监控；本次改由
+  本地确定性守护脚本 `.tmp/watch_context_projection_31935.ps1` 低频监督、同步并关机。
+  不能把此记录写成子 Agent 完成了监控。
+- 当前入口转 `execution-plan.md` §0：本地设计一题多事件、明确离场的 3600 字符
+  Story Unit 公开诊断题并先审事件容量。此刻无需启动 AutoDL，不恢复 B11 训练。
+
+## 2026-09-24 历史研究节点：B10/B11 原文已验收，等待同 adapter context 归因
+
+- B10/B11 两份原始生成已经同步并由 Astra 复核，见
+  `research/b10-b11-raw-text-acceptance-20260921.md`。下方 2026-09-21 节的“原文未同步”
+  与“下次先拉回”均是当时状态，不再执行。
+- 研究范围扩至约 4–32B 的可负担部署模型；9B 仍是当前实验基座。POLARIS 等新论文改变了
+  “文学能力必须 SFT→DPO→RL”的绝对说法，但**没有**授权立即 RL 或扩大算力。
+- 当前入口是 `execution-plan.md` §0：同 adapter 上下文归因。B10 A/B 只问长度/事件展开，
+  B11 的禁入实体泄漏需 B11 自身 A/B，不能跨 adapter 推因果。完整判断见
+  `research/posttraining-capability-boundaries-20260924.md`。
+- 本节点未训练、未启动 AutoDL、未改 SparkArc 主仓库。引文原站身份已核对；OpenAlex 429
+  导致自动引文/撤稿核查未完成，详见
+  `research/raw/posttraining-strategy-20260924/citation-verification.md`。
+
 > 本文件是运行状态与任务交接面板，不是研究学习日志。这里可以保留可恢复执行所需的
 > 命令、配置、资源、产物和失败状态；不要把每次轮询、重试、SSH、同步或关机过程复制到
 > `research/learning-log.md`。只有终态改变研究判断时，才把结果按

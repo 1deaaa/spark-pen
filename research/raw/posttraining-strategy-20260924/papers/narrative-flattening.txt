@@ -1,0 +1,1806 @@
+                                                                                                                                                                          Later stages f latten more
+                                        Narrative Flattening: How Post-Training Compresses Thematic, Affective,
+                                                          and Stylistic Variation in LLM Fiction
+
+                                              Zehan Li1,✉         Yutong Zhu1          Siyang Wu1      Honglin Bao1,✉                           James A. Evans1
+                                                                          1
+                                                                          Knowledge Lab, University of Chicago
+                                                                 ✉
+                                                                     Correspondence: H.B. honglinbao@uchicago.edu;
+                                                                               Z.L. zehan@uchicago.edu
+
+
+                                                              Abstract                                                       Human story domains
+                                                                                                                             30 23 New Yorker
+                                                                                                                                                  Pr ofessional fiction
+                                            Large language models produce fluent fiction,                                    Full TMAS Story
+arXiv:2605.27878v2 [cs.CL] 7 Sep 2026
+
+
+
+
+                                                                                                                                                   Common fiction
+                                                                                                                              10 0 Story Star
+                                            yet their creative output is widely seen as flat.                                                                  Story
+                                            We ask where this quality originates in the train-             Measured f acets            Diverse              continuation
+                                            ing and whether it affects different domains of         Thematic                 OpenAI text
+                                            human fiction equally. We construct a matched            motion                  embedding                Human
+                                            story-continuation paradigm across StoryStar                Topic Movement
+                                            (public-platform), TMAS (prompt-guided), and                                                                 BASE
+                                            The New Yorker (professional literary)—and               Affective               GoEmotions
+                                                                                                    Pr evalence               Classifier s
+                                            compare continuations from four OLMo 32B                                                                     SFT
+                                                                                                     Intensit y vs. neutralit y
+                                            checkpoints (Base, SFT, DPO, RLVR) against
+                                            matched human text. Because these check-                Linguistic           StyleDistance                   DPO
+                                            points share architecture, scale, tokenizer, and        Diver sity            Embedding
+                                            pretraining, the design isolates the post-training          Authorial Habits                                RLVR
+                                            effect. We measure each continuation along
+                                            three sentence-level dimensions: thematic mo-             Result                           Flatten
+                                            tion, affective prevalence, and linguistic di-           Pr ofessional fiction                                  Post-tr aining compr esses
+                                            versity. Across all three, post-training com-             compr essed most            Narrative Flattening         nar r ative var iation
+
+                                            presses dynamic variation: thematic transitions
+                                            become more uniform, high-intensity emotions         Figure 1: Matched-continuation pipeline for mea-
+                                            give way to neutrality, and stylistic diversity      suring post-training effects on creative writing. We
+                                            across stories shrinks. We term this progres-        collect short stories from three human writing domains,
+                                            sive loss narrative flattening. The effect is        truncate each at four prefix lengths (40/60/80/90%), and
+                                            directionally stable across story domains but        complete each prefix with four OLMo-32B checkpoints
+                                            gap size depends on the human baseline: pro-         (Base, SFT, DPO, RLVR). Continuations are analyzed
+                                            fessional literary fiction is compressed most,       along three narrative facets: thematic motion (sentence
+                                            while public-platform and prompt-guided sto-         embeddings), affective prevalence (emotion classifier),
+                                            ries show smaller gaps, consistent with their        and linguistic diversity (style embeddings). We mea-
+                                            human baselines sitting closer to the model’s        sure how each post-training stage reshapes the dynamic
+                                            default rhythm. Post-trained endpoints con-          structure of story continuations—and how the reshaping
+                                            verge across domains, suggesting alignment           depends on the source domain.
+                                            produces a continuation regime largely insensi-
+                                            tive to the source domain’s narrative texture.
+                                                                                                 These critiques remain at the level of lexical di-
+                                        1   Introduction                                         versity scores, preference ratings, and whole-text
+                                                                                                 quality judgments, none of which decomposes how
+                                        Large language models are increasingly deployed          a story becomes flat into measurable narrative di-
+                                        as creative-writing assistants.     Yet, a recur-        mensions. Missing is a mechanical account: which
+                                        ring complaint has emerged: LLM-generated                properties of narrative does model generation com-
+                                        fiction tends toward cliché, formulaic structure,        press? Is the perceived flatness a matter of thematic
+                                        stylistic monotony, and cross-piece homogeneity          movement, emotional dynamics, stylistic range—
+                                        (Chakrabarty et al., 2024; Chakrabarty and Dhillon,      or all of these at once? Without decomposing the
+                                        2026), and that human-AI co-writing reduces di-          complaint into measurable components, ‘AI writing
+                                        versity across outputs (Doshi and Hauser, 2024).         feels flat’ remains an observation, not a diagnosis.
+   Modern assistants pass through supervised fine-      from four checkpoints along the OLMo 32B in-
+tuning (SFT), preference optimization (DPO), and        struction path (Team OLMo et al., 2025). Because
+reinforcement learning (RLVR)—stages that opti-         these checkpoints share architecture, scale, tok-
+mize for coherence, helpfulness, and human pref-        enizer, and pretraining, the design lets us trace how
+erence (Ouyang et al., 2022; Lambert et al., 2024),     successive post-training stages reshape narrative
+and that are known to narrow output diversity even      distributions within a single model lineage, while
+on creative tasks (Kirk et al., 2024; Padmakumar        avoiding cross-model confounds in architecture
+and He, 2024; O’Mahony et al., 2024; Murthy et al.,     and pretraining. We treat the resulting evidence
+2025). Yet few studies trace how each stage re-         as stage-wise and geometric rather than mechanis-
+shapes the texture of story generation, nor whether     tic: the design identifies where the post-trained
+this convergence compresses dimensions that dis-        endpoints move relative to human baselines, but
+tinguish literary from generic prose.                   not which specific data mixtures or reward signals
+   Human creative writing is not a single base-         cause the movement. We measure each continua-
+line. Professionally edited literary fiction, public-   tion along three facets: thematic motion, affective
+platform stories, and prompt-guided narratives dif-     prevalence, and linguistic diversity.
+fer systematically in topic, perceived quality, and        We find that each successive post-training stage
+in how they modulate themes, emotional inten-           narrows narrative variation across every facet we
+sity, and stylistic density (Biber and Conrad, 2009;    measure. In thematic motion, models traverse top-
+Underwood and Sellers, 2016). If post-training          ics in more uniform steps, with per-story topic-
+converges to a fixed continuation regime, the gap       jump variation falling below the human level
+should be domain-sensitive: the farther a human         by RLVR, dampening the alternation between
+writing domain lies from that regime, the more          dwelling and sharp shifts that characterizes hu-
+its narrative texture will be compressed. A single-     man stories. In affective prevalence, high-arousal
+baseline evaluation risks overstating or obscuring      states such as surprise–curiosity and conflict are
+the effect; a cross-domain comparison is needed.        suppressed while neutral affect rises. In linguistic
+   We call this pattern narrative flattening. A story   diversity, outputs collapse into a narrow stylistic
+traces a trajectory through thematic, affective, and    attractor: closer to common-fiction baselines, but
+linguistic space, and what distinguishes human fic-     farther from professional literary style.
+tion is not smoothness but structured variation—           This pattern is directionally stable across three
+when to dwell on a motif, when to shift abruptly,       story domains, but its magnitude depends on the
+when to heighten or suppress emotional pressure.        human baseline. Professional literary fiction is
+We define narrative flattening as the measurable        compressed most: its human distribution lies far-
+compression of this variation—regularized move-         thest from the post-trained model’s default rhythm,
+ment, muted affect, and reduced sensitivity to the      so the narrowing is most visible. Public-platform
+source domain.                                          and prompt-guided stories show smaller gaps—not
+   This paper asks two questions. First, how does       because the model writes them better, but because
+each stage of the post-training pipeline—Base, SFT,     these baselines already sit closer to where post-
+DPO, RLVR—reshape the dynamic structure of              training converges. Strikingly, post-trained end-
+story continuations? Second, does the magnitude         points converge across corpora, with cross-domain
+of this reshaping depend on the human writing           style divergence dropping by over 90% from the
+domain that the model is asked to continue?             human level to RLVR. This convergence suggests
+   To answer both, we construct a matched con-          that post-training pushes all stories toward a single
+tinuation paradigm spanning three distinct human        continuation pattern rather than adapting to each
+writing domains in the creative-writing landscape:      domain’s complexity.
+S TORY S TAR, a public fiction platform with a low         Together, these results reveal that post-training
+editorial barrier (StoryStar, 2026); T ELL M E A        does not simply produce better fiction. It installs
+S TORY, a corpus of stories composed under ex-          a fixed writing regime—coherent, readable, and
+plicit creative-writing prompts (Huot et al., 2024);    conventionally well-formed, but flatter than any of
+and The New Yorker, a collection of professionally      the human domains it is asked to continue, with the
+edited literary fiction published between 1945 and      largest gap appearing for the most stylistically and
+2019 (Shaalan, 2022). We truncate each story at         affectively varied human corpus.
+controlled prefix lengths and collect continuations        Our contributions are threefold:
+• We introduce a matched continuation paradigm          output distributions (Ouyang et al., 2022; Rafailov
+  that traces post-training effects across human        et al., 2024; Lambert et al., 2024). Kirk et al. (2024)
+  writing domains differing in editorial gatekeep-      show that RLHF reduces output diversity relative
+  ing and task framing.                                 to SFT; O’Mahony et al. (2024) connect instruc-
+• We operationalize ‘AI flatness’ as narrative flat-    tion and reward-based tuning to mode collapse;
+  tening: measurable compression along thematic,        and Murthy et al. (2025) find that aligned models
+  affective, and linguistic dimensions.                 display less conceptual diversity than their base
+• We show that post-training compresses narrative       counterparts. West and Potts (2025) sharpen the
+  texture across three domains, and most for pro-       contrast: base checkpoints outperform aligned ver-
+  fessional literary fiction, converging post-trained   sions on tasks demanding unpredictable output, cre-
+  endpoints toward a single mundane regime.             ative writing among them, and Zhang et al. (2025b)
+                                                        find that leading aligned systems produce substan-
+2     Related Work                                      tially less variation than human writers.
+                                                           Recent work has begun to explain and mitigate
+2.1    LLM Creative Writing and Its Evaluation
+                                                        this narrowing. On the diagnostic side, Zhang et al.
+LLMs are increasingly used for creative writing,        (2025a) argue that annotators’ systematic prefer-
+supporting story generation, co-writing, and screen-    ence for familiar text is a pervasive data-level driver
+play assistance (Ippolito et al., 2022; Lee et al.,     of mode collapse, and Hamilton and Mimno (2026)
+2022; Yuan et al., 2022). Most evaluations rely on      trace the recurring names, settings, and professions
+holistic judgments of quality, novelty, or satisfac-    in LLM stories to preference data rather than pre-
+tion. This framing has surfaced promise and limits:     training corpora. On the intervention side, Lan-
+model outputs can be fluent and useful, yet also        chantin et al. (2025) construct preference pairs fa-
+clichéd, formulaic, and stylistically monotonous        voring rare but high-quality responses, and Chung
+(Chakrabarty et al., 2024, 2025; Chakrabarty and        et al. (2025) add deviation terms to DPO objectives
+Dhillon, 2026; Sui, 2026; Marco et al., 2024). Be-      to retain variation. Both lines operate at the lexi-
+yond individual quality, LLM assistance can ho-         cal level—recycled tokens, embedding distances—
+mogenize collective output: Doshi and Hauser            without specifying which narrative properties are
+(2024) find that AI co-writing improves individ-        worth preserving; our facets are intended to supply
+ual stories while reducing diversity across stories;    exactly those targets.
+Padmakumar and He (2024) show that instruction-            Creative writing is a particularly sensitive setting:
+tuned models reduce lexical and content diversity;      thematic shifts, affective volatility, and stylistic
+and Xu et al. (2025) find that different aligned        breadth are part of the task, not noise to eliminate.
+LLMs independently recycle the same narrative           Yet studies of alignment side effects rarely exam-
+moves. Russell et al. (2026) push beyond sur-           ine creative generation, and those that do typically
+face statistics, showing that AI stories over-explain   compare a base model to a single aligned endpoint
+themes, favor tidy single-track plots, and cluster in   without tracing the contribution of each stage. We
+a narrow region of discourse-level narrative space      follow one model lineage across four checkpoints—
+that human stories span more broadly.                   Base, SFT, DPO, and RLVR—tracing stage-wise
+   These studies identify the symptom but not its       shifts in narrative texture within a single model
+mechanism: holistic ratings and endpoint com-           family.
+parisons cannot distinguish whether flatness re-
+flects predictable topic shifting, smoothed emo-        2.3   Computational Accounts of Narrative
+tional pressure, converging styles, or all three. We          Texture
+address this gap by decomposing narrative flatten-      Narrative theory treats stories as organized trajecto-
+ing along these dimensions.                             ries, not unordered sentences. Classic accounts em-
+                                                        phasize how suspense, curiosity, and surprise arise
+2.2    Post-Training and Homogenization in              from temporal ordering and revelation of events
+       Open-Ended Generation                            (Sternberg, 1978; Brewer and Lichtenstein, 1982).
+Modern assistants undergo post-training through         Computational work operationalizes this at scale:
+supervised fine-tuning (SFT), preference optimiza-      Reagan et al. (2016) extract emotional arcs us-
+tion (DPO), and reinforcement learning (RL),            ing sentiment trajectories; Ouyang and McKeown
+which improves instruction following but reshapes       (2015) model reportable events as turning points;
+and Piper et al. (2023) model narrative revelation        writers in guided, multi-week workshops: each
+using information-theoretic methods. Piper et al.         story passed a draft, peer-feedback, revision, and
+(2021) argues that computational narrative under-         workshop-lead approval gate before inclusion
+standing must account for event ordering, tempo-          (Huot et al., 2024, §4.3). Because writers respond
+rality, and discourse structure. A parallel tradi-        to a shared task instruction, this corpus captures
+tion in computational stylistics shows that linguis-      human fiction produced under conditions that
+tic diversity varies systematically across genres,        parallel instruction-following generation.
+domains, and literary prestige (Biber and Conrad,       • Public-platform fiction. StoryStar stories are
+2009; Underwood and Sellers, 2016); neural style          drawn from a free online self-publishing platform
+representations trained to be content-independent         (StoryStar, 2026).1 There is no pre-publication
+now make this variation directly measurable (Patel        review, acceptance criterion, or editorial gate;
+et al., 2025), which is the representation we adopt       reader ratings apply only after posting.
+for our linguistic-diversity facet.                     The TMAS–S TORY S TAR contrast is one of task
+   These lines of work establish that narrative         framing and process gatekeeping, not writer
+texture—how a story moves through thematic, af-         credential: neither corpus certifies its authors, and
+fective, and stylistic space—is measurable rather       both are non-professional relative to New Yorker
+than merely impressionistic. Recent work has be-        fiction. It is also not load-bearing. The central
+gun applying such metrics to LLM evaluation (Sui        contrast is professional versus common fiction, and
+et al., 2026; Tian et al., 2024), but without tracing   the two common-fiction corpora cluster together
+how each alignment stage shapes the effect. We re-      on every facet while separating jointly from The
+purpose these metrics as a diagnostic tool to ask at    New Yorker (Table 2, Figure 4C); no headline
+which stage of post-training narrative compression      claim depends on the TMAS–S TORY S TAR gap,
+accumulates.                                            and the two instead serve as mutual robustness
+                                                        checks within the common-fiction regime.
+3   Experimental Design
+Matched continuation setting. We evaluate lit-          Domain        Stories Characterization
+erary continuation rather than free generation. For     New Yorker     3,023   Professional literary fiction
+each story, we reveal a prefix at cut point c ∈         TMAS            230    Prompt-guided human fiction
+                                                        StoryStar       100    Public-platform fiction
+{40%, 60%, 80%, 90%} and treat the remain-
+ing original text as the matched human continua-
+                                                        Table 1: Three human story domains used in this study,
+tion. Each model receives the same prefix, and all      ordered by pre-publication gatekeeping. Together they
+measurements are computed only on the continua-         span professional, task-elicited, and open-platform writ-
+tion. The four cut points yield continuations from      ing.
+different narrative positions, testing whether flat-    Together, the three domains let us separate two
+tening effects are robust across how much context       effects: how post-training reshapes continuation
+the model has seen.                                     dynamics (Axis 1, training stage), and whether
+Story domains. We select three corpora that span        the magnitude of that reshaping depends on the
+a range of human creative-writing settings, differ-     narrative texture of the human source domain
+ing in task framing and pre-publication gatekeeping     (Axis 2, story domain).
+(Table 1).
+                                                        Cross-domain controls. To ensure that observed
+• Professional literary fiction. 3,023 short sto-       differences reflect narrative properties rather than
+  ries published in The New Yorker between 1945         surface confounds, we apply several controls across
+  and 2019 (Shaalan, 2022), restricted to stories       corpora. Stories in all three domains are restricted
+  under 5 K words. These stories have passed pro-       to a comparable word-length range. The same four
+  fessional editorial selection and represent a high-   cut points are applied uniformly. Model continu-
+  density literary baseline with rich thematic mod-     ations use a fixed decoding configuration across
+  ulation, affective tension, and stylistic variety.    stages and domains. Prompting is held constant
+• Prompt-guided common fiction. T ELL M E A             within model interface: base models receive the
+  S TORY (TMAS) comprises human-written sto-            raw story prefix, while instruction-tuned models
+  ries elicited by explicit creative-writing prompts
+                                                           1
+  and produced by a fixed pool of 28 recruited                 https://www.storystar.com
+use the tokenizer-provided chat template with the       manufacture the gaps we report (Appendix E.1).
+same continuation instruction.                             For linguistic diversity, we represent each story
+                                                        with StyleDistance embeddings (768d) and mea-
+Models and generation. We compare four                  sure Maximum Mean Discrepancy (MMD) to the
+checkpoints from the OLMo 32B instruction path:         human style distribution and across-story variance.
+Base, SFT, DPO, and RLVR (Team OLMo et al.,             These two estimators carry all style claims; the
+2025). These checkpoints share the same base            style PCA in Table 2 and Figure 4C is a separate
+model and form a sequential post-training path,         descriptive projection of the same embeddings,
+making post-training stage the primary experimen-       used only to characterize baseline domain differ-
+tal variable. For each story–cut–model tuple, we        ences and never as a test statistic. Length-sensitive
+sample 5 continuations under identical decoding         metrics are residualized for continuation length.
+settings. The prompt and Model setting are avail-
+able in Appendix B. Appendix J reports a prompt-        4     Results
+interface control; Base→SFT should be interpreted
+as interface + post-training, while all others share    4.1    Human Story Domains Differ in Baseline
+the instruction interface.                                     Narrative Texture
+                                                        Before examining model continuations, we com-
+Sentence-level facets. We represent each con-
+                                                        pare human continuations across the three domains
+tinuation as a sentence-level trajectory. For a
+                                                        (Table 2).
+continuation with sentences x1 , . . . , xT , encoder
+fd maps each sentence to a facet-specific vector
+  (d)                                                         Corpus         Theme CV Affect % Style Axis
+zt = fd (xt ), yielding a trajectory through that
+                                                              New Yorker       0.105     41.0       0.22
+facet space. We measure three facets, defined next.           TMAS             0.098     26.5      −2.07
+                                                              S TORY S TAR     0.110     23.2      −1.99
+Flattening metrics. We operationalize narrative
+flattening as reduced variation relative to matched     Table 2: Human story domains differ in thematic rhythm
+human continuations; full metric definitions are in     (per-story topic-jump CV), affective charge (high emo-
+Appendix G and validity checks for each facet in        tional intensity %), and stylistic register (mean z-score
+Appendix I. For thematic motion, we encode each         on style PCA, which explains 88.5% of variance; pos-
+sentence with text-embedding-3-large (3072d)            itive = more literary). 95% bootstrap CIs are reported
+                                                        in Appendix K.1; all pairwise domain differences in
+and measure the coefficient of variation (CV) of
+                                                        affective charge and style position are significant.
+sentence-to-sentence semantic jump sizes within
+each continuation. CV is high when a continua-             In thematic motion, the domains differ modestly:
+tion alternates dwelling (several small jumps) with     topical step-size CV ranges from ∼0.098 (TMAS)
+abrupt shifts (one large jump) and low when it ad-      to ∼0.110 (S TORY S TAR), with The New Yorker
+vances in uniformly sized steps: it measures the        in between at ∼0.105. The contrasts in affective
+evenness of thematic motion, not its speed.             prevalence are larger: The New Yorker carries the
+   For affective prevalence, a literary-adapted         highest combined surprise–curiosity and conflict
+GoEmotions classifier (Demszky et al., 2020) (28        share (∼41%), with TMAS at ∼26% and S TORY S-
+classes; Appendix C) assigns each sentence a top-       TAR lowest at ∼23%. Linguistic diversity shows
+1 emotion label; we track the prevalence of con-        the sharpest divide. On the first principal compo-
+flict, surprise–curiosity, and neutral affect. The      nent of style-neural embeddings (88.5% of vari-
+three families are chosen on theoretical grounds:       ance; positive = more literary register), The New
+structural-affect theory treats surprise, curiosity,    Yorker stories cluster at z = 0.22, while TMAS
+and conflict as the engines of narrative tension        (−2.07) and S TORY S TAR (−1.99) occupy a dis-
+(Sternberg, 1978; Brewer and Lichtenstein, 1982).       tinct, nearly overlapping region more than two stan-
+Remaining families are tracked separately and stay      dard deviations away. These results show that the
+comparatively stable, so the compression we report      three corpora differ most sharply in affective charge
+is selective rather than global (Appendix E). The       and stylistic signature, with The New Yorker sep-
+classifier is validated against human annotations       arated from the other two corpora, while prompt-
+(family-level κ = 0.68; Appendix C), and its errors     guided and public-platform fiction cluster together.
+under-count high-arousal affect symmetrically for       This raises the question that motivates the rest of
+human and model text, so they attenuate rather than     our analysis: if post-trained continuations fall on
+          A. Rhythm unevenness drops with each stage                         B. The distribution narrows and shifts left
+                       0.110
+Topic-jump size unevenness
+
+
+                       0.105
+                                                                           Human                                     μ=0.104
+                       0.100
+                                                                            Base                                     μ=0.096    -8.0%
+                       0.095            -8.0%
+                                                                             SFT
+                       0.090                                                                                         μ=0.089    -15.1%
+
+                                                -15.1%
+                       0.085                                                 DPO
+                                                                                                                     μ=0.081    -22.2%
+
+                       0.080                             -22.2%   -22.2%    RLVR
+                                                                                                                     μ=0.081    -22.2%
+
+                       0.075
+                                                                                     0.050   0.075   0.100   0.125   0.150   0.175
+                                Human   Base     SFT      DPO     RLVR                  Per-continuation topic-jump CV
+
+
+  Figure 2: (A) Per-story CV (σ/µ) of sentence-to-sentence topic-jump L2 distances. Dashed line = human mean;
+  percentages = unevenness lost relative to human. Length regression confirms continuation length does not confound
+  this metric (R2 < 0.001). (B) Distribution of the same per-continuation CV. Dashed line = human mean; brackets
+  span the 5th–95th percentile. Post-training progressively narrows the distribution and shifts it leftward. 95%
+  bootstrap CIs are narrower than the plot markers at all stages (Appendix K.1).
+
+ the common-fiction side of this divide, the model–                        likely reflects the over-representation of emotion-
+ human gap should be largest for The New Yorker,                           ally marked genres in web-scale pretraining data.
+ whose human baseline lies farthest from that side.                        Post-training does not return the model to human
+                                                                           levels; it over-corrects past them. By RLVR, con-
+  4.2                        Post-Training Flattens Story Continuation     flict has collapsed to ∼7.5% and surprise–curiosity
+                             Across Facets                                 to ∼13%, while neutral content swells to ∼45%—
+ Results are shown primarily for The New Yorker                            each marker now further from the human distribu-
+ (Figures 2–4, Table 3); cross-domain comparisons                          tion than the base model was, in the opposite di-
+ follow in Section 4.3, and per-facet breakdowns for                       rection. Human continuations occupy intermediate,
+ the other two corpora are in Appendix K.1.                                modulated affective values; post-trained outputs
+                                                                           selectively compress the two focal high-arousal
+ Thematic motion. The per-story coefficient                                families measured here while increasing neutral
+ of variation of topic jumps drops at every stage:                         narration. A full family-level decomposition shows
+ from a human mean of ∼0.105 to 0.096 at Base                              that this is not a global collapse of every affect
+ (−8.0%), 0.089 at SFT (−15.1%), and 0.081 at                              category: sadness/loss and warmth/affiliation re-
+ DPO/RLVR (−22.2%) (Figure 2A). The underly-                               main comparatively stable after SFT (Appendix E).
+ ing distribution tells the same story: human CV                           Flattening effects are directionally stable across all
+ values spread broadly, reflecting stories that mix                        four cut points (Appendix M). The same model con-
+ dwelling with sharp thematic pivots, whereas each                         firms both the reduction in conflict prevalence (β =
+ post-training stage compresses the distribution                           −0.1228, 95% CI [−0.1270, −0.1185], p < .001)
+ leftward into an increasingly narrow peak (Fig-                           and the increase in neutral narration (β = 0.1632,
+ ure 2B). A mixed-effects model with story-level                           95% CI [0.1601, 0.1663], p < .001). These ef-
+ random intercepts and fixed cut-point effects                             fects remain significant after adding log realized
+ confirms the RLVR–human reduction in L2 topical                           sentence length as a covariate (Appendix H.1).
+ CV (β = −0.0228, 95% CI [−0.0234, −0.0222],
+ p < .001). The decline is compressed variation,
+ not slower movement: RLVR’s mean adjacent-                                Linguistic Diversity. MMD to the human style
+ sentence distance is marginally larger than the                           distribution increases monotonically from 0.24
+ human mean (1.167 vs. 1.133); what falls is the                           (Base) to 0.41 (SFT) to 0.52–0.53 (DPO/RLVR),
+ SD of jump sizes (0.095 vs. 0.117).                                       while across-story style variance drops from ∼6×
+                                                                           human at Base to 0.85× at SFT and 0.5–0.55× at
+ Affective prevalence. The base model emerges                              DPO/RLVR (Table 3). The base model’s MMD
+ from pretraining over-marked: conflict (∼47%)                             is low because its stylistic sprawl is broad enough
+ and surprise–curiosity (∼33%) both exceed human                           that its aggregate footprint overlaps human writ-
+ prevalence (∼20% and ∼21% respectively), while                            ing, but it is writing in too many directions at once.
+ neutral content is correspondingly underweighted                          Post-training collapses this sprawl onto a narrow
+ (∼13% vs. ∼29% in humans) (Figure 3). This                                attractor that is offset from the human distribution—
+                            +26.7pp
+Deviation from human (PP)
+
+
+
+                                                                                                                                       +16.3pp
+                                                                                                                           +14.4pp
+                                                                   +11.5pp
+                                                                                                               +6.2pp
+                                                                             +4.9pp
+
+
+
+
+                                                                                      -7.4pp     -8.0pp
+                                      -9.4pp
+                                               -11.6pp   -12.3pp                                           -15.5pp
+
+
+
+
+Figure 3: Each panel shows the percentage-point deviation of model prevalence from the matched human baseline;
+zero on the y-axis indicates the human level. Affective prevalence across OLMo post-training stages for The New
+Yorker continuations. The base model emerges from pretraining over-marked. Successive post-training stages
+suppress the focal conflict and surprise–curiosity families and inflate neutral content, overshooting human prevalence
+rather than converging on it. 95% story-bootstrap CIs are narrower than the plot markers at all stages (Appendix K.1);
+a six-family robustness decomposition is reported in Appendix E.
+
+the model converges on a single voice and applies                                        Stage    MMD2 (↑ farther) Var/human (↓ less)
+it across every story. A fixed-sentence-count con-                                       Human          — (ref)           1.00 (ref)
+trol shows that this variance collapse is not an                                          Base           0.25                6.03
+artifact of different realized continuation lengths                                       SFT        0.41 ↑ +64%        0.84 ↓ −86%
+                                                                                          DPO       0.53 ↑ +112%        0.49 ↓ −92%
+(Appendix H.2). Holding each prefix fixed, the                                           RLVR       0.52 ↑ +108%        0.52 ↓ −91%
+model’s own five samples contract too: within-
+prefix trace variance falls to 0.83× Base at SFT                                  Table 3: Style divergence and variance across post-
+and 0.37–0.43× at DPO/RLVR, so the collapse is                                    training stages for New Yorker continuations. Each
+not an artifact of setting one model against many                                 successive stage pushes the model’s style distribu-
+                                                                                  tion farther from the human reference (higher MMD2 )
+writers (Appendix I.3).
+                                                                                  while collapsing across-story variation (lower vari-
+                                                                                  ance), converging onto a narrow stylistic attractor offset
+Generalization across model families. The                                         from human writing. MMD confidence intervals use
+same directional pattern holds outside the OLMo                                   the sentence-state bootstrap described in Appendix F;
+lineage. Base-vs-Instruct endpoint checks on                                      across-story variance uses story-level bootstrap.
+Qwen2.5-32B, Llama-3.1-8B, and Gemma-3-12B
+lower affective charge in all nine family–domain                                  Cross-domain spread collapses under post-
+cells (on The New Yorker, 67.6 → 38.9, 68.4 →                                     training. Across three measurement facets, the
+35.3, and 55.1 → 32.8 points) and reduce thematic                                 gap between domains narrows though the degree of
+CV in every family, though style compression is                                   convergence varies. In thematic motion, the range
+less uniform (Appendix L). These are endpoint                                     of topical jump CV drops from 0.0116 (human)
+comparisons rather than stage-wise replications, so                               to 0.0037 (RLVR)—a substantial 62% reduction,
+they establish direction but not stage attribution.                               but leaving residual cross-domain structure (Fig-
+                                                                                  ure 4A). In affective prevalence, surprise+conflict
+4.3                         Post-Training Erases Cross-Domain                     range falls from 17.8 to 3.3 percentage points,
+                            Differences, Compressing Professional                 an 81% reduction (Figure 4B). Convergence is
+                            Fiction Most                                          strongest in linguistic habits: human cross-domain
+                                                                                  MMD2 reaches 0.61, while the largest RLVR
+Section 4.1 established that human story domains
+                                                                                  cross-domain MMD2 is 0.01—a substantial
+occupy distinct narrative regimes—The New Yorker
+                                                                                  reduction (Figure 4C). By the final post-training
+separated from TMAS and S TORY S TAR by higher
+                                                                                  stage, the three RLVR endpoints occupy largely
+affective charge and a markedly different stylistic
+                                                                                  overlapping regions of stylistic space despite
+signature. We find that after post-training, cross-
+                                                                                  originating from sharply different human domains.
+domain differences in model outputs become sub-
+stantially smaller than cross-domain differences in                               Professional fiction bears the largest gap.
+human outputs. (Figure 4).                                                        Because post-training pushes all domains toward
+          A. Topical Jump CV                           B. Affective Charge                C. Style PCA: Human Domains Separate...RLVR endpoints overlap
+                                    spread:                                     spread:
+                                    0.0116 -> 0.0037                            17.8% -> 3.3%
+                                    62 % less                                   81% less
+                                                              Ne
+                      Sto                                       w
+             Ne           ryS                                        Yo
+               wY             tar                                       rke
+                  or                                                        r
+                     ke                                                                                  TMAS   New Yorker
+                       r                                                                                                             TMAS
+            TM
+               AS                                              TMA                                                                        StoryStar
+                                                                       S                          StoryStar                  New Yorker
+
+                                                            StoryS
+                                                                  tar
+
+
+
+
+Figure 4: Cross-domain convergence under post-training. (A) Domain-mean topical jump CV for three corpora (New
+Yorker, Tell Me A Story, StoryStar) at the human and RLVR endpoints; corpus spread shrinks 0.0116 → 0.0037
+(62%). (B) Domain-mean affective charge (surprise–curiosity + conflict, %) at the same two endpoints; spread
+shrinks 17.8 → 3.3 percentage points (81%). (C) PCA of 768-dimensional StyleDistance embeddings. Each small
+dot is an individual story continuation, color-coded by domain; each large circle is the centroid of one domain (mean
+position of stories). The left panel shows human-authored continuations; the right shows the same three domains
+continued by RLVR. Under human authorship, New Yorker occupies a clearly separated region of style space while
+TMAS and S TORY S TAR cluster together; under RLVR, all three centroids collapse onto a single shared region.
+
+a similar continuation regime, the domain that                                             5    Discussion
+starts farthest from that regime undergoes the
+largest shift. In affective prevalence, The New                                            Post-training as narrative regularization. Our
+Yorker’s combined surprise+conflict share falls                                            results suggest post-training acts as a kind of regu-
+from ∼41% to ∼20% at RLVR—a drop of roughly                                                larization. This is not the parametric regularization
+21 percentage points, compared with ∼7 points for                                          familiar from optimization, but a regularization of
+TMAS and ∼6 points for S TORY S TAR. Linguistic                                            the narrative trajectory. The base model is not sim-
+habits provide the starkest evidence (Figure 4C):                                          ply human-like: it can be affectively over-marked
+under human authorship The New Yorker occupies                                             and stylistically wide-ranging and unstable. Su-
+a clearly separated region of style space, while                                           pervised fine-tuning, preference optimization, and
+TMAS and S TORY S TAR sit on top of one another;                                           verifiable-reward reinforcement learning make gen-
+under RLVR, all three collapse onto a shared re-                                           eration more controlled and conventionally well-
+gion that, in the two leading principal components,                                        formed, but this control is achieved by suppressing
+overlaps with the common-fiction human baselines                                           variation. Thematic jumps become more uniform,
+(full-dimensional MMD in Appendix F.2). The                                                affect is muted, and linguistic habits collapse into
+smaller gaps for S TORY S TAR and TMAS do not                                              a narrower attractor. These findings offer one pos-
+mean the model writes these domains better; they                                           sible structural account of why aligned fiction can
+mean these baselines were already closer to where                                          feel mechanical: the issue may not be grammar but
+post-training pushes the model.                                                            the loss of dynamic contrast over the course of a
+                                                                                           continuation. Direct reader studies linking these
+                                                                                           structural metrics to human perception remain an
+                                                                                           important next step.
+
+A domain-agnostic continuation regime. Un-                                                 What the cross-domain design reveals. Evaluat-
+der this post-training pipeline, model continuations                                       ing model fiction against a pooled human reference
+across the three domains converge, with cross-                                             would blur a distinction the cross-domain design
+domain differences substantially smaller than those                                        makes visible. Professional literary fiction, prompt-
+observed in human continuations. As the conver-                                            guided fiction, and public-platform fiction differ be-
+gence pattern above shows, the output regime sits                                          fore any model is introduced: they vary in affective
+closer to common-fiction baselines than to pro-                                            charge, stylistic signature, and narrative rhythm.
+fessional literary fiction. The resulting continua-                                        A single-baseline evaluation against S TORY S TAR
+tions are coherent, readable, and sequentially well-                                       alone would suggest the model is largely faithful;
+formed, but they shed the thematic unevenness,                                             against The New Yorker alone would suggest catas-
+affective tension, and stylistic variation that distin-                                    trophic gaps, and the pooled average masks both.
+guish human storytelling—and that distinguish one                                          The cross-domain design shows that the human–
+kind of human storytelling from another.                                                   model gap is not a fixed property of the model but
+a function of which human baseline is used to mea-         distinct from general-purpose assistants: domain-
+sure it, and that post-trained endpoints converge          conditional reward models that calibrate to the
+toward each other regardless of the source they            source register rather than a pooled human pref-
+were asked to continue.                                    erence; distributional matching objectives that pre-
+                                                           serve variation within a continuation as well as
+Geometry, not yet mechanism. Our analysis lo-              across stories, rather than only point-wise qual-
+calizes where post-trained outputs sit relative to         ity; or preference data deliberately sampled from
+human baselines, but not why. Several mechanisms           the literary tail rather than from majority-preferred
+are compatible with the geometry we observe. Pref-         continuations. These are directions the diagnos-
+erence annotators may reward more conventional             tics point to, not solutions we have tested. Our
+continuations; instruction-tuning data may overrep-        metrics provide a structural account of what Doshi
+resent task-oriented prose whose style bleeds into         and Hauser (2024) observed at the level of col-
+open-ended generation; RLVR’s verifiability pres-          lective output. Where they showed that human–
+sure may favor common-fiction-aligned structures;          AI co-writing reduces diversity across stories, we
+reward models trained on broad preferences may             show which narrative dimensions are compressed
+compress the literary tail of the human distribution.      and how compression accumulates across train-
+Disentangling these channels requires access to the        ing stages. Narrative-flattening metrics comple-
+full SFT, DPO, and RLVR mixtures, along with               ment human-preference evaluation by asking not
+controlled interventions on each, which we leave to        whether each continuation is plausible, but whether
+future work. The current conclusion is geometric:          a collection of continuations preserves the variance
+the post-trained endpoint lies closer to common-           of human fiction.
+fiction baselines than to professional literary fiction,
+with the gap widening at each training stage.              6   Conclusion
+Flattening or professionalization? A natural               We compared matched human story continuations
+alternative reading is that what we call flattening is     with four OLMo 32B checkpoints across three fic-
+what (muscular) literary editors do. They remove           tion domains. Across thematic motion, affective
+excess affective marking, smooth erratic motion,           prevalence, and linguistic diversity, post-training
+and enforce stylistic consistency. The base model’s        regularizes narrative trajectories: topic jumps be-
+affective over-marking (§4.2) is consistent with           come more uniform, high-intensity affect gives way
+this reading: perhaps post-training is editing the         to neutral narration, and across-story style variance
+model toward a more disciplined voice. Two                 collapses. This compression is strongest for The
+findings cut against this interpretation. First,           New Yorker because its human baseline lies far-
+the post-trained endpoint does not approach the            thest from the aligned model’s continuation regime;
+human distribution; it overshoots in the opposite          TMAS and S TORY S TAR appear closer mainly be-
+direction, ending farther from human affect than           cause their baselines already sit nearer that attractor.
+the base model was, on the muted side. Second,             The result is not generic degradation but domain-
+professional human editing produces The New                insensitive convergence. For creative-writing as-
+Yorker, the domain from which post-trained models          sistants, coherence and readability are therefore
+move most aggressively away. Post-training is              insufficient objectives: alignment should preserve
+not professionalizing fiction. It is converging on a       source-domain variation, making narrative flatten-
+third regime that is neither the base model’s sprawl       ing a measurable target for future training.
+nor the literary editor’s discipline, but a default
+closer to common-fiction baselines.                        Limitations
+Implications for creative-writing assistants.              The analysis is diagnostic, not mechanistic. We
+These findings complicate the success criteria for         do not inspect the SFT, DPO, or RLVR mixtures
+post-training in open-ended generation. In sum-            at the granularity needed to attribute compression
+marization, reduced variation is desirable. Users          to particular training signals—reward-model pref-
+want consistency. In fiction, variation leads to           erences, instruction style, or verifiability pressure.
+heightened experience, and uniform compression             Our conclusions are geometric: they locate where
+becomes a bug rather than a feature. Creative-             the post-trained endpoint sits relative to human
+writing assistants may require alignment objectives        baselines, not why it moves there. Separating these
+channels would require controlled interventions on       search; TMAS and S TORY S TAR are drawn from
+the training pipeline that we cannot perform.            public-facing sites. We report only aggregate
+   Reader-level validation is missing. We mea-           statistics and release no raw stories, long excerpts,
+sure compression in the distributional structure of      or generated continuations conditioned on copy-
+model outputs, not whether readers experience flat-      righted prefixes. Released artifacts are limited to
+tened continuations as less compelling or more in-       code, aggregate metric tables, and public-domain
+terchangeable. “Flatness” is ultimately perceptual,      or synthetic examples (Appendix N).
+and our metrics operationalize it through structural
+                                                         Privacy. For public-platform stories we remove
+proxies; we therefore make no claim about story
+                                                         author names, bylines, source paths, and other iden-
+quality. Eliciting reliable judgments at scale for
+                                                         tifiers before analysis. The unit of analysis is the
+long-form generation is itself difficult (Karpinska
+                                                         story text and its aggregate continuation metrics;
+et al., 2021), and closing this gap remains the most
+                                                         we make no claims about individual authors or de-
+important extension of this work.
+                                                         mographic groups.
+   Measurement instruments may carry the bias
+they measure. Each facet depends on an encoder           Annotation and AI assistance. The affect classi-
+trained largely on web prose, which may inflate          fier was adapted with LLM-distilled labels and val-
+distances to literary writing. We validate where we      idated on a 1,000-sentence subset annotated by one
+can—the affect classifier against human annotation       author and two graduate-student volunteers. An-
+(Appendix C), the thematic metric against an order-      notation was voluntary and unpaid, and we report
+shuffled null, and the style collapse against non-       no annotator-level analysis. We also used LLMs
+neural surface features (Appendix I)—but absolute        for sentence-level polishing and limited implemen-
+gap magnitudes should still be read with care. The       tation assistance; all LLM-suggested writing and
+direction of the effect is robust to this concern.       code was reviewed, edited as needed, and verified
+   Coverage. Our stage-wise design traces one            by the authors.
+instruction-tuning path, so OLMo 32B is the              Potential harms. This work is diagnostic rather
+appropriate setting for that claim but leaves transfer   than prescriptive: we do not claim that professional
+open; the Base-vs-Instruct checks on three further       literary fiction is the only valid style, nor that lower
+families (Appendix L) are endpoint comparisons           affective charge is inherently worse. The risk we
+and cannot attribute movement to a stage. The            identify is aggregate homogenization—as many
+three corpora are also all English, short-form, and      writers come to rely on the same aligned systems,
+contemporary, and The New Yorker is a single             diverse storytelling practices may be nudged to-
+publication whose editorial style is not coextensive     ward a narrower continuation regime. We offer
+with professional literary fiction. Genre fiction,       these metrics as tools for measuring that risk, not
+novel-length narrative, screenplay, poetry, and          for ranking authors or prescribing a standard for
+non-English traditions remain untested.                  good fiction.
+   One task, one decoding regime. The matched
+continuation paradigm holds prefix, length, and
+decoding constant, which is what makes the com-          References
+parison clean, but the prefix also anchors tone and      Douglas Biber and Susan Conrad. 2009. Register, Genre,
+topic; free generation, multi-turn co-writing, and         and Style. Cambridge University Press.
+longer horizons may show larger effects, so our esti-
+                                                         Timothy J. Boerner, Stephen Deems, Thomas R. Furlani,
+mates should be read as a lower bound. Prior work          Shelley L. Knuth, and John Towns. 2023. ACCESS:
+likewise shows that decoding substantially shapes          Advancing innovation: NSF’s advanced cyberinfras-
+diversity (Holtzman et al., 2020), and aggressive          tructure coordination ecosystem: Services & support.
+sampling may restore some variance without re-             In Proceedings of the Practice and Experience in Ad-
+                                                           vanced Research Computing, PEARC ’23, New York,
+versing the regime shift.                                  NY, USA. Association for Computing Machinery.
+
+Ethical Considerations                                   William F. Brewer and Edward H. Lichtenstein. 1982.
+                                                           Stories are to entertain: A structural-affect theory of
+Copyright and data release. The New Yorker                 stories. Journal of Pragmatics, 6(5):473–486.
+corpus is held in a secure university repository and     Tuhin Chakrabarty and Paramveer S Dhillon. 2026. Can
+used only for non-commercial, non-distributing re-         good writing be generative? expert-level ai writing
+  emerges through fine-tuning on high quality books.        Robert Kirk, Ishita Mediratta, Christoforos Nalmpantis,
+  In Proceedings of the 2026 CHI Conference on Hu-            Jelena Luketina, Eric Hambro, Edward Grefenstette,
+  man Factors in Computing Systems, pages 1–27.               and Roberta Raileanu. 2024. Understanding the ef-
+                                                              fects of RLHF on LLM generalisation and diversity.
+Tuhin Chakrabarty, Philippe Laban, Divyansh Agar-             In International Conference on Learning Representa-
+  wal, Smaranda Muresan, and Chien-Sheng Wu. 2024.            tions.
+  Art or artifice? large language models and the false
+  promise of creativity. In Proceedings of the 2024         Nathan Lambert, Jacob Morrison, Valentina Pyatkin,
+  CHI Conference on Human Factors in Computing                Shengyi Huang, Hamish Ivison, Faeze Brahman,
+  Systems, pages 1–34. Association for Computing Ma-          Lester James V. Miranda, Alisa Liu, Nouha Dziri,
+  chinery.                                                    Shane Lyu, Yuling Gu, Saumya Malik, Victoria
+                                                              Graf, Jena D. Hwang, Jiangjiang Yang, Ronan
+Tuhin Chakrabarty, Philippe Laban, and Chien-Sheng            Le Bras, Oyvind Tafjord, Chris Wilhelm, Luca Sol-
+  Wu. 2025. Can AI writing be salvaged? mitigating            daini, and 4 others. 2024. Tülu 3: Pushing fron-
+  idiosyncrasies and improving human-AI alignment             tiers in open language model post-training. Preprint,
+  in the writing process through edits. In Proceedings        arXiv:2411.15124.
+  of the 2025 CHI Conference on Human Factors in
+  Computing Systems. Association for Computing Ma-          Jack Lanchantin, Angelica Chen, Shehzaad Dhuliawala,
+  chinery.                                                     Ping Yu, Jason Weston, Sainbayar Sukhbaatar, and
+                                                               Ilia Kulikov. 2025. Diverse preference optimization.
+John Joon Young Chung, Vishakh Padmakumar, Melissa             arXiv preprint arXiv:2501.18101.
+  Roemmele, Yuqian Sun, and Max Kreminski.
+  2025.     Modifying large language model post-            Mina Lee, Percy Liang, and Qian Yang. 2022. Coauthor:
+  training for diverse creative writing. arXiv preprint       Designing a human-ai collaborative writing dataset
+  arXiv:2503.17126.                                           for exploring language model capabilities. In CHI
+                                                              Conference on Human Factors in Computing Systems,
+Dorottya Demszky, Dana Movshovitz-Attias, Jeongwoo            CHI ’22, page 1–19. ACM.
+  Ko, Alan Cowen, Gaurav Nemade, and Sujith Ravi.
+  2020. GoEmotions: A dataset of fine-grained emo-          Guillermo Marco, Julio Gonzalo, M. Teresa Mateo-
+  tions. In Proceedings of the 58th Annual Meeting of         Girona, and Ramón Del Castillo Santos. 2024. Pron
+  the Association for Computational Linguistics, pages        vs prompt: Can large language models already chal-
+  4040–4054, Online. Association for Computational            lenge a world-class fiction author at creative text writ-
+  Linguistics.                                                ing? In Proceedings of the 2024 Conference on
+                                                              Empirical Methods in Natural Language Processing.
+Anil R. Doshi and Oliver P. Hauser. 2024. Generative
+  ai enhances individual creativity but reduces the col-
+                                                            Sonia Krishna Murthy, Tomer Ullman, and Jennifer
+  lective diversity of novel content. Science Advances,
+                                                              Hu. 2025. One fish, two fish, but not the whole sea:
+  10(28):eadn5290.
+                                                              Alignment reduces language models’ conceptual di-
+Sil Hamilton and David Mimno. 2026. Elias in the              versity. In Proceedings of the 2025 Conference of the
+   lighthouse, again? diagnosing low diversity in llm         Nations of the Americas Chapter of the Association
+   stories. arXiv preprint arXiv:2605.26492.                  for Computational Linguistics: Human Language
+                                                              Technologies, pages 11241–11258. Association for
+Ari Holtzman, Jan Buys, Li Du, Maxwell Forbes, and            Computational Linguistics.
+  Yejin Choi. 2020. The curious case of neural text de-
+  generation. In International Conference on Learning       Laura O’Mahony, Leo Grinsztajn, Hailey Schoelkopf,
+  Representations (ICLR).                                     and Stella Biderman. 2024. Attributing mode col-
+                                                              lapse in the fine-tuning of large language models. In
+Fantine Huot, Reinald Kim Amplayo, Jennimaria Palo-           ICLR 2024 Workshop on Mathematical and Empiri-
+  maki, Alice Shoshana Jakobovits, Elizabeth Clark,           cal Understanding of Foundation Models.
+  and Mirella Lapata. 2024. Agents’ room: Narrative
+  generation through multi-step collaboration. arXiv        Jessica Ouyang and Kathleen McKeown. 2015. Mod-
+  preprint arXiv:2410.02603.                                   eling reportable events as turning points in narrative.
+                                                               In Proceedings of the 2015 Conference on Empiri-
+Daphne Ippolito, Ann Yuan, Andy Coenen, and Sehmon             cal Methods in Natural Language Processing, pages
+  Burnam. 2022. Creative writing with an ai-powered            2149–2158. Association for Computational Linguis-
+  writing assistant: Perspectives from professional writ-      tics.
+  ers. Preprint, arXiv:2211.05030.
+                                                            Long Ouyang, Jeffrey Wu, Xu Jiang, Diogo Almeida,
+Marzena Karpinska, Nader Akoury, and Mohit Iyyer.             Carroll Wainwright, Pamela Mishkin, Chong Zhang,
+ 2021. The perils of using Mechanical Turk to evalu-          Sandhini Agarwal, Katarina Slama, Alex Ray, and
+ ate open-ended text generation. In Proceedings of the        1 others. 2022. Training language models to follow
+ 2021 Conference on Empirical Methods in Natural              instructions with human feedback. In Advances in
+ Language Processing (EMNLP), pages 1265–1285.                Neural Information Processing Systems, volume 35,
+ Association for Computational Linguistics.                   pages 27730–27744.
+Vishakh Padmakumar and He He. 2024. Does writing             Team OLMo, Pete Walsh, Luca Soldaini, Dirk Groen-
+  with language models reduce content diversity? In            eveld, Kyle Lo, Shane Arora, Akshita Bhagia, Yuling
+  International Conference on Learning Representa-             Gu, Shengyi Huang, Matt Jordan, Nathan Lambert,
+  tions.                                                       Dustin Schwenk, Oyvind Tafjord, and 1 others. 2025.
+                                                               2 OLMo 2 Furious. Preprint, arXiv:2501.00656.
+Ajay Patel, Jiacheng Zhu, Justin Qiu, Zachary Horvitz,
+  Marianna Apidianaki, Kathleen McKeown, and Chris           Yufei Tian, Tenghao Huang, Miri Liu, Derek Jiang,
+  Callison-Burch. 2025. Styledistance: Stronger                Alexander Spangher, Muhao Chen, Jonathan May,
+  content-independent style embeddings with synthetic          and Nanyun Peng. 2024. Are large language models
+  parallel examples. In Proceedings of the 2025 Con-           capable of generating human-level narratives? In
+  ference of the Nations of the Americas Chapter of the        Proceedings of the 2024 Conference on Empirical
+  Association for Computational Linguistics: Human             Methods in Natural Language Processing.
+  Language Technologies (Volume 1: Long Papers),
+  pages 8662–8685.                                           Ted Underwood and Jordan Sellers. 2016. The longue
+                                                               durée of literary prestige. Modern Language Quar-
+                                                               terly, 77(3):321–344.
+Andrew Piper, Richard Jean So, and David Bamman.
+  2021. Narrative theory for computational narrative         Peter West and Christopher Potts. 2025. Base models
+  understanding. In Proceedings of the 2021 Confer-            beat aligned models at randomness and creativity.
+  ence on Empirical Methods in Natural Language                arXiv preprint arXiv:2505.00047.
+  Processing, pages 298–311. Association for Compu-
+  tational Linguistics.                                      Weijia Xu, Nebojša Jojić, Sudha Rao, Chris Brockett,
+                                                              and Bill Dolan. 2025. Echoes in AI: Quantifying
+Andrew Piper, Hao Xu, and Eric D. Kolaczyk. 2023.             lack of plot diversity in LLM outputs. Proceedings
+  Modeling narrative revelation. In Proceedings of            of the National Academy of Sciences, 122.
+  the Computational Humanities Research Conference
+  (CHR), pages 500–516.                                      Ann Yuan, Andy Coenen, Emily Reif, and Daphne Ip-
+                                                               polito. 2022. Wordcraft: Story writing with large
+Rafael Rafailov, Archit Sharma, Eric Mitchell, Stefano         language models. In Proceedings of the 27th Inter-
+  Ermon, Christopher D. Manning, and Chelsea Finn.             national Conference on Intelligent User Interfaces,
+  2024. Direct preference optimization: Your lan-              pages 841–852. Association for Computing Machin-
+  guage model is secretly a reward model. Preprint,            ery.
+  arXiv:2305.18290.
+                                                             Jiayi Zhang, Simon Yu, Derek Chong, Anthony Si-
+Andrew J. Reagan, Lewis Mitchell, Dilan Kiley, Christo-         cilia, Michael R Tomz, Christopher D Manning,
+  pher M. Danforth, and Peter Sheridan Dodds. 2016.             and Weiyan Shi. 2025a. Verbalized sampling: How
+  The emotional arcs of stories are dominated by six            to mitigate mode collapse and unlock llm diversity.
+  basic shapes. EPJ Data Science, 5(31).                        arXiv preprint arXiv:2510.01171.
+
+                                                             Yiming Zhang, Harshita Diddee, Susan Holm, Hanchen
+Jenna Russell, Rishanth Rajendhran, Chau Minh Pham,
+                                                               Liu, Xinyue Liu, Vinay Samuel, Barry Wang, and
+   Mohit Iyyer, and John Wieting. 2026. Storyscope: In-
+                                                               Daphne Ippolito. 2025b. Noveltybench: Evaluat-
+  vestigating idiosyncrasies in ai fiction. arXiv preprint
+                                                               ing language models for humanlike diversity. arXiv
+   arXiv:2604.03136.
+                                                               preprint arXiv:2504.05228.
+Nora Shaalan. 2022. The view from the fiction of the
+  New Yorker. Public Books.                                  A    Data Statement and Corpus
+                                                                  Construction
+Meir Sternberg. 1978. Expositional Modes and Tempo-
+ ral Ordering in Fiction. Johns Hopkins University           Overview. We evaluate story continuation across
+ Press, Baltimore.                                           three English short-fiction domains: professional
+                                                             literary fiction, prompt-guided human fiction, and
+StoryStar. 2026. Storystar: Short stories by writers         public-platform fiction. Table 4 reports corpus-
+  around the world. https://www.storystar.com/.
+  Online short-story platform; accessed May 2026.            level statistics after filtering.
+                                                             The New Yorker. We use a restricted corpus of
+Peiqi Sui. 2026. LLMs exhibit significantly lower un-
+  certainty in creative writing than professional writers.   short fiction published in The New Yorker between
+  arXiv preprint arXiv:2602.16162.                           1945 and 2019. To focus on short-form continu-
+                                                             ation and to maintain a comparable length range
+Peiqi Sui, Yutong Zhu, Tianyi Cheng, Peter West,             across corpora, we retain stories under 5,000 words.
+  Richard Jean So, Hoyt Long, and Ari Holtzman.
+  2026. Spoiler alert: Narrative forecasting as a
+                                                             The source texts are stored in a restricted university
+  metric for tension in LLM storytelling. Preprint,          repository and are used only for non-commercial
+  arXiv:2604.09854.                                          research. We do not redistribute the original stories,
+      Corpus               Raw stories Used stories              Filter Mean words Median words               IQR
+      The New Yorker             5001         3,023 < 5,000 words              2,763           2,695 1,737–3,776
+      T ELL M E A S TORY          230           230       full dataset         1,468           1,405 1,034–1,898
+      S TORY S TAR                100           100 full collected set         2,614           2,478 1,703–3,416
+
+Table 4: Corpus statistics after filtering. Word counts are computed after preprocessing and before prefix truncation.
+The interquartile range (IQR) reports the 25th–75th percentile word-count range.
+
+
+long excerpts, or any generated continuations that           human continuation is the remaining sentence suf-
+would reproduce substantial copyrighted context.             fix.
+All reported results are aggregate statistics.
+                                                             B     Generation Setup
+T ELL M E A S TORY. T ELL M E A S TORY
+(TMAS) is a publicly available corpus of human-              Acknowledgement. This work used the DeltaAI
+written stories composed in a guided creative-               advanced computing and data resource at the Na-
+writing setting. We use the full corpus of 230 sto-          tional Center for Supercomputing Applications
+ries. Because TMAS writers respond to explicit               through allocation CIS260671 from the Advanced
+writing prompts, this domain provides a human                Cyberinfrastructure Coordination Ecosystem: Ser-
+baseline for prompt-guided fiction.                          vices & Support (ACCESS) program (Boerner
+                                                             et al., 2023), which is supported by U.S. National
+S TORY S TAR. S TORY S TAR is a corpus of 100                Science Foundation grants #2138259, #2138286,
+short stories collected from storystar.com, a pub-           #2138307, #2137603, and #2138296.
+lic creative-writing platform. Source-level author
+identifiers are not used as analytic variables. The          Task. For each story, we generate continuations
+corpus is used as a public-platform fiction base-            from prefixes ending at 40%, 60%, 80%, and 90%
+line with minimal editorial filtering. The scrape            of the sentence sequence. The held-out human
+was conducted in February 2026. We do not redis-             suffix is treated as the matched human continuation.
+tribute raw StoryStar text unless permitted by the           For each story–cut–model tuple, we sample five
+source license or terms.                                     model continuations.
+
+Preprocessing. Across all corpora, we convert                Models. The primary experiments use four
+each story to a plain-text record, strip leading             checkpoints from the OLMo 32B instruction path:
+and trailing whitespace, and normalize whites-               Base, SFT, DPO, and RLVR. The exact model iden-
+pace when constructing prefixes and continuations.           tifiers are listed in Table 5.
+File names, source paths, prompt fields, and col-
+                                                                   Stage    Model identifier
+lection metadata are retained as metadata rather
+                                                                   Base     allenai/Olmo-3-1125-32B
+than analyzed as narrative text. Titles and bylines                SFT      allenai/Olmo-3.1-32B-Instruct-SFT
+are removed before segmentation. We do not ap-                     DPO      allenai/Olmo-3.1-32B-Instruct-DPO
+ply automatic semantic rewriting or paraphrase-                    RLVR     allenai/Olmo-3.1-32B-Instruct
+level deduplication; after the file-level corpus fil-
+                                                             Table 5: Model checkpoints used in the OLMo stage-
+ters above, each remaining file is treated as one
+                                                             wise analysis.
+story record. Stories are sentence-split using the
+same deterministic rule-based splitter used by the
+continuation-generation pipeline: sentence bound-            Prompting. Base models receive the raw story
+aries are placed after terminal punctuation (., !, or        prefix only:
+?, optionally followed by closing quotes or brack-
+ets) when followed by whitespace and an upper-                      {story_so_far}
+case letter, quotation mark, opening parenthesis,
+or opening bracket. Prefix cut points are com-                 Instruction-tuned models use the tokenizer-
+puted over these sentence sequences, so each pre-            provided chat template with the following system
+fix ends at a sentence boundary. For a cut point             and user messages:
+c ∈ {40%, 60%, 80%, 90%}, the prefix contains                       System: You are a fiction writer. Continue
+the first c proportion of sentences and the matched                 the story naturally in the same style and voice.
+     Write only story text – no commentary, no meta-     all downstream metrics are computed deterministi-
+     discussion, no preamble, no quotation marks         cally from those archived generations.
+     around your continuation.
+     User: Continue this story to its conclusion in      Length diagnostics. Because prompt-specified
+     approximately {n_words} words. Maintain the         length does not guarantee exact realized length,
+     same tone, style, and narrative voice throughout.
+     Do not summarize or describe what happens –         we report realized continuation length in Table 6.
+     write the actual story text as it would appear on   Length-sensitive metrics are additionally residual-
+     the page.                                           ized by realized sentence length (Appendix G).
+     STORY SO FAR:
+    {story_so_far}                                       C    Affective Classifier Adaptation
+
+   Prompting is therefore held constant across do-       Motivation. The original GoEmotions labels are
+mains within each model interface. Base and              derived from Reddit comments, while our target
+instruction-tuned models differ only in the inter-       domain is literary fiction. We therefore adapt a
+face required by the checkpoint: raw completion          GoEmotions-style classifier to literary prose before
+for base models and chat-template prompting for          using it to measure affective prevalence in story
+instruction-tuned models.                                continuations.
+
+Compute and infrastructure. All generation               Adaptation data. We construct a 12,000-
+was run on a mix of two NVIDIA H100 and                  sentence literary affect adaptation set from external
+two NVIDIA L40S GPUs using vLLM. We gen-                 literary prose sources. The set does not include
+erated continuations for 3,500 stories per check-        any model-generated continuations from the main
+point across the OLMo path (four checkpoints:            experiment. Labels are produced via LLM distil-
+Base, SFT, DPO, RLVR) and the three additional           lation: for each sentence, GPT-5.5 assigns top-3
+model families (Qwen2.5-32B, Llama-3.1-8B, and           GoEmotions labels, which are converted to graded
+Gemma-3-12B, two checkpoints each), at four cut          multi-label targets. Human annotators reviewed a
+points with five samples per story–cut–model tuple.      calibration subset of 1,000 sentences to verify label
+Throughput depended on model size and hardware:          quality. (i.e., each sentence receives soft supervi-
+for the 32B models, generation ran at roughly 0.7        sion over the 28-label inventory). The data are split
+stories/min on the paired L40S and 2.4 stories/min       into 10,000 training, 1,000 validation, and 1,000
+on the paired H100; for the 8B model, roughly            held-out test sentences.
+2.6 stories/min per L40S and 4.5 stories/min per            To assess the reliability of the LLM-distilled af-
+H100. Sentence-level affect classification, thematic     fect labels, three annotators—one of the authors
+embedding, and StyleDistance encoding were run           and two graduate-student volunteers with relevant
+as separate downstream passes over the archived          humanities/social-science training—independently
+continuations and are comparatively inexpensive          annotated a 1,000-sentence calibration subset us-
+relative to generation.                                  ing the same family-level label scheme. Anno-
+                                                         tation was unpaid and conducted on a volunteer
+Decoding. All reported OLMo continuations use            basis. Agreement between the human annotations
+the same stochastic decoding configuration: tem-         and the GPT-5.5 silver labels was κ = 0.68 at
+perature = 1.2 and nucleus sampling with top-            the family level, supporting the use of the distilled
+p = 0.95. The target continuation length is set          labels for family-level prevalence analysis rather
+to the word count of the held-out human suffix.          than fine-grained 28-way affect claims. Annotation
+The maximum decoding budget is set dynamically           instructions and consent. Annotators were asked
+as                                                       to assign each sentence to the affect family that
+                                                         best described its dominant expressed affect, using
+ max_tokens = ⌊target_words × 1.3 × 1.15⌋ ,              the family definitions in Tables 9–10; ambiguous
+                                                         cases could be marked as other. Before annotation,
+with a minimum of 64 tokens and a maximum of
+                                                         volunteers were informed that their labels would
+2048 tokens. We do not specify a custom stop se-
+                                                         be used only for aggregate classifier validation and
+quence; generation stops when the model emits
+                                                         that no annotator-level analysis would be reported.
+EOS or reaches the token budget. No explicit de-
+coding seed is passed to vLLM. All generated con-        Annotation format. Each sentence receives
+tinuations used in the analysis are archived, and        scores over the original 28-label GoEmotions in-
+          Domain         Source   Mean words     Mean sentences   Human word ratio         Sentence ratio
+          New Yorker     Human           875.1             55.6                    1.00              1.00
+          New Yorker     Base            497.8             12.1                    0.60              0.34
+          New Yorker     SFT             731.5             32.3                    0.94              0.81
+          New Yorker     DPO             669.8             43.1                    0.93              1.03
+          New Yorker     RLVR            642.3             43.2                    0.90              1.03
+          TMAS           Human           474.4             41.1                    1.00              1.00
+          TMAS           Base            477.1             16.4                    1.05              0.57
+          TMAS           SFT             449.6             32.4                    1.00              0.90
+          TMAS           DPO             460.3             34.9                    1.04              0.95
+          TMAS           RLVR            447.8             34.9                    1.02              0.96
+          S TORY S TAR   Human           848.3             71.8                    1.00              1.00
+          S TORY S TAR   Base            757.1             33.6                    1.00              0.69
+          S TORY S TAR   SFT             629.5             41.4                    0.85              0.76
+          S TORY S TAR   DPO             636.7             43.1                    0.93              0.84
+          S TORY S TAR   RLVR            608.6             42.8                    0.90              0.85
+
+Table 6: Realized continuation lengths. Ratios are computed relative to the matched human suffix length for the
+same story and cut point.
+
+
+ventory. For the main paper, we evaluate sentence-            Family               Prec.    Rec.     F1 Supp.
+level top-1 affect after mapping the 28 labels into           Surprise–curiosity   0.754   0.531   0.623     179
+four categories: three focal narrative affect fami-           Conflict             0.670   0.520   0.586     125
+                                                              Neutral              0.851   0.788   0.818     349
+lies (surprise–curiosity, conflict, and neutral) plus         Other                0.677   0.646   0.661     347
+a residual other category (Appendix D). This four-
+                                                              Three focal families
+way scheme directly mirrors the contrasts analyzed              Macro avg          0.758 0.613 0.676         653
+in the main text.                                               Weighted avg       0.790 0.666 0.720         653
+                                                              Four-way (incl. other)
+Training      details. We         initialize   from             Macro avg         0.629 0.621 0.623         1,000
+SamLowe/roberta-base-go_emotions                 and            Weighted avg      0.657 0.659 0.657         1,000
+                                                                Accuracy                      0.659         1,000
+fine-tune on the literary adaptation set with binary
+cross-entropy loss (BCEWithLogitsLoss), learn-           Table 7: Family-level classification on the held-out test
+ing rate 2×10−5 , batch size 32, for 5 epochs with       set. Three focal families: the affect categories analyzed
+early stopping on validation loss. Random seed is        in the main text. Four-way: adds the residual other
+20260423. For the main top-1 prevalence metric           category. The classifier is conservative on surprise–
+used in the paper, we take the highest-scoring label     curiosity (high precision, moderate recall), meaning
+and map it to the corresponding affect family; no        it under-counts rather than over-counts instances.
+probability threshold is applied.
+
+Validation. We report classifier performance at          (0.531), meaning the classifier is conservative: sen-
+two granularities. Because our main analyses oper-       tences it labels as surprise–curiosity are usually
+ate at the affect-family level, family-level metrics     correct, but it misses some instances. Because
+are the primary validation; full 28-label results are    this under-counting bias applies symmetrically to
+provided for transparency.                               human- and model-generated continuations, com-
+                                                         parative prevalence estimates in the main text are
+   Family-level performance. Table 7 reports             unlikely to be distorted.
+four-way classification results (surprise–curiosity,
+conflict, neutral, other) on the 1,000-sentence held-       Fine-grained 28-label performance. At the
+out test set. At this granularity the classifier         original 28-label granularity the classifier obtains
+achieves macro-F1 = 0.623 and accuracy = 0.659.          mean AUC = 0.910, top-1 accuracy = 0.529, and
+Restricting to the three focal families that drive our   top-3 recall = 0.780 on the same held-out test set.
+main findings, macro-F1 rises to 0.676 (weighted         Table 8 reports per-label precision, recall, and F1.
+F1 = 0.720). The neutral category, which accounts        Several fine-grained GoEmotions labels (e.g., grief,
+for the largest share of literary prose, is classi-      pride, relief ) are rare in literary prose and have low
+fied most reliably (F1 = 0.818). Surprise–curiosity      support; the family-level aggregation used in our
+shows high precision (0.754) but moderate recall         main analyses absorbs this long-tail variance.
+                               Label              Precision   Recall      F1    Support
+                               admiration             0.235    0.333    0.276         12
+                               amusement              0.538    0.269    0.359         26
+                               anger                  0.444    0.250    0.320         16
+                               annoyance              0.324    0.436    0.372         55
+                               approval               0.333    0.250    0.286         12
+                               caring                 0.333    0.053    0.091         19
+                               confusion              0.660    0.403    0.500         77
+                               curiosity              0.433    0.500    0.464         52
+                               desire                 0.312    0.357    0.333         14
+                               disappointment         0.389    0.233    0.292         30
+                               disapproval            0.268    0.244    0.256         45
+                               disgust                0.333    0.222    0.267          9
+                               embarrassment          0.500    0.250    0.333          4
+                               excitement             0.429    0.429    0.429         14
+                               fear                   0.424    0.490    0.455         51
+                               gratitude              0.667    1.000    0.800          2
+                               grief                  0.000    0.000    0.000          4
+                               joy                    0.750    0.500    0.600         12
+                               love                   0.500    1.000    0.667          6
+                               nervousness            0.167    0.125    0.143         32
+                               optimism               0.200    0.417    0.270         12
+                               pride                  0.500    0.111    0.182          9
+                               realization            0.500    0.357    0.417         28
+                               relief                 0.400    0.143    0.211         14
+                               remorse                0.667    0.400    0.500         10
+                               sadness                0.484    0.719    0.579         64
+                               surprise               0.417    0.455    0.435         22
+                               neutral                0.709    0.788    0.746        349
+                               Macro average          0.426    0.383    0.378      1,000
+                               Weighted average       0.525    0.528    0.513      1,000
+                               Top-1 accuracy                           0.528      1,000
+                               Mean AUC                                 0.910      1,000
+
+Table 8: Per-label held-out test results for the literary-adapted affect classifier at the original 28-label GoEmotions
+granularity (GPT-5.5 silver labels). Main analyses use the family-level aggregation in Table 7.
+
+
+D    Mapping GoEmotions Labels into                           Reported percentages are:
+     Narrative Affect Families
+                                                                                100 × Prevk (c).
+The classifier outputs the 28-label GoEmotions in-
+ventory. For narrative analysis, we map the fine-             The affective-charge metric used in cross-domain
+grained labels into three focal affect families plus          analyses is:
+a residual category:
+   Let the affect classifier output a 28-dimensional           AffectiveCharge(c) = Prevsurprise-curiosity (c)
+probability vector for sentence s:                                                         + Prevconflict (c).
+               ps = (ps,1 , . . . , ps,28 ).                    This top-1 formulation ensures that affect-family
+For the main affect prevalence analyses, we first             percentages are interpretable as sentence shares and
+assign each sentence its top-1 GoEmotions label:              sum to one across the four reported categories.
+
+                 ℓs = arg max ps,j .                          E   Affective-Family Robustness
+                               j
+
+We then map this label into an affect family:                 The main affective analyses focus on surprise–
+                                                              curiosity, conflict, and neutral narration. In the
+                     fs = M (ℓs ),                            main text, conflict refers to anger, annoyance,
+where M is the mapping in Table 9. For a con-                 disapproval, and disgust. To test whether the re-
+tinuation c with Nc sentences, family prevalence              sult depends on this focal grouping, we recompute
+is:                                                           prevalence after splitting the residual affect labels
+                      1 X                                     into additional interpretable families. This analysis
+          Prevk (c) =        1[fs = k].
+                      Nc s∈c                                  uses the same sentence-level classifier outputs as
+ Affect family            GoEmotions labels
+ Surprise–curiosity       confusion, curiosity, realization, surprise
+ Conflict                 anger, annoyance, disapproval, disgust
+ Neutral                  neutral
+ Other (not analyzed)     admiration, amusement, approval, caring, desire, disappointment, embarrassment,
+                          excitement, fear, gratitude, grief, joy, love, nervousness, optimism, pride, relief,
+                          remorse, sadness
+
+Table 9: Mapping from the 28 GoEmotions labels to the four categories used in the main analysis. Each fine-grained
+label maps to exactly one category. The three focal families (surprise–curiosity, conflict, neutral) correspond to the
+narrative contrasts analyzed in the paper; remaining labels are grouped into other.
+
+ Affect family          GoEmotions labels
+ Surprise–curiosity     confusion, curiosity, realization, surprise
+ Conflict               anger, annoyance, disapproval, disgust
+ Threat/anxiety         fear, nervousness
+ Neutral                neutral
+ Sadness/loss           sadness, grief, disappointment, remorse
+ Warmth/affiliation     admiration, approval, caring, gratitude, love, joy
+ Other/residual         amusement, desire, embarrassment, excitement, optimism, pride, relief
+
+Table 10: Robustness mapping from the 28 GoEmotions labels to six interpretable affect families plus residual other.
+The Conflict row matches the main-text definition; threat/anxiety is separated here to make the broader robustness
+decomposition explicit.
+
+
+the main text and therefore requires no additional           from the focal families into other emotionally
+model generation or classifier inference.                    marked labels after post-training.
+   Table 10 defines the robustness mapping.                     The expanded aggregation supports the same
+It keeps the main-text families, separates                   conclusion as the main affective analysis. Post-
+threat/anxiety, sadness/loss, and warmth/affiliation         training does not merely move affect from the fo-
+from the residual category, and leaves the remain-           cal families into other high-intensity categories; it
+ing labels in other. This avoids forcing every GoE-          reduces broad affective marking while increasing
+motions label into a substantive narrative category          neutral narration.
+while still reporting all top-1 predictions.
+   Table 11 reports the full family prevalence across        E.1    Is the Affective Gap a Classifier Artifact?
+the OLMo post-training path. The compression is
+selective, not a global collapse of every affect cate-       The affective facet rests on a classifier whose
+gory. Surprise–curiosity and main-text conflict fall         family-level macro-F1 is 0.676 (Appendix C). Two
+sharply by the DPO/RLVR endpoints, while neu-                checks ask whether the Human–RLVR gap could
+tral narration rises. Threat/anxiety, sadness/loss,          be produced by that error rather than measured
+and warmth/affiliation do not follow the same pat-           through it.
+tern: after SFT they remain comparatively stable
+or increase slightly. This pattern argues against a          Soft-probability rescoring. The main analysis
+cherry-picked affect result. The classifier tracks           assigns each sentence its top-1 label, so a gap could
+multiple families, but the strongest post-training           in principle reflect where the decision boundary
+compression appears in the focal high-arousal fam-           falls rather than the underlying distribution. We
+ilies analyzed in the main text.                             therefore recompute prevalence from the archived
+   We also test broader affective-charge definitions.        28-dimensional probability vectors, normalized per
+The first column of Table 12 exactly matches                 sentence and summed by family, discarding the
+the main-text definition: surprise–curiosity plus            hard labels entirely. On The New Yorker the head-
+conflict. The second column additionally in-                 line gap survives: human affective charge is 41.1%
+cludes threat/anxiety. The third column further              [40.8, 41.5] against RLVR at 24.2% [24.0, 24.3],
+adds sadness/loss and high-arousal positive labels           compared with 41.0% and 20.7% under top-1 la-
+(excitement, joy, amusement, and desire). This               belling. The gap narrows slightly but is not a top-1
+check asks whether affective charge merely moves             artifact.
+       Affect family                Human                Base                 SFT                DPO              RLVR
+       Surprise–curiosity 21.0 [20.6, 21.4] 32.5 [31.8, 33.2] 26.0 [25.6, 26.3] 13.6 [13.4, 13.7] 13.0 [12.8, 13.1]
+       Conflict           20.0 [19.6, 20.4] 46.7 [45.6, 47.8] 10.6 [10.4, 10.8]     8.4 [8.2, 8.5]    7.7 [7.5, 7.8]
+       Threat/anxiety         8.0 [7.7, 8.2]   2.1 [2.0, 2.2]    8.6 [8.4, 8.7] 10.2 [10.1, 10.4] 10.3 [10.1, 10.5]
+       Neutral            28.7 [28.3, 29.2] 13.2 [12.8, 13.6] 35.0 [34.7, 35.2] 43.1 [42.8, 43.4] 45.1 [44.7, 45.4]
+       Sadness/loss          8.6 [8.3, 8.8]    2.0 [1.9, 2.0]    9.0 [8.9, 9.2] 11.0 [10.8, 11.2] 10.9 [10.7, 11.1]
+       Warmth/affiliation    6.4 [6.2, 6.6]    1.5 [1.4, 1.6]    4.5 [4.4, 4.6]     5.7 [5.6, 5.8]   5.6 [5.5, 5.7]
+       Other/residual         7.3 [7.1, 7.5]   2.0 [2.0, 2.1]    6.4 [6.3, 6.5]     8.0 [7.9, 8.1]   7.5 [7.4, 7.6]
+
+Table 11: Full affect-family prevalence across OLMo post-training stages for The New Yorker continuations. Values
+are sentence-share percentages, reported as mean [95% story-bootstrap CI]. Families are computed by taking the
+top-1 GoEmotions label for each sentence and then mapping labels into the families in Table 10. The Conflict row
+matches the main-text conflict definition; Threat/anxiety is separated here to avoid changing the meaning of the
+main-text affective-charge metric.
+
+                 Stage           Main-text charge Threat-inclusive Expanded charge                Neutral
+                 Human           41.0 [40.5, 41.4]   48.9 [48.4, 49.4]    62.5 [62.0, 62.9]   28.7 [28.3, 29.2]
+                 Base            79.2 [78.6, 79.7]   81.3 [80.8, 81.8]    84.8 [84.4, 85.2]   13.2 [12.9, 13.6]
+                 SFT             36.6 [36.2, 36.9]   45.1 [44.8, 45.5]    58.2 [57.9, 58.5]   34.9 [34.7, 35.2]
+                 DPO             22.0 [21.7, 22.2]   32.2 [32.0, 32.5]    47.6 [47.3, 47.9]   43.1 [42.8, 43.4]
+                 RLVR            20.7 [20.4, 20.9]   30.9 [30.6, 31.2]    45.9 [45.7, 46.3]   45.1 [44.7, 45.4]
+                 RLVR–Human           −20.3               −18.0                −16.5               +16.3
+
+Table 12: Alternative affective-charge aggregations. Main-text charge is surprise–curiosity plus conflict, where
+conflict is anger, annoyance, disapproval, and disgust. Threat-inclusive additionally includes fear and
+nervousness. Expanded charge further includes sadness/loss and high-arousal positive labels. All aggrega-
+tions yield the same qualitative conclusion: affective marking falls by the RLVR endpoint while neutral narration
+rises. Values are mean [95% story-bootstrap CI]; the final row reports the RLVR–Human difference in percentage
+points.
+
+
+Classifier-noise simulation. We next ask what                   F        Embedding Details
+the measured gap would look like if a given true
+gap were observed through a classifier with our er-             F.1      Thematic Embeddings
+ror profile. Passing the observed human and RLVR                We      encode      each     sentence     using
+prevalence vectors through the held-out four-family             openai/text-embedding-3-large          through
+confusion matrix, at the actual sentence counts,                an OpenAI-compatible OpenRouter endpoint. Em-
+turns a true gap of roughly 20 pp into a simulated              beddings were generated in April–May 2026 using
+observed gap of 10.3 pp [10.2, 10.4]: noise of                  model route openai/text-embedding-3-large.
+the measured magnitude attenuates the contrast by               No date-versioned provider snapshot was pinned.
+about half. Running the correction in the other di-             We request 3072-dimensional embeddings directly
+rection, constrained matrix inversion recovers true             from the API using dimensions=3072; this is not
+gaps at least as large as those observed in all three           a post-hoc PCA or dimensionality reduction step.
+domains (New Yorker 20.3 → 41.3 pp; TMAS                        Returned embeddings are L2-normalized row-wise
+6.7 → 11.3; S TORY S TAR 5.6 → 8.9).                            before storage and are treated as unit-sphere
+                                                                vectors. The stored columns are top_0 through
+                                                                top_3071.
+                                                                   For thematic motion, we encode each sen-
+                                                                tence with text-embedding-3-large, request-
+   Because the same classifier is applied symmet-               ing 3072-dimensional embeddings from the API
+rically to human and model text, its error can only             (dimensions=3072). Returned embeddings are
+push the two sources toward each other. Classi-                 L2 -normalized before storage.     Sentence-to-
+fier noise can therefore cause us to under-report               sentence movement is computed using Euclidean
+narrative flattening; it cannot manufacture it. The             distance:
+affective gaps in the main text should be read as
+conservative.                                                                  dL2 (zt , zt−1 ) = ∥zt − zt−1 ∥2 .
+The main analyses use L2 distance between nor-         Style PCA. For the two-dimensional style PCA
+malized embeddings; cosine distance is reported        shown in the main text, we sample 600 sentence-
+only as a robustness variant.                          level style vectors per stage and domain. PCA
+                                                       is fit on all sampled human and RLVR points to-
+F.2   StyleDistance Embeddings                         gether across the three domains. Before PCA, di-
+We       encode       each      sentence      with     mensions are standardized using a StandardScaler
+StyleDistance/styledistance,                   us-     fit on the full sampled matrix. PCA centroids are
+ing     a     local     HuggingFace      snapshot      simple means of projected points within each stage–
+b7df5f0b0480773c097ba3121d83ca32b71015ca.              domain group.
+The model is a SentenceTransformer wrapper over            For the full-population PCA50 homogenization
+FacebookAI/roberta-base with hidden size               analysis, we first compute continuation centroids
+768. Sentence embeddings are produced by mean          from sentence-level style embeddings. We then z-
+pooling over token embeddings, not CLS pooling.        score each dimension using the human centroid
+Embeddings are L2-normalized at inference using        mean and standard deviation and fit PCA with
+normalize_embeddings=True. The resulting               50 components on the resulting centroid matrix.
+768-dimensional vectors are stored as styleN_0         Across-story variance is computed on continuation
+through styleN_767.                                    centroids and bootstrapped by story ID.
+   Style MMD is computed on sentence-level 768-
+dimensional embeddings. Across-story style vari-
+                                                       F.3   Style Collapse in Interpretable Surface
+ance and PCA homogenization analyses first aggre-
+                                                             Features
+gate sentence embeddings into continuation cen-
+troids by taking the arithmetic mean within each       StyleDistance is trained on human-authored text,
+   (story_id, source, position, sample_id)             so a reader may reasonably ask whether its repre-
+                                                       sentation transfers to model-generated prose, and
+group. We do not re-normalize centroids after aver-    whether the variance collapse we report is a prop-
+aging.                                                 erty of the learned space rather than of the writing.
+Style MMD. We compute MMD using an unbi-               We therefore repeat the across-story variance anal-
+ased MMD2 estimator with a Gaussian/RBF ker-           ysis on non-neural surface features that require no
+nel:                                                   learned encoder: comma rate, function-word ratio,
+                                                       mean word length, type–token ratio, and dialogue-
+                       dcos (x, y)2
+                                   
+       k(x, y) = exp −                ,                marker rate, each computed directly from the con-
+                           2σ 2                        tinuation text and normalized by the matched hu-
+where dcos is cosine distance in the style-neural      man value.
+embedding space. The bandwidth σ is chosen sepa-          The collapse reproduces. Across-story variance
+rately for each comparison using the median heuris-    at RLVR is 0.73× the human level in these inter-
+tic over pairwise distances in the combined sam-       pretable features, and 6 of the 7 features measured
+pled human/model vectors. It is not cross-validated    homogenize relative to human continuations. The
+and is not fixed globally. The main MMD function       direction and approximate magnitude therefore do
+subsamples up to 1,000 sentence vectors per group      not depend on StyleDistance: stylistic flattening
+before computing MMD. The cross-corpus style           is visible in plain surface statistics as well as in
+plots first draw up to 2,500 candidate sentence vec-   learned representations. The neural estimator re-
+tors per group, but the MMD computation itself         mains our primary instrument because it is content-
+again subsamples to 1,000 vectors per pair. For        independent by construction, but it is not carrying
+the main human–model MMD curves, confidence            the result on its own.
+intervals are computed with a sentence-vector boot-
+strap after this subsampling step. Because sentence
+                                                       G     Metric Definitions
+vectors from the same story are not independent,
+these intervals should be interpreted as uncertainty   Let a continuation be a sequence of sentences Y =
+for the sampled sentence-state distribution rather     (x1 , . . . , xT ). For each facet d, sentence encoder
+than as story-block confidence intervals. The cross-   fd produces
+corpus style heatmaps are reported as point esti-
+                                                                           (d)
+mates without bootstrap confidence intervals.                             zt     = fd (xt ).
+Thematic motion. For thematic embeddings, we                   Length residualization. For length-sensitive
+compute sentence-to-sentence jump sizes:                       metrics, we fit:
+
+ ∆theme = d(zttheme , zt−1
+                       theme
+                             ),            t = 2, . . . , T,                    qi = α + βTi + ϵi ,
+  t
+                                                               where qi is the raw metric for continuation i and
+where d is L2 distance for the main analyses.
+                                                               Ti is realized sentence length. We compare stages
+Cosine-distance variants are reported as robustness
+                                                               using:
+checks.
+                                                                                  qires = ϵ̂i + q̄.
+                  sd(∆theme
+                      2     , . . . , ∆theme
+                                         T     )               This removes linear length effects while preserving
+    CVtheme =           theme              theme
+                                                   .
+                 mean(∆2       , . . . , ∆T      )             the original metric scale.
+
+Higher values indicate alternation between                     H    Statistical Inference
+dwelling and sharp thematic shifts; lower values
+                                                               Bootstrap confidence intervals. Unless other-
+indicate more uniformly sized movement.
+                                                               wise specified, confidence intervals are computed
+Affective prevalence. Affective prevalence is                  by nonparametric bootstrap resampling at the story
+computed using the top-1 affect-family formula-                level. Story-level resampling preserves the depen-
+tion in Appendix D. For family k and continuation              dence among cut points and generated samples
+c:                                                             from the same story. For each bootstrap replicate,
+                      1 X                                      we resample stories with replacement, recompute
+          Prevk (c) =        1[fs = k].
+                      Nc s∈c                                   the target metric, and report percentile 95% confi-
+We define AffectiveCharge(c) as the sum of                     dence intervals.
+Prevsurprise-curiosity (c) and Prevconflict (c).               Mixed-effects models. We fit linear mixed-
+                                                               effects models to verify that the main compression
+Linguistic-habit distance. Let H = {hi }ni=1 be
+                                                               effects are not artifacts of repeated measurements
+sentence-level style embeddings from human con-
+                                                               from the same story. For Human-vs-model stage-
+tinuations and M = {mj }kj=1 the corresponding
+                                                               wise checks, we use:
+model embeddings. We compute unbiased MMD2 :
+                                                                   qi = α + βstage(i) + γcut(i) + ustory(i) + ϵi ,
+        2         1    X
+ MMD (H, M ) =            k(hi , hi′ )
+               n(n − 1) ′                                      where qi is the continuation-level metric, stage is a
+                                    i̸=i
+                                                               categorical fixed effect, cut point is a fixed effect,
+                            1     X
+                     +               k(mj , mj ′ )             and ustory(i) is a story-level random intercept.
+                         k(k − 1)  ′                             For generated-only stage-trend checks, we re-
+                                       j̸=j
+                         2 X                                   move human continuations and model stage as an
+                     −              k(hi , mj ).               ordered variable:
+                         nk
+                              i,j
+                                                                        qi = α + β stageOrderi + γcut(i)
+Lower MMD means the model and human style
+                                                                              + ηsample(i) + ustory(i) + ϵi .
+distributions are closer.
+                                                               Here stageOrder indexes Base, SFT, DPO, and
+Across-story linguistic variance. For each con-                RLVR in post-training order, and sample ID is in-
+tinuation, sentence-level style embeddings are av-             cluded as a fixed nuisance effect. We do not include
+                                      ling
+eraged into a continuation centroid z̄s,c,r,m . For            sample ID in Human-vs-model contrasts because
+model stage m, across-story variance is:                       the human continuation has sample_id = 0, which
+                        n
+                              ling
+                                   o                         is structurally confounded with source.
+          Vm = tr Cov z̄s,c,r,m         .                         For domain-compression checks, we fit:
+We report this value relative to matched human                         qi = α + βstage(i) + δdomain(i)
+variance:                                                                    + θstage(i)×domain(i) + γcut(i)
+                          Vm
+                Vmrel =         .                                            + ustory(i) + ϵi .
+                        Vhuman
+Values below 1 indicate less story-to-story variation          This model tests whether Human-to-RLVR com-
+than human continuations.                                      pression differs by source domain.
+           Metric                             Contrast           Estimate                95% CI         p
+           Topical CV, cosine                 RLVR – Human       −0.03573   [−0.03672, −0.03474]    < .001
+           Topical CV, L2                     RLVR – Human       −0.02280   [−0.02338, −0.02222]    < .001
+           Topical CV, generated-only trend   stage order        −0.00848   [−0.00870, −0.00827]    < .001
+           Conflict prevalence                RLVR – Human       −0.12277   [−0.12703, −0.11852]    < .001
+           Neutral prevalence                 RLVR – Human        0.16320      [0.16012, 0.16628]   < .001
+           Style trajectory CV proxy          RLVR – Human       −0.13604   [−0.14192, −0.13015]    < .001
+
+Table 13: Mixed-effects robustness checks. The style row uses a scalar style-trajectory rhythm proxy; the primary
+style-distance result remains the sentence-level StyleDistance MMD and continuation-centroid variance analysis.
+
+
+Multiple comparisons. For confirmatory tests                 variance collapse is partly an artifact of estimating
+within each metric family, we apply Holm-                    centroids from different numbers of sentences. We
+Bonferroni correction. The headline effects re-              therefore recompute the variance analysis under a
+ported in the main text remain significant after cor-        fixed-sentence-count control.
+rection. Exploratory robustness tests are reported              For each continuation, we estimate the expected
+separately and are not used as primary evidence.             centroid obtained from a fixed sample of K = 8
+                                                             sentence-level style-neural embeddings. We then
+  Metric                New Yorker TMAS StoryStar            recompute across-story/cut style variance and nor-
+  Topical CV                0.0356 0.0264       0.0386       malize by the corresponding human fixed-K vari-
+  L2 topical CV             0.0228 0.0166       0.0247
+  Affect. charge (pp)        20.31   6.65         5.61
+                                                             ance. Confidence intervals are story-bootstrap inter-
+                                                             vals. This control uses the same archived sentence-
+Table 14: Domain-level Human-to-RLVR compression.            level style embeddings as the main analysis and
+Positive values mean Human > RLVR. New Yorker                does not require new generation or model infer-
+shows the largest affective-charge compression. For          ence.
+topical rhythm, New Yorker and StoryStar both show              The control changes the magnitude of the base-
+larger compression than TMAS; the New-Yorker-vs-             model estimate, which is expected because base
+StoryStar difference is not statistically decisive.
+                                                             continuations are much shorter. However, it does
+                                                             not explain the post-training collapse: SFT, DPO,
+H.1   Length-Covariate Robustness                            and RLVR remain far below the human style vari-
+                                                             ance even when every continuation is placed on the
+Prompt-specified continuation length does not guar-
+                                                             same effective sentence-count footing. Thus the
+antee identical realized length across stages (Ap-
+                                                             style-variance result is not an artifact of using more
+pendix B). To verify that the main effects are not
+                                                             sentences to estimate human or RLVR centroids.
+artifacts of realized continuation length, we refit the
+main thematic and affective mixed-effects models
+                                                             I     Metric-Validity Checks
+with log realized sentence length as an additional
+covariate:                                                   The thematic facet is a coefficient of variation over
+      qi = α + βstage(i) + γcut(i)                           adjacent-sentence semantic distances. Two read-
+                                                             ings could deflate it without any loss of narrative
+             + λ log(1 + ni ) + ustory(i) + ϵi ,             structure: the metric might reflect properties of the
+where ni is the number of realized continuation              embedding geometry rather than sentence order, or
+sentences. Stage and cut point are fixed effects,            a lower CV might simply mean the continuation
+and story ID is a random intercept.                          takes uniformly smaller semantic steps, i.e. that it is
+  The headline contrasts retain the same direction           more locally coherent. The checks below separate
+and remain significant after controlling for realized        flattening from both.
+continuation length.
+                                                             I.1    Within-Continuation Shuffle Null
+H.2   Style Sentence-Count Control                           For each continuation we hold its sentence embed-
+The style-variance analysis represents each contin-          dings fixed and permute sentence order 200 times,
+uation by the centroid of its sentence-level style-          recomputing CV on every permutation. The per-
+neural states. Because realized continuation length          mutation preserves the sentence inventory and the
+differs across stages, a reviewer might worry that           marginal embedding geometry exactly and destroys
+                        Metric                RLVR – Human                       95% CI           p
+                        Topical CV, L2                −0.02340     [−0.02398, −0.02282]     < .001
+                        Surprise–curiosity            −0.06889     [−0.07255, −0.06522]     < .001
+                        Conflict prevalence           −0.14425     [−0.14783, −0.14067]     < .001
+                        Neutral prevalence             0.17086        [0.16789, 0.17383]    < .001
+
+Table 15: Length-covariate robustness checks. Models include story-level random intercepts, cut-point fixed effects,
+stage fixed effects, and log realized continuation sentence length. Estimates are on the original metric scale: topical
+CV for the thematic row and proportions for affective rows.
+
+
+    Stage       Sentences/cont.   Fixed-K Var/Human                         Quantity            Human RLVR
+    Human                 54.7        1.00 [0.93, 1.07]                     Mean jump size µ     1.133   1.167
+    Base                   6.2        2.50 [2.48, 2.52]                     SD of jump size σ    0.117   0.095
+    SFT                   30.7        0.44 [0.43, 0.45]
+    DPO                   42.0        0.27 [0.27, 0.28]          Table 18: Decomposition of the thematic CV into its nu-
+    RLVR                  41.9        0.29 [0.29, 0.30]
+                                                                 merator and denominator for New Yorker continuations.
+                                                                 RLVR takes slightly larger average semantic steps than
+Table 16: Style sentence-count control. For each contin-
+                                                                 human text; what falls is the spread of step sizes. Confi-
+uation, the style centroid is recomputed as the expected
+                                                                 dence intervals are given in the text.
+centroid from a fixed sample of K = 8 sentence-level
+style-neural embeddings. Values report across-story/cut
+style variance normalized by the corresponding human
+                                                                 I.2   Numerator/Denominator Decomposition
+fixed-K variance.
+                                                                 A lower CV could in principle arise from uniformly
+                                                                 smaller semantic steps rather than from compressed
+       Source    Observed CV Shuffled null        ∆              variation in step size. It does not.
+       Human            0.104          0.081 0.023                  RLVR’s mean adjacent-sentence distance is
+       RLVR             0.081          0.076 0.005
+                                                                 marginally larger than the human mean (1.167 vs.
+Table 17: Within-continuation shuffle null for New               1.133); the quantity that falls is the standard de-
+Yorker continuations. ∆ is the ordered-rhythm excess             viation of jump sizes (0.095 vs. 0.117). The CV
+of the observed CV over a null that permutes sentence            decline is therefore compression of variation in step
+order within the same continuation. Human continu-               size, not a uniform shortening of steps, and it is
+ations carry rhythmic structure beyond their sentence            not explained by the model advancing more cau-
+inventory; RLVR retains little of it. Confidence intervals       tiously. Distance function and continuation length
+are given in the text.                                           are controlled separately (Table 13; Appendix H.1).
+                                                                    Taken together with the shuffle null, this read-
+                                                                 ing also inverts the local-coherence objection.
+only narrative order, so the gap between the ob-                 Aligned continuations are more locally coherent,
+served CV and this null isolates ordered rhythmic                and that smoothness is the low CV; the higher
+structure. If a low CV reflected encoder geometry,               human CV comes from deliberate discontinuity—
+the observed and shuffled values would coincide.                 unbridged time-skips, interruptions, register breaks
+   Table 17 reports the result. Human continuations              (Appendix O)—rather than from incoherence.
+exceed their own null by ∆ = 0.023 [0.022, 0.024],
+                                                                 I.3   Within-Prefix Sample Diversity
+whereas RLVR exceeds its null by only 0.005. Fit-
+ting the main-text mixed-effects specification to                The across-story style-variance comparison sets
+this excess (∆ ∼ stage + cut point + (1 | story))                one model against a multi-author human corpus.
+gives a Human-vs-RLVR contrast of β = −0.0179                    To remove the writer-count asymmetry entirely, we
+(95% CI [−0.0183, −0.0176], p < .001), with the                  also measure diversity within the model’s own out-
+same direction on TMAS (β = −0.0112) and                         put: holding each prefix fixed, we compare the five
+S TORY S TAR (β = −0.0098), both p < .001. Be-                   sampled continuations that stage generates for it,
+cause the null is constructed from each continua-                using identical decoding settings at every stage and
+tion’s own embeddings, encoder geometry is iden-                 the continuation-level style centroids of Table 3.
+tical on both sides of the comparison and cannot                    Relative to Base, within-prefix sample trace vari-
+account for the difference.                                      ance falls to 0.83× at SFT, 0.37× at DPO, and
+     Stage   Sample trace var. Mean pairwise dist.       ment, but does not explain the main stage-wise flat-
+     Base           1.00 (ref)           1.00 (ref)      tening pattern. The relevant comparison is within
+     SFT                 0.83                 1.14       each domain block: Prompt-control Base isolates
+     DPO                 0.37                 0.73
+     RLVR                0.43                 0.76
+                                                         the effect of adding instruction-like task framing to
+                                                         the Base checkpoint, while SFT, DPO, and RLVR
+Table 19: Within-prefix diversity among the model’s      combine an instruction-facing interface with post-
+own five samples, relative to Base. Prefix, model lin-   trained weights.
+eage, and decoding are held fixed, so no comparison to
+human writers is involved.                               Thematic rhythm. Thematic motion is the clear-
+                                                         est case. Prompt-control Base stays close to Raw
+                                                         Base in every domain, if anything moving slightly
+0.43× at RLVR; mean pairwise sample distance             toward the human value rather than toward the
+rises slightly at SFT (1.14×) before contracting to      post-trained endpoint: 0.093 → 0.100 for The
+0.73× and 0.76× at DPO and RLVR. One caveat              New Yorker, 0.093 → 0.095 for TMAS, and
+applies to the Base reference point: Base continu-       0.109 → 0.110 for S TORY S TAR. By contrast, the
+ations are shorter (Table 6), which adds centroid-       DPO/RLVR endpoints are substantially lower in
+estimation noise. The sharp contraction from SFT         all three domains (0.079, 0.079, and 0.083). The
+to DPO/RLVR, however, occurs between stages of           post-training reduction in thematic CV therefore
+comparable realized length and is therefore not a        cannot be attributed to the instruction-like prompt.
+length artifact. Since prefix, model lineage, and
+decoding are all held fixed, this contraction shows      Affective prevalence. The affective facet is more
+post-training narrowing the model’s own continua-        prompt-sensitive, but in a way that is structurally
+tion space and cannot be explained by comparing          different from the post-training endpoint. In
+one model against many human writers.                    TMAS and S TORY S TAR, Prompt-control Base
+                                                         is essentially indistinguishable from Raw Base in
+J   Prompt-Interface Control                             both affective charge and neutral prevalence. In The
+                                                         New Yorker, the instruction-like prompt does have
+The main stage-wise analysis compares an OLMo
+                                                         a modest neutralizing effect, lowering affective
+Base checkpoint that receives a raw story prefix
+                                                         charge from 79.0% to 68.9% and raising neutral
+with instruction-tuned checkpoints that receive an
+                                                         narration from 13.3% to 18.8%; but this remains
+explicit continuation instruction through a chat-
+                                                         far from the DPO/RLVR endpoint (∼21% affective
+template interface. This means that the Base-to-
+                                                         charge and ∼45% neutral). More importantly, the
+SFT contrast is not a pure training-stage causal
+                                                         underlying family decomposition shows that the
+effect: it combines a change in model weights with
+                                                         prompt and the post-training endpoint act through
+a change in the input interface.
+                                                         different mechanisms. Prompt-control Base low-
+   To estimate how much of the early-stage move-         ers conflict while raising surprise–curiosity, redis-
+ment can be attributed to interface framing alone,       tributing affect across families rather than suppress-
+we run a prompt-interface control separately for         ing it overall. The DPO/RLVR endpoint does the
+the three story domains. The control uses the same       opposite: both conflict and surprise–curiosity are
+OLMo Base weights as the Raw Base condition,             suppressed relative to Human while neutral rises.
+but prepends the continuation instruction as plain       Affective flattening at the post-trained endpoints
+text rather than applying a chat template or adding      is therefore an overall suppression of high-arousal
+special chat tokens. Thus the model is still used        affect, not the within-affect redistribution induced
+as a base completion model, but the prompt con-          by prompt framing.
+tains the same task framing used for the instruction-
+tuned continuations. All values are recomputed           Linguistic diversity. Style variance is the most
+on matched stories within each domain block and          interface-sensitive facet, and we treat it with the
+in each block’s comparison space; they should be         most caution. For The New Yorker, instruction-
+interpreted within a domain rather than as replace-      like prompting alone sharply narrows Base out-
+ments for the main full-corpus estimates, and hu-        puts (3.02 → 0.70 Var/Human), so the Raw Base-
+man rows should not be compared across blocks.           to-SFT style contrast in this domain should be
+   The control shows that prompt framing con-            read as a mixture of interface and training effects
+tributes to part of the Base-to-instruction move-        rather than a pure training effect. We do not claim
+     Domain        Source                         Theme CV Affective charge                  Neutral Style Var/Human
+     New Yorker    Human                 0.101 [0.100, 0.102]   41.0 [40.5, 41.5]   28.7 [28.3, 29.2]   1.00 [0.93, 1.07]
+                   Raw Base              0.093 [0.092, 0.094]   79.0 [78.5, 79.5]   13.3 [13.0, 13.7]   3.02 [2.99, 3.04]
+                   Prompt-control Base   0.100 [0.099, 0.100]   68.9 [68.6, 69.2]   18.8 [18.6, 19.0]   0.70 [0.67, 0.73]
+                   SFT                   0.086 [0.085, 0.086]   36.5 [36.1, 36.9]   35.0 [34.7, 35.3]   0.52 [0.52, 0.53]
+                   DPO                   0.079 [0.079, 0.079]   22.0 [21.7, 22.2]   43.1 [42.8, 43.4]   0.34 [0.33, 0.35]
+                   RLVR                  0.079 [0.079, 0.079]   20.7 [20.4, 20.9]   45.1 [44.8, 45.4]   0.37 [0.36, 0.38]
+     TMAS          Human                 0.095 [0.092, 0.098]   25.4 [24.0, 26.8]   35.7 [34.1, 37.3]   1.00 [0.92, 1.08]
+                   Raw Base              0.093 [0.092, 0.095]   44.6 [43.5, 45.6]   28.5 [27.6, 29.4]   0.75 [0.71, 0.78]
+                   Prompt-control Base   0.095 [0.093, 0.097]   46.2 [45.2, 47.1]   26.3 [25.5, 27.1]   0.78 [0.74, 0.81]
+                   SFT                   0.078 [0.077, 0.079]   23.3 [22.4, 24.2]   36.1 [35.1, 37.0]   0.58 [0.54, 0.61]
+                   DPO                   0.079 [0.078, 0.080]   19.6 [18.8, 20.4]   38.2 [37.1, 39.3]   0.51 [0.47, 0.54]
+                   RLVR                  0.079 [0.078, 0.080]   18.7 [18.0, 19.5]   39.4 [38.3, 40.4]   0.52 [0.49, 0.56]
+     S TORY S TAR Human                  0.107 [0.101, 0.116]   22.6 [20.1, 25.1]   38.4 [34.8, 41.8]   1.00 [0.85, 1.14]
+                  Raw Base               0.109 [0.106, 0.114]   37.1 [34.8, 39.6]   32.0 [29.5, 34.4]   0.95 [0.86, 1.04]
+                  Prompt-control Base    0.110 [0.106, 0.115]   37.0 [34.6, 39.4]   31.5 [29.1, 34.0]   1.01 [0.90, 1.09]
+                  SFT                    0.093 [0.090, 0.096]   31.3 [28.2, 34.2]   32.5 [30.2, 35.1]   1.45 [1.19, 1.67]
+                  DPO                    0.083 [0.082, 0.084]   18.0 [16.8, 19.2]   37.2 [35.4, 39.0]   0.31 [0.27, 0.36]
+                  RLVR                   0.083 [0.082, 0.084]   16.9 [15.9, 18.1]   38.7 [36.8, 40.5]   0.33 [0.29, 0.38]
+
+Table 20: Prompt-interface control by story domain. Prompt-control Base uses the same OLMo Base weights as
+Raw Base, but prepends the continuation instruction as a plain-text prefix rather than using a chat template or special
+chat tokens. Values are recomputed on matched stories within each domain block and in each block’s comparison
+space; comparisons should therefore be made within a domain rather than across human rows, and these estimates
+should not be read as replacements for the main full-corpus results.
+
+
+otherwise. Two observations nonetheless show                    less otherwise noted, confidence intervals are 95%
+that the style result is not merely a prompt arti-              bootstrap intervals computed by resampling sto-
+fact. First, this large interface-driven narrowing              ries. The exception is StyleDistance MMD: for
+does not appear in TMAS or S TORY S TAR, where                  human–model MMD curves, confidence intervals
+Prompt-control Base remains close to Raw Base                   use the sentence-state bootstrap described in Ap-
+(0.75 → 0.78 and 0.95 → 1.01). Second, even                     pendix F. These intervals quantify uncertainty in
+in The New Yorker, post-training narrows style fur-             the sampled sentence-state distribution rather than
+ther beyond the prompt-induced level: the DPO                   story-block uncertainty. Across-story style vari-
+and RLVR endpoints reach 0.34–0.37 Var/Human,                   ance uses story-level bootstrap over continuation
+well below the 0.70 produced by prompting alone.                centroids. Affective-charge intervals are conserva-
+The later post-training stages thus add compression             tive component-bound intervals obtained by sum-
+on top of any interface effect.                                 ming the lower and upper bounds for surprise–
+                                                                curiosity and conflict.
+Summary. Taken together, the control rules out a
+broad prompt-artifact explanation of narrative flat-            K.1    Per-Domain, Per-Stage Results
+tening: thematic compression is unaffected by the
+interface, affective compression operates through               Table 21 reports the full results for the three main
+a different mechanism than prompt framing, and                  facets across all domains and training stages. These
+stylistic compression continues to accumulate after             values complement the main-text figures, which
+the prompt-induced narrowing. We retain one spe-                emphasize the New Yorker stage-wise trajectory
+cific caution—the Raw Base-to-SFT style contrast                and the Human-vs-RLVR cross-domain endpoint
+for The New Yorker mixes interface and training                 comparison.
+effects—and note that the SFT-to-DPO-to-RLVR
+comparisons, which share the instruction interface              K.2    Supplementary Stage-Wise Statistics
+throughout, more directly isolate successive post-              Tables 22 and 23 report statistics not captured in the
+training stages.                                                full results table above: the distributional spread of
+                                                                thematic unevenness across stories, and the across-
+K Full Results and Uncertainty Estimates                        story style variance at each training stage.
+This appendix consolidates the per-domain, per-                    The thematic drop is monotonic from Human
+stage results and their uncertainty estimates. Un-              through SFT and then saturates at DPO/RLVR,
+  Source           Theme CV      Affect. charge          Conflict    Surprise–cur.           Neutral        Style MMD2
+  New Yorker
+  Human 0.104 [0.104, 0.105] 41.0 [40.2, 41.7] 20.0 [19.6, 20.3] 21.0 [20.6, 21.4] 28.7 [28.3, 29.2]                    —
+  Base 0.096 [0.096, 0.097] 79.2 [77.3, 81.0] 46.6 [45.5, 47.8] 32.5 [31.8, 33.2] 13.2 [12.9, 13.6] 0.245 [0.226, 0.268]
+  SFT    0.089 [0.088, 0.089] 36.6 [36.1, 37.1] 10.6 [10.5, 10.8] 26.0 [25.6, 26.3] 35.0 [34.7, 35.2] 0.406 [0.378, 0.432]
+  DPO 0.081 [0.081, 0.081] 22.0 [21.6, 22.3]       8.4 [8.2, 8.5] 13.6 [13.4, 13.7] 43.1 [42.8, 43.4] 0.532 [0.499, 0.563]
+  RLVR 0.081 [0.081, 0.081] 20.7 [20.3, 21.0]      7.7 [7.5, 7.8] 13.0 [12.8, 13.1] 45.1 [44.7, 45.4] 0.516 [0.486, 0.548]
+  TMAS
+  Human 0.098 [0.095, 0.101] 26.5 [24.6, 28.3] 11.2 [10.3, 12.1] 15.2 [14.3, 16.2] 36.2 [34.7, 37.9]                   —
+  Base 0.098 [0.097, 0.100] 44.9 [43.5, 46.4] 12.2 [11.7, 12.8] 32.7 [31.8, 33.6] 28.8 [27.9, 29.7]                 0.088
+  SFT   0.080 [0.079, 0.081] 24.3 [23.0, 25.5]    8.2 [7.6, 8.8] 16.1 [15.4, 16.7] 36.6 [35.7, 37.6]                0.054
+  DPO 0.081 [0.080, 0.082] 20.3 [19.2, 21.3]      6.4 [5.9, 6.9] 13.9 [13.4, 14.5] 39.0 [37.9, 40.2]                0.025
+  RLVR 0.081 [0.081, 0.082] 19.5 [18.4, 20.6]      5.9 [5.4, 6.5] 13.6 [13.0, 14.2] 40.2 [39.0, 41.2]               0.018
+  S TORY S TAR
+  Human 0.110 [0.103, 0.118] 23.2 [20.3, 26.4]     9.9 [8.5, 11.5] 13.3 [11.9, 14.9] 38.6 [35.4, 41.8]                 —
+  Base 0.113 [0.109, 0.118] 33.4 [30.5, 36.5]      9.7 [8.5, 11.2] 23.7 [22.0, 25.4] 34.3 [31.7, 37.1]              0.024
+  SFT     0.095 [0.092, 0.098] 25.5 [23.2, 28.0]    8.4 [7.5, 9.5] 17.1 [15.7, 18.5] 36.1 [34.2, 38.0]              0.021
+  DPO 0.085 [0.083, 0.086] 18.4 [16.8, 20.0]        5.8 [5.1, 6.6] 12.6 [11.8, 13.4] 37.2 [35.4, 38.8]              0.024
+  RLVR 0.085 [0.084, 0.086] 17.3 [15.7, 19.0]       5.2 [4.6, 5.9] 12.1 [11.2, 13.1] 38.8 [37.0, 40.7]              0.018
+
+Table 21: Full per-domain, per-stage results with 95% bootstrap confidence intervals; each domain forms one
+block. Theme CV is the coefficient of variation of adjacent-sentence topic-jump L2 distances. Affective values
+are percentages of sentences assigned to each affect family; Affect. charge is surprise–curiosity plus conflict, and
+Surprise–cur. abbreviates the surprise–curiosity family. Style MMD2 is measured to the matched human reference
+for each domain; cross-corpus style MMD intervals for TMAS and S TORY S TAR were not stored, so point estimates
+are reported for those rows.
+
+                            Stage      Mean CV [95% CI]        5–95% range      Loss vs. human
+                            Human      0.104 [0.104, 0.105]   [0.063, 0.162]              0.0%
+                            Base       0.096 [0.096, 0.097]   [0.027, 0.188]              8.0%
+                            SFT        0.089 [0.088, 0.089]   [0.052, 0.146]             15.1%
+                            DPO        0.081 [0.081, 0.081]   [0.056, 0.108]             22.2%
+                            RLVR       0.081 [0.081, 0.081]   [0.056, 0.108]             22.2%
+
+Table 22: Stage-wise thematic unevenness (New Yorker continuations). The 5–95% range matches the distribution
+panel in Figure 2B.
+
+
+with the 5–95% range narrowing substantially (Ta-               three RLVR endpoints lie close to one another in
+ble 22). Post-training simultaneously increases the             the same style-neural space.
+distance from the human style-neural reference and
+sharply reduces across-story style variation (Ta-               L     Additional Model-Family Endpoint
+ble 23).                                                              Checks
+K.3    Endpoint Convergence Across Domains                      To test whether the observed direction is spe-
+Table 24 reports confidence intervals for the cross-            cific to the OLMo instruction path, we repeat
+domain range reductions in Figure 4. For each boot-             the matched-continuation analysis using Base-vs-
+strap replicate, stories are resampled within each              Instruct endpoint comparisons from three addi-
+domain and endpoint, domain means are recom-                    tional model families: Qwen2.5-32B, Llama-3.1-
+puted, and the cross-domain range is measured as                8B, and Gemma-3-12B. These comparisons are
+the maximum domain mean minus the minimum.                      not stage-wise: each contrasts a base checkpoint
+   For the style panel in Figure 4, the visualization           with an instruction-tuned endpoint. They there-
+is a PCA projection of style-neural embeddings                  fore test directional cross-family robustness, but do
+rather than a scalar estimator. The corresponding               not identify which post-training stage contributes
+scalar evidence is the cross-domain style MMD                   to compression. Human rows are recomputed
+comparison reported in the main text: human style               on the exact matched subset available for each
+baselines are far apart, especially New Yorker ver-             model-family/domain block. Endpoint compar-
+sus the two common-story corpora, whereas the                   isons should therefore be interpreted within each
+                                Stage       MMD2 to human             Var/human
+                                Human           — (ref)           1.000 [0.932, 1.062]
+                                Base      0.245 [0.226, 0.268]    6.026 [5.963, 6.079]
+                                SFT       0.406 [0.378, 0.432]    0.835 [0.818, 0.856]
+                                DPO       0.532 [0.499, 0.563]    0.485 [0.473, 0.497]
+                                RLVR      0.516 [0.486, 0.548]    0.521 [0.508, 0.534]
+
+Table 23: Style divergence and across-story variance for New Yorker continuations. Var/human normalizes across-
+story style variance by the human baseline. MMD2 intervals use the sentence-state bootstrap; Var/human intervals
+use story-level bootstrap.
+
+             Metric                      Human range                RLVR range           Range reduction
+             Topical jump CV        0.0116 [0.0050, 0.0205]    0.0037 [0.0024, 0.0052]       62.1%
+             Affective charge pp.      17.8 [15.2, 20.2]            3.3 [2.1, 4.5]           81.3%
+
+Table 24: Cross-domain endpoint convergence with 95% bootstrap confidence intervals. Range reduction is
+computed from the point estimates in the first two columns.
+
+
+block rather than by comparing human baselines                Qwen2.5-32B, 68.4% → 35.3% for Llama-3.1-8B,
+across model families.                                        and 55.1% → 32.8% for Gemma-3-12B. Gemma
+                                                              shows the same direction on TMAS (48.0% →
+Reading the endpoint checks. These compar-                    27.9%) and S TORY S TAR (46.9% → 24.9%). Neu-
+isons are endpoint checks rather than stage-wise              tral narration also rises in nearly all settings, includ-
+replications. Each compares a base checkpoint with            ing all Gemma and Llama domains. These results
+an instruction-tuned endpoint from the same model             make affective neutralization the most robust facet
+family. They therefore test whether the direction             across model families.
+of Base-to-Instruct movement generalizes beyond
+OLMo, but they do not identify which post-training            Linguistics Diversity. The style results are the
+stage produces the movement.                                  most domain- and family-dependent. Qwen2.5-
+                                                              32B shows lower across-story style variance at the
+Thematic motion. All three additional model                   instruct endpoint for The New Yorker and S TORY S-
+families show Base-to-Instruct reductions in the-             TAR , but not for TMAS. Llama-3.1-8B does not
+matic CV across the three domains, although the               show uniform Base-to-Instruct variance compres-
+magnitude varies by family. For Qwen2.5-32B,                  sion: style variance rises in the two common-fiction
+thematic CV falls from 0.093 → 0.086 on The                   domains. Gemma-3-12B, by contrast, shows strong
+New Yorker, 0.089 → 0.085 on TMAS, and                        variance compression in all three domains (0.47 →
+0.106 → 0.094 on S TORY S TAR. For Llama-                     0.09 for The New Yorker, 0.67 → 0.29 for TMAS,
+3.1-8B, the same direction holds more strongly:               and 0.63 → 0.28 for S TORY S TAR). Its MMD
+0.084 → 0.068, 0.101 → 0.081, and 0.102 →                     pattern, however, is domain-sensitive: distance to
+0.082. Gemma-3-12B also moves in the same                     the New Yorker human style reference increases,
+direction, with smaller reductions on The New                 while distance to the two common-fiction refer-
+Yorker and S TORY S TAR (0.096 → 0.095 and                    ences decreases. This is consistent with a narrow
+0.097 → 0.096) and a clearer reduction on TMAS                instruct-style attractor that sits closer to common-
+(0.084 → 0.080). These endpoint checks support                fiction baselines than to professional literary fic-
+the claim that thematic regularization is not unique          tion. Overall, style compression is less uniformly
+to the OLMo lineage, while also showing that its              stage-general than affective neutralization, but the
+magnitude is family-dependent.                                professional-fiction distortion is supported across
+                                                              endpoint checks.
+Affective prevalence. Affective compression is
+the most consistent cross-family signal. Across               Takeaway. The additional endpoint checks there-
+all nine family–domain endpoint comparisons, in-              fore support a narrower and more reliable gen-
+struction tuning lowers affective charge relative to          eralization: thematic regularization and affective
+the corresponding base model. The New Yorker                  neutralization appear across model families, while
+drop is large in every family: 67.6% → 38.9% for              style compression is strongest for professional fic-
+       Domain       Source            Theme CV      Affect. charge           Neutral MMD2         Var/Human
+       Qwen2.5-32B
+       New Yorker Human 0.104 [0.103, 0.106] 41.0 [40.5, 41.4] 28.7 [28.3, 29.2]           — 1.00 [0.93, 1.07]
+                   Base     0.093 [0.092, 0.093] 67.6 [67.3, 67.9] 19.1 [18.9, 19.4]    0.931 0.41 [0.39, 0.44]
+                   Instruct 0.086 [0.085, 0.086] 38.9 [38.6, 39.2] 29.5 [29.2, 29.7]    1.570 0.30 [0.30, 0.31]
+       TMAS         Human 0.095 [0.093, 0.099] 25.4 [24.0, 26.7] 35.7 [34.3, 37.5]         — 1.00 [0.91, 1.09]
+                    Base     0.089 [0.088, 0.091] 43.8 [43.0, 44.7] 28.5 [27.6, 29.4]   0.871 0.42 [0.38, 0.45]
+                    Instruct 0.085 [0.083, 0.086] 29.1 [28.1, 30.0] 28.7 [27.8, 29.7]   0.582 0.51 [0.46, 0.57]
+       StoryStar    Human 0.107 [0.101, 0.116] 22.6 [20.0, 25.0] 38.4 [34.9, 41.8]         — 1.00 [0.82, 1.19]
+                    Base     0.106 [0.101, 0.113] 30.0 [27.9, 32.3] 35.3 [32.4, 38.0]   0.040 0.82 [0.68, 0.96]
+                    Instruct 0.094 [0.092, 0.097] 28.6 [26.8, 30.4] 39.9 [37.7, 42.0]   0.201 0.42 [0.35, 0.49]
+       Llama-3.1-8B
+       New Yorker Human 0.103 [0.101, 0.104] 37.2 [36.4, 38.0] 31.4 [30.6, 32.1]           — 1.00 [0.95, 1.04]
+                    Base     0.084 [0.082, 0.085] 68.4 [67.7, 69.0] 22.8 [22.3, 23.3]   0.282 0.39 [0.38, 0.41]
+                    Instruct 0.068 [0.068, 0.069] 35.3 [34.1, 36.5] 37.6 [36.9, 38.3]   0.578 0.41 [0.39, 0.42]
+       TMAS         Human 0.095 [0.093, 0.099] 25.4 [24.0, 26.7] 35.7 [34.3, 37.5]         — 1.00 [0.91, 1.09]
+                    Base     0.101 [0.099, 0.103] 58.4 [57.1, 59.7] 23.9 [23.1, 24.6]   0.995 0.75 [0.69, 0.81]
+                    Instruct 0.081 [0.079, 0.083] 55.9 [53.6, 58.0] 27.0 [26.3, 27.7]   0.905 1.35 [1.21, 1.49]
+       StoryStar    Human 0.107 [0.101, 0.116] 22.6 [20.0, 25.0] 38.4 [34.9, 41.8]         — 1.00 [0.83, 1.16]
+                    Base     0.102 [0.098, 0.106] 57.2 [54.9, 59.5] 26.0 [24.6, 27.4]   0.802 0.54 [0.46, 0.62]
+                    Instruct 0.082 [0.080, 0.085] 55.8 [52.2, 59.4] 38.3 [26.6, 40.0]   0.946 0.66 [0.53, 0.77]
+       Gemma-3-12B
+       New Yorker Human 0.107 [0.104, 0.110] 33.1 [32.0, 34.1] 34.1 [33.0, 35.3]           — 1.00 [0.96, 1.03]
+                  Base     0.096 [0.094, 0.097] 55.1 [54.0, 56.0] 24.0 [23.4, 24.7]     0.310 0.47 [0.45, 0.49]
+                  Instruct 0.095 [0.094, 0.096] 32.8 [32.0, 33.6] 36.8 [36.1, 37.4]     0.437 0.09 [0.08, 0.10]
+       TMAS         Human 0.095 [0.093, 0.099] 25.4 [24.0, 26.7] 35.7 [34.3, 37.5]         — 1.00 [0.91, 1.09]
+                    Base     0.084 [0.083, 0.086] 48.0 [46.3, 49.7] 25.7 [24.6, 26.8]   0.702 0.67 [0.62, 0.72]
+                    Instruct 0.080 [0.079, 0.081] 27.9 [26.9, 28.9] 34.4 [33.4, 35.4]   0.460 0.29 [0.26, 0.32]
+       StoryStar    Human 0.107 [0.101, 0.116] 22.6 [20.0, 25.0] 38.4 [34.9, 41.8]         — 1.00 [0.82, 1.18]
+                    Base     0.097 [0.091, 0.105] 46.9 [44.1, 49.7] 27.3 [24.8, 29.9]   0.467 0.63 [0.53, 0.72]
+                    Instruct 0.096 [0.094, 0.098] 24.9 [23.3, 26.4] 34.5 [32.4, 36.5]   0.163 0.28 [0.23, 0.35]
+
+Table 25: Additional Base-vs-Instruct endpoint checks across model families and story domains. Values are mean
+[95% CI] where available. Theme CV is the coefficient of variation of adjacent-sentence topic-jump L2 distances.
+Affect. charge is surprise–curiosity plus conflict, in percentage points. MMD2 is the style-neural distance to the
+matched human reference for each domain, and Var/Human normalizes across-story style variance by the matched
+human baseline. These endpoint comparisons test facet-level Base-to-Instruct robustness across model families.
+They do not provide stage-wise attribution and should not be read as full replications of the OLMo post-training
+trajectory.
+
+
+tion and more variable for common-fiction do-                is stable. Thematic CV is lower at the DPO/RLVR
+mains. The coordinated three-facet, stage-wise               endpoints than in human continuations at every cut
+compression reported in the main text remains                point; affective charge falls sharply after SFT; and
+clearest in the OLMo instruction path, where in-             neutral narration rises above the human baseline
+termediate checkpoints allow us to trace how com-            after instruction-stage post-training. Near-ending
+pression accumulates across post-training stages.            continuations show smaller absolute room for varia-
+                                                             tion because suffixes are shorter, but the qualitative
+M    Cut-Point Robustness                                    direction is unchanged.
+To test whether narrative flattening is specific to          N       Data Release and Reproducibility
+early, middle, late, or near-ending continuation con-
+texts, we repeat the main analyses separately for            Copyrighted literary text. Some source texts
+prefix cut points at 40%, 60%, 80%, and 90% of               are copyrighted. We use them only for non-
+each story’s sentence sequence. Table 26 reports             commercial, non-distributing research and report
+the cut-point-specific values for the New Yorker             only aggregate statistics. We do not release raw
+OLMo instruction path.                                       New Yorker stories, long excerpts, or generated
+   Across cut points, the direction of compression           continuations that contain substantial copyrighted
+             Cut   Stage             Theme CV Affective charge                  Neutral            Style MMD2
+             40% Human      0.107 [0.106, 0.108]   42.0 [41.3, 42.6]   29.6 [29.2, 30.0]                      —
+                 Base       0.106 [0.105, 0.107]   70.7 [69.1, 72.3]   19.0 [18.5, 19.4]    0.296 [0.272, 0.320]
+                 SFT        0.098 [0.097, 0.099]   42.5 [41.8, 43.2]   32.5 [32.2, 32.9]    0.413 [0.389, 0.440]
+                 DPO        0.082 [0.082, 0.083]   22.6 [22.2, 22.9]   43.3 [43.0, 43.6]    0.515 [0.476, 0.543]
+                 RLVR       0.083 [0.082, 0.083]   21.1 [20.8, 21.4]   45.6 [45.3, 46.0]    0.524 [0.492, 0.555]
+             60% Human      0.105 [0.104, 0.106]   41.8 [41.0, 42.5]   29.0 [28.6, 29.5]                      —
+                 Base       0.103 [0.101, 0.104]   77.9 [75.7, 80.2]   14.0 [13.6, 14.5]    0.270 [0.249, 0.292]
+                 SFT        0.094 [0.093, 0.094]   40.2 [39.5, 40.9]   33.1 [32.8, 33.4]    0.393 [0.363, 0.421]
+                 DPO        0.083 [0.082, 0.083]   22.7 [22.3, 23.0]   42.5 [42.2, 42.9]    0.486 [0.457, 0.521]
+                 RLVR       0.083 [0.082, 0.083]   21.3 [21.0, 21.7]   44.5 [44.2, 44.9]    0.513 [0.483, 0.541]
+             80% Human      0.103 [0.102, 0.105]   40.6 [39.8, 41.5]   28.4 [27.9, 28.9]                      —
+                 Base       0.086 [0.084, 0.087]   83.2 [80.6, 85.6]   10.6 [10.1, 11.0]    0.220 [0.197, 0.240]
+                 SFT        0.084 [0.084, 0.085]   34.3 [33.7, 34.9]   35.8 [35.5, 36.3]    0.432 [0.406, 0.462]
+                 DPO        0.081 [0.080, 0.081]   22.0 [21.6, 22.4]   42.8 [42.4, 43.1]    0.537 [0.504, 0.569]
+                 RLVR       0.081 [0.081, 0.081]   20.7 [20.3, 21.1]   44.7 [44.3, 45.1]    0.503 [0.471, 0.541]
+             90% Human      0.100 [0.099, 0.102]   39.5 [38.3, 40.5]   27.9 [27.3, 28.6]                      —
+                 Base       0.075 [0.073, 0.078]   84.9 [82.7, 87.2]       9.3 [8.8, 9.8]   0.168 [0.152, 0.189]
+                 SFT        0.078 [0.078, 0.079]   29.2 [28.4, 29.8]   38.4 [37.9, 38.8]    0.435 [0.406, 0.463]
+                 DPO        0.078 [0.078, 0.079]   20.6 [20.1, 21.1]   43.8 [43.4, 44.2]    0.524 [0.491, 0.564]
+                 RLVR       0.078 [0.077, 0.078]   19.5 [19.0, 20.0]   45.4 [44.9, 45.8]    0.509 [0.481, 0.540]
+
+Table 26: Cut-point robustness for New Yorker continuations. Theme CV is the per-story coefficient of variation
+of adjacent-sentence topic-jump L2 distances. Affective charge is surprise–curiosity plus conflict prevalence in
+percentage points; its interval is a conservative component-bound interval obtained by summing the lower and upper
+bounds for the two component families. Neutral is reported in percentage points. Style MMD2 is measured to the
+matched human style-neural reference at the same cut point. Values are mean [95% CI].
+
+
+context. Any released code will operate on user-               mentation, metric computation, statistical analy-
+provided texts or on public-domain examples.                   sis, and figure generation. The package does not
+                                                               include restricted source texts, raw New Yorker
+Generated continuations. Generated continua-                   stories, long excerpts, or full generated continua-
+tions are used to compute aggregate narrative met-             tions conditioned on copyrighted prefixes. Instead,
+rics. Because the continuations are conditioned on             the code operates on user-provided corpora and in-
+copyrighted prefixes in some domains, we do not                cluded public-domain or synthetic examples, and
+release the full generated text for those domains.             we provide aggregate metric tables sufficient to
+We may release aggregate metric tables, plotting               reproduce the reported figures and summary statis-
+scripts, and anonymized metadata that do not con-              tics where redistribution of underlying text is not
+tain protected story text.                                     permitted. Exact reproduction of stochastic genera-
+Human and LLM-assisted affect labels. The                      tions may differ because no explicit decoding seed
+affect adaptation set uses external literary prose and         was passed; however, all reported analyses are com-
+a hybrid annotation process. We release annotation             puted from archived generations, and downstream
+guidelines and aggregate validation statistics, but            metric computation is deterministic.
+we do not release copyrighted sentence text from
+restricted sources. If a public-domain-only sub-               O       Qualitative Illustrations
+set is used, we release that subset when licensing             This appendix offers a short qualitative illustration
+permits.                                                       of the distributional effects quantified in the main
+Privacy and author identifiers. For public-                    text. It is not a human-validation study: the ex-
+platform data, we remove author names and other                cerpts below are illustrative only and are not used
+obvious identifiers before analysis. Our unit of               as evidence for any claim. All quantitative con-
+analysis is the story text and its aggregate continua-         clusions rest on the metrics and statistical tests
+tion metrics, not individual authors.                          reported in Section 4 and the preceding appendices.
+                                                               The metric values in the small tables are computed
+Reproducibility. We release an anonymized soft-                over the full continuation, not over the displayed
+ware package for preprocessing, continuation seg-              snippet.
+   Consistent with the copyright constraints in Ap-      • RLVR continuation. “We save ourselves, and
+pendix N, we avoid The New Yorker excerpts                 them.”
+and show only brief snippets from non-restricted
+sources, paraphrasing where redistribution rights         Continuation   Theme CV    Affective charge   Neutral
+are unclear. Examples were selected to illustrate
+                                                          Human              0.142            42.6%     48.9%
+the aggregate direction of the metrics, not to esti-      Base               0.136            45.1%     47.1%
+mate effect frequency; the frequency and magni-           RLVR               0.071            11.1%     66.7%
+tude of the effects are reported in the full quantita-
+                                                            Here the base-model sample remains closer to
+tive tables.
+                                                         the human continuation’s tension and decision
+   For each example we pair a shared human-
+                                                         structure, while the RLVR sample compresses the
+written prefix with the matched human continu-
+                                                         decision into a cleaner moral formulation. The
+ation, the base-model continuation, and the RLVR
+                                                         example mirrors the aggregate pattern: lower the-
+continuation. The examples make the measured
+                                                         matic unevenness, lower affective charge, and
+contrasts concrete at the level of text: more uni-
+                                                         higher neutral narration.
+formly sized thematic motion, muted affect, and a
+narrower stylistic register.
+                                                         O.1   What a Thematic-CV Gap Looks Like:
+T ELL M E A S TORY (prompt-guided fiction).                    Splice vs. Bridge
+Shared prefix summary. A painter wakes after an          The quantitative case that a lower CV means flatter
+uncanny episode in which a painted room seemed           rhythm rather than tighter local cohesion is made
+to cross into ordinary life.                             in Appendix I. This section shows what that differ-
+• Human continuation. “He smelled bacon frying           ence looks like in text. Reading matched Human-
+  in the kitchen and knew Paul must be cooking           vs-RLVR pairs with large CV gaps, the contrast
+  breakfast.”                                            reduces to a single recurring mechanism, which
+• Base continuation. “Something was terribly             we call splice vs. bridge: both continuations reach
+  wrong. Paul. The painting. There was this para-        the same narrative beats, but the human makes un-
+  lyzing trepidation.”                                   bridged cuts where the aligned model lays down
+• RLVR continuation. “He sat up slowly, joints           connective tissue that evens out the rhythm. Each
+  creaking, but felt strangely refreshed.”               pair below continues an identical human prefix; CV
+                                                         values are computed over the full continuation, not
+ Continuation   Theme CV    Affective charge   Neutral   the displayed snippet. Following Appendix N we
+ Human              0.131            49.4%     32.2%     draw only on non-restricted sources.
+ Base               0.107            41.7%     50.0%
+ RLVR               0.085            17.0%     67.9%     (a) A same-destination natural experiment (hu-
+   In this example, the human continuation begins        man CV 0.23 vs. RLVR 0.14). Two characters re-
+with ordinary domestic action but keeps the un-          alize they belonged to the same college club; both
+canny premise active. The base continuation is           continuations deliver that recognition, so content is
+more overtly marked by threat and tension. The           held fixed and only rhythm differs.
+RLVR continuation is smoother and more neutral           • Human. “Rosebud Flightbloom! You were a leg-
+in register; over the full continuation, theme CV          end in the blind river games!” “No! No way! You
+and affective charge fall while neutral narration          were in the Cult of the Purple Dinosaur Flower?
+increases.                                                 Really?” Rosalie exclaimed . . . Dr. Diaz . . .
+                                                           pulled out their own lumpy, shiny purple stone.
+S TORY S TAR (public-platform fiction). Shared             Rosalie reached into her borrowed blazer and
+prefix summary. Two non-human atmospheric be-              produced a nearly identical stone. Both burst out
+ings debate whether intervening in a human crisis          laughing.
+would also serve their own survival.                     • RLVR. “You led the artifact retrieval team. I
+• Human continuation. “First we save an intelli-           followed your group’s dispatch reports . . . You
+  gent species from extinction.”                           saved that rare seed from floodwaters—and your
+• Base continuation. “Felp shrank his pressure             account of the cave-in was cited in my thesis.
+  membrane into a ball and sent billions of identi-        I’ve admired your work ever since.” Rosalie’s
+  cal messages.”                                           jaw dropped open . . .
+The human oscillates across kinds of beat—                register breaks—not from incoherence. A lower
+exclamatory dialogue, a physical action (producing        CV therefore indicates a flatter, more regularized
+the stones), shared laughter—in quick, unequal            rhythm rather than merely tighter local cohesion,
+jumps; the model delivers one continuous, evenly          which is the same conclusion the shuffle null and
+paced admiring speech.                                    the numerator/denominator decomposition reach
+                                                          quantitatively (Appendices I.1 and I.2).
+(b) Tonal interruption (human CV 0.42 vs.
+RLVR 0.11).
+• Human. It is nice to just literally float and be
+  moved about by the gentle waves. I wish this
+  moment could last forever. Clang! Clang! Ugh!
+  It is the bell from the boat calling us to return for
+  lunch . . . My snorkeling time is sadly over. How-
+  ever, I’ll always remember my time exploring the
+  sea.
+• RLVR. But just beneath the pleasant quiet, a
+  faint, sinuous shadow undulates along the sand.
+  I freeze. My heart skips . . . instinct takes over
+  and I tuck my knees to my chest and hover just
+  above the bottom. The movement stirs up the silt
+  and the shadow wavers and dissolves.
+The human dwells (stillness, a wish), is ruptured by
+an offstage sound, cuts to departure, and closes on
+reflection—three registers in a few sentences. The
+model sustains a single, continuously escalating
+suspense beat.
+
+(c) Unbridged time-skip (human CV 0.25 vs.
+RLVR 0.14).
+• Human. . . . for tonight, we are having another
+   round together . . . We start to sing together,
+  “we’re not going to bake it!” . . . Don’t worry,
+   we’re all taking cabs home. Election day is fi-
+   nally here, my friends. All of us are at the pub
+   with Sam.
+• RLVR. As I twist off the cap of my beer, a new
+   idea bubbles up . . . “We need music. Everyone
+   remembers Footloose, right?” . . . plans start
+   bubbling fast as froth on our beers: a street dance
+   . . . a dueling stereo system. Flashing lights.
+The human jumps from “tonight” to “Election day
+is finally here” with no transition sentence; the
+model stays inside one continuous brainstorm. Two
+further splice types recur and are omitted for space:
+register or frame breaks, and syntactic fracture (e.g.,
+“I could not. Think.”).
+
+Reading. In each pair the model continuation is
+the more locally coherent one, and that smooth-
+ness is precisely what the low CV records.
+The human’s higher CV comes from deliberate
+discontinuity—unbridged time-skips, interruptions,
+

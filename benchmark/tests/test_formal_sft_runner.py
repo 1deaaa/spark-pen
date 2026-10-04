@@ -285,6 +285,7 @@ def test_generate_eval_batches_with_left_padding_and_independent_eos(
 
     fake_torch = SimpleNamespace(
         tensor=real_torch.tensor,
+        manual_seed=real_torch.manual_seed,
         long=real_torch.long,
         inference_mode=real_torch.inference_mode,
         cuda=FakeCuda(),
@@ -366,11 +367,16 @@ def test_generate_eval_batches_with_left_padding_and_independent_eos(
     assert report["batches"][0]["memory"]["peak_reserved"] == 456
 
 
+@pytest.mark.parametrize("case_names", [("sample", "other"), ("other", "sample"), ("sample",)])
 def test_generate_eval_transmits_explicit_sampling_config(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
+    case_names: tuple[str, ...],
 ) -> None:
     import torch as real_torch
+
+    seeds = []
+    monkeypatch.setattr(RUNNER, "set_seed", lambda seed, _torch: seeds.append(seed))
 
     monkeypatch.setattr(RUNNER.p3, "tokenizer_ids", lambda *_args, **_kwargs: [1, 2])
     monkeypatch.setattr(
@@ -386,6 +392,7 @@ def test_generate_eval_transmits_explicit_sampling_config(
 
     fake_torch = SimpleNamespace(
         tensor=real_torch.tensor,
+        manual_seed=real_torch.manual_seed,
         long=real_torch.long,
         inference_mode=real_torch.inference_mode,
         cuda=FakeCuda(),
@@ -420,6 +427,9 @@ def test_generate_eval_transmits_explicit_sampling_config(
             assert kwargs["do_sample"] is True
             assert kwargs["temperature"] == 0.6
             assert kwargs["top_p"] == 0.95
+            assert kwargs["top_k"] == 40
+            assert kwargs["min_p"] == 0.05
+            assert kwargs["repetition_penalty"] == 1.0
             completion = real_torch.tensor([[99]])
             return real_torch.cat((kwargs["input_ids"], completion), dim=1)
 
@@ -427,7 +437,7 @@ def test_generate_eval_transmits_explicit_sampling_config(
     report = RUNNER.generate_eval(
         model,
         FakeTokenizer(),
-        [{"task_id": "sample", "messages": [{"role": "user", "content": "请求"}]}],
+        [{"task_id": name, "messages": [{"role": "user", "content": "请求"}]} for name in case_names],
         SimpleNamespace(
             eval_max_seq_length=8,
             eval_max_new_tokens=4,
@@ -439,6 +449,7 @@ def test_generate_eval_transmits_explicit_sampling_config(
         fake_torch,
         output_name="sampling.jsonl",
     )
+    assert seeds == [RUNNER.derive_seed({"task_id": name}, 3407) for name in case_names]
 
     assert model.generate_kwargs is not None
     assert report["sampling"] == {

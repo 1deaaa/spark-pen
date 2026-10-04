@@ -1,0 +1,14 @@
+[
+  {"title": "POLARIS: Guiding Small Models to Write Long Stories"},
+  {"title": "Learning to Reason for Long-Form Story Generation"},
+  {"doi": "10.18653/v1/2025.naacl-long.63", "title": "Generating Long-form Story Using Dynamic Hierarchical Outlining with Memory-Enhancement"},
+  {"title": "ConWriter: Transition-Constrained Stateful Long-Form Story Generation with Lightweight Neuro-Symbolic Consistency Control"},
+  {"doi": "10.18653/v1/2026.eacl-long.362", "title": "LitBench: A Benchmark and Dataset for Reliable Evaluation of Creative Writing"},
+  {"doi": "10.18653/v1/2024.findings-acl.297", "title": "Disentangling Length from Quality in Direct Preference Optimization"},
+  {"doi": "10.1145/3772318.3791276", "title": "Can Good Writing Be Generative? Expert-Level AI Writing Emerges through Fine-Tuning on High Quality Books"},
+  {"title": "Narrative Flattening: How Post-Training Compresses Thematic, Affective, and Stylistic Variation in LLM Fiction"},
+  {"title": "DPWriter: Reinforcement Learning with Diverse Planning Branching for Creative Writing"},
+  {"doi": "10.18653/v1/2026.findings-acl.410", "title": "Lost in Stories: Consistency Bugs in Long Story Generation by LLMs"},
+  {"doi": "10.1162/tacl_a_00638", "title": "Lost in the Middle: How Language Models Use Long Contexts"},
+  {"doi": "10.48550/arxiv.2408.07055", "title": "LongWriter: Unleashing 10,000+ Word Generation from Long Context LLMs"}
+]

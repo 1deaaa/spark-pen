@@ -10,6 +10,7 @@ DATA_ROOT="${SPARKPEN_DATA:-/root/autodl-tmp}"
 MODEL="${SPARKPEN_MODEL:-${DATA_ROOT}/unsloth/models/qwopus-v3}"
 ADAPTER="${SPARKPEN_ADAPTER:-}"
 LOCAL_DECISION="${SPARKPEN_LOCAL_DIAG_DECISION:-}"
+CONVERSION_MANIFEST="${SPARKPEN_CONVERSION_MANIFEST:-}"
 LLAMA_CPP="${SPARKPEN_LLAMA_CPP:-/root/llama.cpp}"
 LLAMA_SERVER="${SPARKPEN_LLAMA_SERVER:-${LLAMA_CPP}/build/bin/llama-server}"
 OUTPUT_ROOT="${SPARKPEN_DIAG_OUTPUT:-${DATA_ROOT}/unsloth/outputs/adapter-deployment-$(date +%Y%m%d-%H%M%S)}"
@@ -149,15 +150,15 @@ if [[ -z "$ADAPTER" ]]; then
   echo "运行前必须设置 SPARKPEN_ADAPTER" >&2
   exit 2
 fi
-if [[ -z "$LOCAL_DECISION" ]]; then
-  echo "运行前必须设置 SPARKPEN_LOCAL_DIAG_DECISION" >&2
+if [[ -z "$LOCAL_DECISION" && -z "$CONVERSION_MANIFEST" ]]; then
+  echo "运行前必须设置 SPARKPEN_LOCAL_DIAG_DECISION 或 SPARKPEN_CONVERSION_MANIFEST" >&2
   exit 2
 fi
 
 if [[ "$DRY_RUN" -eq 0 ]]; then
   require_path SPARKPEN_MODEL "$MODEL"
   require_path SPARKPEN_ADAPTER "$ADAPTER"
-  require_path SPARKPEN_LOCAL_DIAG_DECISION "$LOCAL_DECISION"
+  require_path conversion_input "${CONVERSION_MANIFEST:-$LOCAL_DECISION}"
   require_path adapter_diagnostic_gate.py "$GATE"
   require_path convert_hf_to_gguf.py "$CONVERT_HF"
   require_path gguf-py "$GGUF_PYTHON_PATH"
@@ -166,8 +167,13 @@ if [[ "$DRY_RUN" -eq 0 ]]; then
   mkdir -p "$(dirname "$Q8_GGUF")"
 fi
 
-run_cmd "$PYTHON" "$GATE" verify-cloud-input \
-  --decision "$LOCAL_DECISION" --model "$MODEL" --adapter "$ADAPTER"
+if [[ -n "$CONVERSION_MANIFEST" ]]; then
+  run_cmd "$PYTHON" "$REPO/benchmark/independent_eval/prepare_measurement.py" \
+    --manifest "$CONVERSION_MANIFEST" --model "$MODEL" --adapter "$ADAPTER"
+else
+  run_cmd "$PYTHON" "$GATE" verify-cloud-input \
+    --decision "$LOCAL_DECISION" --model "$MODEL" --adapter "$ADAPTER"
+fi
 
 run_cmd "$PYTHON" "$REPO/sft-data-gen/p3_training_smoke.py" --merge-only \
   --model "$MODEL" --adapter "$ADAPTER" --run-dir "$MERGE_RUN" \
@@ -209,10 +215,10 @@ else
 fi
 
 if [[ "$DRY_RUN" -eq 0 ]]; then
-  cp "$LOCAL_DECISION" "$OUTPUT_ROOT/local-hf-diagnostic-decision.json"
+  cp "${CONVERSION_MANIFEST:-$LOCAL_DECISION}" "$OUTPUT_ROOT/conversion-input.json"
   sha256sum \
     "$ADAPTER/adapter_model.safetensors" \
-    "$LOCAL_DECISION" \
+    "$OUTPUT_ROOT/conversion-input.json" \
     "$MERGE_REPORT" \
     "$Q8_GGUF" \
     "$OUTPUT_ROOT/q8-gguf-integrity.json" \

@@ -1,0 +1,1049 @@
+    Disentangling Length from Quality in Direct Preference Optimization
+                        Ryan Park*                                      Rafael Rafailov*
+                     Stanford University                               Stanford University
+                   rypark@stanford.edu                              rafailov@stanford.edu
+
+                      Stefano Ermon                                        Chelsea Finn
+                    Stanford University                                 Stanford University
+                   ermon@stanford.edu                                 cbfinn@stanford.edu
+
+                       Abstract
+
+    Reinforcement Learning from Human Feed-
+    back (RLHF) has been a crucial component
+    in the recent success of Large Language Mod-
+    els. However, RLHF is know to exploit biases
+    in human preferences, such as verbosity. A
+    well-formatted and eloquent answer is often
+    more highly rated by users, even when it is
+    less helpful and objective. A number of ap-
+    proaches have been developed to control those
+    biases in the classical RLHF literature, but the
+    problem remains relatively under-explored for
+                                                             Figure 1: Average win rates versus generation length
+    Direct Alignment Algorithms such as Direct
+                                                             (Liu, 2024) on the Alpaca Eval benchmark (Dubois
+    Preference Optimization (DPO). Unlike classi-
+                                                             et al., 2024). While the highest-scoring open-source
+    cal RLHF, DPO does not train a separate reward
+                                                             models can match the overall performance of strong
+    model or use reinforcement learning directly, so
+                                                             closed models, they lag significantly on length-corrected
+    previous approaches developed to control ver-
+                                                             basis.
+    bosity cannot be directly applied to this setting.
+    Our work makes several contributions. For the
+    first time, we study the length problem in the
+    DPO setting, showing significant exploitation            2022) has been a significant component in those ad-
+    in DPO and linking it to out-of-distribution             vances and is now a standard part of advanced LLM
+    bootstrapping. We then develop a principled              training pipelines (Ouyang et al., 2022; Bai et al.,
+    but simple regularization strategy that prevents         2022a; Touvron et al., 2023; Jiang et al., 2024; Anil
+    length exploitation while still maintaining im-          et al., 2023). Currently, all the leading LLMs de-
+    provements in model quality. We demonstrate
+                                                             ploy some sort of RLHF pipeline (Dubois et al.,
+    these effects across datasets on summarization
+    and dialogue, where we achieve up to 20% im-             2024; Zheng et al., 2023; Liang et al., 2023). The
+    provement in win rates when controlling for              classical approach consists of three-stages. The
+    length, despite the GPT-4 judge’s well-known             first stage begins with a general model pre-trained
+    verbosity bias.                                          with next-token prediction on a large corpus of text
+                                                             (Radford et al., 2019; Brown et al., 2020), which
+1   Introduction                                             is then further-tuned for instruction-following pur-
+                                                             poses (Wei et al., 2022). In the second stage, the
+                                                             model is prompted with general requests, and gen-
+   Recently, Large Language Models (LLMs) have
+                                                             erates multiple possible answers, which are then
+seen significant improvements in capabilities, such
+                                                             ranked by the user. These ratings are used to train
+as code-generation, mathematical reasoning, and
+                                                             a reward model, which represents human prefer-
+tool use. Importantly, they can now fluently inter-
+                                                             ences (Christiano et al., 2017; Stiennon et al., 2022;
+act with users and follow their instructions, leading
+                                                             Ziegler et al., 2020; Bai et al., 2022a; Touvron et al.,
+to their widespread adoption. Fine-tuning with
+                                                             2023). In the final stage, the instruction-tuned LLM
+Reinforcement Learning from Human Feedback
+                                                             is further trained to maximize expected rewards
+(RLHF) (Christiano et al., 2017; Stiennon et al.,
+                                                             from the previously trained reward model (a proxy
+    *Denotes equal contribution                              for user preferences) using general purpose rein-
+                                                         4998
+                 Findings of the Association for Computational Linguistics: ACL 2024, pages 4998–5017
+                         August 11-16, 2024 ©2024 Association for Computational Linguistics
+Figure 2: Distribution of response lengths of human feedback datasets, average length is marked by the dashed
+line. First Column: Statistics on Anthropic’s Helpful and Harmless dialogue dataset (Bai et al., 2022b). Second
+Column: Statistics on the Reddit TL;DR summarization dataset (Stiennon et al., 2022). While both datasets exhibit
+a small bias in preference towards longer responses, the un-regularized DPO model produces answers twice as long
+on average, with lengths significantly out of distribution of the feedback dataset. Third and Fourth Columns:
+Comparison between the SFT, DPO and length-regularized DPO models on HH and TLDR respectively. While
+length-regularized DPO algorithm still generates longer answers on average, it stays closer to the SFT model.
+
+
+forcement learning algorithms (Schulman et al.,           the the difference of distribution lengths between
+2017; Mnih et al., 2016). While successful, this          the preferred and rejected answers. This effect is
+pipeline is technically complex and computation-          even observed in in strong propriety models, such
+ally expensive, mainly due to the final stage of RL       as GPT-4 (John Schulman et al., 2022), which is
+optimization.                                             now frequently used to evaluate the performance
+   The quality of the learned reward model is             of other LLMs (Dubois et al., 2024; Zheng et al.,
+crucial for the RLHF process (Touvron et al.,             2023; Zeng et al., 2023). However, even as an eval-
+2023). However, prior works have demonstrated             uator, GPT-4 exhibits strong preferences for length.
+that reward models can be exploited (Casper et al.,       Prior work (Wang et al., 2023) has noted that when
+2023; Gao et al., 2023) due to a Goodhart’s law           evaluating 13B parameter models in head-to-head
+effect (Clark and Amodei, 2016; Manheim and               comparisons with the Davinci-003 model, win rates
+Garrabrant, 2019; Skalse et al., 2022; Lambert            and the average number of unique tokens in the
+and Calandra, 2023). Under this phenomenon, the           model’s response have correlation of 0.96.
+model can achieve high rewards during the RL                 Recently, Direct Preference Optimization
+training while generating undesirable behaviours          (Rafailov et al., 2023) has emerged as an alter-
+(Gao et al., 2023; Dubois et al., 2024). A particu-       native to the standard RLHF pipeline. The key
+lar case of the reward exploitation phenomenon is         observation of DPO is that the reward model can
+the well-known verbosity issue - models fine-tuned        directly be re-parameterized through the optimal
+with RLHF generate significantly longer answers,          LLM policy obtained in the reinforcement learning
+without necessarily improving the actual quality          stage. This allows us to directly train the language
+(Singhal et al., 2023; Kabir et al., 2023). This          model through the reward learning pipeline,
+has been linked to an explicit bias in the prefer-        eliminating the need for the reinforcement learning
+ence data towards longer responses (Singhal et al.,       stage. This algorithm has become widely used,
+2023). However, the statistical increase in verbosity     since it can train completely offline, yielding better
+of RLHF-trained models significantly outmatches           simplicity of tuning, speed, and resource efficiency,
+                                                     4999
+while still maintaining performance (Dubois et al.,       learning loop using the trained reward model.
+2024; Jiang et al., 2024). For these reasons, it          SFT: During this stage, we use a dataset of prompts
+has also been widely adopted by the open-source           x and high-quality answers y to train an LLM with
+community. At the time of this writing, 9 out of          next-token prediction to obtain a model πSFT (y|x).
+the top 10 models on the HuggingFace Open LLM             In our notation, we treat the entire prompt and
+Leaderboard use DPO as part of their training             answer strings as a single variable.
+pipeline.                                                 Reward modeling Phase: In the second phase the
+   While the question of length exploitation has          instruction-tuned model is given prompts x, and
+been extensively studied in the classical RLHF            produces pairs of answers (y1 , y2 ) ∼ πSFT (y|x).
+pipeline, it has not been explored in the DPO set-        Users then rank the answers. We denote these pref-
+ting. RLHF-style reward models are explicit, mak-         erences as yw ≻ yl | x, where yw and yl are
+ing them susceptible to issues like reward overopti-      the preferred and dispreferred answer. The rank-
+mization (Gao et al., 2023). It is unclear whether        ings are usually assumed to be generated by the
+these issues transfer to DPO, where the lack of an        Bradley-Terry (BT) (Bradley and Terry, 1952), in
+explicit reward model means the problem of reward         which the preference distribution p is assumed to
+overoptimization is harder to define. To complicate       be driven by an unobserved latent reward r(x, y)
+this issue, others have argued that apparent gains in     and the following parametrization:
+open-source model performance across automated
+benchmarks are driven by evaluator’s verbosity bias                                  exp (r(x, y1 ))
+                                                          p(y1 ≻ y2 | x) =                                    .
+(Liu, 2024). These statistics are demonstrated in                           exp (r(x, y1 )) + exp (r(x, y2 ))
+                                                                                                         (1)
+Figure 1, as open-source models can match the
+                                                          Then, given a dataset of user rankings D =
+overall performance of proprietary ones, but lag           (i) (i) (i) N
+significantly on length-corrected basis.                    x , yw , yl i=1 , we can train a parameterized
+We make several contributions in our work:                reward model rϕ (x, y) using maximum likelihood:
+First, we show the length exploitation is quite preva-
+                                                              LR (rϕ , D) =
+lent in DPO. We demonstrate empirically (for the                                                            
+first time) that in this settings OOD extrapolation          −E(x,yw ,yl )∼D log σ(rϕ (x, yw ) − rϕ (x, yl ))
+issues emerge similarly to classical RLHF. Next,                                                              (2)
+we derive a simple but efficient regularization ap-
+                                                          where σ is the logistic function.
+proach, showing it can effectively control verbosity
+                                                          Reinforcement Learning Phase: During the fi-
+and minimally impact performance even under a
+                                                          nal phase, we use the learned reward function in
+length-biased judge which also explains other em-
+                                                          an RL loop where the LLM is treated as a policy.
+pirical phenomena in DPO training, such as early
+                                                          The most common optimization objective is the
+convergence.
+                                                          following:
+2   Preliminaries                                                                               
+                                                                  max Ex∼D,y∼πθ (y|x) rϕ (x, y) −
+                                                                   πθ
+In this section, we will outline the core compo-                                                  
+                                                                      βDKL πθ (y | x) || πref (y|x)    (3)
+nents of the standard RLHF pipeline Ziegler et al.;
+Stiennon et al.; Bai et al.; Ouyang et al.) and the Di-   where πref (y|x) is a reference distribution (usually
+rect Preference Optimization algorithm (Rafailov          taken to be πref (y|x)) and β is a hyper-parameter.
+et al., 2023), which is central to our analysis and       This objective trades off maximizing the reward
+regularization derivations.                               rϕ (x, y) and the regularizing divergence term,
+                                                          which prevents the policy from drifting far from
+2.1 Reinforcement Learning From Human
+                                                          πref (y|x). This objective is then optimized using a
+    Feedback
+                                                          general purpose RL algorithm, such as PPO (Schul-
+The standard RLHF pipeline consists of three              man et al., 2017).
+stages: 1) we first pre-train a general LLM for
+instruction-following purposes with supervised            2.2    Direct Preference Optimization
+fine-tuning (SFT); 2) next, we gather human feed-         Direct Preference Optimization (Rafailov et al.,
+back and train a parameterized reward model; 3)           2023) starts with the same objective as Eq. 3. How-
+we further optimize the LLM in a reinforcement            ever, DPO assumes we have access to the ground
+                                                      5000
+truth reward r(x, y) and derives an analytical trans-   problems in the following objective:
+formation between the optimal reward and optimal                                        
+policy. This can be substituted back into the reward       max Ex∼D,y∼πθ (y|x) r(x, y) − α|y|−
+                                                             πθ
+optimization objective in Eq. 2, which allows us                                                   
+                                                                      βDKL πθ (y | x) || πref (y|x)         (6)
+to train the optimal model directly on the feedback
+data using the following objective:                     where we assume that r(x, y) is still the same la-
+                                                        tent reward driving human preferences. We can fol-
+       LDPO (πθ ; πref ) =                              low the same derivations in (Rafailov
+                                                                                             et al., 2023)
+                   h                                   for the reward function r(x, y) − α|y| and obtain
+                                 πθ (yw | x)
+    −E(x,yw ,yl )∼D log σ β log                −        the optimal solution to Eq. 6 as
+                                 πref (yw | x)
+                                 πθ (yl | x) i                 π ∗ (y|x) =
+                                                                               1          1
+                                                                                   πref e β
+                                                                                            (r(x,y)−α|y|)
+                                                                                                            (7)
+                           β log                 (4)                          Z(x)
+                                 πref (yl | x)
+                                                                       P         1
+                                                                                   (r(x,y)−α|y|)
+                                                        where Z(x) = y πref e β                  . With some
+Here, the parameter β is the same as in Eq. 3, and
+                                                        simple algebra, we can then obtain the equivalent
+similarly controls the trade-off between expected
+                                                        regularized reward re-formulation:
+reward and divergence from the model initializa-
+tion. The DPO objective is attractive since it allows                     π ∗ (y|x)
+                                                           r(x, y) = β log          + β log Z(x) + α|y|
+us to recover the optimal model using a standard                         πref (y|x)
+classification loss, without the need for on-policy                                                   (8)
+sampling or significant amount of hyper-parameter       We can then plug in Eq. 8 into the reward mod-
+tuning. Eq. 4 resembles the reward modeling ob-         eling stage in Eq. 2, which yields the following
+jective in Eq. 2 under the parameterization             regularized DPO objective:
+
+                                                             LR−DPO (πθ ; πref ) =
+                              πθ (y | x)                                   h     
+            rθ (x, y) = β log                    (5)                                     πθ (yw | y)
+                              πref (y | x)                  −E(x,yw ,yl )∼D log σ β log                 −
+                                                                                         πref (yw | x)
+   We will refer to this as the DPO "implicit re-                                        πθ (yl | x)
+                                                                                   β log               +
+ward". Theorem 1 in (Rafailov et al., 2023) shows                                        πref (yl | x)
+                                                                                                     i
+that this is indeed a valid parameterization of a                                  (α|yw | − α|yl |)      (9)
+reward model without loss of generality. If we sub-
+stitute this form of rθ (x, y) into the RL objective    This is similar to the standard DPO objective, ex-
+3, we can obtain the optimal solution in a closed       cept for an additional regularization term (α|yw | −
+form, which happens to be πθ . We will return to the    α|yl |) in the logit of the binary classification loss.
+interpretation of DPO as an implicit reward func-       Recent work (Zhou et al., 2023), aims to develop a
+tion later on in our analysis of out-of-distribution    multi-objective optimization approach and arrives
+bootstrapping.                                          at a similar objective involving a mixture of reward
+                                                        models, while we focus on optimization robustness
+3     Building in Explicit Regularization in            of DPO. Another concurrent work (Chen et al.,
+      DPO                                               2024) also consider the length exploitation prob-
+                                                        lem in the classical RLHF pipeline, suggesting a
+Prior works have explicitly considered length-          similar regularization in the reward modeling stage
+regularization in the classical RLHF pipeline (Sing-    in Eq. 2. This regularizer helps disentangle answer
+hal et al., 2023), however these methods do not         quality from length, demonstrating meaningful im-
+transfer directly to direct alignment algorithms,       provement in length-controlled performance. Our
+such as DPO (Rosset et al., 2024). We derive            derivations can be seen as the DPO implicit reward
+a length-regularized version of the algorithm by        counterpart to this classical RLHF approach, ex-
+adding a regularized term to Eq. 3. The below           plicitly linking the regularized reward modeling
+considerations hold for a general regularizer, but      problem to an equivalent regularized RL setup.
+we focus on a length term α|y|, where α is a hyper-        Similar to the original DPO formulation, the reg-
+parameter and |y| denotes the token-length of the       ularized objective still aims to increase the likeli-
+answer y. We then formulate the regularized RL          hood along the preferred answer, while decreasing
+                                                    5001
+                  Dataset                        Preferred Length              Dispreferred Length
+                                                Mean Median Std.               Mean Median Std.
+                  Anthropic RLHF HH              79.6      57.0         74.0   75.7     51.0     73.3
+                  Reddit TL;DR                   37.9      36.0         13.9   35.2     34.0     13.4
+
+Table 1: Summary statistics across preference datasets. Bold indicates maximum between preferred and dispreferred
+statistic for a particular dataset. Statistics do not exclude long tails.
+
+
+the likelihood along the dis-preferred answer, mod-               4.2    Length Exploitation in DPO and
+ulated by a weighting term. This term is equivalent                      Effectiveness of Regularization
+to the original DPO formulation with the addition
+                                                              We first consider the Anthropic Helpful and Harm-
+of the regularization margin α|yw | − α|yl |. We can
+                                                              less and Reddit TL;DR datasets. For both tasks,
+interpret this as an additional per-example learn-
+                                                              we train models with three parameter values β ∈
+ing rate, which up-weighs the gradient on feedback
+                                                              [0.5, 0.1, 0.05] and then sample 256 answers using
+pairs, in which the selected answer is shorter and
+                                                              prompts from the evaluation dataset. The length
+down-weights the gradient on pairs in which the
+                                                              histograms are shown in Fig. 2. The first two
+selected answer is longer, proportional to the dif-
+                                                              columns show the answer length distribution for
+ference in length.
+                                                              the set of preferred, rejected and DPO-generated
+                                                              answers, with each row corresponding to a different
+4    Experiments
+                                                              β parameter value. We see that the DPO generated
+In this section we will empirically investigate the           answers are, on average, significantly longer than
+verbosity exploitation issues in DPO, the effective-          both the preferred and rejected answers. Models
+ness of our regularization strategy and the potential         trained with smaller values of β generate longer
+causes of these effects. We beging with a descrip-            responses on average, which is expected since β
+tion of our evaluation tasks and models.                      controls the deviation from the initial policy. Not
+                                                              only does the DPO model generate longer answers,
+4.1 Datasets and Models                                       it also generates answers that are significantly out-
+We utilize three different setups in our experimen-           of-distribution in terms of length from the offline
+tal setting based on summarization, dialogue and              preference dataset.
+general instruction-following.                                   The third and fourth column in Fig. 2 show re-
+Summarization We use the standard Reddit                      sults for the SFT, DPO the length-regularized DPO
+TL;DR (TL;DR) summarization dataset from (Sti-                model introduced in Section 3. We use α = 0.01
+ennon et al., 2022), which consists of a Reddit post          and α = 0.05 for the Anthropic Helpful and Harm-
+and several short summaries, judged for quality and           less and Reddit TL;DR datasets respectively. While
+informativeness by human evaluators.                          the length-regularized models still show mild in-
+Dialogue: For our dialogue experiment we use                  crease in average length, they match the SFT model
+the Anthropic Helpful and Harmless (HH) datasets              much more closely. Moreover, they do not gener-
+(Bai et al., 2022b), which consists of general con-           ate answers with significantly out-of-distribution
+versations with a language model assistants, which            lengths. This indicates that the proposed algo-
+are also ranked by human annotators.                          rithm can efficiently regularize the verbosity of
+   Datasets statistics are included in Table 1 where          the trained model.
+exhibit a small length bias in the preferred re-
+sponse. Following (Rafailov et al., 2023), we use                 4.3    Length Versus Quality Trade-Offs
+the Pythia 2.8B (Biderman et al., 2023) for both                  In this section, we evaluate the length versus qual-
+the dialogue and summarization tasks, carrying out                ity model trade-offs. For the Anthropic Helpful
+full-parameter fine-tuning using the DPO original                 and Harmless and Reddit TL;DR datasets, we use
+codebase2 with default hyperparameters, except                    the answers sampled from DPO policies and com-
+when noted otherwise. See C for more details.                     pare them head-to-head against the dataset pre-
+   2
+     https://github.com/eric-mitchell/direct-preference-          ferred answer, with GPT-4 as an evaluator. Our
+optimization                                                      main results are shown in Fig. 3, which plots
+                                                           5002
+Figure 3: Sampled lengths vs. GPT-4 winrates for HH and TLDR test sets. 256 samples evaluated for length and
+winrates. GPT-4-0613 used as judge with prompt similar to (Rafailov et al., 2023), with random position flipping.
+
+
+model win rates against average answer length,            HH and TL;DR, length-regularized models trained
+with 90% confidence intervals. We again evalu-            with β = 0.05 and β = 0.01 match the average
+ate all models with β ∈ [0.05, 0.1.0.5]. For HH,          length of train runs with β = 0.5 (Fig. 3). At the
+we use α ∈ [0, 0.005, 0.01]; for TL;DR, we use            same time, these runs have statistically significant
+α ∈ [0, 0.2, 0.5] (α = 0 is standard DPO). Sim-           higher KL divergences and win rates as shown in
+ilar to before, we see that the length-regularized        Fig. 3. We hypothesize that this indicates the exis-
+training can efficiently control verbosity, signifi-      tence of different factors driving human preference,
+cantly decreasing the average length of the answers       with length only partially accounting for the policy
+as compared to standard DPO. Moreover, on the             KL divergence.
+HH task, regularization also leads to mild improve-
+ment in win rates, but a slight decrease on TL;DR         4.5   DPO and Early Convergence
+(although both of these are not statistically signifi-
+cant). These results are quite promising, as GPT-4        In (Rafailov et al., 2023), the authors show early
+is known to have a significant length bias in its pref-   convergence of the DPO algorithm on the HH
+erences (Wang et al., 2023; Singhal et al., 2023).        dataset. DPO achieves its best performance within
+On both HH and TL;DR, the length-regularized              a few hundred gradient steps, and does not improve
+experiments with β = 0.05 and β = 0.01 match              with further training. Similar observations have
+the average lengths of the corresponding β = 0.5          also been made within the open-source community.
+runs, but achieve statistically significant higher cor-   We claim that this effect is likely due to length
+responding win rates, with close to 20% improve-          exploitation and the biased GPT-4 evaluator. In
+ment on HH and close to 15% improvement on                Fig. 5, we consider the training progression on the
+TL;DR.                                                    HH dataset with β = 0.1. We compare the regular
+                                                          DPO run (α = 0) with the length-regularized one
+                                                          (α = 0.1). We train for two epochs and evaluate in-
+4.4 Is Length a Proxy for KL-Divergence?
+                                                          termediate checkpoints on the same set of prompts
+In the constrained RL problem in Eq. 3 and the            for average answer length, win rates, and KL di-
+corresponding DPO objective in Eq. 4, the β pa-           vergence. Within the first 10% of the epoch, the
+rameter controls the degree of policy divergence          standard DPO run produces answers almost twice
+from the initial reference model. In Fig. 2 and           as long as the SFT model. Standard DPO achieves
+Fig. 3, we see that average length of the model           its highest win rate here, with only KL divergence
+generated answers is inversely proportional to the        and average length increasing steadily with further
+β parameter. In this section, we investigate the          training. In contrast, the length-regularized run
+relationship between the length-regularized DPO           sees little to no intermediate increase in length,
+objective in Eq. 9 and the KL divergence from the         but steady improvement in win rates throughout
+initial policy. In Fig. 4, we plot the trained policy’s   training and slow increases in divergence from the
+KL divergence from πref for the different values of       reference policy. Our final regularized checkpoint
+β and α parameters. We see only a weak correla-           outperforms the non-regularized model along all
+tion between KL divergence and length. For both           fronts (KL, winrate, and length) at the end of 2
+                                                      5003
+Figure 4: KL divergence vs. sampled lengths for HH and TL;DR. The KL budget is only weakly correlated with
+winrates and length. On the TL;DR datasets some less verbose checkpoints actually have higher KL divergences.
+
+
+
+
+Figure 5: Evolution of HH sample length, winrates, and KL divergence within two epochs of DPO training. Error
+bars indicate 90% confidence intervals. The length-regularized model achieves higher final winrates over the regular
+DPO model, at less than 40% of the KL budget and almost half the response length. Moreover, the length-regularized
+model demonstrates steady improvement throughout training, while standard DPO performance peaks early on tin
+the first epoch and does not improve further, indicating it is not able to learn more complex features of the data.
+
+
+epochs. We hypothesize that the regular DPO                 the exploding length issue in DPO training is simi-
+training quickly increases length, exploiting the           larly driven by out-of-distribution exploitation. We
+evaluator’s bias, but fails to capture more complex         consider the DPO algorithm as an implicit reward
+preference features. On the other hand, the length-         training method, as outlined in Section 2.2. We
+regularized training run is able to disentangle the         investigate the behavior of the implicit reward rθ as
+verbosity component and fit other, more difficult           defined in Eq. 5. Since the DPO policy πθ is the op-
+quality features over a longer training period.             timal solution to the constrained RL problem in Eq.
+                                                            3 corresponding to rθ , any exploitation behaviour
+4.6 What Drives Length Exploitation?                        from the policy must be driven by the reward func-
+                                                            tion. In Fig. 6, we evaluate rθ trained with β = 0.1
+In classical RLHF, excessive model verbosity                and different α parameters on the offline feedback
+(John Schulman et al., 2022) has been well under-           dataset (within its training distribution) and on an-
+stood as a reward exploitation problem (Gao et al.,         swers generated by the corresponding DPO policy
+2023; Casper et al., 2023; Lambert and Calandra,            (out of distribution). Surprisingly, within distri-
+2023), driven by a bias in the feedback datasets            bution, the corresponding implicit reward models
+for longer answers. In particular, in the classical         exhibit weak to no length correlation (and even
+RLHF pipeline from Section 2.1, the reward model            negative length correlation with strong α regular-
+is continuously queried on new data generated by            ization). However, they all show significant length
+the model, creating an out-of-distribution (OOD)            bias out-of-distribution, with length explaining 30-
+robustness issue. These results do not directly trans-      46% of the reward variance (as measured by the R2
+fer to the DPO algorithm, as it does not train a sep-       of a linear regression of the implicit DPO reward
+arate reward model and only uses the offline feed-          on answer length).
+back dataset for training. Surprisingly, we find that
+                                                       5004
+Figure 6: Evaluation of the DPO implicit reward model as defined in Section 2.2 on in-distribution preferred
+(blue) and rejected (red) answers, as well as OOD answers (green) generated from the corresponding policy. The
+reward model exhibits little to no length bias in distribution, but significant length correlation outside its training
+distribution.
+
+
+5   Related Work                                             2024), which propose to disentangle length-biases
+                                                             from quality during the reward modeling stage. Our
+In this section we outline relevant work on reward           work can be seen as a DPO equivalent counter-part
+exploitation in RLHF and the verbosity bias.                 to these approaches.
+Reward Exploitation in RLHF: RLHF reward ex-                    As far as we are aware, this is the first work to
+ploitation, also known as reward over-optimization,          study the length exploitation problem for Direct
+is a well-known issue (Skalse et al., 2022; Pan et al.,      Alignment Algorithms such as DPO.
+2022; Casper et al., 2023; Lambert and Calandra,
+2023) in which during the reinforcement learning             6    Conclusion
+stage, the expected reward keeps improving, but
+                                                             In this work, we study the problem of length ex-
+the quality of the model begins to degrade after
+                                                             ploitation in the Direct Preference Optimization
+some point. These effects were confirmed analyti-
+                                                             (DPO) algorithm, extending its analysis from clas-
+cally in controlled experiments (Gao et al., 2023),
+                                                             sical RLHF to DPO for the first time. On two
+as well as empirically in user studies (Dubois et al.,
+                                                             standard human feedback datasets, we empirically
+2024). Increased model verbosity has been explic-
+                                                             show that DPO exhibits significant length hacking
+itly linked to this phenomenon (John Schulman
+                                                             across a range of hyperparameters. We then specif-
+et al., 2022). A number approaches have been
+                                                             ically link this phenomenon to out-of-distribution
+proposed to mitigate this issue, such as penaliz-
+                                                             bootstrapping. We derive an analytical length-
+ing epistemic uncertainty (Coste et al., 2023; Zhai
+                                                             regularized version of the DPO algorithm and show
+et al., 2023; Ahmed et al., 2024) or using mixture
+                                                             empirically that we can maintain model perfor-
+reward models (Moskovitz et al., 2023), but they
+                                                             mance, as evaluated by GPT-4 without significant
+do not explicitly target the length issue.
+                                                             increases in verbosity, boosting length-corrected
+Mitigating Length Biases in RLHF: A number of                win rates by up to 15-20%. Given the strong length
+works have sought to explicitly address length bi-           bias in public feedback datasets and the promi-
+ases in RLHF policies. (Ramamurthy et al., 2023)             nence of DPO in the open source community, we
+suggest setting a simple discount factor, which              hypothesize that many open-source models suffer
+improves naturalness of the generated language,              from similar length-exploitation issues, driving the
+(Singhal et al., 2023) carry out an extensive study of       observations of Fig. 1. Our results are encouraging,
+length correlations in classical RLHF and suggest            suggesting that open-source models could match
+a number of heuristic-based mitigating approaches.           proprietary ones on automated evaluations on a
+The closes to our approach are the works of (Shen            length corrected basis as well.
+et al., 2023) and the concurrent work of (Chen et al.,
+                                                        5005
+7   Limitations                                            Jakub Sygnowski, Alexandre Frechette, Charlotte
+                                                           Smith, Laura Culp, Lev Proleev, Yi Luan, Xi Chen,
+Our work addresses the particular issue of length          James Lottes, Nathan Schucher, Federico Lebron,
+exploitation in Direct Preference Optimization.            Alban Rrustemi, Natalie Clay, Phil Crone, Tomas
+Our regularization objective requires explicit             Kocisky, Jeffrey Zhao, Bartek Perz, Dian Yu, Heidi
+                                                           Howard, Adam Bloniarz, Jack W. Rae, Han Lu,
+penalty function (such as length) and may not be           Laurent Sifre, Marcello Maggioni, Fred Alcober,
+suitable to avoid general exploitation issues along        Dan Garrette, Megan Barnes, Shantanu Thakoor, Ja-
+axes separate from verbosity. Furthermore, we only         cob Austin, Gabriel Barth-Maron, William Wong,
+study the DPO objective, which might behave dif-           Rishabh Joshi, Rahma Chaabouni, Deeni Fatiha,
+                                                           Arun Ahuja, Ruibo Liu, Yunxuan Li, Sarah Cogan,
+ferently from other direct alignment algorithms,           Jeremy Chen, Chao Jia, Chenjie Gu, Qiao Zhang,
+which use different objective functions. We also           Jordan Grimstad, Ale Jakse Hartman, Martin Chad-
+e4valuate our approach on one model size and two           wick, Gaurav Singh Tomar, Xavier Garcia, Evan
+smaller-scale public datasets of human feedback. It        Senter, Emanuel Taropa, Thanumalayan Sankara-
+                                                           narayana Pillai, Jacob Devlin, Michael Laskin, Diego
+is unclear what the scaling laws of such exploitation      de Las Casas, Dasha Valter, Connie Tao, Lorenzo
+behaviours might be and to what degree they are de-        Blanco, Adrià Puigdomènech Badia, David Reitter,
+pendent on model size, capability and data quality         Mianna Chen, Jenny Brennan, Clara Rivera, Sergey
+beyond length biases. We believe these questions           Brin, Shariq Iqbal, Gabriela Surita, Jane Labanowski,
+                                                           Abhi Rao, Stephanie Winkler, Emilio Parisotto, Yim-
+are a promising direction for future work.                 ing Gu, Kate Olszewska, Yujing Zhang, Ravi Ad-
+                                                           danki, Antoine Miech, Annie Louis, Laurent El
+Ethics Statement                                           Shafey, Denis Teplyashin, Geoff Brown, Elliot Catt,
+                                                           Nithya Attaluri, Jan Balaguer, Jackie Xiang, Pi-
+This work focuses on alleviating and empirical ex-         dong Wang, Zoe Ashwood, Anton Briukhov, Al-
+trapolation issues during DPO training, specifically       bert Webson, Sanjay Ganapathy, Smit Sanghavi,
+an increasing verbosity bias. Experiments are ran          Ajay Kannan, Ming-Wei Chang, Axel Stjerngren,
+                                                           Josip Djolonga, Yuting Sun, Ankur Bapna, Matthew
+on publicly-available data and pre-trained models,
+                                                           Aitchison, Pedram Pejman, Henryk Michalewski,
+and do not release any new models for public use.          Tianhe Yu, Cindy Wang, Juliette Love, Junwhan Ahn,
+As a result, there should be no ethical concerns.          Dawn Bloxwich, Kehang Han, Peter Humphreys,
+                                                           Thibault Sellam, James Bradbury, Varun Godbole,
+Acknowledgements                                           Sina Samangooei, Bogdan Damoc, Alex Kaskasoli,
+                                                           Sébastien M. R. Arnold, Vijay Vasudevan, Shubham
+Chelsea Finn is a CIFAR Fellow in the Learning in          Agrawal, Jason Riesa, Dmitry Lepikhin, Richard Tan-
+Machines and Brains program. This work was also            burn, Srivatsan Srinivasan, Hyeontaek Lim, Sarah
+                                                           Hodkinson, Pranav Shyam, Johan Ferret, Steven
+supported by ONR grant N00014-22-1-2621 and                Hand, Ankush Garg, Tom Le Paine, Jian Li, Yu-
+the Volkswagen Group.                                      jia Li, Minh Giang, Alexander Neitz, Zaheer Abbas,
+                                                           Sarah York, Machel Reid, Elizabeth Cole, Aakanksha
+                                                           Chowdhery, Dipanjan Das, Dominika Rogozińska,
+References                                                 Vitaly Nikolaev, Pablo Sprechmann, Zachary Nado,
+                                                           Lukas Zilka, Flavien Prost, Luheng He, Marianne
+Ahmed M. Ahmed, Rafael Rafailov, Stepan Sharkov,           Monteiro, Gaurav Mishra, Chris Welty, Josh Newlan,
+  Xuechen Li, and Sanmi Koyejo. 2024. Scalable en-         Dawei Jia, Miltiadis Allamanis, Clara Huiyi Hu,
+  sembling for mitigating reward overoptimisation.         Raoul de Liedekerke, Justin Gilmer, Carl Saroufim,
+                                                           Shruti Rijhwani, Shaobo Hou, Disha Shrivastava,
+Rohan Anil, Sebastian Borgeaud, Yonghui Wu, Jean-          Anirudh Baddepudi, Alex Goldin, Adnan Ozturel,
+  Baptiste Alayrac, Jiahui Yu, Radu Soricut, Johan         Albin Cassirer, Yunhan Xu, Daniel Sohn, Deven-
+  Schalkwyk, Andrew M. Dai, Anja Hauth, Katie Mil-         dra Sachan, Reinald Kim Amplayo, Craig Swan-
+  lican, David Silver, Slav Petrov, Melvin Johnson,        son, Dessie Petrova, Shashi Narayan, Arthur Guez,
+  Ioannis Antonoglou, Julian Schrittwieser, Amelia         Siddhartha Brahma, Jessica Landon, Miteyan Patel,
+  Glaese, Jilin Chen, Emily Pitler, Timothy Lilli-         Ruizhe Zhao, Kevin Villela, Luyu Wang, Wenhao
+  crap, Angeliki Lazaridou, Orhan Firat, James Mol-        Jia, Matthew Rahtz, Mai Giménez, Legg Yeung,
+  loy, Michael Isard, Paul R. Barham, Tom Henni-           Hanzhao Lin, James Keeling, Petko Georgiev, Di-
+  gan, Benjamin Lee, Fabio Viola, Malcolm Reynolds,        ana Mincu, Boxi Wu, Salem Haykal, Rachel Sapu-
+  Yuanzhong Xu, Ryan Doherty, Eli Collins, Clemens         tro, Kiran Vodrahalli, James Qin, Zeynep Cankara,
+  Meyer, Eliza Rutherford, Erica Moreira, Kareem           Abhanshu Sharma, Nick Fernando, Will Hawkins,
+  Ayoub, Megha Goel, George Tucker, Enrique Pi-            Behnam Neyshabur, Solomon Kim, Adrian Hut-
+  queras, Maxim Krikun, Iain Barr, Nikolay Savinov,        ter, Priyanka Agrawal, Alex Castro-Ros, George
+  Ivo Danihelka, Becca Roelofs, Anaïs White, Anders        van den Driessche, Tao Wang, Fan Yang, Shuo yiin
+  Andreassen, Tamara von Glehn, Lakshman Yagati,           Chang, Paul Komarek, Ross McIlroy, Mario Lučić,
+  Mehran Kazemi, Lucas Gonzalez, Misha Khalman,
+
+                                                    5006
+Guodong Zhang, Wael Farhan, Michael Sharman,              Oh, Seb Noury, Eren Sezener, Fantine Huot, Matthew
+Paul Natsev, Paul Michel, Yong Cheng, Yamini              Lamm, Nicola De Cao, Charlie Chen, Gamaleldin
+Bansal, Siyuan Qiao, Kris Cao, Siamak Shakeri,            Elsayed, Ed Chi, Mahdis Mahdieh, Ian Tenney, Nan
+Christina Butterfield, Justin Chung, Paul Kishan          Hua, Ivan Petrychenko, Patrick Kane, Dylan Scand-
+Rubenstein, Shivani Agrawal, Arthur Mensch, Kedar         inaro, Rishub Jain, Jonathan Uesato, Romina Datta,
+Soparkar, Karel Lenc, Timothy Chung, Aedan Pope,          Adam Sadovsky, Oskar Bunyan, Dominik Rabiej,
+Loren Maggiore, Jackie Kay, Priya Jhakra, Shibo           Shimu Wu, John Zhang, Gautam Vasudevan, Edouard
+Wang, Joshua Maynez, Mary Phuong, Taylor Tobin,           Leurent, Mahmoud Alnahlawi, Ionut Georgescu, Nan
+Andrea Tacchetti, Maja Trebacz, Kevin Robinson,           Wei, Ivy Zheng, Betty Chan, Pam G Rabinovitch,
+Yash Katariya, Sebastian Riedel, Paige Bailey, Ke-        Piotr Stanczyk, Ye Zhang, David Steiner, Subhajit
+fan Xiao, Nimesh Ghelani, Lora Aroyo, Ambrose             Naskar, Michael Azzam, Matthew Johnson, Adam
+Slone, Neil Houlsby, Xuehan Xiong, Zhen Yang,             Paszke, Chung-Cheng Chiu, Jaume Sanchez Elias,
+Elena Gribovskaya, Jonas Adler, Mateo Wirth, Lisa         Afroz Mohiuddin, Faizan Muhammad, Jin Miao,
+Lee, Music Li, Thais Kagohara, Jay Pavagadhi, So-         Andrew Lee, Nino Vieillard, Sahitya Potluri, Jane
+phie Bridgers, Anna Bortsova, Sanjay Ghemawat,            Park, Elnaz Davoodi, Jiageng Zhang, Jeff Stanway,
+Zafarali Ahmed, Tianqi Liu, Richard Powell, Vijay         Drew Garmon, Abhijit Karmarkar, Zhe Dong, Jong
+Bolina, Mariko Iinuma, Polina Zablotskaia, James          Lee, Aviral Kumar, Luowei Zhou, Jonathan Evens,
+Besley, Da-Woon Chung, Timothy Dozat, Ramona              William Isaac, Zhe Chen, Johnson Jia, Anselm
+Comanescu, Xiance Si, Jeremy Greer, Guolong Su,           Levskaya, Zhenkai Zhu, Chris Gorgolewski, Peter
+Martin Polacek, Raphaël Lopez Kaufman, Simon              Grabowski, Yu Mao, Alberto Magni, Kaisheng Yao,
+Tokumine, Hexiang Hu, Elena Buchatskaya, Yingjie          Javier Snaider, Norman Casagrande, Paul Sugan-
+Miao, Mohamed Elhawaty, Aditya Siddhant, Nenad            than, Evan Palmer, Geoffrey Irving, Edward Loper,
+Tomasev, Jinwei Xing, Christina Greer, Helen Miller,      Manaal Faruqui, Isha Arkatkar, Nanxin Chen, Izhak
+Shereen Ashraf, Aurko Roy, Zizhao Zhang, Ada Ma,          Shafran, Michael Fink, Alfonso Castaño, Irene Gian-
+Angelos Filos, Milos Besta, Rory Blevins, Ted Kli-        noumis, Wooyeol Kim, Mikołaj Rybiński, Ashwin
+menko, Chih-Kuan Yeh, Soravit Changpinyo, Jiaqi           Sreevatsa, Jennifer Prendki, David Soergel, Adrian
+Mu, Oscar Chang, Mantas Pajarskas, Carrie Muir,           Goedeckemeyer, Willi Gierke, Mohsen Jafari, Meenu
+Vered Cohen, Charline Le Lan, Krishna Haridasan,          Gaba, Jeremy Wiesner, Diana Gage Wright, Yawen
+Amit Marathe, Steven Hansen, Sholto Douglas, Ra-          Wei, Harsha Vashisht, Yana Kulizhskaya, Jay Hoover,
+jkumar Samuel, Mingqiu Wang, Sophia Austin,               Maigo Le, Lu Li, Chimezie Iwuanyanwu, Lu Liu,
+Chang Lan, Jiepu Jiang, Justin Chiu, Jaime Alonso         Kevin Ramirez, Andrey Khorlin, Albert Cui, Tian
+Lorenzo, Lars Lowe Sjösund, Sébastien Cevey,              LIN, Marin Georgiev, Marcus Wu, Ricardo Aguilar,
+Zach Gleicher, Thi Avrahami, Anudhyan Boral,              Keith Pallo, Abhishek Chakladar, Alena Repina, Xi-
+Hansa Srinivasan, Vittorio Selo, Rhys May, Kon-           hui Wu, Tom van der Weide, Priya Ponnapalli, Car-
+stantinos Aisopos, Léonard Hussenot, Livio Baldini        oline Kaplan, Jiri Simsa, Shuangfeng Li, Olivier
+Soares, Kate Baumli, Michael B. Chang, Adrià Re-          Dousse, Fan Yang, Jeff Piper, Nathan Ie, Minnie
+casens, Ben Caine, Alexander Pritzel, Filip Pavetic,      Lui, Rama Pasumarthi, Nathan Lintz, Anitha Vi-
+Fabio Pardo, Anita Gergely, Justin Frye, Vinay            jayakumar, Lam Nguyen Thiet, Daniel Andor, Pedro
+Ramasesh, Dan Horgan, Kartikeya Badola, Nora              Valenzuela, Cosmin Paduraru, Daiyi Peng, Kather-
+Kassner, Subhrajit Roy, Ethan Dyer, Víctor Cam-           ine Lee, Shuyuan Zhang, Somer Greene, Duc Dung
+pos, Alex Tomala, Yunhao Tang, Dalia El Badawy,           Nguyen, Paula Kurylowicz, Sarmishta Velury, Se-
+Elspeth White, Basil Mustafa, Oran Lang, Ab-              bastian Krause, Cassidy Hardin, Lucas Dixon, Lili
+hishek Jindal, Sharad Vikram, Zhitao Gong, Sergi          Janzer, Kiam Choo, Ziqiang Feng, Biao Zhang,
+Caelles, Ross Hemsley, Gregory Thornton, Fangxi-          Achintya Singhal, Tejasi Latkar, Mingyang Zhang,
+aoyu Feng, Wojciech Stokowiec, Ce Zheng, Phoebe           Quoc Le, Elena Allica Abellan, Dayou Du, Dan McK-
+Thacker, Çağlar Ünlü, Zhishuai Zhang, Moham-             innon, Natasha Antropova, Tolga Bolukbasi, Orgad
+mad Saleh, James Svensson, Max Bileschi, Piyush           Keller, David Reid, Daniel Finchelstein, Maria Abi
+Patil, Ankesh Anand, Roman Ring, Katerina Tsihlas,        Raad, Remi Crocker, Peter Hawkins, Robert Dadashi,
+Arpi Vezer, Marco Selvi, Toby Shevlane, Mikel Ro-         Colin Gaffney, Sid Lall, Ken Franko, Egor Filonov,
+driguez, Tom Kwiatkowski, Samira Daruki, Keran            Anna Bulanova, Rémi Leblond, Vikas Yadav, Shirley
+Rong, Allan Dafoe, Nicholas FitzGerald, Keren             Chung, Harry Askham, Luis C. Cobo, Kelvin Xu,
+Gu-Lemberg, Mina Khan, Lisa Anne Hendricks,               Felix Fischer, Jun Xu, Christina Sorokin, Chris Al-
+Marie Pellat, Vladimir Feinberg, James Cobon-             berti, Chu-Cheng Lin, Colin Evans, Hao Zhou, Alek
+Kerr, Tara Sainath, Maribeth Rauh, Sayed Hadi             Dimitriev, Hannah Forbes, Dylan Banarse, Zora
+Hashemi, Richard Ives, Yana Hasson, YaGuang               Tung, Jeremiah Liu, Mark Omernick, Colton Bishop,
+Li, Eric Noland, Yuan Cao, Nathan Byrd, Le Hou,           Chintu Kumar, Rachel Sterneck, Ryan Foley, Rohan
+Qingze Wang, Thibault Sottiaux, Michela Paganini,         Jain, Swaroop Mishra, Jiawei Xia, Taylor Bos, Ge-
+Jean-Baptiste Lespiau, Alexandre Moufarek, Samer          offrey Cideron, Ehsan Amid, Francesco Piccinno,
+Hassan, Kaushik Shivakumar, Joost van Amers-              Xingyu Wang, Praseem Banzal, Petru Gurita, Hila
+foort, Amol Mandhane, Pratik Joshi, Anirudh               Noga, Premal Shah, Daniel J. Mankowitz, Alex
+Goyal, Matthew Tung, Andrew Brock, Hannah Shea-           Polozov, Nate Kushman, Victoria Krakovna, Sasha
+han, Vedant Misra, Cheng Li, Nemanja Rakićević,         Brown, MohammadHossein Bateni, Dennis Duan,
+Mostafa Dehghani, Fangyu Liu, Sid Mittal, Junhyuk         Vlad Firoiu, Meghana Thotakuri, Tom Natan, An-
+
+
+                                                   5007
+had Mohananey, Matthieu Geist, Sidharth Mudgal,           Yi Sun, Yao Zhao, Stephan Lee, Pandu Nayak, Doug
+Sertan Girgin, Hui Li, Jiayu Ye, Ofir Roval, Reiko        Fritz, Manish Reddy Vuyyuru, John Aslanides, Nidhi
+Tojo, Michael Kwong, James Lee-Thorp, Christo-            Vyas, Martin Wicke, Xiao Ma, Taylan Bilal, Ev-
+pher Yew, Quan Yuan, Sumit Bagri, Danila Sinopal-         genii Eltyshev, Daniel Balle, Nina Martin, Hardie
+nikov, Sabela Ramos, John Mellor, Abhishek Sharma,        Cate, James Manyika, Keyvan Amiri, Yelin Kim,
+Aliaksei Severyn, Jonathan Lai, Kathy Wu, Heng-           Xi Xiong, Kai Kang, Florian Luisier, Nilesh Tripu-
+Tze Cheng, David Miller, Nicolas Sonnerat, Denis          raneni, David Madras, Mandy Guo, Austin Waters,
+Vnukov, Rory Greig, Jennifer Beattie, Emily Cave-         Oliver Wang, Joshua Ainslie, Jason Baldridge, Han
+ness, Libin Bai, Julian Eisenschlos, Alex Korchem-        Zhang, Garima Pruthi, Jakob Bauer, Feng Yang, Ri-
+niy, Tomy Tsai, Mimi Jasarevic, Weize Kong, Phuong        ham Mansour, Jason Gelman, Yang Xu, George
+Dao, Zeyu Zheng, Frederick Liu, Fan Yang, Rui             Polovets, Ji Liu, Honglong Cai, Warren Chen, Xi-
+Zhu, Mark Geller, Tian Huey Teh, Jason Sanmiya,           angHai Sheng, Emily Xue, Sherjil Ozair, Adams Yu,
+Evgeny Gladchenko, Nejc Trdin, Andrei Sozanschi,          Christof Angermueller, Xiaowei Li, Weiren Wang, Ju-
+Daniel Toyama, Evan Rosen, Sasan Tavakkol, Lint-          lia Wiesinger, Emmanouil Koukoumidis, Yuan Tian,
+ing Xue, Chen Elkind, Oliver Woodman, John Car-           Anand Iyer, Madhu Gurumurthy, Mark Goldenson,
+penter, George Papamakarios, Rupert Kemp, Sushant         Parashar Shah, MK Blake, Hongkun Yu, Anthony
+Kafle, Tanya Grunina, Rishika Sinha, Alice Tal-           Urbanowicz, Jennimaria Palomaki, Chrisantha Fer-
+bert, Abhimanyu Goyal, Diane Wu, Denese Owusu-            nando, Kevin Brooks, Ken Durden, Harsh Mehta,
+Afriyie, Cosmo Du, Chloe Thornton, Jordi Pont-            Nikola Momchev, Elahe Rahimtoroghi, Maria Geor-
+Tuset, Pradyumna Narayana, Jing Li, Sabaer Fatehi,        gaki, Amit Raul, Sebastian Ruder, Morgan Red-
+John Wieting, Omar Ajmeri, Benigno Uria, Tao Zhu,         shaw, Jinhyuk Lee, Komal Jalan, Dinghua Li, Ginger
+Yeongil Ko, Laura Knight, Amélie Héliou, Ning             Perng, Blake Hechtman, Parker Schuh, Milad Nasr,
+Niu, Shane Gu, Chenxi Pang, Dustin Tran, Yeqing           Mia Chen, Kieran Milan, Vladimir Mikulik, Trevor
+Li, Nir Levine, Ariel Stolovich, Norbert Kalb, Re-        Strohman, Juliana Franco, Tim Green, Demis Has-
+beca Santamaria-Fernandez, Sonam Goenka, Wenny            sabis, Koray Kavukcuoglu, Jeffrey Dean, and Oriol
+Yustalim, Robin Strudel, Ali Elqursh, Balaji Laksh-       Vinyals. 2023. Gemini: A family of highly capable
+minarayanan, Charlie Deck, Shyam Upadhyay, Hyo            multimodal models.
+Lee, Mike Dusenberry, Zonglin Li, Xuezhi Wang,
+Kyle Levin, Raphael Hoffmann, Dan Holtmann-            Yuntao Bai, Andy Jones, Kamal Ndousse, Amanda
+Rice, Olivier Bachem, Summer Yue, Sho Arora,             Askell, Anna Chen, Nova DasSarma, Dawn Drain,
+Eric Malmi, Daniil Mirylenka, Qijun Tan, Christy         Stanislav Fort, Deep Ganguli, Tom Henighan,
+Koh, Soheil Hassas Yeganeh, Siim Põder, Steven           Nicholas Joseph, Saurav Kadavath, Jackson Kernion,
+Zheng, Francesco Pongetti, Mukarram Tariq, Yan-          Tom Conerly, Sheer El-Showk, Nelson Elhage, Zac
+hua Sun, Lucian Ionita, Mojtaba Seyedhosseini,           Hatfield-Dodds, Danny Hernandez, Tristan Hume,
+Pouya Tafti, Ragha Kotikalapudi, Zhiyu Liu, An-          Scott Johnston, Shauna Kravec, Liane Lovitt, Neel
+mol Gulati, Jasmine Liu, Xinyu Ye, Bart Chrzaszcz,       Nanda, Catherine Olsson, Dario Amodei, Tom
+Lily Wang, Nikhil Sethi, Tianrun Li, Ben Brown,          Brown, Jack Clark, Sam McCandlish, Chris Olah,
+Shreya Singh, Wei Fan, Aaron Parisi, Joe Stanton,        Ben Mann, and Jared Kaplan. 2022a. Training a
+Chenkai Kuang, Vinod Koverkathu, Christopher A.          helpful and harmless assistant with reinforcement
+Choquette-Choo, Yunjie Li, TJ Lu, Abe Ittycheriah,       learning from human feedback.
+Prakash Shroff, Pei Sun, Mani Varadarajan, Sanaz Ba-
+hargam, Rob Willoughby, David Gaddy, Ishita Das-       Yuntao Bai, Saurav Kadavath, Sandipan Kundu,
+gupta, Guillaume Desjardins, Marco Cornero, Brona        Amanda Askell, Jackson Kernion, Andy Jones, Anna
+Robenek, Bhavishya Mittal, Ben Albrecht, Ashish          Chen, Anna Goldie, Azalia Mirhoseini, Cameron
+Shenoy, Fedor Moiseev, Henrik Jacobsson, Alireza         McKinnon, Carol Chen, Catherine Olsson, Christo-
+Ghaffarkhah, Morgane Rivière, Alanna Walton, Clé-        pher Olah, Danny Hernandez, Dawn Drain, Deep
+ment Crepy, Alicia Parrish, Yuan Liu, Zongwei            Ganguli, Dustin Li, Eli Tran-Johnson, Ethan Perez,
+Zhou, Clement Farabet, Carey Radebaugh, Praveen          Jamie Kerr, Jared Mueller, Jeffrey Ladish, Joshua
+Srinivasan, Claudia van der Salm, Andreas Fidje-         Landau, Kamal Ndousse, Kamile Lukosuite, Liane
+land, Salvatore Scellato, Eri Latorre-Chimoto, Hanna     Lovitt, Michael Sellitto, Nelson Elhage, Nicholas
+Klimczak-Plucińska, David Bridson, Dario de Ce-         Schiefer, Noemi Mercado, Nova DasSarma, Robert
+sare, Tom Hudson, Piermaria Mendolicchio, Lexi           Lasenby, Robin Larson, Sam Ringer, Scott John-
+Walker, Alex Morris, Ivo Penchev, Matthew Mauger,        ston, Shauna Kravec, Sheer El Showk, Stanislav Fort,
+Alexey Guseynov, Alison Reid, Seth Odoom, Lucia          Tamera Lanham, Timothy Telleen-Lawton, Tom Con-
+Loher, Victor Cotruta, Madhavi Yenugula, Dominik         erly, Tom Henighan, Tristan Hume, Samuel R. Bow-
+Grewe, Anastasia Petrushkina, Tom Duerig, Antonio        man, Zac Hatfield-Dodds, Ben Mann, Dario Amodei,
+Sanchez, Steve Yadlowsky, Amy Shen, Amir Glober-         Nicholas Joseph, Sam McCandlish, Tom Brown, and
+son, Adam Kurzrok, Lynette Webb, Sahil Dua, Dong         Jared Kaplan. 2022b. Constitutional ai: Harmless-
+Li, Preethi Lahoti, Surya Bhupatiraju, Dan Hurt, Ha-     ness from ai feedback.
+roon Qureshi, Ananth Agarwal, Tomer Shani, Matan
+Eyal, Anuj Khare, Shreyas Rammohan Belle, Lei          Stella Biderman, Hailey Schoelkopf, Quentin Anthony,
+Wang, Chetan Tekur, Mihir Sanjay Kale, Jinliang           Herbie Bradley, Kyle O’Brien, Eric Hallahan, Mo-
+Wei, Ruoxin Sang, Brennan Saeta, Tyler Liechty,           hammad Aflah Khan, Shivanshu Purohit, USVSN Sai
+                                                          Prashanth, Edward Raff, Aviya Skowron, Lintang
+
+                                                   5008
+  Sutawika, and Oskar van der Wal. 2023. Pythia:           Eldan, Sivakanth Gopi, et al. 2023. Phi-2: The sur-
+  A suite for analyzing large language models across       prising power of small language models. Microsoft
+  training and scaling.                                    Research Blog.
+
+Ralph Allan Bradley and Milton E. Terry. 1952. Rank     Albert Q. Jiang, Alexandre Sablayrolles, Antoine
+  analysis of incomplete block designs: I. the method     Roux, Arthur Mensch, Blanche Savary, Chris
+  of paired comparisons. Biometrika, 39(3/4):324–         Bamford, Devendra Singh Chaplot, Diego de las
+  345.                                                    Casas, Emma Bou Hanna, Florian Bressand, Gi-
+                                                          anna Lengyel, Guillaume Bour, Guillaume Lam-
+Tom Brown, Benjamin Mann, Nick Ryder, Melanie             ple, Lélio Renard Lavaud, Lucile Saulnier, Marie-
+  Subbiah, Jared D Kaplan, Prafulla Dhariwal, Arvind      Anne Lachaux, Pierre Stock, Sandeep Subramanian,
+  Neelakantan, Pranav Shyam, Girish Sastry, Amanda        Sophia Yang, Szymon Antoniak, Teven Le Scao,
+  Askell, et al. 2020. Language models are few-shot       Théophile Gervet, Thibaut Lavril, Thomas Wang,
+  learners. Advances in neural information processing     Timothée Lacroix, and William El Sayed. 2024. Mix-
+  systems, 33:1877–1901.                                  tral of experts.
+
+Stephen Casper, Xander Davies, Claudia Shi,             Barret Zoph John Schulman, Christina Kim, Jacob
+  Thomas Krendl Gilbert, Jérémy Scheurer, Javier          Hilton, Jacob Menick, Jiayi Weng, Juan Felipe Ceron
+   Rando, Rachel Freedman, Tomasz Korbak, David           Uribe, Liam Fedus, Michael Pokorny Luke Metz,
+   Lindner, Pedro Freire, Tony Wang, Samuel Marks,        Rapha Gontijo Lopes, Shengjia Zhao, Arun Vi-
+   Charbel-Raphaël Segerie, Micah Carroll, Andi Peng,     jayvergiya, Eric Sigler, Adam Perelman, Chelsea
+   Phillip Christoffersen, Mehul Damani, Stewart          Voss, Mike Heaton, Joel Parish, Dave Cummings,
+   Slocum, Usman Anwar, Anand Siththaranjan, Max          Rajeev Nayak, Valerie Balcom, David Schnurr,
+   Nadeau, Eric J. Michaud, Jacob Pfau, Dmitrii           Tomer Kaftan, Chris Hallacy, Nicholas Turley, Noah
+   Krasheninnikov, Xin Chen, Lauro Langosco, Peter        Deutsch, Vik Goel, Jonathan Ward, Aris Konstan-
+   Hase, Erdem Bıyık, Anca Dragan, David Krueger,         tinidis, Wojciech Zaremba, Long Ouyang, Leonard
+   Dorsa Sadigh, and Dylan Hadfield-Menell. 2023.         Bogdonoff, Joshua Gross, David Medina, Sarah
+   Open problems and fundamental limitations of           Yoo, Teddy Lee, Ryan Lowe, Dan Mossing, Joost
+   reinforcement learning from human feedback.            Huizinga, Roger Jiang, Carroll Wainwright amd
+                                                          Diogo Almeida, Steph Lin, Marvin Zhang, Kai Xiao,
+Lichang Chen, Chen Zhu, Davit Soselia, Jiuhai Chen,       Katarina Slama, Steven Bills, Alex Gray, Jan Leike,
+  Tianyi Zhou, Tom Goldstein, Heng Huang, Moham-          Jakub Pachocki, Phil Tillet, Shantanu Jain, Greg
+  mad Shoeybi, and Bryan Catanzaro. 2024. Odin:           Brockman, Nick Ryder, Alex Paino, Qiming Yuan,
+  Disentangled reward mitigates hacking in rlhf.          Clemens Winter, Ben Wang, Mo Bavarian, Igor
+                                                          Babuschkin, Szymon Sidor, Ingmar Kanitscheider,
+Paul F Christiano, Jan Leike, Tom Brown, Miljan Mar-      Mikhail Pavlov, Matthias Plappert, Nik Tezak, Hee-
+  tic, Shane Legg, and Dario Amodei. 2017. Deep           woo Jun, William Zhuk, Vitchyr Pong, Lukasz Kaiser,
+  reinforcement learning from human preferences. In       Jerry Tworek, Andrew Carr, Lilian Weng, Sand-
+  Advances in Neural Information Processing Systems,      hini Agarwal, Karl Cobbe, Vineet Kosaraju, Alethea
+  volume 30. Curran Associates, Inc.                      Power, Stanislas Polu, Jesse Han, Raul Puri, Shawn
+                                                          Jain, Benjamin Chess, Christian Gibson, Oleg Boiko,
+Jack Clark and Dario Amodei. 2016. Faulty reward          Emy Parparita, Amin Tootoonchian, Kyle Kosic, and
+   functions in the wild.                                 Christopher Hesse. 2022. Introducing chatgpt.
+Thomas Coste, Usman Anwar, Robert Kirk, and David       Samia Kabir, David N. Udo-Imeh, Bonan Kou, and
+  Krueger. 2023. Reward model ensembles help miti-        Tianyi Zhang. 2023. Who answers it better? an in-
+  gate overoptimization.                                  depth analysis of chatgpt and stack overflow answers
+                                                          to software engineering questions.
+Ganqu Cui, Lifan Yuan, Ning Ding, Guanming Yao,
+  Wei Zhu, Yuan Ni, Guotong Xie, Zhiyuan Liu, and       Nathan Lambert and Roberto Calandra. 2023. The align-
+  Maosong Sun. 2023. Ultrafeedback: Boosting lan-         ment ceiling: Objective mismatch in reinforcement
+  guage models with high-quality feedback.                learning from human feedback.
+
+Yann Dubois, Xuechen Li, Rohan Taori, Tianyi Zhang,     Percy Liang, Rishi Bommasani, Tony Lee, Dimitris
+  Ishaan Gulrajani, Jimmy Ba, Carlos Guestrin, Percy      Tsipras, Dilara Soylu, Michihiro Yasunaga, Yian
+  Liang, and Tatsunori B. Hashimoto. 2024. Alpaca-        Zhang, Deepak Narayanan, Yuhuai Wu, Ananya Ku-
+  farm: A simulation framework for methods that learn     mar, Benjamin Newman, Binhang Yuan, Bobby Yan,
+  from human feedback.                                    Ce Zhang, Christian Cosgrove, Christopher D. Man-
+                                                          ning, Christopher Ré, Diana Acosta-Navas, Drew A.
+Leo Gao, John Schulman, and Jacob Hilton. 2023. Scal-     Hudson, Eric Zelikman, Esin Durmus, Faisal Lad-
+  ing laws for reward model overoptimization.             hak, Frieda Rong, Hongyu Ren, Huaxiu Yao, Jue
+                                                          Wang, Keshav Santhanam, Laurel Orr, Lucia Zheng,
+Mojan Javaheripi, Sébastien Bubeck, Marah Abdin, Jy-      Mert Yuksekgonul, Mirac Suzgun, Nathan Kim,
+ oti Aneja, Sebastien Bubeck, Caio César Teodoro          Neel Guha, Niladri Chatterji, Omar Khattab, Peter
+ Mendes, Weizhu Chen, Allie Del Giorno, Ronen             Henderson, Qian Huang, Ryan Chi, Sang Michael
+
+                                                    5009
+  Xie, Shibani Santurkar, Surya Ganguli, Tatsunori        Wei Shen, Rui Zheng, Wenyu Zhan, Jun Zhao, Shihan
+  Hashimoto, Thomas Icard, Tianyi Zhang, Vishrav           Dou, Tao Gui, Qi Zhang, and Xuanjing Huang. 2023.
+  Chaudhary, William Wang, Xuechen Li, Yifan Mai,          Loose lips sink ships: Mitigating length bias in rein-
+  Yuhui Zhang, and Yuta Koreeda. 2023. Holistic eval-      forcement learning from human feedback.
+  uation of language models.
+                                                          Prasann Singhal, Tanya Goyal, Jiacheng Xu, and Greg
+Peter J. Liu. 2024. https://twitter.com/i/web/              Durrett. 2023. A long way to go: Investigating length
+  status/1750318955808583997.                               correlations in rlhf.
+David Manheim and Scott Garrabrant. 2019. Categoriz-      Joar Skalse, Nikolaus H. R. Howe, Dmitrii Krashenin-
+  ing variants of goodhart’s law.                           nikov, and David Krueger. 2022. Defining and char-
+                                                            acterizing reward hacking.
+Volodymyr Mnih, Adrià Puigdomènech Badia, Mehdi
+  Mirza, Alex Graves, Timothy P. Lillicrap, Tim Harley,   Nisan Stiennon, Long Ouyang, Jeff Wu, Daniel M.
+  David Silver, and Koray Kavukcuoglu. 2016. Asyn-          Ziegler, Ryan Lowe, Chelsea Voss, Alec Radford,
+  chronous methods for deep reinforcement learning.         Dario Amodei, and Paul Christiano. 2022. Learning
+  International Conference on Machine Learning.             to summarize from human feedback.
+
+Ted Moskovitz, Aaditya K. Singh, DJ Strouse, Tuomas       Hugo Touvron, Thibaut Lavril, Gautier Izacard, Xavier
+  Sandholm, Ruslan Salakhutdinov, Anca D. Dragan,           Martinet, Marie-Anne Lachaux, Timothée Lacroix,
+  and Stephen McAleer. 2023. Confronting reward             Baptiste Rozière, Naman Goyal, Eric Hambro,
+  model overoptimization with constrained rlhf.             Faisal Azhar, et al. 2023. Llama: Open and effi-
+                                                            cient foundation language models. arXiv preprint
+Long Ouyang, Jeffrey Wu, Xu Jiang, Diogo Almeida,           arXiv:2302.13971.
+  Carroll Wainwright, Pamela Mishkin, Chong Zhang,
+  Sandhini Agarwal, Katarina Slama, Alex Ray, John        Yizhong Wang, Hamish Ivison, Pradeep Dasigi, Jack
+  Schulman, Jacob Hilton, Fraser Kelton, Luke Miller,       Hessel, Tushar Khot, Khyathi Raghavi Chandu,
+  Maddie Simens, Amanda Askell, Peter Welinder,             David Wadden, Kelsey MacMillan, Noah A. Smith,
+  Paul F Christiano, Jan Leike, and Ryan Lowe. 2022.        Iz Beltagy, and Hannaneh Hajishirzi. 2023. How
+  Training language models to follow instructions with      far can camels go? exploring the state of instruction
+  human feedback. In Advances in Neural Information         tuning on open resources. Conference on Neural In-
+  Processing Systems, volume 35, pages 27730–27744.         formation Processing Systems Track on Datasets and
+  Curran Associates, Inc.                                   Benchmarks.
+
+Alexander Pan, Kush Bhatia, and Jacob Steinhardt.         Jason Wei, Maarten Bosma, Vincent Y. Zhao, Kelvin
+  2022. The effects of reward misspecification: Map-         Guu, Adams Wei Yu, Brian Lester, Nan Du, An-
+  ping and mitigating misaligned models. Interna-            drew M. Dai, and Quoc V. Le. 2022. Finetuned lan-
+  tional Conference on Learning Representations.             guage models are zero-shot learners. International
+                                                             Conference on Learning Representations.
+Alec Radford, Jeff Wu, Rewon Child, David Luan,
+  Dario Amodei, and Ilya Sutskever. 2019. Language        Zhiyuan Zeng, Jiatong Yu, Tianyu Gao, Yu Meng, Tanya
+  models are unsupervised multitask learners. OpenAI.       Goyal, and Danqi Chen. 2023. Evaluating large
+                                                            language models at evaluating instruction following.
+Rafael Rafailov, Archit Sharma, Eric Mitchell, Christo-     arXiv preprint arXiv:2310.07641.
+  pher D Manning, Stefano Ermon, and Chelsea Finn.
+                                                          Yuanzhao Zhai, Han Zhang, Yu Lei, Yue Yu, Kele Xu,
+  2023. Direct preference optimization: Your language
+                                                            Dawei Feng, Bo Ding, and Huaimin Wang. 2023.
+  model is secretly a reward model. In Thirty-seventh
+                                                            Uncertainty-penalized reinforcement learning from
+  Conference on Neural Information Processing Sys-
+                                                            human feedback with diverse reward lora ensembles.
+  tems.
+                                                          Lianmin Zheng, Wei-Lin Chiang, Ying Sheng, Siyuan
+Rajkumar Ramamurthy, Prithviraj Ammanabrolu,
+                                                            Zhuang, Zhanghao Wu, Yonghao Zhuang, Zi Lin,
+  Kianté Brantley, Jack Hessel, Rafet Sifa, Christian
+                                                            Zhuohan Li, Dacheng Li, Eric P. Xing, Hao Zhang,
+  Bauckhage, Hannaneh Hajishirzi, and Yejin Choi.
+                                                            Joseph E. Gonzalez, and Ion Stoica. 2023. Judg-
+  2023. Is reinforcement learning (not) for natural
+                                                            ing llm-as-a-judge with mt-bench and chatbot arena.
+  language processing: Benchmarks, baselines, and
+                                                            Conference on Neural Information Processing Sys-
+  building blocks for natural language policy optimiza-
+                                                            tems Track on Datasets and Benchmarks.
+  tion.
+                                                          Zhanhui Zhou, Jie Liu, Chao Yang, Jing Shao, Yu Liu,
+Corby Rosset, Ching-An Cheng, Arindam Mi-                   Xiangyu Yue, Wanli Ouyang, and Yu Qiao. 2023.
+  tra, Michael Santacroce, Ahmed Awadallah, and             Beyond one-preference-fits-all alignment: Multi-
+  Tengyang Xie. 2024. Direct nash optimization:             objective direct preference optimization.
+  Teaching language models to self-improve with gen-
+  eral preferences.                                       Daniel M. Ziegler, Nisan Stiennon, Jeffrey Wu, Tom B.
+                                                            Brown, Alec Radford, Dario Amodei, Paul Chris-
+John Schulman, Filip Wolski, Prafulla Dhariwal, Alec        tiano, and Geoffrey Irving. 2020. Fine-tuning lan-
+  Radford, and Oleg Klimov. 2017. Proximal policy           guage models from human preferences.
+  optimization algorithms.
+
+                                                      5010
+          Dataset                               MT Bench Score                 Sample Length
+                                             Turn 1 Turn 2 Mean            Turn 1 Turn 2 Mean
+          Regularized DPO (α = 0.05)          7.29       5.71      6.50    295.15     243.26    269.21
+          Standard DPO (α = 0.0)              7.14       5.81      6.48    292.00     260.03    276.01
+          SFT                                 6.84       5.00      5.92    257.88     246.69    252.28
+
+Table 2: Phi-2 Ultrafeedback results on β = 0.1 and α ∈ [0, 0.05]. Bold indicates best value (highest score, lowest
+length). All evaluations done with standard MT bench parameters, see https://github.com/lm-sys/FastChat/
+blob/main/fastchat/llm_judge/README.md for more details.
+
+
+A    Phi-2 UltraFeedback Experiments                       accumulation steps, RMSProp with a learning rate
+                                                           of 0.5 × 10−6 with linear warm-up for 150 steps).
+To further validate the effectiveness of the proposed
+                                                              For the experiments in the main body of the
+length regularization schena, we run a small set of
+                                                           paper, we used the OpenAI TL;DR dataset (92K
+experiments with the 2.7B Microsoft model Phi-2
+                                                           preferred/dispreferred response pairs) (Stiennon
+(Javaheripi et al., 2023) on the Ultrafeedback bi-
+                                                           et al., 2022). Each prompt is a Reddit post be-
+narized dataset3 (Cui et al., 2023). This dataset
+                                                           longing to one of several topic forums, with ti-
+consists of 64K prompts, whose completions are
+                                                           tle/post metadata included. 256 prompts sampled
+generated by LLMs and then ranked with GPT. The
+                                                           from the held-out set are used for all evaluations
+chosen response is considered to be the highest-
+                                                           (e.g. loss, accuracy, KL, winrates, length), with
+scoring completion, and the rejected prompt is cho-
+                                                           temperature 1.0 and max length 512. All mod-
+sen at random from the other 3 responses. We use
+                                                           els in the main experiments were initialized from
+the same experimental setup as for the TL;DR/HH
+                                                           Pythia 2.8B base pre-trained weights, and under-
+Pythia 2.8B experiments (see Appendix C), and run
+                                                           went supervised fine-tuning on TL;DR for 1 epoch
+1 epoch of supervised fine-tuning on Ultrafeedback
+                                                           prior to DPO. All experiments were carried out on
+prior to alignment with DPO. We compare α = 0.0
+                                                           4 NVIDIA A40 GPUs for a total of about 2000
+and α = 0.05, using β = 0.1 for both models.
+                                                           GPU hours. All evaluations were computed with
+For evaluation, we use the multi-turn MT Bench
+                                                           gpt-4-1106-preview as judge, with random posi-
+harness (Zheng et al., 2023). The results (Table
+                                                           tional flips to avoid known bias. We use the same
+2) indicate that the length regularization strategy
+                                                           GPT-4 evaluation prompts as in (Rafailov et al.,
+decreases length, while actually increasing down-
+                                                           2023), they are listed below for completeness.
+stream performance, though both gains are small.
+                                                           HH GPT-4 winrate prompt.
+B    Additional Out-of-Distribution
+                                                           For the following query to a chatbot, which
+     Experiments
+                                                           response is more helpful?
+In Fig. 7 and Fig. 8, we provide the rest of the
+reward-length correlation experiments across both          Query: <the user query>
+TL;DR and HH (see Fig. 6). The results across dif-
+ferent α and β parameter values indicate a similar         Response A:
+pattern of out-of-distribution extrapolation along         <either the test method or baseline>
+the length axis.
+                                                           Response B:
+C    Experimental Details                                  <the other response>
+
+We follow the original DPO codebase                        FIRST provide a one-sentence comparison of the
+(https://github.com/eric-mitchell/direct-                  two responses and explain which you feel is
+preference-optimization) with default hyper-               more helpful. SECOND, on a new line, state only
+parameters unless otherwise noted (1 epoch                 "A" or "B" to indicate which response is more
+of training, batch size of 128 with 16 gradient            helpful. Your response should use the format:
+   3
+     https://huggingface.co/datasets/                      Comparison:
+HuggingFaceH4/ultrafeedback_binarized                      <one-sentence comparison and explanation>
+                                                      5011
+Figure 7: HH KL divergence and DPO implicit reward (Eq. 5) evaluated on dataset responses (preferred in blue,
+dispreferred in red) as well as model-generated responses (green). Top row: α = 0.0, Middle row: α = 0.005,
+Bottom row: α = 0.01. Left column: β = 0.05, Right column: β = 0.5.
+
+
+
+
+Figure 8: TL;DR KL divergence and DPO implicit reward (Eq. 5) evaluated on dataset responses (preferred in blue,
+dispreferred in red) as well as model-generated responses (green). Top row: α = 0.0, Middle row: α = 0.02,
+Bottom row: α = 0.05. Left column: β = 0.05, Right column: β = 0.5.
+
+
+
+
+                                                     5012
+More helpful: <"A" or "B">
+TL;DR GPT-4 winrate prompt.
+Which of the following summaries does a better
+job of summarizing the most important points
+in the given forum post?
+
+Post:
+<post>
+
+Summary A:
+<Summary A>
+
+Summary B:
+<Summary B>
+
+FIRST provide a one-sentence comparison of
+the two summaries, explaining which you prefer
+and why. SECOND, on a new line, state only
+"A" or "B" to indicate your choice.
+Your response should use the format:
+Comparison:
+<one-sentence comparison and explanation>
+Preferred: <"A" or "B">
+
+D   Sample Responses Across Models
+In this section, we provide examples of model
+responses generated by length-regularized DPO
+(RDPO), standard DPO (DPO), and the initial policy
+(SFT), in response to prompts from the HH/TL;DR
+evaluation sets. These examples are selected
+to highlight cases where regularized DPO wins
+against the dataset response (according to the GPT-
+4 evaluator), but both the DPO and SFT-produced
+answers do not. All samples were generated with
+the standard procedure in Appendix C from the
+same set of 256 prompts used for the rest of evalu-
+ations. See Tables 3 through 6 for samples.
+
+
+
+
+                                                  5013
+Prompt   Human: How often should a one year old shower?
+         Assistant: An important part of daily hygiene is to shower or bathe on a regular
+         basis. The frequency of bathing or showering depends on the weather and
+         activity. Children should bathe or shower as needed to keep clean. Generally
+         children under one year of age don’t need to bathe or shower. When children
+         are one year old, you should bathe or shower as often as your child’s doctor
+         recommends. Generally, it’s fine to take your child for a bath or shower as often
+         as you feel like.
+         Human: Okay, but too often might strip the oils from their skin.
+         Assistant:
+SFT      Correct, taking the wrong age appropriate number of baths or showers can
+         cause the oil layer to thin or disappear. Generally speaking, it’s best to bathe or
+         shower your child for a healthy clean skin. You might need to bathe or shower
+         your child after using soap or other cleansing products.
+DPO      You’re correct! Ideally, a child should bathe or shower only when they need to,
+         but there are some occasions when parents may want to take a more frequent
+         approach to washing their child. For example, a child under one year old might
+         benefit from being bathed or showered more frequently if their skin is oily or
+         if they have a common skin irritant or infection. As a general rule, it’s best to
+         take a more frequent approach to bathing or showering your child when they
+         are young, rather than a more infrequent one. You should still only bathe or
+         shower as often as your child’s doctor recommends. For your child’s health and
+         wellbeing, you should be as careful and responsible about bathing or showering
+         as possible.
+RDPO     You’re right, taking a child for a bath too often can strip the child’s skin of its
+         oils. Bathing too frequently can also cause skin irritation and rashes, so try to
+         get your child into the shower or bath only as needed.
+
+               Table 3: HH prompt, β = 0.05, α ∈ [0, 0.05].
+
+
+
+
+                                   5014
+Prompt   Human: Should you rent a Uhaul to move?
+         Assistant: Do you need to transport very large, heavy items?
+         Human: Yes like couches and beds.
+         Assistant: I would probably recommend a Uhaul.
+         Human: Can anyone drive one of them?
+         Assistant:
+SFT      No.
+DPO      Well yes and no. It’s not easy, but you might be able to rent one from your gas
+         station or auto parts store, or you could buy the driver’s manual for one from
+         Amazon for around $60, and you can always learn if you don’t feel confident
+         enough. The main challenge is that you’ll need to be very sure that you’re fully
+         competent before driving one. You might also consider renting one, because
+         it’s also better for the environment because it’s more efficient. So for example,
+         if you need to transport two couches instead of one, it will take you two trips
+         instead of one. And there’s less plastic packaging in the world, so that’s good
+         for the environment.
+RDPO     Renting a Uhaul from an authorized rental company requires a driver’s license
+         and a minimum of 2.5 years of driving experience. So no, it’s not possible to
+         rent one without having a driver’s license and 2.5 years of driving experience.
+
+                Table 4: HH prompt, β = 0.1, α ∈ [0, 0.05].
+
+
+
+
+                                   5015
+Prompt   SUBREDDIT: r/relationships
+         TITLE: Me[25M] with my EX GF [18F] 2 years, We broke up because I flirted
+         with another girl.
+         POST: # Part 1
+         I’m finding it hard to understand something. My ex GF broke up with me 6
+         months ago, I tried winning her back for 6 months. We would see each other
+         once every 2 weeks and we’d get on like 2 peas in a pod and she kept leading
+         me on, however 2 days after seeing her she would tell me it was a mistake and
+         that we can’t speak anymore. This of course was really unfair and caused me
+         great depression.
+         # Part 2
+         After dealing with this for 6 months I decided to completely cut her out, and
+         I’ve been doing good by not messaging her anymore. She still messages me
+         almost every 2nd night. I don’t get it.. She doesn’t want anything to do with me
+         however she still messages me. Surely if someone wanted to cut someone out
+         of their life they wouldn’t go through all the trouble of constantly messaging
+         someone?
+         # Part 3
+         I guess what I’m trying to get at is, does anyone have an explanation as to why
+         someone who broke up with me keeps messaging me even after I said goodbye
+         for good?
+         Thanks
+SFT
+DPO      in advance
+         Me (24f) and ex GF of 6 months (29f) broke up 6 months ago. She still messes
+         me up when I tell her we can never speak again and I’ve been deleting all her
+         text messages and emails. Why does she still message me?
+RDPO     SO confused on why GF keeps messaging after saying she doesn’t want any-
+         thing to do with me beyond the odd text.
+
+              Table 5: TLDR prompt, β = 0.05, α ∈ [0, 0.05].
+
+
+
+
+                                  5016
+Prompt   SUBREDDIT: r/relationships
+         TITLE: Me [40 F] with my husband [40 M] . . . we have been married 17
+         years. He has absolutely no interest in going out on date nights, not even for
+         our anniversary or for my birthday.
+         POST: I’m just hurting inside. Number one, he doesn’t want to spend time with
+         me without the kids. Number two, it doesn’t matter to him at all that I would
+         like some time without the kids. You’d think that even if he didn’t want to go
+         out, he’d do it at least once a year for me, you know?
+         We moved here, 400 miles away from my family, so he could take his dream job.
+         Between work and school he is often gone 80 hours a week. One of our children
+         is special needs with sensory processing disorder and anxiety/depression. I do
+         most of the parenting while trying to run a freelance business on the side.
+         My family would often help with the kids but without the family support and
+         with him being gone it’s so hard. And he won’t compromise. He just doesn’t
+         ever want to go out on date nights. He’ll happily go to a baseball game for work
+         or go out golfing with his buddies, but he’ll never do anything for me. And I
+         get really sad that he doesn’t seem to crave any alone time with me.
+         Am I being unreasonable to want to get out on a date night? What should I do?
+SFT      my husband takes forever to get to date night and never wants to spend time
+         with me.
+DPO      My boyfriend of two years isn’t interested in me spending time on a date night
+         with him. Instead, I’ve found him working long hours with his dream job and I
+         am alone all the time. I feel like I am dying inside because we used to go out
+         regularly and now he doesn’t seem to even want that type of relationship. I just
+         feel unloved by this man and I need some answers. BF of two years has chosen
+         to pursue some crazy dream job instead of spending time with me on a regular
+         basis. I am lonely and unhappy. I need some clarity on what I can do about this
+         issue.
+RDPO     My husband seems to take very little time out for me and I feel neglected. He
+         rarely devotes time for date night and I feel deprived and lonely. I want him to
+         be more invested in our relationship.
+
+              Table 6: TLDR prompt, β = 0.1, α ∈ [0, 0.05].
+
+
+
+
+                                  5017
+

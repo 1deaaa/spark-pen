@@ -9,12 +9,14 @@ from __future__ import annotations
 import time
 
 import requests
+from .measurement import q8_decoding
 
 
 class ChatClient:
     def __init__(self, endpoint: str, model_name: str, api_key: str = "none",
                  temperature: float = 0.6, top_p: float = 0.95,
-                 max_tokens: int = 12288, timeout: int = 1800):
+                 max_tokens: int = 12288, timeout: int = 1800,
+                 top_k: int = 40, min_p: float = 0.05):
         self.url = endpoint.rstrip("/") + "/chat/completions"
         self.model_name = model_name
         self.api_key = api_key
@@ -22,6 +24,7 @@ class ChatClient:
         self.top_p = top_p
         self.max_tokens = max_tokens
         self.timeout = timeout
+        self.decoding = q8_decoding(temperature, top_p, top_k, min_p)
 
     def chat(self, messages: list[dict], seed: int | None = None, retries: int = 3) -> dict:
         payload = {
@@ -31,6 +34,7 @@ class ChatClient:
             "top_p": self.top_p,
             "max_tokens": self.max_tokens,
             "stream": False,
+            **self.decoding,
         }
         if seed is not None:
             payload["seed"] = seed

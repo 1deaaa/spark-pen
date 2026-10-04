@@ -1,0 +1,268 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/vg7o7xwDbkSrglzraiHEtZLO8NQ</id>
+  <title>arXiv Query: search_query=all:"text degeneration" AND all:"language model"&amp;id_list=&amp;start=0&amp;max_results=25</title>
+  <updated>2026-09-25T18:19:46Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=all:%22text+degeneration%22+AND+all:%22language+model%22&amp;start=0&amp;max_results=25&amp;id_list=" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>25</opensearch:itemsPerPage>
+  <opensearch:totalResults>10</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/2109.08705v1</id>
+    <title>Relating Neural Text Degeneration to Exposure Bias</title>
+    <updated>2021-09-17T18:11:03Z</updated>
+    <link href="https://arxiv.org/abs/2109.08705v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2109.08705v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>This work focuses on relating two mysteries in neural-based text generation: exposure bias, and text degeneration. Despite the long time since exposure bias was mentioned and the numerous studies for its remedy, to our knowledge, its impact on text generation has not yet been verified. Text degeneration is a problem that the widely-used pre-trained language model GPT-2 was recently found to suffer from (Holtzman et al., 2020). Motivated by the unknown causation of the text degeneration, in this paper we attempt to relate these two mysteries. Specifically, we first qualitatively quantitatively identify mistakes made before text degeneration occurs. Then we investigate the significance of the mistakes by inspecting the hidden states in GPT-2. Our results show that text degeneration is likely to be partly caused by exposure bias. We also study the self-reinforcing mechanism of text degeneration, explaining why the mistakes amplify. In sum, our study provides a more concrete foundation for further investigation on exposure bias and text degeneration problems.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2021-09-17T18:11:03Z</published>
+    <arxiv:comment>Accepted by BlackBoxNLP at EMNLP 2021</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Ting-Rui Chiang</name>
+    </author>
+    <author>
+      <name>Yun-Nung Chen</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2608.26676v1</id>
+    <title>FOCUS &amp; RePAIR: Mitigating Text Degeneration via Token-Level Guidance for Pruned Large Language Models</title>
+    <updated>2026-08-27T06:31:18Z</updated>
+    <link href="https://arxiv.org/abs/2608.26676v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2608.26676v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Pruning is a practical approach to compress large language models (LLMs), but it can amplify text degeneration, especially repetition loops, even when perplexity and task accuracy remain largely unchanged. In this work, we present a token-level analysis of this failure mode by viewing decoding as a dynamical process that enters and persists in a small set of recurrent contexts. Our analysis decomposes degeneration into loop entry risk and loop persistence, and shows that persistence is controlled by the escape mass assigned to plausible alternatives within the token sampling set. Motivated by these findings, we propose two token-level guidance objectives for post-pruning fine-tuning. FOCUS reweights distillation toward high-confidence teacher regions to suppress leakage, while RePAIR uses onset-centered positive/negative continuation pairs with a margin loss to promote plausible alternatives and prevent early commitment to repetition loops. Experiments on open-ended continuation and instruction-based generation show that both methods consistently reduce repetition and improve generation quality.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-08-27T06:31:18Z</published>
+    <arxiv:comment>Accepted to ICML 2026 as a Spotlight</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Junyoung Lee</name>
+    </author>
+    <author>
+      <name>Sehyeon Park</name>
+    </author>
+    <author>
+      <name>Shinhyoung Jang</name>
+    </author>
+    <author>
+      <name>Seonha Ryu</name>
+    </author>
+    <author>
+      <name>Hojeong Kim</name>
+    </author>
+    <author>
+      <name>Hyunsei Lee</name>
+    </author>
+    <author>
+      <name>Il Hong Suh</name>
+    </author>
+    <author>
+      <name>Yeseong Kim</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2205.02517v2</id>
+    <title>A Simple Contrastive Learning Objective for Alleviating Neural Text Degeneration</title>
+    <updated>2022-05-19T12:34:24Z</updated>
+    <link href="https://arxiv.org/abs/2205.02517v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2205.02517v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>The cross-entropy objective has proved to be an all-purpose training objective for autoregressive language models (LMs). However, without considering the penalization of problematic tokens, LMs trained using cross-entropy exhibit text degeneration. To address this, unlikelihood training has been proposed to reduce the probability of unlikely tokens predicted by LMs. But unlikelihood does not consider the relationship between the label tokens and unlikely token candidates, thus showing marginal improvements in degeneration. We propose a new contrastive token learning objective that inherits the advantages of cross-entropy and unlikelihood training and avoids their limitations. The key idea is to teach a LM to generate high probabilities for label tokens and low probabilities of negative candidates. Comprehensive experiments on language modeling and open-domain dialogue generation tasks show that the proposed contrastive token objective yields much less repetitive texts, with a higher generation quality than baseline approaches, achieving the new state-of-the-art performance on text degeneration.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2022-05-05T08:50:50Z</published>
+    <arxiv:comment>22 pages, 11 figures, 8 tables</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Shaojie Jiang</name>
+    </author>
+    <author>
+      <name>Ruqing Zhang</name>
+    </author>
+    <author>
+      <name>Svitlana Vakulenko</name>
+    </author>
+    <author>
+      <name>Maarten de Rijke</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/1904.09751v2</id>
+    <title>The Curious Case of Neural Text Degeneration</title>
+    <updated>2020-02-14T21:56:30Z</updated>
+    <link href="https://arxiv.org/abs/1904.09751v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/1904.09751v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Despite considerable advancements with deep neural language models, the enigma of neural text degeneration persists when these models are tested as text generators. The counter-intuitive empirical observation is that even though the use of likelihood as training objective leads to high quality models for a broad range of language understanding tasks, using likelihood as a decoding objective leads to text that is bland and strangely repetitive.
+  In this paper, we reveal surprising distributional differences between human text and machine text. In addition, we find that decoding strategies alone can dramatically effect the quality of machine text, even when generated from exactly the same neural language model. Our findings motivate Nucleus Sampling, a simple but effective method to draw the best out of neural generation. By sampling text from the dynamic nucleus of the probability distribution, which allows for diversity while effectively truncating the less reliable tail of the distribution, the resulting text better demonstrates the quality of human text, yielding enhanced diversity without sacrificing fluency and coherence.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2019-04-22T07:17:18Z</published>
+    <arxiv:comment>Published in ICLR 2020</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Ari Holtzman</name>
+    </author>
+    <author>
+      <name>Jan Buys</name>
+    </author>
+    <author>
+      <name>Li Du</name>
+    </author>
+    <author>
+      <name>Maxwell Forbes</name>
+    </author>
+    <author>
+      <name>Yejin Choi</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2505.16881v1</id>
+    <title>CASTILLO: Characterizing Response Length Distributions of Large Language Models</title>
+    <updated>2025-05-22T16:35:33Z</updated>
+    <link href="https://arxiv.org/abs/2505.16881v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2505.16881v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Efficiently managing compute resources for Large Language Model (LLM) inference remains challenging due to the inherently stochastic and variable lengths of autoregressive text generation. Accurately estimating response lengths in advance enables proactive resource allocation, yet existing approaches either bias text generation towards certain lengths or rely on assumptions that ignore model- and prompt-specific variability. We introduce CASTILLO, a dataset characterizing response length distributions across 13 widely-used open-source LLMs evaluated on seven distinct instruction-following corpora. For each $\langle$prompt, model$\rangle$ sample pair, we generate 10 independent completions using fixed decoding hyper-parameters, record the token length of each response, and publish summary statistics (mean, std-dev, percentiles), along with the shortest and longest completions, and the exact generation settings. Our analysis reveals significant inter- and intra-model variability in response lengths (even under identical generation settings), as well as model-specific behaviors and occurrences of partial text degeneration in only subsets of responses. CASTILLO enables the development of predictive models for proactive scheduling and provides a systematic framework for analyzing model-specific generation behaviors. We publicly release the dataset and code to foster research at the intersection of generative language modeling and systems.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-05-22T16:35:33Z</published>
+    <arxiv:comment>Dataset available in https://huggingface.co/datasets/danfperam/castillo and code is available in https://github.com/DanielFPerez/castillo</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Daniel F. Perez-Ramirez</name>
+    </author>
+    <author>
+      <name>Dejan Kostic</name>
+    </author>
+    <author>
+      <name>Magnus Boman</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2604.14314v1</id>
+    <title>DharmaOCR: Specialized Small Language Models for Structured OCR that outperform Open-Source and Commercial Baselines</title>
+    <updated>2026-04-15T18:17:11Z</updated>
+    <link href="https://arxiv.org/abs/2604.14314v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2604.14314v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>This manuscript introduces DharmaOCR Full and Lite, a pair of specialized small language models (SSLMs) for structured OCR that jointly optimize transcription quality, generation stability, and inference cost. It also presents DharmaOCR-Benchmark, a benchmark that covers printed, handwritten, and legal/administrative documents, and proposes a unified evaluation protocol that measures fidelity and structure while explicitly tracking text degeneration as a first-class benchmark metric (alongside unit cost). Beyond reporting degeneration rates, the manuscript empirically shows degeneration is not merely a quality failure, since it materially worsens production performance by increasing response time, reducing throughput, and inflating computational cost due to abnormally long generations. To the best of the author's knowledge, as a methodological contribution, this is the first application of Direct Preference Optimization (DPO) for OCR, explicitly using degenerate generations as rejected examples to penalize looping behavior. Combined with Supervised Fine-Tuning (SFT) for enforcing a strict JSON schema (header, margin, footer, and text), DPO consistently reduces degeneration rate across model families (up to 87.6% relative) while preserving or improving extraction quality. The resulting models, namely, DharmaOCR Full (7B) and DharmaOCR Lite (3B), set a new state-of-the-art on DharmaOCR-Benchmark, outperforming each open-source and commercial baseline model evaluated regarding extraction quality, reaching 0.925 and 0.911 scores with 0.40% and 0.20% degeneration rates. AWQ quantization reduced up to 22% per-page cost with negligible quality loss, enabling a strong quality-cost trade-off in comparison to proprietary OCR APIs and open-source alternatives.</summary>
+    <category term="cs.CV" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-04-15T18:17:11Z</published>
+    <arxiv:primary_category term="cs.CV"/>
+    <author>
+      <name>Gabriel Pimenta de Freitas Cardoso</name>
+    </author>
+    <author>
+      <name>Caio Lucas da Silva Chacon</name>
+    </author>
+    <author>
+      <name>Jonas Felipe da Fonseca Oliveira</name>
+    </author>
+    <author>
+      <name>Paulo Henrique de Medeiros Araujo</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2310.01693v1</id>
+    <title>Closing the Curious Case of Neural Text Degeneration</title>
+    <updated>2023-10-02T23:16:25Z</updated>
+    <link href="https://arxiv.org/abs/2310.01693v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2310.01693v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Despite their ubiquity in language generation, it remains unknown why truncation sampling heuristics like nucleus sampling are so effective. We provide a theoretical explanation for the effectiveness of the truncation sampling by proving that truncation methods that discard tokens below some probability threshold (the most common type of truncation) can guarantee that all sampled tokens have nonzero true probability. However, thresholds are a coarse heuristic, and necessarily discard some tokens with nonzero true probability as well. In pursuit of a more precise sampling strategy, we show that we can leverage a known source of model errors, the softmax bottleneck, to prove that certain tokens have nonzero true probability, without relying on a threshold. Based on our findings, we develop an experimental truncation strategy and the present pilot studies demonstrating the promise of this type of algorithm. Our evaluations show that our method outperforms its threshold-based counterparts under automatic and human evaluation metrics for low-entropy (i.e., close to greedy) open-ended text generation. Our theoretical findings and pilot experiments provide both insight into why truncation sampling works, and make progress toward more expressive sampling algorithms that better surface the generative capabilities of large language models.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2023-10-02T23:16:25Z</published>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Matthew Finlayson</name>
+    </author>
+    <author>
+      <name>John Hewitt</name>
+    </author>
+    <author>
+      <name>Alexander Koller</name>
+    </author>
+    <author>
+      <name>Swabha Swayamdipta</name>
+    </author>
+    <author>
+      <name>Ashish Sabharwal</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2103.07649v3</id>
+    <title>Improving Diversity of Neural Text Generation via Inverse Probability Weighting</title>
+    <updated>2021-08-26T07:00:28Z</updated>
+    <link href="https://arxiv.org/abs/2103.07649v3" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2103.07649v3" rel="related" type="application/pdf" title="pdf"/>
+    <summary>The neural text generation suffers from the text degeneration issue such as repetition. Traditional stochastic sampling methods only focus on truncating the unreliable "tail" of the distribution, and do not address the "head" part, which we show might contain tedious or even repetitive candidates with high probability that lead to repetition loops. They also do not consider the issue that human text does not always favor high-probability words. Inspired by these, in this work we propose a heuristic sampling method. We propose to use interquartile range of the predicted distribution to determine the "head" part, then permutate and rescale the "head" with inverse probability. This aims at decreasing the probability for the tedious and possibly repetitive candidates with higher probability, and increasing the probability for the rational but more surprising candidates with lower probability. The proposed algorithm provides a reasonable permutation on the predicted distribution which enhances diversity without compromising rationality of the distribution. We use pre-trained language model to compare our algorithm with traditional methods. Results show that our algorithm can effectively increase the diversity of generated samples while achieving close resemblance to human text.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2021-03-13T08:17:40Z</published>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Xinran Zhang</name>
+    </author>
+    <author>
+      <name>Maosong Sun</name>
+    </author>
+    <author>
+      <name>Jiafeng Liu</name>
+    </author>
+    <author>
+      <name>Xiaobing Li</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2412.13422v2</id>
+    <title>Generating Diverse Hypotheses for Inductive Reasoning</title>
+    <updated>2025-02-08T23:39:32Z</updated>
+    <link href="https://arxiv.org/abs/2412.13422v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2412.13422v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Inductive reasoning - the process of inferring general rules from a small number of observations - is a fundamental aspect of human intelligence. Recent works suggest that large language models (LLMs) can engage in inductive reasoning by sampling multiple hypotheses about the rules and selecting the one that best explains the observations. However, due to the IID sampling, semantically redundant hypotheses are frequently generated, leading to significant wastage of compute. In this paper, we 1) demonstrate that increasing the temperature to enhance the diversity is limited due to text degeneration issue, and 2) propose a novel method to improve the diversity while maintaining text quality. We first analyze the effect of increasing the temperature parameter, which is regarded as the LLM's diversity control, on IID hypotheses. Our analysis shows that as temperature rises, diversity and accuracy of hypotheses increase up to a certain point, but this trend saturates due to text degeneration. To generate hypotheses that are more semantically diverse and of higher quality, we propose a novel approach inspired by human inductive reasoning, which we call Mixture of Concepts (MoC). When applied to several inductive reasoning benchmarks, MoC demonstrated significant performance improvements compared to standard IID sampling and other approaches.</summary>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.SE" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2024-12-18T01:38:09Z</published>
+    <arxiv:comment>NAACL 2025</arxiv:comment>
+    <arxiv:primary_category term="cs.AI"/>
+    <author>
+      <name>Kang-il Lee</name>
+    </author>
+    <author>
+      <name>Hyukhun Koh</name>
+    </author>
+    <author>
+      <name>Dongryeol Lee</name>
+    </author>
+    <author>
+      <name>Seunghyun Yoon</name>
+    </author>
+    <author>
+      <name>Minsung Kim</name>
+    </author>
+    <author>
+      <name>Kyomin Jung</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2509.02170v2</id>
+    <title>Avoidance Decoding for Diverse Multi-Branch Story Generation</title>
+    <updated>2025-09-03T10:39:50Z</updated>
+    <link href="https://arxiv.org/abs/2509.02170v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2509.02170v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Large Language Models (LLMs) often generate repetitive and monotonous outputs, especially in tasks like story generation, due to limited creative diversity when given the same input prompt. To address this challenge, we propose a novel decoding strategy, Avoidance Decoding, that modifies token logits by penalizing similarity to previously generated outputs, thereby encouraging more diverse multi-branch stories. This penalty adaptively balances two similarity measures: (1) Concept-level Similarity Penalty, which is prioritized in early stages to diversify initial story concepts, and (2) Narrative-level Similarity Penalty, which is increasingly emphasized later to ensure natural yet diverse plot development. Notably, our method achieves up to 2.6 times higher output diversity and reduces repetition by an average of 30% compared to strong baselines, while effectively mitigating text degeneration. Furthermore, we reveal that our method activates a broader range of neurons, demonstrating that it leverages the model's intrinsic creativity.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-09-02T10:22:46Z</published>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Kyeongman Park</name>
+    </author>
+    <author>
+      <name>Nakyeong Yang</name>
+    </author>
+    <author>
+      <name>Kyomin Jung</name>
+    </author>
+  </entry>
+</feed>
+
