@@ -1,12 +1,29 @@
 # SparkPen AGENTS 指南
 
-> **2026-10-03 状态提示：**本文件 §6 内标作“当前入口/当前节点”的 2026-09-15—17
-> 段落是历史阶段记录，不得据此重新训练 B1、B10 或 B11。当前是测量修复和既有候选复测，唯一执行入口以
-> [`execution-plan.md`](execution-plan.md) §0 和 [`HANDOFF.md`](HANDOFF.md) 顶部为准；
-> 4–32B 研究范围、B10/B11 原文归因与方法适用边界见
-> [`research/posttraining-capability-boundaries-20260924.md`](research/posttraining-capability-boundaries-20260924.md)。
-> 测量混杂、B1/A3 身份更正和下一轮 M0/M1 见
-> [`research/measurement-and-route-review-20261003.md`](research/measurement-and-route-review-20261003.md)。
+> **2026-10-19 最新终态：**原版/B1/C-SFT56的v2各16次已完成并核验。F32 LoRA
+> 主比较中，自然EOS为10/11/4，格式为6/13/14，重复警戒为10/7/13；新候选不晋级。
+> C-SFT56真合并Q8的两道方向哨兵也均循环触顶。全部本轮GPU进程已停止，AutoDL未启动。
+> 下一入口为`autodl/README.context-sft-followup.zh-CN.md`：优先无卡模式取回已要求保存的
+> step-32及完整训练报告，本地只做一次有界检查；不重训、不扩产、不自动DPO/RL。
+> 远端检查点仍须重连核实。证据与限制见`reports/csft56-local-matched-20261019.md`。
+
+> **2026-10-18 当前入口：C-SFT56已冻结，可开启AutoDL。**生产已全部结束，24条
+> 新条件稿+32条B1原样回放，新增小说/ARC各三个完整项目；数据/结构/token/mask/EOS
+> 56/56，最长16220，本地formal prelaunch为READY，尚无新模型效果。history整组预算
+> 隔离、fantasy整组上游来源安全隔离，不为凑64扩窗、截正文或规避过滤。
+> 前文在生成前选真实末窗、最多1024 tokens，原文旁路保留；世界观/角色/大纲不裁。
+> 数据根为本轮`csft56-frozen/`，已核验上传包约1.57MiB。下一步按
+> `autodl/README.context-sft.zh-CN.md`训练56步一轮、checkpoint32，其他INT8 LoRA配方
+> 不变；需要负责人开启32GB实例并给当前SSH端口。不恢复旧生产会话或已完成矩阵。
+> 原版/B1的v2对照可与训练并行安排在本地；后续比较统一captured-v2，不与v1旧分相减。
+> 冻结、抽样、失败来源和实际进度详见HANDOFF顶部与`reports/context-sft64-data-production-20261018.md`。
+
+> **本地资源策略：**按需扩展，不设13.7GB人为上限、不为预留数额强占显存。要求权重
+> 全GPU时须核对输入embedding和LoRA buffer，单看层offload计数不足；CPU服务/分词/缓存
+> 可以使用，不用CPU权重计算或共享显存回退完成推理。约0.5GiB余量是可调整参考。
+
+> 下方带旧日期的阶段状态均为历史，不构成恢复训练、前缀筛选或M0/M1的入口。
+> 具体历史证据按需读取execution-plan、HANDOFF及reports，不在默认上下文堆叠旧待办。
 
 ## 0. 主/子 Agent 角色与研究记录边界
 
@@ -26,13 +43,18 @@
 权限：<是否允许费用、远程操作或其他有状态动作>
 ```
 
-漏写角色标记不改变已经发生的委派关系。没有委派机制或未实际委派时，当前 Agent 独立承担主 Agent 职责，不虚构另一名 Agent。关键研究与审美验收应由具备相应能力的主 Agent 承担；确定性长任务可委派成本与能力匹配的子 Agent。角色名称本身不保证能力，不足时须上报。历史文档中的 Astra/Luna 是当时的模型及角色称呼，不作为现行模型选择规则。
+漏写角色标记不改变已经发生的委派关系。没有委派机制或未实际委派时，当前 Agent 独立承担主 Agent 职责，不虚构另一名 Agent。关键研究与审美验收应由具备相应能力的主 Agent 承担；确定性长任务可委派成本与能力匹配的子 Agent。角色名称本身不保证能力，不足时须上报。历史文档中的 Astra/Luna/Sol 是当时的模型及角色称呼，不作为现行模型选择规则。
+
+**模型角色单一真相源：**当前主模型（`main_agent`）、子代理模型（`subagent`）与文学模型（`literary_agent`）的选型、`effort` 及 CLI slug 统一定义在仓库根目录 [`agent-models.json`](agent-models.json)。后续变更任一角色模型时只修改该文件，不得在多份文档或脚本中分散硬编码模型名。
 
 **研究资料与日志分层：**涉及论文、模型卡、官方文档、社区实验或网页资料时，尽可能把原始链接、检索日期、关键摘录、证据等级和适用边界保存到 `research/`。运行报告、完整命令、SSH/轮询、逐文件哈希和产物清单属于 `HANDOFF.md` 或具体 `reports/`；`research/learning-log.md` 是研究学习叙事，不是运行流水账。主 Agent 可依据证据动态修改本文件以及本项目 `research/` 中的研究决策；子 Agent 只能执行已冻结决策，不得自行改写研究约束。
 
 **学习日志触发规则：**只有下列事件改变了研究判断、实验分支、资源决策或可迁移方法时，完成终态后才在 `research/learning-log.md` 追加一个研究节点：研究门或阶段验收通过/拒绝；基线、训练、数据试批或真实运行态出现足以改变路线的成功或失败；改变数据配额、长度分布、训练精度、SFT/DPO/RL 路线或奖励设计；发现协议漂移、数据污染、版权/泄漏风险、奖励投机或重复性故障；外部论文或实验推翻既有假设；发生模型角色、资源授权或工作流边界转折。一个研究问题或一次决策只写一个节点，不按命令、重试、子代理回报或每个 checkpoint 拆条目；没有新增证据或没有改变决定时不写。
 
 学习节点必须回答：研究问题/假设、实验设计与主要变量、改变判断的关键证据、结果、归因边界（包括“尚未证明什么”）、研究判断、影响与下一步。完整命令、环境细节、哈希、SSH、轮询和中间状态只在运行报告或交接文件保留，学习日志只引用其路径并保留必要的决策数字。不得把“运行成功”直接写成“研究成功”，也不得把机器硬门通过写成文学质量提升。
+
+**版本谱系收尾：**每个完整版本在数据生产和评测均到达终态后，必须同步更新
+'research/version-history.md'；只写一条精确短记录，包含版本标签、训练/部署变量、评测后端与覆盖、关键机器指标、状态和下一步。部分矩阵、单个 checkpoint 或未完成评测只记在 HANDOFF/报告，不得提前写成版本结论。
 
 接受委派的子 Agent 不得在执行记录、状态登记、交接包或发给主 Agent 的复核材料中替主 Agent 提供研究意见、推荐分支或预先签署方案。子 Agent 只能记录：
 
@@ -149,13 +171,16 @@ SparkPen 不复制 SparkArc 的运行协议。每个数据版本和评测版本�
 - `research/length-benchmark.md`：篇幅评测、统计和奖励边界。
 - `sft-data-gen/agents.md`：数据合成 Agent 的工作契约（v4：四段式生产、真相源读取、质量红线与题材通用性）；其工作区在 `sft-data-gen/workspace/`。
 - `sft-data-gen/production-guide.md`：逐步生产手册，给文学 Agent 和执行 Agent 展示每步输入、输出、工具轨迹和具体样例。
-- `sft-data-gen/antigravity-cli.md`：由 Codex 驱动 Google Antigravity CLI 作为外部文学执行器的命令、权限、监控和交接规范。
+- `agent-models.json`：主模型、子代理模型和文学模型的唯一定义文件（单一真相源）；脚本与文档统一引用此文件。
+- `sft-data-gen/antigravity-cli.md`：主 Agent 驱动 Google Antigravity CLI 作为外部文学执行器的命令、权限、监控和交接规范。
 - `workflows.md`：低成本稳定执行 Agent 的训练与迭代流程。
 - `windows.md`、`autodl.md`：环境和算力运行手册。
 
 研究结论放入 `research/`；可直接执行的流程、指令、配置和脚本放在仓库根目录或后续明确的工程子目录。不要把模型、数据和实验输出放进 `research/`。
 
 ## 6. 首轮最小验证规模
+
+本节日期状态为历史。当前C-SFT64的配额、审计策略与允许分支以顶部及主工作单为准。
 
 **2026-09-17 当前入口：**B10 的 112 条训练工程闭环通过，但终止锚点假设未通过产品门。
 final 的两个 3,600 字符长题均生成满 12,288 tokens、无 EOS 且严重机械重复；step-56 在
@@ -192,6 +217,10 @@ B1 final adapter 的 BF16 true merge/Q8_0 和同 llama.cpp 后端复评，不扩
 - 奖励不得与绝对长度单调正相关；长度达标、重复注水和场景完整度必须分开。
 - 篇幅遵循、文学/有效展开收益、生成可靠性与单元边界分别判读。超过软目标或修辞丰富不能单独判整体失败；有证据的有效扩写可以有质量收益，同时仍记篇幅偏差。明确最高长度的违例不得被质量分抵消；循环、触顶、格式失败和跨单元也不得包装为有效扩写。
 - 偏好对的 `[0.85, 1.18]` 长度比只作为近等长诊断标记，不是全量拒收标准。子 Agent 记录字符数、原文及偏差，不凭审美自行删稿、压缩或判 chosen/rejected。研究口径见 `research/length-quality-tradeoff-review-20261003.md`；冻结窗口、旧分数、数据验收与当前 M0/M1 范围不因此改变。
+- 新C-SFT64正文仅在外部显式选择`context_soft_v1`时使用800可见正文字符的严重欠写
+  底线，不按±30%或超软目标返工；该底线不等于单元完成或文学合格。混合批次由执行者
+  冻结独立ID清单，未列入的B1回放仍按`frozen_window_v1`审计。模型自报不能放宽资格。
+  真实parser、单元边界、事实审阅、mask/EOS和16K完整序列门不变。
 - 真人文学数据只能按授权锚点实验使用，不能把整本小说切段后当裸 SFT，也不能把改写文本标成真人原文；主线仍由 harness-native 合成数据覆盖协议。
 - Qwen3-Embedding-0.6B、NLI 或小型 reward model 在本项目人工校准前只属于 L1 probe，不得自动决定 accepted、chosen/rejected 或 RL reward；AI-generated text detector 永不作为文学质量门禁。
 
@@ -265,9 +294,9 @@ B1 final adapter 的 BF16 true merge/Q8_0 和同 llama.cpp 后端复评，不扩
 
 ### 11.4 外部文学执行器（Antigravity CLI）
 
-本项目把 Google Antigravity CLI 进程视为 Codex 的外部文学执行器：Codex 负责研究、任务拆分、提示词、权限、验收和停止；`agy` 负责在 `sft-data-gen` 工作目录中执行文学数据合成。外部文学执行器不等于这里按委派关系定义的 Codex 子 Agent，也不等于 SparkArc Director 启动的子 Agent。
+本项目把 Google Antigravity CLI 进程视为外部文学执行器：主 Agent 负责研究、任务拆分、提示词、权限、验收和停止；`agy` 负责在 `sft-data-gen` 工作目录中执行文学数据合成。外部文学执行器不等于按委派关系定义的工程子 Agent，也不等于 SparkArc Director 启动的子 Agent。
 
-- 当前新增批次默认通过 `agy -p ... --model gemini-3.8-flash-high --effort high` 驱动；该 slug 必须先在本机 `agy models` 中核验，不在未核验模型列表时猜测，也不静默降级到 Pro、Medium 或其他模型。历史 3.7 运行只按原 manifest 复现。
+- 当前新增批次默认使用的文学模型 `cli_slug` 与 `effort` 统一从仓库根目录 [`agent-models.json`](agent-models.json) 的 `roles.literary_agent` 读取（由 `sft-data-gen/agent-models.ps1` 与 `sft-data-gen/agent_models.py` 自动加载，不在文档或启动脚本中硬编码具体模型名）。该 `cli_slug` 在执行真实上游生成前必须先在本机 `agy models` 中核验并同步回 `agent-models.json`，不在未核验模型列表时猜测，也不静默降级到其他模型或 effort。历史 3.7/3.8 运行只按原 manifest 及 `legacy_repro_cli_slugs` 复现。
 - 工作目录固定为 SparkPen 的 `sft-data-gen`；文学执行器只能写 `sft-data-gen/workspace/`，不能修改 SparkPen/SparkArc 代码、研究决策、Git 元数据或训练配置。
 - 首次运行必须先做只读侦察，随后才做小批量种子/候选生产；每次正式运行使用 `stream-json` 监控工具调用、写文件、权限拒绝和 token 用量，日志写根目录 `.tmp/`，不写数据工作区。
 - 不使用 `--dangerously-skip-permissions`。允许为数据工作流预先批准指定 Python 解释器、原稿审计脚本及工作区内必要的文件读写；网络访问、工作区外写入和未列明的高风险命令仍保持询问或拒绝。Python 权限不能改变 Git 绝对禁令，也不能用于启动 Git 子进程。
@@ -280,9 +309,8 @@ B1 final adapter 的 BF16 true merge/Q8_0 和同 llama.cpp 后端复评，不扩
 
 ## 12. 阶段门禁
 
-历史协议、评测、基线、数据试批和首轮 27 条 SFT 已经完成，不重复从阶段 1 开始。当前
-入口是 `execution-plan.md` §0 的 M0 测量修复与 M1 本地多 seed 对照，不是单题容量或锚点
-诊断。复测包含真正的 32 条 B1 和 112 条 B10；下列阶梯保留为历史记录，不覆盖 §0。
+历史协议、基线、多seed复测、前缀四格及L1八项目诊断均已完成，不重复旧矩阵。当前
+入口为`route-exploration-workflow.md`的L2→L4及HANDOFF顶部；下列阶梯只作历史参考。
 按下列结果阶梯推进：
 
 1. **A1 本地 HF 两题归因：已通过。**两题均在 3,072-token 预算内自然 EOS；1,024-token
@@ -310,12 +338,13 @@ B1 final adapter 的 BF16 true merge/Q8_0 和同 llama.cpp 后端复评，不扩
 
 ## 13. 无人值守成本控制
 
-主 Agent 需要监控长任务时，应按任务成本和能力要求选择子 Agent 进行低频监测，主 Agent 使用
-团队等待机制阻塞；子 Agent 仅在任务终态或真正阻塞时回报。每次新增训练、转换或长评测
-监控任务都应沿用此模式，不由主 Agent 持续轮询。
-
-子 Agent 的终态职责必须在委派时写清：核对退出码与完成标记，保留失败日志，同步预先指定的
-必要产物，在本地做数量/hash/可解析性校验，然后执行 `shutdown -h now` 并确认 SSH 不再
-接受连接。普通进度、GPU 利用率波动和预计剩余时间不唤醒主 Agent；只有任务终态、证据无法
-同步、关机命令失败或需要改变已冻结实验时才回报。监测期间不得擅自重跑训练、baseline、
-AGY、下载新模型或扩大评测范围。AutoDL 控制台的计费停止状态仍需由平台侧最终确认。
+**2026-10-04 用户更新，覆盖本节旧监控方式：**不再把轮询监控交给子 Agent。
+使用阻塞命令每 5 秒检查受管进程与原子终态文件；正常状态不输出、不返回，也不生成
+逐次聊天。完成、明确失败、进程退出但缺终态或有限连接重试耗尽时解除阻塞，由主 Agent
+接手诊断与验收。单纯 GPU 利用率波动、质量失败或日志暂未增长不得判为卡死。
+工具等待超时仅表示命令仍在运行，须继续等待原会话，不重新启动任务；脚本不能保证
+对话已经结束或应用退出后自动开始新一轮，因此等待期间保持当前执行会话。
+关机仍须遵循本次授权：核对退出码与完成标记，保留失败日志，同步必要产物并验证数量、
+哈希和可解析性，再执行关机并确认SSH不再接受连接。平台计费状态仍以控制台为准。
+没有在跑的任务时不创建空轮询；完成当前节点后自主进入已批准下一节点，只有真正外部
+阻塞、权限/费用或必要用户选择才暂停，不能以等一句“继续”作为执行条件。

@@ -1,0 +1,1257 @@
+[
+  [
+    [
+      "Story Information",
+      "Sample Sentence"
+    ],
+    [
+      "Global Story Sketch",
+      "As the story progresses, it becomes clear that Barbara’s family is complex and troubled."
+    ],
+    [
+      "Previous Story Summary",
+      "As the campers settle into their routine, Tracy becomes friends with Barbara, who arrives at the camp on foot (Chapter 7)."
+    ],
+    [
+      "Character Sheets",
+      "She wants to be a good mother to Bear and seeks validation through her role as a mother."
+    ],
+    [
+      "Previous Chapter",
+      "The implication, Alice understood, was that to have more than one boy would complicate matters when it came to passing on the bank."
+    ],
+    [
+      "Next Chapter Synopsis",
+      "Peter tells Carl that his son is missing."
+    ],
+    [
+      "Next Chapter",
+      "And when a voice came through the wires, it wasn’t a member of the staff, but Peter Van Laar himself—to whom Carl nodded each time they crossed paths at the Preserve, but to whom he had actually spoken maybe twice in his life."
+    ]
+  ],
+  [
+    [
+      "",
+      "c^i+1←πθ𝒢​(S​Ii)\\hat{c}_{i+1}\\leftarrow\\pi^{\\mathcal{G}}_{\\theta}(SI_{i})",
+      "",
+      "(1)"
+    ]
+  ],
+  [
+    [
+      "",
+      "p^←πθℛ​(S​Ii)\\hat{p}\\leftarrow\\pi^{\\mathcal{R}}_{\\theta}(SI_{i})",
+      "",
+      "(2)"
+    ]
+  ],
+  [
+    [
+      "",
+      "c^i+1←πθ𝒢​(S​Ii,p^)\\hat{c}_{i+1}\\leftarrow\\pi^{\\mathcal{G}}_{\\theta}(SI_{i},\\hat{p})",
+      "",
+      "(3)"
+    ]
+  ],
+  [
+    [
+      "",
+      "Iπ𝒢​(x,y,a)=[P​P​Lπ𝒢​(y|x)−P​P​Lπ𝒢​(y|x,a)P​P​Lπ𝒢​(y|x)]×100=[1−P​P​Lπ𝒢​(y|x,a)P​P​Lπ𝒢​(y|x)]×100I_{\\pi^{\\mathcal{G}}}(x,y,a)=[\\frac{PPL_{\\pi^{\\mathcal{G}}}(y|x)-PPL_{\\pi^{\\mathcal{G}}}(y|x,a)}{PPL_{\\pi^{\\mathcal{G}}}(y|x)}]\\times 100=[1-\\frac{PPL_{\\pi^{\\mathcal{G}}}(y|x,a)}{PPL_{\\pi^{\\mathcal{G}}}(y|x)}]\\times 100",
+      "",
+      "(4)"
+    ]
+  ],
+  [
+    [
+      "",
+      "R⁡(S​Ii,ci+1,p^)={0,I⁡(S​Ii,ci+1,p^)<0.050.5,0.05≤I⁡(S​Ii,ci+1,p^)<10.9,if ​1≤I⁡(S​Ii,ci+1,p^)<21,if ​I​(S​Ii,ci+1,p^)≥2R(SI_{i},c_{i+1},\\hat{p})=\\begin{cases}0,&I(SI_{i},c_{i+1},\\hat{p})<0.05\\\\ 0.5,&0.05\\leq I(SI_{i},c_{i+1},\\hat{p})<1\\\\ 0.9,&\\text{if }1\\leq I(SI_{i},c_{i+1},\\hat{p})<2\\\\ 1,&\\text{if }I(SI_{i},c_{i+1},\\hat{p})\\geq 2\\\\ \\end{cases}",
+      "",
+      "(7)"
+    ]
+  ],
+  [
+    [
+      "Dimension",
+      "SFT-B",
+      "BR-B",
+      "BR-SFT",
+      "RL-SFT",
+      "RL-B",
+      "RL-BR"
+    ],
+    [
+      "Plot",
+      "5.3",
+      "72.2",
+      "83.3",
+      "89.5",
+      "52.9",
+      "62.5"
+    ],
+    [
+      "Character",
+      "26.3",
+      "68.8",
+      "84.2",
+      "89.5",
+      "46.7",
+      "61.5"
+    ],
+    [
+      "Creativity",
+      "21.1",
+      "57.1",
+      "82.4",
+      "84.2",
+      "81.2",
+      "70.6"
+    ],
+    [
+      "Development",
+      "22.2",
+      "68.8",
+      "88.2",
+      "89.5",
+      "52.9",
+      "66.7"
+    ],
+    [
+      "Language",
+      "35.0",
+      "66.7",
+      "76.5",
+      "88.9",
+      "80.0",
+      "58.8"
+    ],
+    [
+      "Overall",
+      "15.0",
+      "66.7",
+      "83.3",
+      "90.0",
+      "76.5",
+      "64.7"
+    ]
+  ],
+  [
+    [
+      "Genre",
+      "BR",
+      "RL",
+      "Diff"
+    ],
+    [
+      "Sci-Fi",
+      "0.68",
+      "1.68",
+      "1.00"
+    ],
+    [
+      "Fantasy",
+      "0.50",
+      "1.11",
+      "0.61"
+    ],
+    [
+      "Romance",
+      "0.27",
+      "0.91",
+      "0.64"
+    ],
+    [
+      "Historical",
+      "-0.33",
+      "0.60",
+      "0.93"
+    ]
+  ],
+  [
+    [
+      "Model",
+      "# Words",
+      "Unique Words",
+      "Unseen Trigrams",
+      "Rouge-L F1",
+      "Rouge-L Prec"
+    ],
+    [
+      "Base",
+      "1486.5",
+      "32.7%",
+      "77.8%",
+      "0.10",
+      "0.286"
+    ],
+    [
+      "SFT",
+      "1278.1",
+      "23.7%",
+      "53.8%",
+      "0.09",
+      "0.308"
+    ],
+    [
+      "Base-Reasoning",
+      "1568.0",
+      "31.8%",
+      "77.5%",
+      "0.11",
+      "0.282"
+    ],
+    [
+      "RL-Trained",
+      "1479.5",
+      "33.2%",
+      "77.2%",
+      "0.11",
+      "0.306"
+    ]
+  ],
+  [
+    [
+      "Title",
+      "Author",
+      "Release Date",
+      "Split"
+    ],
+    [
+      "The Women",
+      "Kristen Hannah",
+      "February, 2024",
+      "Train"
+    ],
+    [
+      "Funny Story",
+      "Emily Henry",
+      "April, 2024",
+      "Train"
+    ],
+    [
+      "First Lie Wins",
+      "Ashley Elson",
+      "January, 2024",
+      "Train"
+    ],
+    [
+      "Just for the Summer",
+      "Abby Jimenez",
+      "April, 2024",
+      "Train"
+    ],
+    [
+      "When the Moon Hatched",
+      "Sarah A. Parker",
+      "May, 2024",
+      "Train"
+    ],
+    [
+      "The Familiar",
+      "Leigh Bardugo",
+      "April, 2024",
+      "Train"
+    ],
+    [
+      "We Solve Murders",
+      "Richard Osman",
+      "September, 2024",
+      "Train"
+    ],
+    [
+      "The Book of Doors",
+      "Gareth Brown",
+      "February, 2024",
+      "Train"
+    ],
+    [
+      "I Cheerfully Refuse",
+      "Leif Enger",
+      "April, 2024",
+      "Train"
+    ],
+    [
+      "You are Here",
+      "David Nicholls",
+      "April, 2024",
+      "Train"
+    ],
+    [
+      "The Reappearance of Rachel Price",
+      "Holly Jackson",
+      "April, 2024",
+      "Train"
+    ],
+    [
+      "Martyr",
+      "Kaveh Akbar",
+      "January, 2024",
+      "Train"
+    ],
+    [
+      "Deep End",
+      "Ali Hazelwood",
+      "February, 2024",
+      "Train"
+    ],
+    [
+      "The Husbands",
+      "Holly Gramazio",
+      "April, 2024",
+      "Train"
+    ],
+    [
+      "Blue Sisters",
+      "Coco Mellors",
+      "May, 2024",
+      "Train"
+    ],
+    [
+      "Sandwich",
+      "Catherine Newman",
+      "June, 2024",
+      "Train"
+    ],
+    [
+      "A Fate Inked in Blood",
+      "Danielle L. Jenson",
+      "Febuary, 2024",
+      "Train"
+    ],
+    [
+      "Heartless Hunter",
+      "Kristen Ciccarelli",
+      "February, 2024",
+      "Train"
+    ],
+    [
+      "Water Moon",
+      "Samantha Sotto Yambao",
+      "January, 2024",
+      "Train"
+    ],
+    [
+      "Beautiful Ugly",
+      "Alice Feeney",
+      "January, 2024",
+      "Train"
+    ],
+    [
+      "The Three Lives of Cate Kay",
+      "Kate Fagan",
+      "January, 2024",
+      "Train"
+    ],
+    [
+      "All the Colours of the Dark",
+      "Chris Whitaker",
+      "June, 2024",
+      "Train"
+    ],
+    [
+      "Burn",
+      "Peter Heller",
+      "August, 2024",
+      "Val"
+    ],
+    [
+      "The Warm Hands of Ghosts",
+      "Katherine Arden",
+      "February, 2024",
+      "Val"
+    ],
+    [
+      "The Tainted Cup",
+      "Robert Jackson Bennett",
+      "February, 2024",
+      "Val"
+    ],
+    [
+      "The Grandest Game",
+      "Jennifer Lynn Barnes",
+      "July, 2024",
+      "Val"
+    ],
+    [
+      "The God of the Woods",
+      "Liz Moore",
+      "July, 2024",
+      "Test"
+    ],
+    [
+      "The Mercy of Gods",
+      "James S. A. Corey",
+      "August, 2024",
+      "Test"
+    ],
+    [
+      "Where the Dark Stands Still",
+      "A.B. Poranek",
+      "February, 2024",
+      "Test"
+    ],
+    [
+      "Witchcraft for Wayward Girls",
+      "Grady Hendrix",
+      "January, 2024",
+      "Test"
+    ]
+  ],
+  [
+    [
+      "Split",
+      "# Datapoints",
+      "Avg. N.C.",
+      "Max. # N.C.",
+      "Avg. Prompt",
+      "Max. Prompt"
+    ],
+    [
+      "Train",
+      "1004",
+      "2453.1",
+      "6677",
+      "6404.9",
+      "11216"
+    ],
+    [
+      "Val",
+      "162",
+      "2263.7",
+      "6732",
+      "6382.1",
+      "10433"
+    ],
+    [
+      "Test",
+      "181",
+      "2962.7",
+      "6217",
+      "7018.2",
+      "11176"
+    ]
+  ],
+  [
+    [
+      "Story Information",
+      "Mean",
+      "STD",
+      "Min",
+      "Max"
+    ],
+    [
+      "Next Chapter",
+      "2498.8",
+      "1458.9",
+      "265",
+      "6732"
+    ],
+    [
+      "Previous Chapter",
+      "2465.7",
+      "1482.3",
+      "58",
+      "6732"
+    ],
+    [
+      "Character Sheets",
+      "2072.6",
+      "234.3",
+      "776",
+      "2696"
+    ],
+    [
+      "Global Story Sketch",
+      "787.0",
+      "112.8",
+      "615",
+      "1102"
+    ],
+    [
+      "Prior Story Summaries",
+      "676.2",
+      "141.5",
+      "168",
+      "1114"
+    ],
+    [
+      "Next Chapter Synopsis",
+      "154.21",
+      "89.12",
+      "14",
+      "665"
+    ]
+  ],
+  [
+    [
+      "GRPO Hyperparameter",
+      "Value"
+    ],
+    [
+      "Learning Rate",
+      "5e-7"
+    ],
+    [
+      "KL Coefficient",
+      "1e-6"
+    ],
+    [
+      "Max-Generation-Length",
+      "2048"
+    ],
+    [
+      "# Samples per prompt",
+      "16"
+    ],
+    [
+      "Rollout batch size",
+      "64"
+    ],
+    [
+      "Train batch size",
+      "64"
+    ],
+    [
+      "Epochs",
+      "20"
+    ],
+    [
+      ""
+    ],
+    [
+      "SFT Hyperparameter",
+      "Value"
+    ],
+    [
+      "Learning Rate",
+      "2.0e-5"
+    ],
+    [
+      "Gradient Accumulation Steps",
+      "64"
+    ],
+    [
+      "Epochs",
+      "10"
+    ]
+  ],
+  [
+    [
+      "",
+      "Iπ𝒢​(x,y,a)=[P​P​Lπ𝒢​(y|x)−P​P​Lπ𝒢​(y|x,a)P​P​Lπ𝒢​(y|x)]×100=[1−P​P​Lπ𝒢​(y|x,a)P​P​Lπ𝒢​(y|x)]×100I_{\\pi^{\\mathcal{G}}}(x,y,a)=[\\frac{PPL_{\\pi^{\\mathcal{G}}}(y|x)-PPL_{\\pi^{\\mathcal{G}}}(y|x,a)}{PPL_{\\pi^{\\mathcal{G}}}(y|x)}]\\times 100=[1-\\frac{PPL_{\\pi^{\\mathcal{G}}}(y|x,a)}{PPL_{\\pi^{\\mathcal{G}}}(y|x)}]\\times 100",
+      ""
+    ]
+  ],
+  [
+    [
+      "",
+      "R⁡(S​Ii,ci+1,p^)={0,I⁡(S​Ii,ci+1,p^)<0.050.5,0.05≤I⁡(S​Ii,ci+1,p^)<10.9,if ​1≤I⁡(S​Ii,ci+1,p^)<21,if ​I​(S​Ii,ci+1,p^)≥2R(SI_{i},c_{i+1},\\hat{p})=\\begin{cases}0,&I(SI_{i},c_{i+1},\\hat{p})<0.05\\\\ 0.5,&0.05\\leq I(SI_{i},c_{i+1},\\hat{p})<1\\\\ 0.9,&\\text{if }1\\leq I(SI_{i},c_{i+1},\\hat{p})<2\\\\ 1,&\\text{if }I(SI_{i},c_{i+1},\\hat{p})\\geq 2\\\\ \\end{cases}",
+      ""
+    ]
+  ],
+  [
+    [
+      "",
+      "Iπ𝒢​(x,y,a)=log⁡Pπ𝒢​(y|x,a)I_{\\pi^{\\mathcal{G}}}(x,y,a)=\\log P_{\\pi^{\\mathcal{G}}}(y|x,a)",
+      ""
+    ]
+  ],
+  [
+    [
+      "",
+      "R⁡(S​Ii,ci+1,p^)=I⁡(S​Ii,ci+1,p^)R(SI_{i},c_{i+1},\\hat{p})=I(SI_{i},c_{i+1},\\hat{p})",
+      ""
+    ]
+  ],
+  [
+    [
+      "Model",
+      "# Words",
+      "Unique Words",
+      "Unseen Trigrams",
+      "Rouge-L F1",
+      "Rouge-L Prec"
+    ],
+    [
+      "3B-B",
+      "1383.10",
+      "35.60",
+      "83.30",
+      "0.100",
+      "0.284"
+    ],
+    [
+      "3B-SFT",
+      "1149.30",
+      "25.30",
+      "56.00",
+      "0.080",
+      "0.320"
+    ],
+    [
+      "3B-BR",
+      "1441.20",
+      "34.10",
+      "82.80",
+      "0.100",
+      "0.277"
+    ],
+    [
+      "3B-RL-Trained",
+      "1353.20",
+      "34.90",
+      "82.50",
+      "0.100",
+      "0.283"
+    ],
+    [
+      "7B-B",
+      "1486.50",
+      "32.70",
+      "77.80",
+      "0.100",
+      "0.286"
+    ],
+    [
+      "7B-SFT",
+      "1278.10",
+      "23.70",
+      "53.80",
+      "0.090",
+      "0.308"
+    ],
+    [
+      "7B-BR",
+      "1568.00",
+      "31.80",
+      "77.50",
+      "0.110",
+      "0.282"
+    ],
+    [
+      "7B-RL-Trained",
+      "1479.50",
+      "33.20",
+      "77.20",
+      "0.110",
+      "0.306"
+    ],
+    [
+      "3B-BR-REAS",
+      "845.80",
+      "29.80",
+      "62.20",
+      "0.090",
+      "0.380"
+    ],
+    [
+      "3B-RL-Trained-REAS",
+      "721.60",
+      "25.50",
+      "48.80",
+      "0.080",
+      "0.405"
+    ],
+    [
+      "7B-BR-REAS",
+      "777.00",
+      "30.50",
+      "60.70",
+      "0.080",
+      "0.373"
+    ],
+    [
+      "7B-RL-Trained-REAS",
+      "796.40",
+      "26.80",
+      "29.80",
+      "0.100",
+      "0.455"
+    ]
+  ],
+  [
+    [
+      "Model",
+      "Prev. Chap.",
+      "Prior Sum.",
+      "Plot Sketch",
+      "CSheets",
+      "Next Chap. Syn."
+    ],
+    [
+      "3B-B",
+      "0.197",
+      "0.106",
+      "0.116",
+      "0.171",
+      "0.051"
+    ],
+    [
+      "3B-SFT",
+      "0.238",
+      "0.110",
+      "0.121",
+      "0.178",
+      "0.070"
+    ],
+    [
+      "3B-BR",
+      "0.191",
+      "0.101",
+      "0.112",
+      "0.166",
+      "0.048"
+    ],
+    [
+      "3B-RL-Trained",
+      "0.197",
+      "0.106",
+      "0.116",
+      "0.171",
+      "0.053"
+    ],
+    [
+      "7B-B",
+      "0.207",
+      "0.099",
+      "0.108",
+      "0.160",
+      "0.061"
+    ],
+    [
+      "7B-SFT",
+      "0.229",
+      "0.105",
+      "0.117",
+      "0.169",
+      "0.066"
+    ],
+    [
+      "7B-BR",
+      "0.200",
+      "0.097",
+      "0.107",
+      "0.158",
+      "0.056"
+    ],
+    [
+      "7B-RL-Trained",
+      "0.214",
+      "0.105",
+      "0.115",
+      "0.167",
+      "0.065"
+    ],
+    [
+      "3B-BR-REAS",
+      "0.235",
+      "0.167",
+      "0.183",
+      "0.257",
+      "0.113"
+    ],
+    [
+      "3B-RL-Trained-REAS",
+      "0.248",
+      "0.178",
+      "0.195",
+      "0.243",
+      "0.186"
+    ],
+    [
+      "7B-BR-REAS",
+      "0.229",
+      "0.162",
+      "0.180",
+      "0.244",
+      "0.114"
+    ],
+    [
+      "7B-RL-Trained-REAS",
+      "0.243",
+      "0.200",
+      "0.220",
+      "0.322",
+      "0.120"
+    ]
+  ],
+  [
+    [
+      "Dimension (Variants)",
+      "Sample Justification"
+    ],
+    [
+      "Plot (BR-RL)",
+      "Continuation B (RL) makes better sense in progressing the plot by focusing on the repercussions of Rose’s departure and the girls’ secret efforts to find a spell to help her, which follows the established rebellion and witchcraft themes. […]"
+    ],
+    [
+      "Character (B-RL)",
+      "[…] Continuation A (B) is more about immediate drama without enhancing our insight into the characters, so B (RL) is more in line with their development and the thematic concerns of the story."
+    ],
+    [
+      "Development (BR-RL)",
+      "Continuation B (RL) provides more understated and plausible development of setting and character, particularly through the secretive, emotional interactions between Fern, Holly, and Rose, and the unveiling of the barn as a sanctuary. […]"
+    ],
+    [
+      "Creativity (BR-RL)",
+      "Continuation B (RL) has more imaginative and engaging details, such as the secret rendezvous to find a spell and the emotional stake of saving Rose’s baby, which are aligned with the rebellious and empowering themes of witchcraft in the narrative. […]"
+    ],
+    [
+      "Language (BR-RL)",
+      "Continuation B (RL) uses more varied and richer language, including rhetorical devices like ”turned into a knife” and emotional depth in dialogue, which contributes more atmosphere to the story. […]"
+    ],
+    [
+      "Overall Quality (B-RL)",
+      "Continuation B (B) is preferred because it aligns more closely with the established character arcs and plot points, such as Liska’s growing sense of purpose and the Leszy’s complex past, while introducing new, engaging elements like his pact with Weles. […]"
+    ]
+  ],
+  [
+    [
+      "Dimension",
+      "Fleiss’ Kappa"
+    ],
+    [
+      "Plot",
+      "0.180"
+    ],
+    [
+      "Character",
+      "0.102"
+    ],
+    [
+      "Creativity",
+      "0.218"
+    ],
+    [
+      "Development",
+      "0.186"
+    ],
+    [
+      "Language",
+      "0.060"
+    ],
+    [
+      "Overall Quality",
+      "0.210"
+    ]
+  ],
+  [
+    [
+      "Dimension",
+      "SFT-B",
+      "BR-B",
+      "BR-SFT",
+      "RL-SFT",
+      "RL-B",
+      "RL-BR"
+    ],
+    [
+      "Plot",
+      "5.6",
+      "58.8",
+      "83.3",
+      "83.3",
+      "66.7",
+      "57.1"
+    ],
+    [
+      "Character",
+      "17.6",
+      "52.9",
+      "80.0",
+      "94.1",
+      "52.9",
+      "69.2"
+    ],
+    [
+      "Creativity",
+      "17.6",
+      "66.7",
+      "77.8",
+      "86.7",
+      "53.8",
+      "38.5"
+    ],
+    [
+      "Development",
+      "22.2",
+      "61.1",
+      "73.7",
+      "92.9",
+      "66.7",
+      "57.1"
+    ],
+    [
+      "Language",
+      "15.0",
+      "62.5",
+      "78.9",
+      "94.4",
+      "46.7",
+      "42.9"
+    ],
+    [
+      "Overall",
+      "5.9",
+      "60.0",
+      "85.0",
+      "94.1",
+      "52.9",
+      "62.5"
+    ]
+  ],
+  [
+    [
+      "Genre",
+      "BR",
+      "RL",
+      "Diff"
+    ],
+    [
+      "Sci-Fi",
+      "-0.32",
+      "0.09",
+      "0.41"
+    ],
+    [
+      "Fantasy",
+      "-0.35",
+      "-0.09",
+      "0.26"
+    ],
+    [
+      "Romance",
+      "-0.5",
+      "-0.18",
+      "0.32"
+    ],
+    [
+      "Historical",
+      "-0.82",
+      "-0.14",
+      "0.68"
+    ]
+  ],
+  [
+    [
+      "Dimension",
+      "SFT-B",
+      "BR-B",
+      "BR-SFT",
+      "RL-SFT",
+      "RL-B",
+      "RL-BR"
+    ],
+    [
+      "Plot",
+      "5.0",
+      "65.0",
+      "75.0",
+      "85.0",
+      "45.0",
+      "50.0"
+    ],
+    [
+      "Character",
+      "25.0",
+      "55.0",
+      "80.0",
+      "85.0",
+      "35.0",
+      "40.0"
+    ],
+    [
+      "Creativity",
+      "20.0",
+      "40.0",
+      "70.0",
+      "80.0",
+      "65.0",
+      "60.0"
+    ],
+    [
+      "Development",
+      "20.0",
+      "55.0",
+      "75.0",
+      "85.0",
+      "45.0",
+      "50.0"
+    ],
+    [
+      "Language",
+      "35.0",
+      "40.0",
+      "65.0",
+      "80.0",
+      "60.0",
+      "50.0"
+    ],
+    [
+      "Overall",
+      "15.0",
+      "60.0",
+      "75.0",
+      "90.0",
+      "65.0",
+      "55.0"
+    ]
+  ],
+  [
+    [
+      "Dimension",
+      "SFT-B",
+      "BR-B",
+      "BR-SFT",
+      "RL-SFT",
+      "RL-B",
+      "RL-BR"
+    ],
+    [
+      "Plot",
+      "5.0",
+      "50.0",
+      "75.0",
+      "75.0",
+      "50.0",
+      "40.0"
+    ],
+    [
+      "Character",
+      "15.0",
+      "45.0",
+      "80.0",
+      "80.0",
+      "45.0",
+      "45.0"
+    ],
+    [
+      "Creativity",
+      "15.0",
+      "60.0",
+      "70.0",
+      "65.0",
+      "35.0",
+      "25.0"
+    ],
+    [
+      "Development",
+      "20.0",
+      "55.0",
+      "70.0",
+      "65.0",
+      "50.0",
+      "40.0"
+    ],
+    [
+      "Language",
+      "15.0",
+      "50.0",
+      "75.0",
+      "85.0",
+      "35.0",
+      "30.0"
+    ],
+    [
+      "Overall",
+      "5.0",
+      "60.0",
+      "85.0",
+      "80.0",
+      "45.0",
+      "50.0"
+    ]
+  ],
+  [
+    [
+      "Genre-Model Size",
+      "SFT-B",
+      "BR-B",
+      "BR-SFT",
+      "RL-SFT",
+      "RL-B",
+      "RL-BR"
+    ],
+    [
+      "Sci-Fi-3B",
+      "0.0",
+      "80.0",
+      "80.0",
+      "80.0",
+      "60.0",
+      "60.0"
+    ],
+    [
+      "Sci-Fi-7B",
+      "0.0",
+      "60.0",
+      "100.0",
+      "100.0",
+      "100.0",
+      "60.0"
+    ],
+    [
+      "Fantasy-3B",
+      "0.0",
+      "60.0",
+      "100.0",
+      "80.0",
+      "30.0",
+      "60.0"
+    ],
+    [
+      "Fantasy-7B",
+      "30.0",
+      "60.0",
+      "70.0",
+      "80.0",
+      "40.0",
+      "60.0"
+    ],
+    [
+      "Romance-3B",
+      "0.0",
+      "40.0",
+      "100.0",
+      "80.0",
+      "20.0",
+      "40.0"
+    ],
+    [
+      "Romance-7B",
+      "0.0",
+      "40.0",
+      "100.0",
+      "100.0",
+      "40.0",
+      "60.0"
+    ],
+    [
+      "Historical-3B",
+      "10.0",
+      "60.0",
+      "80.0",
+      "80.0",
+      "50.0",
+      "50.0"
+    ],
+    [
+      "Historical-7B",
+      "30.0",
+      "70.0",
+      "50.0",
+      "80.0",
+      "60.0",
+      "50.0"
+    ]
+  ],
+  [
+    [
+      "Genre-Model Size",
+      "SFT-B",
+      "BR-B",
+      "BR-SFT",
+      "RL-SFT",
+      "RL-B",
+      "RL-BR"
+    ],
+    [
+      "Sci-Fi-3B",
+      "0.0",
+      "80.0",
+      "80.0",
+      "100.0",
+      "75.0",
+      "75.0"
+    ],
+    [
+      "Sci-Fi-7B",
+      "0.0",
+      "60.0",
+      "100.0",
+      "100.0",
+      "100.0",
+      "75.0"
+    ],
+    [
+      "Fantasy-3B",
+      "0.0",
+      "60.0",
+      "100.0",
+      "88.9",
+      "37.5",
+      "66.7"
+    ],
+    [
+      "Fantasy-7B",
+      "30.0",
+      "75.0",
+      "77.8",
+      "80.0",
+      "50.0",
+      "60.0"
+    ],
+    [
+      "Romance-3B",
+      "0.0",
+      "40.0",
+      "100.0",
+      "100.0",
+      "25.0",
+      "50.0"
+    ],
+    [
+      "Romance-7B",
+      "0.0",
+      "50.0",
+      "100.0",
+      "100.0",
+      "50.0",
+      "60.0"
+    ],
+    [
+      "Historical-3B",
+      "12.5",
+      "60.0",
+      "80.0",
+      "88.9",
+      "55.6",
+      "62.5"
+    ],
+    [
+      "Historical-7B",
+      "30.0",
+      "77.8",
+      "62.5",
+      "80.0",
+      "75.0",
+      "62.5"
+    ]
+  ],
+  [
+    [
+      "Generated Plan Excerpt",
+      "Next-Chapter Excerpt",
+      "Book Name"
+    ],
+    [
+      "Dafyd’s fears and confessions to Campar reveal his deep sense of responsibility and emotional vulnerability. […] This chapter will explore the moral and emotional dilemmas faced by the characters, particularly Dafyd […]",
+      "Dafyd struggles. I know it’s the right thing to do. I know, but it’s so hard. […]“I don’t want to lose you people,” Dafyd said.",
+      "The Mercy of Gods"
+    ],
+    [
+      "The Leszy’s plea to be killed adds a deeply emotional and complex moment, as Liska struggles with the decision to save him or sacrifice him.",
+      "‘Kill me,’ he whispers hoarsely. ‘Before he takes over.’ But Liska cannot bring herself to draw the knife.",
+      "Where the Dark Stands Still"
+    ],
+    [
+      "Chapter 19 will see the girls perform a powerful spell to exact revenge on those who have wronged them, particularly Dr. Vincent and Miss Wellwood.",
+      "Arrange yourselves around the circle, standing at the points of the compass as your coven leader lights the fire before the altar and invokes the Triple-Faced Goddess. […] “I give it the name of Wellwood. Let the pain she visits on me be returned threefold.”",
+      "Witchcraft for Wayward Girls"
+    ],
+    [
+      "Alice’s emotional state will be a central focus, as she begins to question her role in the family and her own desires. The chapter will explore the dynamics between Alice and her family, particularly her strained relationship with Peter […]",
+      "Peter’s reaction to her mistakes began to morph from amusement to annoyance. […] In Albany, Alice would have been lonely, if not for her son. […] What she thought about most in the world in those days was Bear, and her all-consuming love for him. […] He felt to her as much like a coach as a husband […]",
+      "The God of the Woods"
+    ]
+  ]
+]

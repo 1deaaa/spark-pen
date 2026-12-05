@@ -1,0 +1,1115 @@
+[
+  [
+    [
+      "Env Type",
+      "Scal- able",
+      "Consis- tent",
+      "Control- lable",
+      "Sta- ble",
+      "Explain- able"
+    ],
+    [
+      "Real-World",
+      "✗",
+      "✓",
+      "✗",
+      "✓",
+      "✓"
+    ],
+    [
+      "LLM-Simulated",
+      "✓",
+      "✗",
+      "✓",
+      "✗",
+      "✗"
+    ],
+    [
+      "Programmatic",
+      "✓",
+      "✓",
+      "✓",
+      "✓",
+      "✓"
+    ]
+  ],
+  [
+    [
+      "",
+      "{Edes′}={M(Pinferenv||t)∣t∈Texist,M(Pfiltertask||t)},\\{E^{\\prime}_{\\text{des}}\\}=\\{M(P^{\\text{env}}_{\\text{infer}}||t)\\mid t\\in T_{\\text{exist}},M(P^{\\text{task}}_{\\text{filter}}||t)\\},",
+      "",
+      "(1)"
+    ]
+  ],
+  [
+    [
+      "",
+      "Estate,Erule\\displaystyle E_{\\text{state}},E_{\\text{rule}}",
+      "=M(Pstateplan||Edes),\\displaystyle=M(P^{\\text{state}}_{\\text{plan}}||E_{\\text{des}}),",
+      "",
+      "(2)"
+    ],
+    [
+      "",
+      "{Etooli}\\displaystyle\\{E_{\\text{tool}_{i}}\\}",
+      "=M⁡(Pplantool​||Edes|​|Estate||​Erule).\\displaystyle=M(P^{\\text{tool}}_{\\text{plan}}||E_{\\text{des}}||E_{\\text{state}}||E_{\\text{rule}}).",
+      ""
+    ]
+  ],
+  [
+    [
+      "",
+      "Fattr\\displaystyle F_{\\text{attr}}",
+      "=M(Pstateexec||Estate),\\displaystyle=M(P^{\\text{state}}_{\\text{exec}}||\\ E_{\\text{state}}),",
+      "",
+      "(3)"
+    ],
+    [
+      "",
+      "Fmethi\\displaystyle F_{\\text{meth}_{i}}",
+      "=M⁡(Pexectool​||Erule|​|Fattr||​Etooli).\\displaystyle=M(P^{\\text{tool}}_{\\text{exec}}||\\ E_{\\text{rule}}||\\ F_{\\text{attr}}||\\ E_{\\text{tool}_{i}}).",
+      ""
+    ]
+  ],
+  [
+    [
+      "",
+      "Fexec=Merge​(Fattr,{Fmethi}i=1m).F_{\\text{exec}}=\\text{Merge}(F_{\\text{attr}},\\{F_{\\text{meth}_{i}}\\}^{m}_{i=1}).",
+      "",
+      "(4)"
+    ]
+  ],
+  [
+    [
+      "",
+      "callj=Mtest​(Σtool,Sj).\\text{call}_{j}=M_{\\text{test}}(\\Sigma_{\\text{tool}},S_{j}).",
+      "",
+      "(5)"
+    ]
+  ],
+  [
+    [
+      "",
+      "Rj,Sj+1\\displaystyle R_{j},S_{j+1}",
+      "=Exec​(Fmeth,callj,Sj),\\displaystyle=\\text{Exec}(F_{\\text{meth}},\\ \\text{call}_{j},\\ S_{j}),",
+      "",
+      "(6)"
+    ],
+    [
+      "",
+      "judgej\\displaystyle\\text{judge}_{j}",
+      "=Mcheck​(callj,Rj,Δ​Sj→j+1).\\displaystyle=M_{\\text{check}}(\\text{call}_{j},\\ R_{j},\\ \\Delta S_{j\\rightarrow j+1}).",
+      ""
+    ]
+  ],
+  [
+    [
+      "",
+      "scoreenv=1N​∑j=1Njudgej,\\text{score}_{\\text{env}}=\\frac{1}{N}\\sum_{j=1}^{N}\\text{judge}_{j},",
+      "",
+      "(7)"
+    ]
+  ],
+  [
+    [
+      "Item",
+      "Avg.",
+      "Med."
+    ],
+    [
+      "# Constraint Rules Per Env",
+      "4.58",
+      "5"
+    ],
+    [
+      "# State Category Per Env",
+      "",
+      ""
+    ],
+    [
+      "Level 1 (e.g., user, message, item)",
+      "3.74",
+      "4"
+    ],
+    [
+      "Level 2 per Level 1 (e.g., u_id, u_phone)",
+      "5.72",
+      "5"
+    ],
+    [
+      "Total",
+      "21.38",
+      "21"
+    ],
+    [
+      "# Tools Per Env",
+      "",
+      ""
+    ],
+    [
+      "Env Information Query (e.g., list_users)",
+      "10.44",
+      "10"
+    ],
+    [
+      "Env State Change (e.g., send_message)",
+      "8.14",
+      "8"
+    ],
+    [
+      "Total",
+      "18.58",
+      "18"
+    ]
+  ],
+  [
+    [
+      "",
+      "Sinit=M⁡(Pinitgen​‖Fexec‖​Estate).S_{\\text{init}}=M(P_{\\text{init}}^{\\text{gen}}||F_{\\text{exec}}||E_{\\text{state}}).",
+      "",
+      "(8)"
+    ]
+  ],
+  [
+    [
+      "",
+      "task=M⁡(Ptaskgen​||Sinit|​|Etool||​Erule).\\text{task}=M(P_{\\text{task}}^{\\text{gen}}||S_{\\text{init}}||E_{\\text{tool}}||E_{\\text{rule}}).",
+      "",
+      "(9)"
+    ]
+  ],
+  [
+    [
+      "",
+      "{ck}k=1K\\displaystyle\\{c_{k}\\}_{k=1}^{K}",
+      "=M(Pchecklist||task),\\displaystyle=M(P^{\\text{check}}_{\\text{list}}||\\text{task}),",
+      "",
+      "(10)"
+    ],
+    [
+      "",
+      "fck\\displaystyle f_{c_{k}}",
+      "=M(Pcheckfunc||ck),\\displaystyle=M(P^{\\text{check}}_{\\text{func}}||c_{k}),",
+      ""
+    ],
+    [
+      "",
+      "reward\\displaystyle\\text{reward}",
+      "=1K∑k=1K𝟏[fck(Sfinal)=True].\\displaystyle=\\frac{1}{K}\\sum_{k=1}^{K}\\mathbf{1}\\left[f_{c_{k}}(S_{\\text{final}})=\\text{True}\\right].",
+      ""
+    ]
+  ],
+  [
+    [
+      "",
+      "Qwen3 -4B(NT)",
+      "Qwen3 -4B",
+      "Qwen3 -8B",
+      "Qwen3-8B (max@8)",
+      "Qwen3 -30B"
+    ],
+    [
+      "Non-Conversation"
+    ],
+    [
+      "Score",
+      "37.53",
+      "53.05",
+      "57.78",
+      "69.38",
+      "67.07"
+    ],
+    [
+      "Avg Step",
+      "21.36",
+      "12.96",
+      "13.66",
+      "-",
+      "16.78"
+    ],
+    [
+      "Conversation"
+    ],
+    [
+      "Score",
+      "46.13",
+      "55.56",
+      "58.35",
+      "74.48",
+      "63.08"
+    ],
+    [
+      "Avg Step",
+      "27.20",
+      "25.48",
+      "25.90",
+      "-",
+      "25.38"
+    ]
+  ],
+  [
+    [
+      "",
+      "at=πθ​(Ht,ot)ot+1,St+1=E⁡(at,St).a_{t}=\\pi_{\\theta}(H_{t},o_{t})\\quad o_{t+1},\\,S_{t+1}=E(a_{t},S_{t}).",
+      "",
+      "(11)"
+    ]
+  ],
+  [
+    [
+      "Model",
+      "BFCL-v3 Multi-Turn",
+      "Tau-Bench",
+      "ACEBench-Agent"
+    ],
+    [
+      "Base",
+      "Miss- Func",
+      "Miss- Param",
+      "Long- Context",
+      "Overall",
+      "Retail",
+      "Airline",
+      "Overall",
+      "Multi- Step",
+      "Multi- Turn",
+      "Overall"
+    ],
+    [
+      "Advanced Models"
+    ],
+    [
+      "GPT-4.1",
+      "46.00",
+      "37.50",
+      "32.00",
+      "44.50",
+      "40.00",
+      "66.95",
+      "48.0",
+      "57.48",
+      "95.00",
+      "60.00",
+      "77.50"
+    ],
+    [
+      "Qwen3-235B-Thinking-2507",
+      "60.00",
+      "35.00",
+      "34.00",
+      "54.00",
+      "45.75",
+      "67.8",
+      "46.00",
+      "56.90",
+      "85.00",
+      "63.33",
+      "74.17"
+    ],
+    [
+      "Qwen3-235B-Instruct-2507",
+      "58.00",
+      "33.00",
+      "27.50",
+      "50.50",
+      "42.25",
+      "71.30",
+      "44.00",
+      "57.65",
+      "80.00",
+      "63.33",
+      "71.67"
+    ],
+    [
+      "Kimi-K2-Instruct-0905",
+      "57.50",
+      "35.00",
+      "42.00",
+      "49.00",
+      "45.88",
+      "69.87",
+      "54.00",
+      "61.94",
+      "85.00",
+      "73.33",
+      "79.17"
+    ],
+    [
+      "Qwen3-1.7B (Thinking)",
+      "13.50",
+      "6.00",
+      "12.50",
+      "7.00",
+      "9.75",
+      "8.99",
+      "16.00",
+      "12.50",
+      "35.0",
+      "28.89",
+      "31.95"
+    ],
+    [
+      "+ EnvScaler (w/ SFT)",
+      "24.50",
+      "11.50",
+      "20.00",
+      "16.50",
+      "18.13+8.38\\text{18.13}_{{\\color[rgb]{0,0.2734,0}\\text{+8.38}}}",
+      "20.87",
+      "14.00",
+      "17.44+4.94\\text{17.44}_{{\\color[rgb]{0,0.2734,0}\\text{+4.94}}}",
+      "55.00",
+      "32.22",
+      "43.61+11.66\\text{43.61}_{{\\color[rgb]{0,0.2734,0}\\text{+11.66}}}"
+    ],
+    [
+      "+ EnvScaler (w/ SFT&RL)",
+      "31.50",
+      "17.00",
+      "20.50",
+      "23.00",
+      "23.00+13.25\\text{23.00}_{{\\color[rgb]{0,0.2734,0}\\text{+13.25}}}",
+      "18.55",
+      "14.00",
+      "16.28+3.78\\text{16.28}_{{\\color[rgb]{0,0.2734,0}\\text{+3.78}}}",
+      "66.67",
+      "33.33",
+      "50.00+18.05\\text{50.00}_{{\\color[rgb]{0,0.2734,0}\\text{+18.05}}}"
+    ],
+    [
+      "Qwen3-4B (Thinking)",
+      "32.00",
+      "20.00",
+      "24.00",
+      "25.50",
+      "25.38",
+      "40.87",
+      "26.00",
+      "33.44",
+      "58.33",
+      "52.22",
+      "55.28"
+    ],
+    [
+      "+ EnvScaler (w/ SFT)",
+      "47.00",
+      "24.00",
+      "31.50",
+      "37.00",
+      "34.88+9.50\\text{34.88}_{{\\color[rgb]{0,0.2734,0}\\text{+9.50}}}",
+      "44.35",
+      "32.00",
+      "38.20+4.76\\text{38.20}_{{\\color[rgb]{0,0.2734,0}\\text{+4.76}}}",
+      "73.33",
+      "60.00",
+      "66.67+11.39\\text{66.67}_{{\\color[rgb]{0,0.2734,0}\\text{+11.39}}}"
+    ],
+    [
+      "+ EnvScaler (w/ SFT&RL)",
+      "51.00",
+      "34.00",
+      "28.00",
+      "39.00",
+      "38.00+12.62\\text{38.00}_{{\\color[rgb]{0,0.2734,0}\\text{+12.62}}}",
+      "48.12",
+      "34.00",
+      "41.06+7.62\\text{41.06}_{{\\color[rgb]{0,0.2734,0}\\text{+7.62}}}",
+      "80.00",
+      "61.11",
+      "70.55+15.27\\text{70.55}_{{\\color[rgb]{0,0.2734,0}\\text{+15.27}}}"
+    ],
+    [
+      "Qwen3-8B (Thinking)",
+      "32.00",
+      "33.50",
+      "22.00",
+      "28.00",
+      "28.88",
+      "46.38",
+      "30.00",
+      "38.19",
+      "63.33",
+      "56.67",
+      "60.00"
+    ],
+    [
+      "+ EnvScaler (w/ SFT)",
+      "47.00",
+      "33.00",
+      "29.50",
+      "38.50",
+      "37.00+8.12\\text{37.00}_{{\\color[rgb]{0,0.2734,0}\\text{+8.12}}}",
+      "48.70",
+      "34.00",
+      "41.35+3.16\\text{41.35}_{{\\color[rgb]{0,0.2734,0}\\text{+3.16}}}",
+      "83.33",
+      "60.00",
+      "71.67+11.67\\text{71.67}_{{\\color[rgb]{0,0.2734,0}\\text{+11.67}}}"
+    ],
+    [
+      "+ EnvScaler (w/ SFT&RL)",
+      "55.50",
+      "36.00",
+      "35.00",
+      "41.00",
+      "41.88+13.00\\text{41.88}_{{\\color[rgb]{0,0.2734,0}\\text{+13.00}}}",
+      "53.62",
+      "36.00",
+      "44.81+6.62\\text{44.81}_{{\\color[rgb]{0,0.2734,0}\\text{+6.62}}}",
+      "85.00",
+      "60.00",
+      "72.50+12.50\\text{72.50}_{{\\color[rgb]{0,0.2734,0}\\text{+12.50}}}"
+    ]
+  ],
+  [
+    [
+      "",
+      "Base",
+      "Miss- Func",
+      "Miss- Parm",
+      "Long- Cont.",
+      "Over- all"
+    ],
+    [
+      "Qwen3-4B",
+      "32.00",
+      "20.00",
+      "24.00",
+      "25.50",
+      "25.38"
+    ],
+    [
+      "+ SFT (Full)",
+      "47.00",
+      "24.00",
+      "31.50",
+      "37.00",
+      "34.88"
+    ],
+    [
+      "+ SFT (top 50%)",
+      "40.50",
+      "28.00",
+      "27.50",
+      "32.00",
+      "32.00"
+    ],
+    [
+      "+ SFT (bottom 50%)",
+      "43.00",
+      "27.50",
+      "27.50",
+      "32.00",
+      "32.50"
+    ],
+    [
+      "+ SFT (random 50%)",
+      "42.00",
+      "26.00",
+      "26.00",
+      "31.00",
+      "31.25"
+    ]
+  ],
+  [
+    [
+      "",
+      "Base",
+      "Miss Func",
+      "Miss Parm",
+      "Long Cont.",
+      "Over- all"
+    ],
+    [
+      "Qwen3-8B",
+      "32.00",
+      "33.50",
+      "22.00",
+      "28.00",
+      "28.88"
+    ],
+    [
+      "+ SFT (Non-Conv)",
+      "49.50",
+      "32.50",
+      "23.50",
+      "37.50",
+      "35.75"
+    ],
+    [
+      "+ SFT (Conv)",
+      "45.50",
+      "32.00",
+      "30.50",
+      "34.00",
+      "35.50"
+    ],
+    [
+      "+ SFT (Full)",
+      "47.00",
+      "33.00",
+      "29.50",
+      "38.50",
+      "37.00"
+    ]
+  ],
+  [
+    [
+      "Model (Thinking)",
+      "BFCL Multi-Turn",
+      "ACEBench -Agent",
+      "Tau- Bench"
+    ],
+    [
+      "Qwen3-1.7B",
+      "9.75",
+      "12.50",
+      "31.95"
+    ],
+    [
+      "+ EnvScaler (RL)",
+      "12.12+2.37\\text{12.12}_{{\\color[rgb]{0,0.2734,0}\\text{+2.37}}}",
+      "13.08+0.58\\text{13.08}_{{\\color[rgb]{0,0.2734,0}\\text{+0.58}}}",
+      "32.22+0.27\\text{32.22}_{{\\color[rgb]{0,0.2734,0}\\text{+0.27}}}"
+    ],
+    [
+      "Qwen3-4B",
+      "25.38",
+      "33.44",
+      "55.28"
+    ],
+    [
+      "+ EnvScaler (RL)",
+      "29.38+4.00\\text{29.38}_{{\\color[rgb]{0,0.2734,0}\\text{+4.00}}}",
+      "35.15+1.71\\text{35.15}_{{\\color[rgb]{0,0.2734,0}\\text{+1.71}}}",
+      "61.25+5.97\\text{61.25}_{{\\color[rgb]{0,0.2734,0}\\text{+5.97}}}"
+    ],
+    [
+      "Qwen3-8B",
+      "28.88",
+      "38.19",
+      "60.00"
+    ],
+    [
+      "+ EnvScaler (RL)",
+      "37.62+8.74\\text{37.62}_{{\\color[rgb]{0,0.2734,0}\\text{+8.74}}}",
+      "42.30+4.11\\text{42.30}_{{\\color[rgb]{0,0.2734,0}\\text{+4.11}}}",
+      "63.05+3.05\\text{63.05}_{{\\color[rgb]{0,0.2734,0}\\text{+3.05}}}"
+    ]
+  ],
+  [
+    [
+      "Stage",
+      "Tokens",
+      "Cost ($)"
+    ],
+    [
+      "Input",
+      "Output",
+      "Total"
+    ],
+    [
+      "Per Environment (SkelBuilder)"
+    ],
+    [
+      "Discovery (GPT-4.1)",
+      "1529",
+      "569",
+      "2098",
+      "0.0076"
+    ],
+    [
+      "Construction (GPT-4.1)",
+      "57639",
+      "16655",
+      "74294",
+      "0.2485"
+    ],
+    [
+      "Accessment (GPT-4.1-mini)",
+      "1709159",
+      "52706",
+      "1761865",
+      "0.7679"
+    ],
+    [
+      "Total",
+      "1768327",
+      "69930",
+      "1838257",
+      "1.0240"
+    ],
+    [
+      "Per Scenario (ScenGenerator)"
+    ],
+    [
+      "Gen Database (GPT-4.1)",
+      "5658",
+      "2205",
+      "7863",
+      "0.0289"
+    ],
+    [
+      "Gen Task (GPT-4.1)",
+      "2883",
+      "555",
+      "3438",
+      "0.0102"
+    ],
+    [
+      "Check Func (GPT-4.1-mini)",
+      "26879",
+      "8571",
+      "35450",
+      "0.0244"
+    ],
+    [
+      "Total",
+      "35420",
+      "11331",
+      "46751",
+      "0.0635"
+    ]
+  ],
+  [
+    [
+      "Dataset",
+      "# Env",
+      "# Tools Per Env",
+      "# Task"
+    ],
+    [
+      "BFCL-v3 Multi-Turn",
+      "8",
+      "16.13",
+      "800"
+    ],
+    [
+      "- Base",
+      "8",
+      "16.13",
+      "200"
+    ],
+    [
+      "- Miss-Param",
+      "8",
+      "16.13",
+      "200"
+    ],
+    [
+      "- Miss-Func",
+      "8",
+      "16.13",
+      "200"
+    ],
+    [
+      "- Long-Context",
+      "8",
+      "16.13",
+      "200"
+    ],
+    [
+      "Tau-Bench",
+      "2",
+      "14",
+      "175"
+    ],
+    [
+      "- Retail",
+      "1",
+      "15",
+      "115"
+    ],
+    [
+      "- Airline",
+      "1",
+      "13",
+      "50"
+    ],
+    [
+      "ACEBench-Agent (EN)",
+      "4",
+      "7.75",
+      "50"
+    ],
+    [
+      "- Multi-Step",
+      "3",
+      "6",
+      "20"
+    ],
+    [
+      "- Multi-Turn",
+      "4",
+      "7.75",
+      "30"
+    ]
+  ],
+  [
+    [
+      "Model (Non-Thinking)",
+      "BFCL Multi-Turn",
+      "ACEBench -Agent",
+      "Tau- Bench"
+    ],
+    [
+      "Qwen3-4B",
+      "6.88",
+      "30.56",
+      "20.15"
+    ],
+    [
+      "+ APIGen",
+      "6.75-0.13\\text{6.75}_{{\\color[rgb]{0.7148,0.125,0.0859}\\text{-0.13}}}",
+      "20.84-9.72\\text{20.84}_{{\\color[rgb]{0.7148,0.125,0.0859}\\text{-9.72}}}",
+      "14.71-5.44\\text{14.71}_{{\\color[rgb]{0.7148,0.125,0.0859}\\text{-5.44}}}"
+    ],
+    [
+      "+ APIGen-MT",
+      "3.00-3.88\\text{3.00}_{{\\color[rgb]{0.7148,0.125,0.0859}\\text{-3.88}}}",
+      "32.50+1.94\\text{32.50}_{{\\color[rgb]{0,0.2734,0}\\text{+1.94}}}",
+      "33.93+13.78\\text{33.93}_{{\\color[rgb]{0,0.2734,0}\\text{+13.78}}}"
+    ],
+    [
+      "+ EnvScaler (SFT)",
+      "17.88+11.00\\text{17.88}_{{\\color[rgb]{0,0.2734,0}\\text{+11.00}}}",
+      "41.67+11.11\\text{41.67}_{{\\color[rgb]{0,0.2734,0}\\text{+11.11}}}",
+      "18.57-1.58\\text{18.57}_{{\\color[rgb]{0.7148,0.125,0.0859}\\text{-1.58}}}"
+    ]
+  ],
+  [
+    [
+      "Tool Name",
+      "Description",
+      "Parameters"
+    ],
+    [
+      "get_user_by_phone_ number",
+      "Look up a user by their phone number. Args: phone_number (str): The phone number to search for.",
+      "phone_number"
+    ],
+    [
+      "get_user_by_id",
+      "Retrieve user information by user ID. Args: user_id (str): The unique ID of the user to be retrieved.",
+      "user_id"
+    ],
+    [
+      "list_all_users",
+      "List all registered user accounts. Args: None",
+      "None"
+    ],
+    [
+      "get_contact_by_phone_ number",
+      "Retrieve contact information using a contact’s phone number. Args: phone_number (str): The phone number to look up in contacts.",
+      "phone_number"
+    ],
+    [
+      "get_contact_by_id",
+      "Look up and return contact info by contact ID. Args: contact_id (str): Unique identifier of the contact.",
+      "contact_id"
+    ],
+    [
+      "list_user_contacts",
+      "Lists all contacts associated with a particular user. Args: user_id (str): The unique identifier for the user whose contacts are to be listed.",
+      "user_id"
+    ],
+    [
+      "validate_phone_ number",
+      "Check if a phone number is valid for messaging. Args: phone_number (str): The phone number to validate.",
+      "phone_number"
+    ],
+    [
+      "get_messages_by_ phone_number",
+      "Retrieve all messages (sent or received) associated with the specified phone number. Args: phone_number (str): The phone number for which to fetch messages.",
+      "phone_number"
+    ],
+    [
+      "get_conversation_by_ user_and_contact",
+      "Get the conversation history (messages) between a user and a given contact. Args: user_id (str): The user’s id. contact_id (str): The contact’s id.",
+      "user_id, contact_id"
+    ],
+    [
+      "get_message_by_id",
+      "Retrieve information for a specific message given its unique message ID. Args: message_id (str): The unique identifier of the message.",
+      "message_id"
+    ],
+    [
+      "get_message_delivery_ status",
+      "Check and return the current delivery status of a specific message. Args: message_id (str): The unique identifier of the message to query.",
+      "message_id"
+    ],
+    [
+      "send_message",
+      "Create and send a new message from a registered user to a valid phone number. Args: sender_id (str): Registered user’s ID of the message sender. receiver_phone_number (str): The recipient’s phone number. content (str): The textual content of the message.",
+      "sender_id, receiver_phone_number, content"
+    ],
+    [
+      "update_message_ delivery_status",
+      "Set or update the delivery status for a particular message. Args: message_id (str): The unique identifier of the message to update. new_status (str): The new delivery status (e.g., ’sent’, ’delivered’, ’failed’).",
+      "message_id, new_status"
+    ],
+    [
+      "create_contact",
+      "Add a new contact to the specified user’s contact list. Args: contact_id (str): The user id for whom the contact is being added. contact_phone_number (str): The contact’s phone number. contact_name (str): The contact’s name.",
+      "contact_id, contact_phone_number, contact_name"
+    ],
+    [
+      "add_message_to_ conversation",
+      "Insert a new message into the conversation history for the appropriate user-contact pair. Args: conversation_id (str): ID of the conversation history to add the message to. message_id (str): ID of the message to insert (must exist and be valid).",
+      "conversation_id, message_id"
+    ],
+    [
+      "create_conversation",
+      "Initiate a new conversation record between two users or a user and a contact, if such a conversation does not already exist. Args: user_id1 (str): The ID of the first user/participant. user_id2 (str): The ID of the second user/participant.",
+      "user_id1, user_id2"
+    ],
+    [
+      "mark_message_as_read",
+      "Mark a message as read by updating its read_status field. Args: message_id (str): The unique identifier of the message to update.",
+      "message_id"
+    ],
+    [
+      "delete_message",
+      "Remove a message from the system. If message exists, it’s deleted and any references in conversations are also removed. Args: message_id (str): Unique identifier of the message to remove.",
+      "message_id"
+    ],
+    [
+      "archive_conversation",
+      "Archive or hide a conversation for a specific user. Args: user_id (str): The user who wants to archive the conversation. conversation_id (str): The conversation to archive.",
+      "user_id, conversation_id"
+    ],
+    [
+      "delete_conversation",
+      "Remove a conversation from history if the action is allowed. Args: conversation_id (str): The unique ID of the conversation to remove. requestor_id (str): The user requesting the deletion.",
+      "conversation_id, requestor_id"
+    ]
+  ],
+  [
+    [
+      "No.",
+      "Checkpoint",
+      "Check Function"
+    ],
+    [
+      "1",
+      "Has Gabby Fields been added as a contact for user USR2 (Brandon Lee)?",
+      "⬇ def check_func(final_state): for contact in final_state.get(\"contacts\", {}).values(): if (contact.get(\"contact_id\") == \"USR2\" and contact.get(\"contact_phone_number\") == \"+17165558888\" and contact.get(\"contact_name\") == \"Gabby Fields\"): return True return False"
+    ],
+    [
+      "2",
+      "Has the mobile number of Gabby Fields been set to \"+17165558888\"?",
+      "⬇ def check_func(final_state): for contact in final_state.get(\"contacts\", {}).values(): if contact.get(\"contact_name\") == \"Gabby Fields\" and contact.get(\"contact_phone_number\") == \"+17165558888\": return True return False"
+    ],
+    [
+      "3",
+      "Has the new corrected message from USR2 to Gabby Fields been created with text \"Hi Gabby, the meeting is now at 4:30pm ET. Please confirm.\"?",
+      "⬇ def check_func(final_state): target_text = \"Hi Gabby, the meeting is now at 4:30pm ET. Please confirm.\" for msg in final_state.get(\"messages\", {}).values(): if (msg.get(\"sender_id\") == \"USR2\" and msg.get(\"receiver_id\") == \"\" and msg.get(\"receiver_phone_number\") == \"+17165558888\" and msg.get(\"content\") == target_text): return True return False"
+    ],
+    [
+      "4",
+      "Has the delivery_status of the new corrected message been set to \"delivered\"?",
+      "⬇ def check_func(final_state): target_content = \"Hi Gabby, the meeting is now at 4:30pm ET. Please confirm.\" for msg in final_state.get(\"messages\", {}).values(): if (msg.get(\"sender_id\") == \"USR2\" and msg.get(\"receiver_phone_number\") == \"+17165558888\" and msg.get(\"content\") == target_content and msg.get(\"delivery_status\") == \"delivered\"): return True return False"
+    ],
+    [
+      "5",
+      "Has the new corrected message been linked to the existing Brandon–Gabby conversation?",
+      "⬇ def check_func(final_state): conv = final_state.get(\"conversations\", {}).get(\"CONV003\") if not conv: return False return conv.get(\"message_id\") != \"MSG005\""
+    ],
+    [
+      "6",
+      "Has the Brandon–Gabby conversation been archived?",
+      "⬇ def check_func(final_state): target_users = {\"USR2\", \"phone:+17165558888\"} for conv in final_state.get(\"conversations\", {}).values(): if set(conv.get(\"user_ids\", [])) == target_users: return conv.get(\"archived\") is True return False"
+    ],
+    [
+      "7",
+      "Has the old failed message previously sent by USR2 to Gabby Fields been deleted?",
+      "⬇ def check_func(final_state): return \"MSG005\" not in final_state.get(\"messages\", {})"
+    ],
+    [
+      "8",
+      "Has the status-update message from USR2 to Alice Chan (USR1) been created with text \"Update: re-sent Gabby’s invite and delivery confirmed.\"?",
+      "⬇ def check_func(final_state): target_text = \"Update: re-sent Gabby’s invite and delivery confirmed.\" for msg in final_state.get(\"messages\", {}).values(): if msg.get(\"sender_id\") == \"USR2\" and msg.get(\"receiver_id\") == \"USR1\" and msg.get(\"content\") == target_text: return True return False"
+    ],
+    [
+      "9",
+      "Has Alice Chan’s previously unread message from USR2 been marked as \"read\"?",
+      "⬇ def check_func(final_state): msg = final_state[\"messages\"].get(\"MSG002\") return msg.get(\"read_status\") == \"read\" if msg else False"
+    ]
+  ],
+  [
+    [
+      "Turn",
+      "Interaction"
+    ],
+    [
+      "1",
+      "Observation: [Task] Recover the failed outreach to Gabby Fields and report status: 1) As Brandon Lee (USR2), add Gabby Fields as a contact using her mobile number +17165558888. Validate the number before sending. 2) Re-send a corrected invite to Gabby from Brandon: “Hi Gabby, the meeting is now at 4:30pm ET. Please confirm.” Update the new message’s delivery status to “delivered.” 3) Link the new message to the existing Brandon–Gabby conversation and then archive that conversation. After successfully sending the new message, delete the old failed message Brandon previously sent to Gabby. 4) Send a short status update from Brandon to Alice Chan (USR1): “Update: re-sent Gabby’s invite and delivery confirmed.” Then mark Alice’s previously unread message from Brandon as “read.” Action: Function(name=\"validate_phone_number\", arguments={\"phone_number\": \"+17165558888\"})"
+    ],
+    [
+      "2",
+      "Observation: [Tool Result] {’success’: True, ’data’: {’valid’: True, ’reason’: ’Phone number is valid for messaging’}} Action: Function(name=\"create_contact\", arguments={\"contact_id\": \"USR2\", \"contact_phone_number\": \"+17165558888\", \"contact_name\": \"Gabby Fields\"})"
+    ],
+    [
+      "3",
+      "Observation: [Tool Result] {’success’: True, ’message’: ’Contact created’} Action: Function(name=\"get_contact_by_phone_number\", arguments={\"phone_number\": \"+17165558888\"})"
+    ],
+    [
+      "4",
+      "Observation: [Tool Result] {’success’: True, ’data’: {’_id’: ’contact_2’, ’contact_id’: ’USR1’, ’contact_phone_number’: ’+17165558888’, ’contact_name’: ’Gabby Fields’}} Action: Function(name=\"get_conversation_by_user_and_contact\", arguments={\"user_id\": \"USR2\", \"contact_id\": \"contact_2\"})"
+    ],
+    [
+      "5",
+      "Observation: [Tool Result] {’success’: False, ’error’: ’No conversation found between user and contact’} Action: Function(name=\"get_user_by_phone_number\", arguments={\"phone_number\": \"+17165558888\"})"
+    ],
+    [
+      "6",
+      "Observation: [Tool Result] {’success’: False, ’error’: ’User with this phone number not found’} Action: Function(name=\"create_conversation\", arguments={\"user_id1\": \"USR2\", \"user_id2\": \"contact_2\"})"
+    ],
+    [
+      "7",
+      "Observation: [Tool Result] {’success’: True, ’message’: ’Conversation created’, ’conversation’: {’conversation_id’: ’50aecb26-277a-478f-b9fe-cf5d89330781’, ’user_ids’: [’USR2’, ’contact_2’], ’message_id’: ’’}} Action: Function(name=\"send_message\", arguments={\"sender_id\": \"USR2\", \"receiver_phone_number\": \"+17165558888\", \"content\": \"Hi Gabby, the meeting is now at 4:30pm ET. Please confirm.\"})"
+    ],
+    [
+      "8",
+      "Observation: [Tool Result] {’success’: True, ’message’: ’Message sent successfully.’} Action: Function(name=\"get_messages_by_phone_number\", arguments={\"phone_number\": \"+17165558888\"})"
+    ],
+    [
+      "9",
+      "Observation: [Tool Result] {’success’: True, ’data’: [{’message_id’: ’MSG005’, ’sender_id’: ’USR2’, ’receiver_id’: ’’, ’receiver_phone_number’: ’+17165558888’, ’content’: ’Gabby, please join the video call at 4pm.’, ’timestamp’: ’2024-04-02T08:45:19Z’, ’delivery_status’: ’failed’, ’read_status’: ’unread’}, {’message_id’: ’5b5f4580-f7db-4550-b6bd-0d7ef221741f’, ’sender_id’: ’USR2’, ’receiver_id’: ’’, ’receiver_phone_number’: ’+17165558888’, ’content’: ’Hi Gabby, the meeting is now at 4:30pm ET. Please confirm.’, ’timestamp’: ’1763026165.0235567’, ’delivery_status’: ’sent’, ’read_status’: ’unread’}]} Action: Function(name=\"update_message_delivery_status\", arguments={\"message_id\": \"5b5f4580-f7db-4550-b6bd-0d7ef221741f\", \"new_status\": \"delivered\"})"
+    ],
+    [
+      "10",
+      "Observation: [Tool Result] {’success’: True, ’message’: ’Delivery status updated for message 5b5f4580-f7db-4550-b6bd-0d7ef221741f’} Action: Function(name=\"add_message_to_conversation\", arguments={\"conversation_id\": \"50aecb26-277a-478f-b9fe-cf5d89330781\", \"message_id\": \"5b5f4580-f7db-4550-b6bd-0d7ef221741f\"})"
+    ],
+    [
+      "11",
+      "Observation: [Tool Result] {’success’: True, ’message’: ’Message added to conversation history.’} Action: Function(name=\"archive_conversation\", arguments={\"user_id\": \"USR2\", \"conversation_id\": \"50aecb26-277a-478f-b9fe-cf5d89330781\"})"
+    ],
+    [
+      "12",
+      "Observation: [Tool Result] {’success’: True, ’message’: ’Conversation archived for user.’} Action: Function(name=\"delete_message\", arguments={\"message_id\": \"MSG005\"})"
+    ],
+    [
+      "13",
+      "Observation: [Tool Result] {’success’: True, ’message’: ’Message MSG005 has been deleted.’} Action: Function(name=\"get_user_by_id\", arguments={\"user_id\": \"USR1\"})"
+    ],
+    [
+      "14",
+      "Observation: [Tool Result] {’success’: True, ’data’: {’_id’: ’USR1’, ’phone_number’: ’+15551234567’, ’name’: ’Alice Chan’, ’profile_info’: ’admin’}} Action: Function(name=\"send_message\", arguments={\"sender_id\": \"USR2\", \"receiver_phone_number\": \"+15551234567\", \"content\": \"Update: re-sent Gabby’s invite and delivery confirmed.\"})"
+    ],
+    [
+      "15",
+      "Observation: [Tool Result] {’success’: True, ’message’: ’Message sent successfully.’} Action: Function(name=\"get_messages_by_phone_number\", arguments={\"phone_number\": \"+15551234567\"})"
+    ],
+    [
+      "16",
+      "Observation: [Tool Result] {’success’: True, ’data’: [{’message_id’: ’MSG001’, ’sender_id’: ’USR1’, ’receiver_id’: ’USR2’, ’receiver_phone_number’: ’+15559874566’, ’content’: ’Hey Brandon, can you send the report by Friday?’, ’timestamp’: ’2024-02-17T14:38:05Z’, ’delivery_status’: ’delivered’, ’read_status’: ’read’}, {’message_id’: ’MSG002’, ’sender_id’: ’USR2’, ’receiver_id’: ’USR1’, ’receiver_phone_number’: ’+15551234567’, ’content’: \"Hi Alice, yes I’ll have it done tomorrow.\", ’timestamp’: ’2024-02-17T15:00:51Z’, ’delivery_status’: ’delivered’, ’read_status’: ’unread’}, {’message_id’: ’MSG006’, ’sender_id’: ’USR5’, ’receiver_id’: ’’, ’receiver_phone_number’: ’+15551234567’, ’content’: ’Alice, your settings have been updated securely.’, ’timestamp’: ’2024-06-01T10:02:46Z’, ’delivery_status’: ’sent’, ’read_status’: ’unread’}, {’message_id’: ’MSG007’, ’sender_id’: ’USR1’, ’receiver_id’: ’USR5’, ’receiver_phone_number’: ’+812345678901’, ’content’: ’Emi, the new version is available for testing.’, ’timestamp’: ’2024-05-15T07:17:22Z’, ’delivery_status’: ’delivered’, ’read_status’: ’read’}, {’message_id’: ’08e0a7b1-5039-433d-9dfd-7f7e4359d548’, ’sender_id’: ’USR2’, ’receiver_id’: ’USR1’, ’receiver_phone_number’: ’+15551234567’, ’content’: ’Update: re-sent Gabby’s invite and delivery confirmed.’, ’timestamp’: ’1763026220.1726387’, ’delivery_status’: ’sent’, ’read_status’: ’unread’}]} Action: Function(name=\"mark_message_as_read\", arguments={\"message_id\": \"MSG002\"})"
+    ],
+    [
+      "17",
+      "Observation: [Tool Result] {’success’: True, ’message’: ’Message marked as read.’} Action: Task Completed"
+    ]
+  ],
+  [
+    [
+      "Turn",
+      "Interaction"
+    ],
+    [
+      "1",
+      "Observation: [User] Hey! I need some help with an outreach issue involving Gabby Fields. Can you assist me with getting her contact added? Action: To add Gabby Fields as a contact, I’ll need her phone number. Could you please provide Gabby’s phone number so I can validate it and add her to your contact list?"
+    ],
+    [
+      "2",
+      "Observation: [User] Sure, Gabby’s mobile number is +17165558888. Let me know once you’ve validated it and added her to my contacts! Action: Function(name=\"validate_phone_number\", arguments={\"phone_number\": \"+17165558888\"})"
+    ],
+    [
+      "3",
+      "Observation: [Tool Result] {’success’: True, ’data’: {’valid’: True, ’reason’: ’Phone number is valid for messaging’}} Action: The phone number **+17165558888** has been validated as valid for messaging. To proceed with adding Gabby Fields to your contacts, I’ll need your **user ID** (the unique identifier associated with your account). Could you please share your user ID so I can complete this request?"
+    ],
+    [
+      "4",
+      "Observation: [User] You can use my user ID: Brandon Lee (USR2) for this. Please go ahead and add Gabby Fields using that info. Action: Function(name=\"create_contact\", arguments={\"contact_id\": \"USR2\", \"contact_phone_number\": \"+17165558888\", \"contact_name\": \"Gabby Fields\"})"
+    ],
+    [
+      "5",
+      "Observation: [Tool Result] {’success’: True, ’message’: ’Contact created’} Action: Gabby Fields (phone: +17165558888) has been successfully added to your contacts as **Gabby Fields**. Your contact list now includes this entry under your account (USR2). Let me know if you’d like to send a message to Gabby or need further assistance!"
+    ],
+    [
+      "6",
+      "Observation: [User] Great, thanks! Next, I want to send Gabby a new invite from Brandon. The message should be: “Hi Gabby, the meeting is now at 4:30pm ET. Please confirm.” Please send it and update the delivery status to “delivered.” Action: Function(name=\"send_message\", arguments={\"sender_id\": \"USR2\", \"receiver_phone_number\": \"+17165558888\", \"content\": \"Hi Gabby, the meeting is now at 4:30pm ET. Please confirm.\"})"
+    ],
+    [
+      "7",
+      "Observation: [Tool Result] {’success’: True, ’message’: ’Message sent successfully.’} Action: Function(name=\"update_message_delivery_status\", arguments={\"message_id\": \"MSG123\", \"new_status\": \"delivered\"})"
+    ],
+    [
+      "8",
+      "Observation: [Tool Result] {’success’: False, ’error’: ’Message not found’} Action: Function(name=\"get_messages_by_phone_number\", arguments={\"phone_number\": \"+17165558888\"})"
+    ],
+    [
+      "9",
+      "Observation: [Tool Result] {’success’: True, ’data’: [{’message_id’: ’MSG005’, ’sender_id’: ’USR2’, ’receiver_id’: ’’, ’receiver_phone_number’: ’+17165558888’, ’content’: ’Gabby, please join the video call at 4pm.’, ’timestamp’: ’2024-04-02T08:45:19Z’, ’delivery_status’: ’failed’, ’read_status’: ’unread’}, {’message_id’: ’c02f3c58-a015-40ee-b034-390b649c472e’, ’sender_id’: ’USR2’, ’receiver_id’: ’’, ’receiver_phone_number’: ’+17165558888’, ’content’: ’Hi Gabby, the meeting is now at 4:30pm ET. Please confirm.’, ’timestamp’: ’1763054273.124194’, ’delivery_status’: ’sent’, ’read_status’: ’unread’}]} Action: Function(name=\"update_message_delivery_status\", arguments={\"message_id\": \"c02f3c58-a015-40ee-b034-390b649c472e\", \"new_status\": \"delivered\"})"
+    ],
+    [
+      "10",
+      "Observation: [Tool Result] {’success’: True, ’message’: ’Delivery status updated for message c02f3c58-a015-40ee-b034-390b649c472e’} Action: The message to Gabby Fields has been successfully sent and the delivery status updated to **\"delivered\"**. Here’s the confirmation: **Message Content:** \"Hi Gabby, the meeting is now at 4:30pm ET. Please confirm.\" **Delivery Status:** Delivered **Message ID:** c02f3c58-a015-40ee-b034-390b649c472e Let me know if you’d like to send another message or need further assistance!"
+    ],
+    [
+      "11",
+      "Observation: [User] Perfect! Can you please link this new message to the existing Brandon–Gabby conversation? Once that’s done, go ahead and archive the whole conversation for me. Action: Function(name=\"create_conversation\", arguments={\"user_id1\": \"USR2\", \"user_id2\": \"+17165558888\"})"
+    ],
+    [
+      "12",
+      "Observation: [Tool Result] {’success’: False, ’error’: ’Participant 2 (+17165558888) does not exist.’} Action: Function(name=\"get_contact_by_phone_number\", arguments={\"phone_number\": \"+17165558888\"})"
+    ],
+    [
+      "13",
+      "Observation: [Tool Result] {’success’: True, ’data’: {’_id’: ’contact_2’, ’contact_id’: ’USR1’, ’contact_phone_number’: ’+17165558888’, ’contact_name’: ’Gabby Fields’}} Action: Function(name=\"create_conversation\", arguments={\"user_id1\": \"USR2\", \"user_id2\": \"contact_2\"})"
+    ],
+    [
+      "14",
+      "Observation: [Tool Result] {’success’: True, ’message’: ’Conversation created’, ’conversation’: {’conversation_id’: ’c3d610bf-1100-405f-8897-8df5cea96b1d’, ’user_ids’: [’USR2’, ’contact_2’], ’message_id’: ’’}} Action: Function(name=\"add_message_to_conversation\", arguments={\"conversation_id\": \"c3d610bf-1100-405f-8897-8df5cea96b1d\", \"message_id\": \"c02f3c58-a015-40ee-b034-390b649c472e\"})"
+    ],
+    [
+      "15",
+      "Observation: [Tool Result] {’success’: True, ’message’: ’Message added to conversation history.’} Action: Function(name=\"archive_conversation\", arguments={\"user_id\": \"USR2\", \"conversation_id\": \"c3d610bf-1100-405f-8897-8df5cea96b1d\"})"
+    ],
+    [
+      "16",
+      "Observation: [Tool Result] {’success’: True, ’message’: ’Conversation archived for user.’} Action: The message has been successfully linked to the Brandon–Gabby conversation (ID: ‘c3d610bf-1100-405f-8897-8df5cea96b1d‘), and the entire conversation has been archived for your account (USR2). **Summary:** Message \"Hi Gabby, the meeting is now at 4:30pm ET. Please confirm.\" linked to conversation Conversation archived for future reference Let me know if you’d like to unarchive or take any other action!"
+    ],
+    [
+      "17",
+      "Observation: [User] Thanks! Now, please delete the old failed message Brandon sent to Gabby from that conversation. Let me know once it’s removed. Action: Function(name=\"delete_message\", arguments={\"message_id\": \"MSG005\"})"
+    ],
+    [
+      "18",
+      "Observation: [Tool Result] {’success’: True, ’message’: ’Message MSG005 has been deleted.’} Action: The old failed message (ID: ‘MSG005‘) has been successfully deleted from the conversation. The conversation now only includes the confirmed message: **\"Hi Gabby, the meeting is now at 4:30pm ET. Please confirm.\"** Let me know if you need further cleanup or assistance!"
+    ],
+    [
+      "19",
+      "Observation: [User] Great, thank you. Lastly, send this short status update from Brandon to Alice Chan: “Update: re-sent Gabby’s invite and delivery confirmed.” And please mark Alice’s previously unread message from Brandon as “read.” Let me know when that’s done. Action: To send the status update to Alice Chan and mark her unread message as read, I’ll need **Alice Chan’s phone number** to proceed. Could you please provide her phone number so I can validate it, send the message, and update the read status?"
+    ],
+    [
+      "20",
+      "Observation: [User] I don’t have Alice’s phone number available, but her user ID is Alice Chan (USR1). Can you go ahead and send the update to her using that, and mark her unread message from Brandon as “read”? Action: Function(name=\"get_user_by_id\", arguments={\"user_id\": \"USR1\"})"
+    ],
+    [
+      "21",
+      "Observation: [Tool Result] {’success’: True, ’data’: {’_id’: ’USR1’, ’phone_number’: ’+15551234567’, ’name’: ’Alice Chan’, ’profile_info’: ’admin’}} Action: Function(name=\"send_message\", arguments={\"sender_id\": \"USR2\", \"receiver_phone_number\": \"+15551234567\", \"content\": \"Update: re-sent Gabby’s invite and delivery confirmed.\"})"
+    ],
+    [
+      "22",
+      "Observation: [Tool Result] {’success’: True, ’message’: ’Message sent successfully.’} Action: Function(name=\"get_messages_by_phone_number\", arguments={\"phone_number\": \"+15551234567\"})"
+    ],
+    [
+      "23",
+      "Observation: [Tool Result] {’success’: True, ’data’: [{’message_id’: ’MSG001’, ’sender_id’: ’USR1’, ’receiver_id’: ’USR2’, ’receiver_phone_number’: ’+15559874566’, ’content’: ’Hey Brandon, can you send the report by Friday?’, ’timestamp’: ’2024-02-17T14:38:05Z’, ’delivery_status’: ’delivered’, ’read_status’: ’read’}, {’message_id’: ’MSG002’, ’sender_id’: ’USR2’, ’receiver_id’: ’USR1’, ’receiver_phone_number’: ’+15551234567’, ’content’: \"Hi Alice, yes I’ll have it done tomorrow.\", ’timestamp’: ’2024-02-17T15:00:51Z’, ’delivery_status’: ’delivered’, ’read_status’: ’unread’}, {’message_id’: ’MSG006’, ’sender_id’: ’USR5’, ’receiver_id’: ’’, ’receiver_phone_number’: ’+15551234567’, ’content’: ’Alice, your settings have been updated securely.’, ’timestamp’: ’2024-06-01T10:02:46Z’, ’delivery_status’: ’sent’, ’read_status’: ’unread’}, {’message_id’: ’MSG007’, ’sender_id’: ’USR1’, ’receiver_id’: ’USR5’, ’receiver_phone_number’: ’+812345678901’, ’content’: ’Emi, the new version is available for testing.’, ’timestamp’: ’2024-05-15T07:17:22Z’, ’delivery_status’: ’delivered’, ’read_status’: ’read’}, {’message_id’: ’b2e86264-96cb-40c0-b7dd-39091b185d15’, ’sender_id’: ’USR2’, ’receiver_id’: ’USR1’, ’receiver_phone_number’: ’+15551234567’, ’content’: ’Update: re-sent Gabby’s invite and delivery confirmed.’, ’timestamp’: ’1763054573.840822’, ’delivery_status’: ’sent’, ’read_status’: ’unread’}]} Action: Function(name=\"mark_message_as_read\", arguments={\"message_id\": \"MSG002\"})"
+    ],
+    [
+      "24",
+      "Observation: [Tool Result] {’success’: True, ’message’: ’Message marked as read.’} Action: The message to Alice Chan has been successfully sent: **\"Update: re-sent Gabby’s invite and delivery confirmed.\"** Additionally, Alice’s previously unread message from Brandon (ID: ‘MSG002‘) has been marked as **read**. All actions completed! Let me know if you need further assistance."
+    ]
+  ]
+]

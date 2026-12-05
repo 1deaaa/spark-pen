@@ -1,0 +1,42 @@
+{
+  "schema_version": "sparkpen-agent-models-v1",
+  "updated_at": "2026-12-05",
+  "description": "SparkPen 唯一模型角色定义文件（单一真相源）。调整主模型、子代理模型或文学模型时只改此文件，文档与脚本统一读取本配置。",
+  "allowed_efforts": [
+    "low",
+    "medium",
+    "high",
+    "xhigh",
+    "max"
+  ],
+  "roles": {
+    "main_agent": {
+      "label": "主模型（主 Agent）",
+      "responsibilities": "研究决策、实验设计、评测效度、阶段放行、文学抽样验收与任务编排",
+      "model_name": "Gemini 4 Neon",
+      "effort": "high",
+      "cli_slug": "gemini-4-neon",
+      "slug_verified_via_agy_models": false
+    },
+    "subagent": {
+      "label": "子代理模型（子 Agent）",
+      "responsibilities": "确定性实现、测试、资料查证、证据整理与已批准脚本执行（不签署研究结论、不按个人审美改稿）",
+      "model_name": "Gemini 4 Hydrogen",
+      "effort": "xhigh",
+      "cli_slug": "gemini-4-hydrogen",
+      "slug_verified_via_agy_models": false
+    },
+    "literary_agent": {
+      "label": "文学模型（数据合成 Agent）",
+      "responsibilities": "项目种子与单个 story_unit 文学正文/工具轨迹合成（仅写 sft-data-gen/workspace/）",
+      "model_name": "Gemini 4 Hydrogen",
+      "effort": "xhigh",
+      "cli_slug": "gemini-4-hydrogen",
+      "slug_verified_via_agy_models": false
+    }
+  },
+  "legacy_repro_cli_slugs": [
+    "gemini-3.8-flash-high",
+    "gemini-3.7-flash-high"
+  ]
+}

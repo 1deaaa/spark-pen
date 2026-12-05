@@ -1,19 +1,19 @@
 # SparkPen Antigravity CLI 外部文学执行器手册
 
-本手册规定 Codex 如何把 Google Antigravity CLI（命令 `agy`）当作文学数据合成的外部执行器。它不改变数据 schema、配额、评审标准或 SparkArc 上下文契约；这些内容仍以 [agents.md](agents.md)、[production-guide.md](production-guide.md) 和当前 SparkArc 真相源为准。
+本手册规定主 Agent 如何把 Google Antigravity CLI（命令 `agy`）当作文学数据合成的外部执行器。它不改变数据 schema、配额、评审标准或 SparkArc 上下文契约；这些内容仍以 [agents.md](agents.md)、[production-guide.md](production-guide.md) 和当前 SparkArc 真相源为准。
 
 ## 1. 角色边界
 
 调用关系固定为：
 
 ```text
-Codex（研究与编排）
-  -> agy CLI（Gemini 文学执行器）
+主 Agent（研究与编排；模型见根目录 agent-models.json -> roles.main_agent）
+  -> agy CLI（文学执行器；模型与 effort 见 agent-models.json -> roles.literary_agent）
       -> 可选 Antigravity 内部子代理（默认关闭）
   -> 本地确定性装配、data_audit.py、评审与决策
 ```
 
-Codex 必须掌握以下责任：冻结本轮目标、给出完整任务提示、锁定模型和 effort、控制工作目录与权限、监控运行、读取产物、运行审计并决定接受/退回。`agy` 不负责决定配额、改写 schema、放宽硬门禁或开始训练。
+主 Agent 必须掌握以下责任：冻结本轮目标、给出完整任务提示、按根目录 [agent-models.json](../agent-models.json) 锁定模型和 effort、控制工作目录与权限、监控运行、读取产物、运行审计并决定接受/退回。`agy` 不负责决定配额、改写 schema、放宽硬门禁或开始训练。
 
 文学执行器的唯一写入范围是：
 
@@ -33,14 +33,14 @@ sft-data-gen/workspace/
 - [自定义子代理规范](https://antigravity.google/docs/subagents)
 - [权限](https://antigravity.google/docs/cli/permissions)
 
-本机只读核验（2026-08-25）：
+本机只读核验（2026-12-05）：
 
-- 可执行文件：`C:\Users\AIDEA\AppData\Local\agy\bin\agy.exe`；版本 `1.1.19`。
-- `agy --help` 支持 `-p/--prompt`、`--model`、`--effort low|medium|high`、`--agent`、`--output-format text|json|stream-json`、`--conversation`、`--continue`、`--json-schema`、`--print-timeout`、`--mode plan|accept-edits`、`--add-dir`，以及 `models`、`agents` 等子命令。
+- 可执行文件：`C:\Users\AIDEA\AppData\Local\agy\bin\agy.exe`；版本 `1.4.12`。
+- `agy --help` 支持 `-p/--prompt`、`--model`、`--effort low|medium|high|xhigh|max`、`--agent`、`--output-format text|json|stream-json`、`--conversation`、`--continue`、`--json-schema`、`--print-timeout`、`--mode plan|accept-edits|auto`、`--add-dir`，以及 `models`、`agents` 等子命令。
 - Headless 模式使用本机缓存凭据；未完成交互认证时应明确失败，不能期待它在无交互命令中等待登录。
 - `stream-json` 是 NDJSON 事件流，包含 `init`、`step_update` 和最终 `result`；工具调用、子代理信息、错误和 token 用量可从中观察。
 
-新批次当前锁定 `gemini-3.8-flash-high`。可用模型由本机账号、版本和配置决定，因此每次新环境必须先运行 `agy models`，以实际返回的精确 slug 为准。只有实际列表中存在该 high 变体，才允许继续；不得把不存在的 slug、旧版本模型或 Medium 变体当作等价替代。文档中保留的历史 3.7 命令只用于复现旧运行，不得用于本批次。
+当前新增批次的文学模型 `cli_slug` 与 `effort` 统一定义在仓库根目录 [agent-models.json](../agent-models.json) 的 `roles.literary_agent` 中，不在本手册硬编码具体模型名。可用模型由本机账号、版本和配置决定，因此每次更换模型或切换环境前必须先运行 `agy models`，核验实际返回的精确 slug 后更新 [agent-models.json](../agent-models.json) 单处配置；列表中不存在该 slug 时立即停止并报告，不得猜测或静默降级。历史 3.7/3.8 批次仅按原 manifest 与 `legacy_repro_cli_slugs` 复现。
 
 ## 3. 每次运行前的只读核验
 
@@ -60,9 +60,9 @@ Test-Path -LiteralPath (Join-Path $SftRoot 'production-guide.md')
 
 核验规则：
 
-1. `models` 中找不到 `gemini-3.8-flash-high` 时立即停止并报告，不自动切模型。
+1. `models` 中找不到 [agent-models.json](../agent-models.json) 中 `roles.literary_agent.cli_slug` 时立即停止并报告，不自动切模型。
 2. `agents` 只用于确认当前已发现的主 Agent；没有自定义 Agent 时不要伪造 `--agent sparkpen-literary`。
-3. 工作目录、`agents.md`、`production-guide.md` 任一不存在时不得生成数据。
+3. 工作目录、`agents.md`、`production-guide.md` 及根目录 `agent-models.json` 任一不存在时不得生成数据。
 4. 不要求或记录主 SparkArc 仓库的 Git 状态；需要协议时读取实际真相源。
 
 ## 4. 标准驱动方式
@@ -72,12 +72,15 @@ Test-Path -LiteralPath (Join-Path $SftRoot 'production-guide.md')
 第一回合只让 `agy` 阅读当前数据契约、检查工作区和设计本轮最小任务，不允许写入：
 
 ```powershell
+. (Join-Path $SftRoot 'agent-models.ps1')
+$Literary = Resolve-SparkPenLiteraryModel
+
 Push-Location $SftRoot
 try {
   & $Agy `
     -p '阅读当前目录的 agents.md 和 production-guide.md。只做只读侦察：总结本轮适用的阶段、输入文件、输出目录、硬门禁和最小试批计划。不要创建、修改或删除任何文件，不要运行模型训练，不要调用网络下载。' `
-    --model gemini-3.8-flash-high `
-    --effort high `
+    --model $Literary.Model `
+    --effort $Literary.Effort `
     --mode plan `
     --output-format json `
     --print-timeout 15m
@@ -87,13 +90,15 @@ finally {
 }
 ```
 
-这里的 `gemini-3.8-flash-high` 是当前新增批次的锁定 slug；实际执行前必须用 `agy models` 的结果确认它。`--effort high` 必须保留，作为独立的思考强度锁定。历史 3.7 运行不由本模板重放。
+这里的 `$Literary.Model` 与 `$Literary.Effort` 统一来自根目录 [agent-models.json](../agent-models.json) 的 `roles.literary_agent`；实际执行前必须用 `agy models` 核验该 slug。历史 3.7/3.8 运行不由本模板重放。
 
 ### 4.2 正式小批量回合
 
 侦察结果无冲突后，再启动一个明确阶段的写入回合。首次只允许项目种子/候选试批，不直接生产 `SFT-200`：
 
 ```powershell
+. (Join-Path $SftRoot 'agent-models.ps1')
+$Literary = Resolve-SparkPenLiteraryModel
 $RunId = Get-Date -Format 'yyyyMMdd-HHmmss'
 $LogDir = 'D:\Desktop\sparkarc\!spark-pen\.tmp\antigravity'
 New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
@@ -102,8 +107,8 @@ Push-Location $SftRoot
 try {
   & $Agy `
     -p '使用 sparkpen-literary-author-v2 执行本轮已批准的项目种子试批。你负责文学内容、单个 story_unit 正文及必要工具决策；只写 sft-data-gen/workspace/。输入仅包括项目上下文、commission、oracle、格式/工具协议、事实边界、视角、长度软目标和作品风格档案。允许保留独特修辞、实验叙事和题材表达。agents.md 与 production-guide.md 仅作为协议查阅来源，不要把文学诊断标签变成逐句禁令。不要生成 JSONL 信封，不要填写 actual、validators、judge_votes、保存回执或 provenance，不要修改任何代码、研究文档、Git 文件或父项目。完成后只汇报产物路径。' `
-    --model gemini-3.8-flash-high `
-    --effort high `
+    --model $Literary.Model `
+    --effort $Literary.Effort `
     --output-format stream-json `
     --print-timeout 30m `
     2> (Join-Path $LogDir "$RunId.stderr") `
@@ -148,9 +153,9 @@ Headless 默认是无状态单回合。同一项目的种子细化、同一 `sto
 - 最终 `result.status`、`conversation_id`、输入/输出/思考/cache token；
 - 实际新增、修改和删除的文件清单。
 
-任何一项出现以下情况，立即停止，不让模型自行修补：模型 slug 不符、effort 不是 high、写入工作区外、调用未授权网络、生成跨越多个 `story_unit`、工具回执伪造、或 `result.status` 非 `SUCCESS`。
+任何一项出现以下情况，立即停止，不让模型自行修补：模型 slug 与 [agent-models.json](../agent-models.json) 不符、effort 与配置不符、写入工作区外、调用未授权网络、生成跨越多个 `story_unit`、工具回执伪造、或 `result.status` 非 `SUCCESS`。
 
-`agy` 的自然语言汇报不是验收证据。Codex/执行 Agent 必须随后运行：
+`agy` 的自然语言汇报不是验收证据。主 Agent / 执行 Agent 必须随后运行：
 
 ```powershell
 conda run -n unsloth python .\data_audit.py `

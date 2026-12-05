@@ -1,0 +1,47 @@
+{
+  "method": "arxiv官方Atom逐项核验；后续OpenAlex题名/DOI和Crossref检查8/8完成",
+  "openalex_script": "初次WSL限流/等待已终止；Windows真实文件锁兼容后调用技能原核验函数，8/8 verified、退出0",
+  "cross_database_result": "cross-database-verification.json",
+  "results": [
+    {
+      "title": "Context-DPO: Aligning Language Models for Context-Faithfulness",
+      "arxiv_id": "2412.15280",
+      "status": "identity_verified"
+    },
+    {
+      "title": "Bridging the Editing Gap in LLMs: FineEdit for Precise and Targeted Text Modifications",
+      "arxiv_id": "2502.13358",
+      "status": "identity_verified"
+    },
+    {
+      "title": "APIGen-MT: Agentic Pipeline for Multi-Turn Data Generation via Simulated Agent-Human Interplay",
+      "arxiv_id": "2504.03601",
+      "status": "identity_verified"
+    },
+    {
+      "title": "EnvScaler: Scaling Tool-Interactive Environments for LLM Agent via Programmatic Synthesis",
+      "arxiv_id": "2601.05808",
+      "status": "identity_verified"
+    },
+    {
+      "title": "Learning to Reason for Long-Form Story Generation",
+      "arxiv_id": "2503.22828",
+      "status": "identity_verified"
+    },
+    {
+      "title": "WritingBench: A Comprehensive Benchmark for Generative Writing",
+      "arxiv_id": "2503.05244",
+      "status": "identity_verified"
+    },
+    {
+      "title": "Writer-R1: Dynamic Rubric Mining for Reinforcement Learning of Open-Ended Writing",
+      "arxiv_id": "2603.15061",
+      "status": "identity_verified"
+    },
+    {
+      "title": "Writing-Zero: Bridge the Gap Between Non-verifiable Tasks and Verifiable Rewards",
+      "arxiv_id": "2506.00103",
+      "status": "identity_verified"
+    }
+  ]
+}

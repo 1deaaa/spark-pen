@@ -64,6 +64,92 @@ def _sha256_text(value: Any) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
+def _author_input_digest(value: dict[str, Any]) -> str:
+    # JSON落盘会把数字角色key变成字符串；先归一化后再计算可读回的身份。
+    return _sha256_text(json.loads(json.dumps(value, ensure_ascii=False)))
+
+
+def capture_specialized_messages(author_input: dict[str, Any]) -> dict[str, Any]:
+    """运行真实写作入口到invoke边界，用本地替身捕获消息，不创建真实LLM。"""
+    from agents.agent_scriptwriter import ScriptwriterAgent
+    from agents.project_context import build_story_tags_hint
+    from core.request_context import get_current_project_name
+
+    if get_current_project_name():
+        raise ValueError("离线消息捕获不能继承生产项目请求上下文")
+
+    class Captured(RuntimeError):
+        pass
+
+    class CaptureClient:
+        model_name = "Qwopus3.5-9B-v3"
+        max_context_tokens = 65536
+        max_output_tokens = 12288
+
+        def __init__(self):
+            self.messages = []
+
+        def invoke(self, messages):
+            self.messages = messages
+            raise Captured("消息已捕获，禁止发出模型请求")
+
+    client = CaptureClient()
+    agent = object.__new__(ScriptwriterAgent)
+    agent.agent_id = "agent_scriptwriter"
+    agent.user_id = "sparkpen_context"
+    agent.llm = client
+    try:
+        agent.write_script(
+            **{key: str(author_input.get(key) or "") for key in
+               ("context", "worldview", "roles", "full_outline", "narrative_memory", "guidance")},
+            segment_count=None, style_profile=None, feedback="",
+            chr_map=_jsonable_chr_map(author_input.get("chr_map")),
+            export_format="novel" if author_input["workspace_mode"] == "novel" else "arc",
+            story_tags=build_story_tags_hint(author_input["story_tags"]),
+        )
+    except RuntimeError as exc:
+        if not isinstance(exc.__cause__ or exc.__context__, Captured):
+            raise
+    if not client.messages:
+        raise ValueError("真实写作入口未抵达捕获边界")
+    role_map = {"system": "system", "human": "user"}
+    messages = [{"role": role_map[m.type], "content": m.content} for m in client.messages]
+    if [m["role"] for m in messages] != ["system", "user"]:
+        raise ValueError("真实专有入口不是两消息布局")
+    # 任何预算裁剪都必须显式暴露，不能把裁掉的事实交给文学教师猜补。
+    for field in ("worldview", "roles", "full_outline", "narrative_memory", "context", "guidance"):
+        text = str(author_input.get(field) or "")
+        expected = agent._clean_model_visible_arc_text(text) if field not in {"worldview", "roles"} else text
+        if expected.strip() and expected.strip() not in messages[1]["content"]:
+            raise ValueError(f"真实输入预算或清洗未完整保留字段：{field}")
+    producer_path = find_sparkarc_root() / "server/agents/agent_scriptwriter.py"
+    return {"profile": "sparkarc-specialized-capture-v1", "messages": messages,
+            "messages_sha256": _sha256_text(messages), "author_input_sha256": _author_input_digest(author_input),
+            "producer": "ScriptwriterAgent.write_script -> _build_write_messages -> local invoke capture",
+            "producer_source": str(producer_path),
+            "producer_source_sha256": hashlib.sha256(producer_path.read_bytes()).hexdigest(),
+            "context_window": 65536, "output_reserve": 12288, "model_called": False,
+            "agent_constructor_called": False, "visual_profile": "default_disabled", "input_truncated": False}
+
+
+def frozen_specialized_messages(task: dict[str, Any], frozen_row: dict[str, Any]) -> list[dict[str, Any]]:
+    """新批次复用捕获消息；未携带新字段的历史输入保持旧渲染路径。"""
+    captured = frozen_row.get("model_input")
+    if captured is None:
+        from sparkbench.prompts import build_messages
+        return build_messages(task)
+    if (captured.get("profile") != "sparkarc-specialized-capture-v1"
+            or captured.get("author_input_sha256") != _author_input_digest(frozen_row["author_input"])
+            or captured.get("messages_sha256") != _sha256_text(captured.get("messages"))
+            or captured.get("input_truncated") is not False
+            or captured.get("model_called") is not False):
+        raise ValueError("冻结的真实专有消息身份不符，禁止回退旧镜像")
+    messages = captured["messages"]
+    if [m.get("role") for m in messages] != ["system", "user"]:
+        raise ValueError("冻结专有消息角色不符")
+    return [dict(message) for message in messages]
+
+
 def _safe_project_name(seed_dir: Path) -> str:
     """项目名只用于临时目录，优先使用种子元数据，禁止路径字符。"""
     seed_context_path = seed_dir / "seed_context.json"
@@ -299,6 +385,7 @@ def build_scriptwriter_input(
     *,
     sparkarc_root: Path | None = None,
     temp_root: Path = DEFAULT_TEMP_ROOT,
+    request_context: str = "",
 ) -> dict[str, Any]:
     """调用真实两个公共构建器，返回冻结的作者输入投影。"""
     sparkarc_root = find_sparkarc_root(sparkarc_root)
@@ -336,6 +423,7 @@ def build_scriptwriter_input(
             operation="continue",
             scene_name=str(commission.get("scene_name") or ""),
             guidance=task_guidance,
+            context=request_context,
         )
         story_tags = _project_story_tags(
             get_project_story_tags,
@@ -410,6 +498,8 @@ def build_scriptwriter_input(
             },
             "context_builder_context_sha256": _sha256_text(common_context.get("context")),
             "context_pack_context_sha256": _sha256_text(context_pack.get("context")),
+            "request_context_sha256": _sha256_text(request_context),
+            "request_context_chars": len(request_context),
             "context_builder_context_equals_pack": common_context.get("context") == context_pack.get("context"),
             "canonical_chr_map": {str(key): value for key, value in sorted(chr_map.items())},
             "limitations": [
@@ -434,11 +524,15 @@ def build_frozen_inputs(
     *,
     sparkarc_root: Path | None = None,
     temp_root: Path = DEFAULT_TEMP_ROOT,
+    capture_specialized: bool = False,
+    request_context: str = "",
 ) -> list[dict[str, Any]]:
     """为一份委任清单生成独立命名的冻结作者输入 JSONL。"""
     commissions = read_jsonl(Path(commissions_path))
     if not commissions:
         raise ValueError("委任清单为空")
+    if request_context and len(commissions) != 1:
+        raise ValueError("显式现场前文只能绑定一条委任")
     project_ids = {str(row.get("project_seed_id") or "") for row in commissions}
     if len(project_ids) != 1 or "" in project_ids:
         raise ValueError("委任清单必须属于一个非空 project_seed_id")
@@ -449,9 +543,13 @@ def build_frozen_inputs(
             commission,
             sparkarc_root=sparkarc_root,
             temp_root=temp_root,
+            request_context=request_context,
         )
         for commission in commissions
     ]
+    if capture_specialized:
+        for row in rows:
+            row["model_input"] = capture_specialized_messages(row["author_input"])
     output_path = Path(output_path).resolve()
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(
@@ -482,6 +580,10 @@ def _main() -> None:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--sparkarc-root", type=Path)
     parser.add_argument("--temp-root", type=Path, default=DEFAULT_TEMP_ROOT)
+    parser.add_argument("--capture-specialized", action="store_true",
+                        help="捕获真实写作入口消息；不构造或调用模型，历史默认不变")
+    parser.add_argument("--request-context-file", type=Path,
+                        help="本条委任实际已发生的现场前文文件；不从未来大纲伪造")
     parser.add_argument(
         "--canonical-characters-output",
         type=Path,
@@ -499,6 +601,8 @@ def _main() -> None:
         args.output,
         sparkarc_root=args.sparkarc_root,
         temp_root=args.temp_root,
+        capture_specialized=args.capture_specialized,
+        request_context=args.request_context_file.read_text(encoding="utf-8-sig") if args.request_context_file else "",
     )
     if args.canonical_characters_output:
         chr_map = write_canonical_character_projection(

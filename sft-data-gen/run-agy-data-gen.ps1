@@ -19,8 +19,12 @@ param(
 
     [string[]]$ReferenceFiles = @(),
 
-    [ValidateSet("gemini-3.8-flash-high", "gemini-3.7-flash-high")]
-    [string]$Model = "gemini-3.8-flash-high",
+    # 当前单元已有的真实现场前文，由编排者提供并在调用前快照。
+    [string]$RequestContextFile = "",
+
+    [string]$Model = "",
+
+    [string]$Effort = "",
 
     [ValidateRange(1, 120)]
     [int]$TimeoutMinutes = 30,
@@ -45,12 +49,18 @@ param(
     # 仅在显式开启时使用：把完整专有模式 system/user 渲染结果放入作者输入视图。
     [switch]$SpecializedInputProjection,
 
+    # 新批次可直接捕获真实写作入口消息，旧批次缺省仍使用原镜像。
+    [switch]$CaptureSpecializedMessages,
+
     # 只准备并快照输入包，不启动 AGY、不执行审计、不生成正文。
     [switch]$PrepareOnly,
 
     # 训练标注配方只作为显式离线实验元数据记录；默认保持历史行为。
     [ValidateSet("legacy", "final_only_v1")]
-    [string]$LabelRecipe = "legacy"
+    [string]$LabelRecipe = "legacy",
+
+    [ValidateSet("frozen_window_v1", "context_soft_v1")]
+    [string]$LengthPolicy = "frozen_window_v1"
 )
 
 $ErrorActionPreference = "Stop"
@@ -58,6 +68,11 @@ $ErrorActionPreference = "Stop"
 $SparkPenSftRoot = (Resolve-Path -LiteralPath $PSScriptRoot).Path
 $SparkPenRoot = (Resolve-Path -LiteralPath (Join-Path $SparkPenSftRoot "..")).Path
 $SparkArcRoot = (Resolve-Path -LiteralPath (Join-Path $SparkPenRoot "..")).Path
+. (Join-Path $SparkPenSftRoot "agent-models.ps1")
+$SparkPenResolvedLiteraryModel = Resolve-SparkPenLiteraryModel -Model $Model -Effort $Effort -ConfigPath (Join-Path $SparkPenRoot "agent-models.json")
+$Model = $SparkPenResolvedLiteraryModel.Model
+$Effort = $SparkPenResolvedLiteraryModel.Effort
+$SparkPenModelConfigSource = $SparkPenResolvedLiteraryModel.ConfigPath
 $SparkPenAgyExe = $AgyExe
 $SparkPenPython = $PythonExe
 $SparkPenContextPython = $ContextPythonExe
@@ -81,6 +96,7 @@ $SparkPenInputViewRoot = Join-Path $SparkPenArtifactRoot "input-view"
 $SparkPenRuntimePromptPath = Join-Path $SparkPenSnapshotRoot "runtime-prompt.md"
 $SparkPenRunManifest = Join-Path $SparkPenArtifactRoot "run-manifest.json"
 $SparkPenScriptwriterInputSource = Join-Path $SparkPenArtifactRoot "scriptwriter_inputs.jsonl"
+$SparkPenRequestContextSnapshot = $null
 $SparkPenAllowedSpeakerArgs = @()
 
 function Get-SparkPenFileSha256 {
@@ -118,6 +134,12 @@ if ($PrepareOnly -and -not $SpecializedInputProjection) {
 }
 if ($LabelRecipe -eq "final_only_v1" -and -not $SpecializedInputProjection) {
     throw "-LabelRecipe final_only_v1 只允许用于无工具专有输入投影"
+}
+if ($CaptureSpecializedMessages -and -not $SpecializedInputProjection) {
+    throw "-CaptureSpecializedMessages 必须与 -SpecializedInputProjection 一起使用"
+}
+if ($LengthPolicy -eq "context_soft_v1" -and ($LabelRecipe -ne "final_only_v1" -or -not $CaptureSpecializedMessages)) {
+    throw "context_soft_v1 必须配合 final_only_v1、真实入口捕获和专有输入投影"
 }
 
 if ($SparkPenCommissionFilterId.Length -gt 0) {
@@ -239,6 +261,10 @@ $SparkPenCommissionMinimum = ($SparkPenCommissionRows | ForEach-Object {
     [math]::Floor($target * (1.0 - $AuditWindow))
 } | Measure-Object -Minimum).Minimum
 $SparkPenAuditMinChars = [math]::Max(1, [int]$SparkPenCommissionMinimum)
+if ($LengthPolicy -eq "context_soft_v1") { $SparkPenAuditMinChars = 800 }
+if ($RequestContextFile -and $SparkPenCommissionRows.Count -ne 1) {
+    throw "RequestContextFile 只能绑定一条委任；请显式选择 CommissionId"
+}
 $SparkPenOriginalPath = $env:PATH
 $SparkPenPathParts = $SparkPenOriginalPath -split ";" | Where-Object {
     $_ -and $_ -notmatch "(?i)(^|[\\/])git([\\/]|$)"
@@ -436,6 +462,8 @@ function New-SparkPenScriptwriterInputProjection {
         "--canonical-characters-output", $SparkPenCanonicalCharactersSource,
         "--canonical-relations-output", $SparkPenCanonicalRelationsSource
     )
+    if ($CaptureSpecializedMessages) { $adapterArgs += "--capture-specialized" }
+    if ($SparkPenRequestContextSnapshot) { $adapterArgs += @("--request-context-file", $SparkPenRequestContextSnapshot) }
     $previousErrorAction = $ErrorActionPreference
     try {
         # 适配器依赖可能输出非错误的库告警；保留原文但不能把 stderr 告警当成失败。
@@ -671,7 +699,8 @@ function Save-SparkPenRunManifest {
         boundary_check = "input_view_and_workspace_snapshot_after_each_turn"
         isolation_note = "当前为工作区内输入投影与快照校验，用于防止误读；不等于 OS 级安全隔离证明。"
         model = $Model
-        effort = "high"
+        effort = $Effort
+        model_config_source = $SparkPenModelConfigSource
         timeout_minutes = $TimeoutMinutes
         audit_window = $AuditWindow
         audit_min_chars_from_commissions = $SparkPenAuditMinChars
@@ -679,9 +708,12 @@ function Save-SparkPenRunManifest {
         python_executable = $SparkPenPython
         context_python_executable = $SparkPenContextPython
         context_adapter = $SparkPenContextAdapter
+        request_context_source = $RequestContextFile
+        request_context_snapshot = $SparkPenRequestContextSnapshot
         audit_script = $SparkPenAudit
         label_recipe = $LabelRecipe
         label_recipe_external = $true
+        length_policy = $LengthPolicy
         decision = $Decision
         error = $ErrorMessage
         turns = @($SparkPenTurnSummaries)
@@ -708,6 +740,7 @@ function Save-SparkPenRunManifest {
 
 # 保留真实传入提示、委任和显式引用的不可变快照；装配后的 messages 不替代这些快照。
 $SparkPenReferenceSources = @($SparkPenPromptPath, $SparkPenAuthorPromptPath, $SparkPenCommissionsPath) + @($ReferenceFiles)
+if ($RequestContextFile) { $SparkPenReferenceSources += (Resolve-Path -LiteralPath $RequestContextFile).Path }
 $SparkPenReferenceRows = [Collections.Generic.List[object]]::new()
 $SparkPenSeenReferences = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 Copy-Item -LiteralPath $SparkPenPromptPath -Destination (Join-Path $SparkPenSnapshotRoot "prompt.md") -Force
@@ -734,6 +767,11 @@ foreach ($source in $SparkPenReferenceSources) {
     $SparkPenReferenceIndex++
 }
 $SparkPenReferenceRows | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $SparkPenSnapshotRoot "manifest.json") -Encoding UTF8
+if ($RequestContextFile) {
+    $contextSource = (Resolve-Path -LiteralPath $RequestContextFile).Path
+    $SparkPenRequestContextSnapshot = ($SparkPenReferenceRows | Where-Object { $_.source -eq $contextSource } | Select-Object -First 1).snapshot
+    if (-not $SparkPenRequestContextSnapshot) { throw "现场前文未进入引用快照" }
+}
 New-SparkPenScriptwriterInputProjection
 Initialize-SparkPenInputView
 New-SparkPenSpecializedInputProjection
@@ -771,7 +809,7 @@ function Invoke-SparkPenAgyTurn {
     $SparkPenArgs = @(
         "-p", $Prompt,
         "--model", $Model,
-        "--effort", "high",
+        "--effort", $Effort,
         "--mode", "accept-edits",
         "--sandbox",
         "--add-dir", $SparkPenInputViewRoot,
@@ -851,7 +889,7 @@ try {
 - 唯一可写的候选绝对目录只有：$SparkPenCandidatePath
 - 本轮委任只有 $($SparkPenCommissionRows.Count) 条；允许创建的候选文件只有：$($SparkPenExpectedNames -join ', ')
 - 必须使用委任 ID 对应的精确文件名；禁止创建 raw_completion.txt、story_unit.md、README 或任何报告/副本文件
-- 完整的真实专有模式 system/user 位于 specialized/system.md 与 specialized/user.md；它们由 benchmark.sparkbench.prompts.build_messages 直接渲染，是本轮作者消息的完整权威来源，必须优先遵守其中的输出协议。
+- 完整的真实专有模式 system/user 位于 specialized/system.md 与 specialized/user.md；由本轮投影清单指定的真实写作入口捕获或兼容渲染器产生，是本轮作者消息的完整权威来源，必须优先遵守其中的输出协议。
 - 读取 specialized/commission.json 仅确认单条委任身份和目标；候选输出路径以本运行时边界给出的唯一可写根与精确文件名为准。不要把 author_input.json 当作需要重复读取的作者消息：它只用于输入审计；不要自行裁剪或重建世界观、角色、大纲、叙事记忆或当前 context。
 - specialized/system.md 已包含真实的 conception 交付协议；其中没有 SparkPen 历史训练数据附加的非空 think 要求。非空 <think> 仅属于历史训练监督门禁，不属于 SparkArc 正文格式；内部推理保持在模型内部。不要另造文学规则、剧情、评审标准或 teacher model 逻辑，也不要把自检、批次、版本或返修过程写入候选正文。
 - 当前 label_recipe=$LabelRecipe；当它为 final_only_v1 时，候选文件只能写一个 <conception>...</conception> 与其后的真实正文，严禁写入 <think>、<|im_start|>、<|im_end|> 或其他消息控制标记；本轮没有工具轨迹。
@@ -913,6 +951,7 @@ try {
                 "--min-chars", $SparkPenAuditMinChars,
                 "--window", $AuditWindow,
                 "--label-recipe", $LabelRecipe,
+                "--length-policy", $LengthPolicy,
                 "-o", $SparkPenReport
             ) + $SparkPenAllowedSpeakerArgs
             & $SparkPenPython $SparkPenAudit @SparkPenAuditArgs 2>&1 | ForEach-Object {

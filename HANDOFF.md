@@ -1,5 +1,290 @@
 # SparkPen 全局进度与执行队列
 
+> **2026-10-19 最新终态：**原版/B1/C-SFT56的v2各16次已完成并核验。F32 LoRA
+> 主比较中，自然EOS为10/11/4，格式为6/13/14，重复警戒为10/7/13；新候选不晋级。
+> C-SFT56真合并Q8的两道方向哨兵也均循环触顶。全部本轮GPU进程已停止，AutoDL未启动。
+> 下一入口为`autodl/README.context-sft-followup.zh-CN.md`：优先无卡模式取回已要求保存的
+> step-32及完整训练报告，本地只做一次有界检查；不重训、不扩产、不自动DPO/RL。
+> 远端检查点仍须重连核实。证据与限制见`reports/csft56-local-matched-20261019.md`。
+
+## 2026-10-18 当前入口：C-SFT56已冻结，可开启AutoDL
+
+本轮生产与本地训练前置已完成，无本轮AGY或GPU训练任务在跑。不恢复下方生产会话、
+旧矩阵或原32新稿配额。下一步需要负责人开启32GB实例并给当前SSH端口，执行
+`autodl/README.context-sft.zh-CN.md`，不为数据生产开云。
+
+- 冻结根`artifacts/context-creation-20261018/csft56-frozen/`：24新稿+32原样B1回放，
+  共56条，新增小说/ARC各12、各三个完整项目；新正文98943可见字符。
+- 数据/结构审计56/56，完整7934–16220 tokens，prompt全mask、target非空、EOS监督
+  均通过，无超16K或截正文。`csft56-prelaunch/dry_run.json=READY`，未加载GPU权重。
+- 固定八个u02留证，七份已完整阅读；其中fantasy因u04上游版权相似性ERROR整组隔离，
+  history因u02超16K整组隔离，仅作预算诊断。六个入训项目的u02没有跨项目同类严重违例，
+  个别知情/技术/文笔标记保留；不宣称24条全量文学无瑕疵。
+- 新前文profile为`real_previous_last_window_1024_v1`，教师/学生共用真实入口捕获。
+  原文旁路保留，世界观/角色/大纲及target不裁；旧B1行和策略不变。新候选从未训练
+  Qwopus重新训练INT8 LoRA，56步/1epoch、16K、batch1、r16、lr1e-4、checkpoint32。
+- 上传包`sparkpen-csft56-upload-20261018.tar.gz`位于本轮artifacts根，1646907字节；
+  SHA256为`2e11da57965619d3c22320247463b045c3be2c455253138907be6202589b2167`，91文件逐hash
+  核验，隔离目录数据审计56/56。无模型、凭据、生产用户数据或隔离原稿。
+- 最新相关回归：llm环境102通过、unsloth runner37通过、PowerShell mock集成20通过。
+  不调用真实上游的测试不计为生产。Git仅只读检查，无提交、推送或父项目修改。
+- 训练后本地匹配v2评测；原版/B1 v2尚未跑，可与云端训练并行，不能拿旧v1分数抵扣。
+  真实新adapter评测入口须显式绑定新身份，不冒充B1。云端训练后同步hash校验再关机。
+
+数据与审阅报告：`reports/context-sft64-data-production-20261018.md`。学习结论见
+learning-log尾部。本轮没有新SFT效果、文学净提升或真实工具收益结论。
+
+## 本轮生产过程记录（已结束，不是当前待办）
+
+- 19:19同一Gemini 3.8 Flash High最小请求真实SUCCESS，原始日志`.tmp/agy-recovery-20261018.ndjson`。
+  19:20开始首项目种子，八文件与真实parser门均通过；此前地区错误是历史，不重复请求修复。
+- 旧首项目试产已停止，`production-20261018/terminal.json`为`STOPPED_FOR_TRAIN_WINDOW`。
+  u01正文3311可见字符、完整13389 tokens可用；u02完整17567超过16384，u03原稿保留。
+  这些是完整序列预算证据，不按超软目标判文学失败；旧u02/u03不套新输入冒充新样本。
+- 当前准备包`artifacts/context-creation-20261018/training-plan-v4/`，前文profile为
+  `real_previous_last_window_1024_v1`：使用公共TokenTextSplitter与真实tokenizer，在生成前
+  选紧邻真实前文最后原生分块、最多1024 tokens，明确披露末窗非全文；完整原稿、来源hash
+  与选取记录保留。世界观/角色/大纲不裁，正文target不截。一次旧u02预算反事实为15419
+  tokens，仅证明预算可行，不是训练记录，后续必须按新输入重新生成。
+- 八个种子现均解析通过，`production-v2-20261018/seeds-terminal.json`为`SEEDS_READY`。
+  会话51930/78909均已退出；后者因mountain的模板残留报拒绝，其他在途种子正常完成。
+  主Agent只删除节拍表中的`；无则写“无”`，不改剧情；原始八文件、AGY成功及原失败报告
+  保留在`seed-format-repair-mountain/original/`与旧manifest，新规范化记录显式标明人工介入：
+  `.tmp/antigravity-v3-seeds/20261018-2008-mountain-format-only/seed-manifest.json`。
+- 三路正文已启动，输出在`production-v2-20261018/csft-v2-20261018-lane1/2/3`；工具会话
+  分别78334、15710、47365。lane1=maritime/mountain/fantasy，lane2=future/museum/family，
+  lane3=history/comedy。各项目内u01→u04，不在正文并发时写种子。
+  只允许复用没有前文的旧maritime u01，生成时继续锁定Gemini 3.8 Flash High/high。
+  固定文学样本为每项目u02，共8条；不训练、不改教师或扩大配额。
+- lane2在创作前遇一次已知空enum，已隔离重试恢复，当前工具会话改为23760；旧15710已退出。
+  lane3已结束为`PARTIAL_REJECTED_PROJECTS`：history u01可入窗、u02为18227 tokens，
+  未派发u03/u04；comedy四单元均完成。其余两路继续。预算分支可整组隔离history，不能
+  把一份超窗稿写成文学失败。配额修订与下限见主工作单§3.2，正式训练仍未开始。
+- lane1已终止并只读接管为`PARTIAL_REJECTED_PROJECTS`：maritime/mountain各4条完成；
+  fantasy前三条合格，u04虽落盘但上游版权相似性过滤返回ERROR，已整项目来源隔离。
+  这次接管没有重新调用AGY。lane2当前只剩family u04，工具会话23760；若通过，拟冻结
+  24新稿+32回放的C-SFT56。不能将预算/安全剔除伪报为32新条已齐。
+
+- 新包：`artifacts/context-creation-20261018/package/`，八个原创评测项目，小说/ARC 各四，
+  每项目当前 u02 × seeds 3407/3408；只使用公开新开发集，不读原 blind。
+- 输入调用真实两个 context builder 与 `load_prompt()`，手动现场前文显式传入 context_pack。
+  旧镜像遗漏语言策略、质量偏好末尾空白与真实 loader 有差异；已登记在包内漂移报告。
+  旧 renderer、旧数据和旧分数均未覆盖；新任务不是导演工具闭环。
+- B1 使用既有空思考模式、Q8_0 + 已核验独立 LoRA，原版使用同一加载实例 LoRA scale=0。
+  这是本地匹配诊断，不宣称 true merge 等价。原始结果分别写 `b1/`、`baseline/`。
+- B1/原版各16次已完成，terminal均COMPLETED、无请求错误；summary为PAIRED_VERIFIED。
+  格式16/16与5/16、自然EOS8/16与10/16、触顶8/16与6/16。B1审阅3满足、2明确违例、
+  3不确定、8未交付；基座只审一份，不计算全量语义胜率或文学增益。
+- 本轮自启8092实验服务已释放；PID54580、51152和旧会话号仅为历史，不恢复轮询。
+- `captured-v2-package/`是后续正式比较输入，真实write_script入口本地invoke捕获，未评测。
+  它澄清了物理条件，不改v1原文或分数；未来B1/候选使用同一v2，不跨版本相减。
+- 当前准备包为`training-plan-v4/`：八新项目配置、32条原样B1回放及明确篇幅/前文策略；回放
+  preflight原已32/32 PASS、最大11847 tokens。新正文在生产，实际数量见state；完整冻结前
+  仍NOT_TRAIN_READY，v1/v2准备包留档。
+- 历史阻塞：AGY 1.4.2 能列出 Gemini 3.8 Flash High，但两次种子调用在生成前被拒：地区不可用、
+  工具 schema 的空 enum。最小只读请求和换新加坡节点后的有限重试仍地区不可用。
+  AI 网站代理组已恢复原选择，不改全局代理模式。未生成项目文件，不继续无限重试。
+  原始证据在 `.tmp/antigravity-v3-seeds/20261018-171944022`、`171944033`、`172447918`。
+- 收尾定向验证：llm环境79项通过，unsloth环境runner37项通过，PowerShell mock集成15项
+  通过；曾在llm环境误跑13项torch依赖测试，缺torch失败后切回正确环境，全数通过，未混装依赖。
+  输入构建用 `D:/APP/conda/envs/llm/python.exe`；tokenizer/推理用 unsloth 环境，不补装服务依赖。
+
+下一动作：接续三路正文工具会话，按主工作单完成32新
+正文。种子→委任/旁路事实卡→逐ID真实入口投影→AGY正文→机器审计→固定抽8条→混合
+64条冻结与token/mask/EOS门→准备上传/终态/同步/关机链，最后才通知开AutoDL。
+新批次使用`-LengthPolicy context_soft_v1`，800可见字符是欠写底线，±30%仅记录；混合
+审计/预检/训练传`--context-soft-ids`清单，只列32新ID，B1回放旧策略不变。
+后续单元将生成前选好的真实前文末窗传`-RequestContextFile`，驱动器先引用快照再通过适配器注入；
+不能假定候选目录会自动变成前文，不能把未来大纲当已发生剧情。只允许单ID绑定现场。
+没有AGY产物时不重跑矩阵、不虚构64条已齐。终态报告：`reports/context-creation-result-20261018.md`。
+下方全部是历史入口，不覆盖本节。
+
+本次验证入口（均不调用真实上游或加载GPU权重）：
+
+```powershell
+& 'D:\APP\conda\envs\llm\python.exe' -m pytest benchmark/tests/test_context_creation.py benchmark/tests/test_context_length_policy.py benchmark/tests/test_data_audit.py benchmark/tests/test_raw_candidate_audit.py benchmark/tests/test_p3_training_smoke.py benchmark/tests/test_assemble_w200_v2.py -q
+& 'D:\APP\conda\envs\unsloth\python.exe' -m pytest benchmark/tests/test_formal_sft_runner.py -q
+Invoke-Pester -Script sft-data-gen/tests/run-agy-data-gen.Tests.ps1 -PassThru
+```
+
+## 2026-10-18 最新终态：路线研究完成，尚未开始新训练
+
+- 本地42次完整任务：原版18、boundary8、tool-identity8、B1-boundary8。原批计划24次，
+  因工具名称歧义停止其余6次，一条在途取消；不得补写24次已完成。生成累计约46.4分钟。
+- 原版上下文任务2/8满足、3/8触顶；boundary5/8满足、0触顶。原版修改7/8满足；剩余一条
+  在think循环，不能把70–222字的成功局部修改判作偷懒。B1新诊断自然结束8/8、2满足、
+  5明确任务错误、1身份泄露待定；不宣称新增文学或训练收益。
+- 工具名称明确后7/8写入模拟内存，仍有调用/依赖问题；任意角色返回同一资料、锁故障
+  未真正触发、返回形状简化等使其不能充当生产落盘率或锁恢复测试。缺陷与旧原文保留。
+- 8篇HTML全文/表格/笔记、官方Atom元数据已保存在research/route-exploration-20261018/review。
+  Windows兼容包装器调用原技能核验函数，OpenAlex与Crossref8/8 verified，退出0。
+- 真B1 adapter本地存在：artifacts/measurement-review-20261003/m1-package/b1/adapter/，
+  source SHA为29c1ff48…；173MB F32 LoRA GGUF已生成，496张量有限，层与A/B覆盖检查通过，
+  加载器载入496张量。普通完整checkpoint门要求MTP而FAIL，不把该门削弱：另有明确的
+  standalone_lora类型检查，详见artifacts/route-exploration-20261018/b1-adapter-typed-check.json。
+- B1使用独立LoRA+Q8、默认thinking；用户中途要求权重全GPU，后显式把embedding也移CUDA。
+  34/34层、CUDA model9075.67MiB、LoRA165.09MiB，无CPU model buffer；显存按需使用，
+  不人为卡13.7GB。旧原版embedding在CPU，本轮不是严格匹配正式增益或true-merge等价证明。
+- 本轮自启实验进程已停止；没有新训练、AGY或AutoDL任务。定向CPU回归25 passed。
+
+下一入口：`route-exploration-workflow.md` L1；先核对真实隔离context与已选择模式的残余问题，
+然后准备C-SFT64方向批，不直接200条、DPO/RL、旧B10或新前缀搜索。研究与方法边界见
+`research/route-exploration-20261018/review/synthesis.md`；决策见review_decision顶部。
+下方全部是历史入口，不得据其状态重新启动旧实验。当前不需要AutoDL。
+
+## 2026-10-17 最新终态：32次生成完成，已同步校验并关机
+
+原八次前缀筛选、补测24次完成，组合形成模型×前缀模式的完整公开四格。每格16次，
+基座thinking/B1thinking/基座空think/B1空think格式3/10/8/15，ARC0/3/0/7（各8份），
+自然EOS12/16/16/16，严重重复4/1/1/0，Hit@30%4/13/9/11。B1协议收益仍保留；
+空think提高格式但损失部分篇幅，01_l2600/3407重复conception；完整产品门仍未通过。
+
+原八次方向门失败，补测基于用户当次额外取证授权，不是降低门槛。无文学净提升、工具
+或Q8成品收益结论。后续不再排列前缀、不立刻训练/扩产/RL，先本地协议一致性设计。
+报告：`reports/prefix-four-cell-result-20261017.md`；合并结果：
+`artifacts/prefix-boundary-20261006/full-comparison-20261017/`。
+
+补测包远本SHA一致、24行和4份PASS报告校验通过后执行shutdown，SSH拒绝连接。
+运行间隔与终态接管存在空闲，报告已如实记录；下次须一条命令串联等待、同步校验和关机。
+不重新启动下方已完成的八次筛选或补集。69项相关CPU测试通过。
+
+## 2026-10-07 AutoDL 前置就绪：B1 推理前缀边界筛选
+
+- 本地已核验真实 B1 训练文件 SHA 与 `training_report` 一致；32/32 条样本的首个监督
+  token 前缀都与 `final_only_v1` 的空思考闭合块逐 token 对齐。
+- Qwopus 本地 chat template 固定打开 `<think>`，传入 `enable_thinking=False` 前后
+  渲染相同；不能把官方 Qwen 的非思考 API 参数套到此 checkpoint。
+- 已准备 4 道公开题（01_l2600、02_l1800、06_l1200、07_l3600）× seeds 3407/3408，
+  共 8 次 BF16 生成。固定 B1 adapter、真实题面、65K 窗口、12,288 completion、batch1、
+  `t=.6/p=.95/k40/min_p=.05`；唯一变量是 generation prompt 后预填 `\n</think>\n\n`。
+- 准备包：`artifacts/prefix-boundary-20261006/package-ready/`；代码与操作单：
+  `autodl/README.b1-prefix-boundary.zh-CN.md`、`autodl/run_b1_prefix_boundary.sh`。
+- 本地验证：相关 pytest 50 passed，Bash `-n` 与 dry-run 通过；尚未加载云端模型，未运行
+  新 GPU 生成。下一步需要 32GB AutoDL，终态同步校验后关机。
+
+## 2026-10-07 研究边界
+
+该实验回答“与训练成品边界一致的空思考预填是否改善结构遵循”，不是关闭思考的通用证明，
+也不是新的 SFT 增益或文学质量结论。若无明显收益，停止前缀排列搜索，转向协议覆盖设计；
+若有收益，也必须先补同模式基座对照和公开回归，不能直接宣布产品门通过。
+
+## 2026-10-06 补集完成并关机：完整公开回归已形成
+
+- 新增 16 次生成于 16:20:43—17:11:04 完成，50 分 21 秒；四组各四行，无请求错误，
+  terminal.exit=0。SSH 中途断开仅影响观察，未重启生成；主 Agent 阻塞续接到终态。
+- 原始包远本 SHA256 一致：
+  `08f1b733a6d73bce492790f8b203041708f15cbad2b9dd4111e2cd3473daf11b`。
+  包内原文/配置/环境可解析、行数校验后已执行 shutdown；SSH 确认拒绝连接。
+- 本地结果在 `artifacts/public-dev-continuation-20261006/result/`；合并器全部校验通过，
+  原样复用旧四题，完整八题双 seed 对照在 `assembled/` 和 `comparison/`。
+- 每模型 16 次：基座/B1 自然 EOS 12/16、16/16；触顶 4/16、0/16；正文重复警戒
+  4/16、1/16；格式 3/16、10/16；Hit@30% 4/16、13/16；旧 usable 0/16、10/16。
+  B1 ARC 3/8（各 seed 1/4、2/4），完整产品门仍未通过。
+- B1 新增短题也漏标题；06_l1200/3407 自然 EOS 前重放正文，conception=2、游离
+  `</think>`、8-gram=.4977。自然结束不是无循环/结构唯一的充分条件。
+- 保留 B1 收益锚点，下一步本地设计单变量协议稳定性修正；不自动重训、扩产、DPO/RL、
+  重复 baseline 或转换。结果报告 `reports/public-dev-b1-matched-result-20261006.md`。
+  该 BF16 pilot 不证明文学净提升、工具策略或 Q8 成品收益。
+
+## 2026-10-06 本地准备完成：下一轮只补公开四题
+
+- 已找到真实 B1 冻结训练，SHA 与 training_report 对齐；16/16 ARC target 有唯一标题、
+  真实 parser 单场解析、完整项目表内说话人。train/dev 的 script system 全文相同。
+  不支持“未教标题”解释，不改正文、不按单元登场列表误删训练样本。
+- `benchmark/independent_eval/continue_public_dev.py` 已生成冻结 dev 原行补集，位于
+  `artifacts/public-dev-continuation-20261006/package/`；未读 blind。合并器校验新旧环境、
+  模板、实际 seed、消息、有效解码、模型路径和完整行覆盖；质量失败不删行。
+- 新入口 `autodl/run_public_dev_remaining.sh`：基座/B1、四道未跑题、两 seeds，16 次。
+  统一既有 BF16/65K/12K/batch1；每组 45 分钟止损，不训练、不转换、不跑 B10。
+- 本轮 CPU 定向测试 44 passed，Bash 语法及四组 dry-run 通过。尚未运行新增 GPU 评测，
+  未连接或启动服务器、未修改主项目、未执行 Git 写操作。
+- 预计新增生成 40–80 分钟（估计），极端触顶可更久；本轮不需新权重或 merge 空间。
+  包路径/哈希和操作见 `autodl/README.public-dev-remaining.zh-CN.md`。
+- 等待当前 SSH 端口；终态同步原文/配置/环境/日志并核对包哈希，随后关机，本地合并评分。
+  旧 01_l2600 漏标题意味着原版 B1 的完整 ARC 门仍失败，补集不是重新争取过门。
+  研究判断和分支见 `reports/b1-title-audit-and-public-regression-20261006.md`。
+
+## 2026-10-04 M1 24 次完成：恢复 B1，服务器已关机
+
+- BF16 匹配矩阵于 19:50:22—21:30:38 完成，六组各四行、无请求错误、脚本终态 0。
+  task/seed/prompt token 指纹/template/预算配对一致；正式评测不使用性能 streamer。
+- 基座/B1/B10 自然结束 6/8、8/8、7/8；严重重复 2/8、0/8、3/8；格式 2/8、6/8、5/8；
+  Hit@30% 1/8、8/8、4/8；旧 usable 0/8、6/8、3/8。B1 两份 01 剧本缺标题，不能放宽。
+- 主 Agent 恢复真实 32 条 B1 为主候选，继续暂停重训/AGY 扩产/DPO/RL/blind。下一步
+  本地准备完整公开 dev 回归与最终 Q8 部署验收，不重复本轮 baseline。
+- 抽样仍有场内矛盾、提前透露后续冲突等问题；没有签署文学净提升或完整产品门。
+  结果报告 `reports/m1-bf16-matched-result-20261004.md`，决策见 review_decision 顶部。
+- 原始 24 份结果与比较报告已同步，证据包 SHA256 远本一致：
+  `962591116f22b680be269bfbc0dad55f38ca2d4bdf5168c0d5a06fab13785acf`。
+  已执行 shutdown，SSH Connection refused；平台计费状态以控制台为准。
+
+## 2026-10-04 GPU 探针完成，转入 BF16 24 次匹配评测
+
+BF16/INT8 双精度探针均成功。热解码 25.41/7.47 tok/s，BF16 peak allocated 20.65 GiB。
+主 Agent 已放行三模型统一 BF16 方向筛选，入口 `autodl/run_m1_bf16_matched.sh`；
+完整 context、输出预算与采样不变，batch1，四题组 45 分钟有限止损。不重训，不转换。
+探针原始包已同步到 `artifacts/measurement-review-20261004/hf-matched/`，待与远端
+SHA256 核对；不与旧 INT8/Q8 分数相减。终态后同步校验再按用户授权关机。
+
+## 2026-10-04 吞吐修复准备：等待服务器可连接后执行短探针
+
+- 已增加逐批即时耗时落盘、首 token 日志及实际线性注意力函数来源记录；提供仅独立
+  evaluate 使用的 `--eval-weight-dtype bf16`，默认 INT8 和训练配方不变。
+- 新脚本 `autodl/run_hf_throughput_probe.sh` 使用冻结四题中的 07_l3600 完整上下文，
+  两次同 seed 冷/热请求。BF16 和 INT8 各有限 420 秒，失败独立留证，不能因 BF16 失败
+  跳过 INT8；退出码、原始日志、runtime、部分响应和吞吐汇总均保留。
+- 探针为性能诊断，256-token 输出没有文学/长度评分效力；正式候选比较仍为四题 ×
+  三模型 × 两 seeds、完整 65,536 窗口与 12,288 completion。
+- 不得把安装 FLA、显式 for_inference 或新增 BF16 选项当成已修复。精确 Unsloth
+  2026.8.19 发行代码的 generate 包装已自动调用 for_inference，漏调不是已确认根因。
+  Torch CUDA 13 与 nvcc 12.8 不匹配，禁止伪装版本或强装不匹配 causal-conv1d wheel。
+- 服务器最后 SSH 检查返回 Connection closed。尚未执行真实 GPU 探针；开机后按
+  `autodl/README.hf-throughput-probe.zh-CN.md` 上传新隔离包，不覆盖旧实验。
+
+## 2026-10-04 最新授权与 HF 运行终态：先解决吞吐，不重复慢速矩阵
+
+- 用户已将 true merge/Q8 转换降为后置部署验证，不扩盘。先用现有 HF INT8 做基座、
+  真正 B1/B10 的同配置对照；本地 GGUF 基座分数不可直接与 HF 候选相减。
+- 原定四题 × 三模型 × 两 seed（3407/3408），共 24 次。远端 adapter 权重哈希与
+  本地清单一致；基座和 adapter 的完整输入清单验证通过，未训练、未读取 blind。
+- 已安装 `flash-linear-attention==0.5.2`、`fla-core==0.5.2`，未升级 Torch/Transformers/
+  Unsloth；causal-conv1d 缺失，现有 Torch CUDA 13.0 与系统 nvcc 12.8 不一致，未强装
+  不匹配 wheel。日志仍提示完整 fast path 不可用，不能说加速已解决。
+- 第一组基座四题的 30 分钟成本时限返回 124，矩阵未完成。仅前两题完整原文落盘，
+  分别自然 EOS、2741 和 3977 completion tokens；第三题没有已保存终态，第四题及
+  所有 B1/B10 生成未执行。超时不是 OOM、机械循环或文学失败的证明。
+- 阶段时限是本次编排的成本止损，不是模型 token/篇幅控制，不得据此报告完整四题得分。
+  不自动扩大时限重跑，也不修改正文预算凑结果。先在本地查清 HF 推理快路径与运行态，
+  包括既有 loader 是否完成推理模式切换，再决定最小有效复测；不据缺失数据选择候选。
+- 完整原始证据在 `artifacts/measurement-review-20261004/hf-matched/`，小包未含编译缓存。
+  同步压缩包 SHA256 为 `60b484d50f4d8b84166d3d00e50c6d487abc6393e3c6e8f13edc93e0708d165d`，
+  与远端一致。已执行关机，SSH 关闭；平台是否停止计费仍以控制台为准。
+- 用户改为不使用监控子 Agent；本轮已中止委派，使用 `autodl/wait_process_terminal.sh`
+  每 5 秒静默检查受管进程/终态，主 Agent 阻塞等待至真实终态。工具报告会话 ID 不等于
+  工作完成。此规则已同步 AGENTS.md 与 workflows.md，覆盖旧委派监控条款。
+
+## 2026-10-04 云端转换被磁盘容量阻塞
+
+- 用户提供 11149 端口后已成功公钥登录；GPU 为 RTX 4080 SUPER，32,760MiB，空闲。
+- 数据盘配额 50GB，已用约 49GB，仅剩 1.5GB；系统盘仅剩 2.3GB。
+  既有基座约 18GB、历史输出约 31GB。未上传新包、未转换、未训练，未删除历史产物。
+- 当前转换入口要求约 75GB 空闲；建议数据盘总量至少 130GB，优先 150GB。
+  已执行 `shutdown -h now` 防止空跑；是否停止计费最终以 AutoDL 控制台为准。
+- 扩容后继续已有 B1/B10 的 true merge/Q8 转换，不更改冻结矩阵或重训。
+
+## 2026-10-04 本地 M1 基座部分完成：16/48
+
+- 用户授权后运行冻结四题 × 四 repeat seeds，基座 GGUF Q8_0 共 16 次完成。详细记录：
+  `reports/m1-baseline-local-20261004.md`；原始产物：
+  `artifacts/measurement-review-20261004/baseline/`。
+- 首次会话中断，原因未确认；两份完整响应只读复用，补跑 14 次，未覆盖原文或改变配置。
+  续跑退出码 0，四组各四题且无请求错误，题序/实际 seed/模型与模板身份核验通过。
+- 基座自然停止 15/16、触顶 1/16、严重重复警戒 5/16、hard pass 5/16、ARC 0/8、
+  Hit@30% 5/16、旧 usable 3/16。自然停止中有四份严重重复；未签署文学质量结论。
+- 本轮服务已退出、显存已释放。没有启动 AutoDL/训练/AGY，没有读取 blind。
+- M1 仅基座部分完成，B1/B10 各 16 次仍待运行，不能宣布训练增益、候选排序或阶段放行。
+  下一步是短时云端执行既有转换包、同步校验并关机，然后本地补 32 次；不重训。
+
 > **2026-10-03 判读补充，不改变下面的开机就绪状态：**任务指导已同步区分有效扩写收益
 > 与篇幅遵循。超软目标不单独判整体失败；`[0.85, 1.18]` 只是近等长诊断标记。
 > 主 Agent 才能依据原文签署文学收益，子 Agent 不自动删稿/压缩/重写。循环、触顶、

@@ -32,7 +32,9 @@ from sparkarc_scriptwriter_context import (  # noqa: E402
     SCRIPTWRITER_INPUT_SCHEMA,
     build_scriptwriter_input,
     load_frozen_inputs,
+    frozen_specialized_messages,
 )
+from length_policy import CONTEXT_MIN_CHARS, CONTEXT_SOFT, FROZEN_WINDOW, LENGTH_POLICIES, validate_length_policy
 
 
 PROJECT_SESSIONS = {
@@ -161,8 +163,11 @@ def assemble_record(
     author_entry: str = "v2",
     label_recipe: str = "legacy",
     model: str = "gemini-3.7-flash-high",
+    effort: str = "high",
+    length_policy: str = FROZEN_WINDOW,
 ) -> tuple[dict, dict]:
     label_recipe = validate_label_recipe(label_recipe)
+    length_policy = validate_length_policy(length_policy)
     path = candidate_path(project, commission)
     if not path.is_file():
         raise FileNotFoundError(f"候选缺失：{relative_path(path)}")
@@ -175,6 +180,7 @@ def assemble_record(
         allow_over_target=True,
         max_think_chars=800,
         label_recipe=label_recipe,
+        length_policy=length_policy,
     )
     if raw_audit["verdict"] != "PASS":
         raise ValueError(f"候选未通过原稿硬审计：{raw_audit}")
@@ -188,7 +194,8 @@ def assemble_record(
     _, submission, _ = strip_think(raw)
     measured = metrics.count_story_body_chars(submission, fmt)
     task = load_project_task(project, commission, scriptwriter_inputs)
-    messages = build_messages(task)
+    frozen_row = (scriptwriter_inputs or {}).get(commission["id"], {})
+    messages = frozen_specialized_messages(task, frozen_row)
     messages.append({"role": "assistant", "content": raw})
 
     target = int(commission["target_chars"])
@@ -220,7 +227,8 @@ def assemble_record(
         },
         "prompt_contract": {
             "prompt_version": "scriptwriter-v4",
-            "message_renderer": "benchmark.sparkbench.prompts.build_messages",
+            "message_renderer": (frozen_row.get("model_input") or {}).get("producer")
+            or "benchmark.sparkbench.prompts.build_messages",
             "context_builder": task["context_source"],
             "context_projection": "frozen_scriptwriter_input",
             "context_schema": SCRIPTWRITER_INPUT_SCHEMA,
@@ -263,7 +271,7 @@ def assemble_record(
             "generator": f"AGY:sparkpen-literary-author-{author_entry}",
             "generator_config": {
                 "model": model,
-                "effort": "high",
+                "effort": effort,
                 "entry": f"sparkpen-literary-author-{author_entry}",
                 "session_id": session_id,
             },
@@ -288,6 +296,10 @@ def assemble_record(
     }
     if label_recipe != "legacy":
         record["label_recipe"] = label_recipe
+    if length_policy == CONTEXT_SOFT:
+        record["length_policy"] = length_policy
+        record["length_spec"]["acceptable_min"] = CONTEXT_MIN_CHARS
+        del record["length_spec"]["acceptable_max"]
     return record, raw_audit
 
 
@@ -305,6 +317,11 @@ def main() -> None:
         help="教师模型标识；默认保留历史批次的 3.7 provenance。",
     )
     parser.add_argument(
+        "--effort",
+        default="high",
+        help="教师模型 reasoning effort；默认保留历史批次的 high。",
+    )
+    parser.add_argument(
         "--label-recipe",
         choices=LABEL_RECIPES,
         default="legacy",
@@ -315,6 +332,7 @@ def main() -> None:
         type=Path,
         default=SCRIPT_DIR / "workspace" / "manifests" / "w200_v2_20260911.json",
     )
+    parser.add_argument("--length-policy", choices=LENGTH_POLICIES, default=FROZEN_WINDOW)
     parser.add_argument(
         "--output",
         type=Path,
@@ -404,6 +422,8 @@ def main() -> None:
                 author_entry=args.author_entry,
                 label_recipe=args.label_recipe,
                 model=args.model,
+                effort=args.effort,
+                length_policy=args.length_policy,
             )
             records.append(record)
             raw_verdicts.append(verdict)
@@ -446,6 +466,7 @@ def main() -> None:
     if args.label_recipe != "legacy":
         manifest["label_recipe"] = args.label_recipe
         manifest["label_recipe_scope"] = "offline_training_labels_only"
+    manifest["length_policy"] = args.length_policy
     args.manifest_output.parent.mkdir(parents=True, exist_ok=True)
     args.manifest_output.write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",

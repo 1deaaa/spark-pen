@@ -1,0 +1,2059 @@
+Writer-R1: Dynamic Rubric Mining for Reinforcement Learning of Open-Ended Writing
+Report GitHub Issue
+×
+Title:
+Content selection saved. Describe the issue below:
+Description:
+Submit without GitHub
+Submit in GitHub
+arXiv is now an independent nonprofit!
+Learn more
+×
+Back to arXiv
+Why HTML?
+Report Issue
+Back to Abstract
+Download PDF
+Abstract
+1 Introduction
+2 Related Work
+3 Dynamic Rubric Mining for Writer-R1
+3.1 Overview and Rubric Representation
+3.2 Inductive Rubric Generation
+3.3 Constructing the Prompt and Rubric Corpus
+3.4 Rubric-Conditioned Training
+4 Experiments
+4.1 Experimental Setup
+4.2 Main Results
+4.3 Training Ablations: Rubric Construction and RL
+4.4 Rubric Transfer Across Writing Models
+4.5 Robustness Across LLM and Human Evaluators
+5 Conclusion
+References
+A Corpus Construction and Rubric Mining Details
+A.1 Prompt Expansion, Quality Review, and Corpus Reuse
+A.2 Candidate Dimensions and Consolidation
+A.3 Scoring Intervals and Performance Descriptions
+A.4 Output Parsing and Rubric Assembly
+B Optimization and Implementation Details
+B.1 Supervised Training of Writers and the Rubric Generator
+B.2 Group Sequence Policy Optimization
+B.3 Implementation and Training Settings
+B.4 Direct-Generation Baseline Protocol
+B.5 Reward Evaluation and Aggregation
+C Rubric Utility, Transfer, and Compact Generation
+C.1 Rubric-Guided Revision at Inference Time
+C.2 Comparison of Rubric Sources
+C.3 RubricGen-4B: Training and Downstream Utility
+D Evaluator Robustness and Human Assessment
+E Sensitivity to Revision and Decoding Parameters
+E.1 Revision Budget and Acceptance Threshold
+E.2 Decoding Sensitivity
+F AI Assistance Disclosure
+G Operational Prompt Templates
+G.1 Prompt Reconstruction and Enrichment Instructions
+G.2 IRG Prompt Templates
+G.3 RubricGen-4B Inference Prompt
+G.4 Rubric-Based Reward Evaluation Prompt
+G.5 Rubric-Guided Revision Prompt
+G.6 Benchmark Scoring Instruction
+License: arXiv.org perpetual non-exclusive license
+arXiv:2603.15061v2 [cs.CL] 15 Oct 2026
+Writer-R1: Dynamic Rubric Mining for Reinforcement Learning of Open-Ended Writing
+Jihao Zhao
+Affiliation:  School of Information, Renmin University of China, Beijing, China
+Shuaishuai Zu
+Affiliation:  School of Information, Renmin University of China, Beijing, China
+Zhiyuan Ji
+Affiliation:  School of Information, Renmin University of China, Beijing, China
+Chunlai Zhou
+Affiliation:  School of Information, Renmin University of China, Beijing, China
+Biao Qin
+††thanks: Corresponding author
+Affiliation:  School of Information, Renmin University of China, Beijing, China
+Abstract
+Training models for open-ended writing requires diverse prompts and sufficiently precise specifications of response quality. Constructing such specifications at scale entails recovering task requirements, consolidating overlapping criteria, and defining observable differences between performance levels. We introduce Writer-R1, a writing training pipeline built around Inductive Rubric Generation (IRG), which integrates these operations into an automated rubric construction procedure. The pipeline expands an open writing corpus and uses the resulting prompt-specific rubrics throughout supervised training and reinforcement learning (RL). Each rubric is concatenated with the user request and also defines the reward criteria, making the requirements used for assessment available to the writer before generation. A compact model, RubricGen-4B, learns to supply rubrics for new requests. Writer-R1 improves WritingBench scores by 0.182 and 0.158 over the 4B and 8B backbones, respectively, with gains also on HelloBench. Training ablations favor IRG over direct rubric generation, and further analyses support rubric transfer and the robustness of writer improvements across evaluators. These results support using inductively mined rubrics as both generation guidance and reward specifications for open-ended writing. Our code is available at https://github.com/Robot2050/Writer-R1.
+1 Introduction
+Open-ended writing requires large language models (LLMs) to coordinate content, discourse organization, and task-specific constraints (Deng et al., 2022; Pham et al., 2024). Synthetic long-output supervision extends generation length (Bai et al., 2025), while RL further improves writing quality and length control (Wu et al., 2026). WritingBench and HelloBench assess performance across domains, formats, and length requirements, demonstrating the need to evaluate several aspects of writing quality (Wu et al., 2025c; Que et al., 2024). Training a capable writer therefore requires specifying what makes a response successful for its particular request, while accommodating multiple valid arguments, structures, and styles.
+Reward design must translate these varying requirements into supervision. Human feedback improves generation beyond demonstration learning (Stiennon et al., 2020; Ouyang et al., 2022), but dependable judgments require careful annotation design (van der Lee et al., 2019). Automatic evaluation captures distributional properties of generated text (Pillutla et al., 2021), while studies of conventional metrics identify limitations in their agreement with human judgments (Novikova et al., 2017; Chhun et al., 2022). LLM evaluators support explicit assessment criteria (Liu et al., 2023b), although their reliability depends on evaluation instructions and judgment biases (Zheng et al., 2023; Gu et al., 2024). Rubrics formalize the assessment basis by specifying dimensions and levels of satisfaction, as in the query-dependent criteria used by WritingBench (Wu et al., 2025c). Recent work applies rubrics to RL for open-ended responses (Gunjal et al., 2026; Wei et al., 2026), synthesizes rubric-annotated data at scale (Li et al., 2026), and constructs reusable prompt-level reward specifications (Weng et al., 2026).
+For writing, these developments raise a coupled construction and training problem. A useful rubric must recover explicit constraints and implicit task requirements, avoid counting the same property repeatedly, and distinguish substantive improvements from superficial compliance. Broad criteria such as clarity or argument quality remain underspecified until they identify the evidence that should be present in the requested text. Repeated optimization makes these choices consequential: omitted requirements receive no direct reward, redundant criteria alter their effective weighting, and vague descriptions leave scoring dependent on evaluator interpretation. Scaling training also requires a sufficiently varied prompt collection. WritingBench releases its benchmark and evaluation tools, but not the writing corpus used to train its reported writing model. A practical workflow must therefore construct diverse requests together with the specifications needed to select demonstrations and evaluate new responses.
+We introduce Writer-R1, a writing training pipeline centered on IRG. IRG combines requirement discovery, dimension consolidation, and scoring specification to construct explicit criteria from each writing request. Discovery prioritizes coverage; consolidation organizes related requirements into complementary assessment targets; scoring descriptions make differences in satisfaction observable. We apply this procedure to reconstructed and enriched LongWrite prompts (Wu et al., 2026), obtaining a corpus that supports both supervised fine-tuning (SFT) and RL. Each rubric is constructed before policy optimization and reused across sampled responses. Dynamic thus refers to adaptation across writing requests, with a stable specification for each training prompt.
+A central design choice is to concatenate the rubric with the user request. The writer can then condition on the same requirements that govern demonstration selection and reward computation. This explicit conditioning directs generation toward task-relevant properties while preserving flexibility in how they are expressed. RubricGen-4B learns the mapping from requests to mined rubrics and supplies this guidance for new inputs at inference. The resulting workflow makes a common task specification available to the writer and its evaluator throughout learning and generation. With Qwen3-4B, IRG exceeds direct rubric generation by 0.097 on WritingBench after both SFT and SFT+RL. Each construction method supplies its own supervision and inference rubrics under matched downstream procedures. Writer-R1 also improves over both backbones on HelloBench. Further analyses test whether mined rubrics guide other writers and whether the improvements persist across automated and human assessment.
+Our contributions are threefold:
+•
+We introduce IRG, an integrated procedure that discovers writing requirements, consolidates assessment dimensions, and specifies observable performance levels. The mined rubrics jointly provide generation guidance and RL reward criteria.
+•
+We develop Writer-R1 to learn from these rubrics through SFT and RL, construct 19K training instances from LongWrite, and train RubricGen-4B to supply task-specific rubrics for new requests.
+•
+We demonstrate writing gains on WritingBench and HelloBench and an advantage for IRG over direct generation in matched training comparisons. Studies with six target writers, four LLM evaluators, and four experts further assess rubric transfer and writer robustness.
+2 Related Work
+Training models for writing.
+LongWriter (Bai et al., 2025) extends generation length through synthetic long-output supervision, and subsequent work studies self-generated length supervision (Quan et al., 2024). Suri (Pham et al., 2024) combines complex instructions with instruction-based preference optimization to improve constraint satisfaction. Planning-based approaches address discourse organization through plot and outline induction (Yao et al., 2019; Lee et al., 2025), recursive planning (Xiong et al., 2025), and reflection during generation (Wu et al., 2025a). WritingBench (Wu et al., 2025c) and LongGenBench (Wu et al., 2025b) broaden evaluation across writing requirements and long-form generation. LongWriter-Zero (Wu et al., 2026) trains with rewards for quality, length, and formatting. Writer-R1 complements these approaches by constructing a corpus of task-specific rubrics and making them available to the writer during both training and inference.
+Rewards and rubric-based training.
+Human comparisons support reward learning for generation (Ziegler et al., 2019; Stiennon et al., 2020) and instruction following (Ouyang et al., 2022), while direct preference optimization provides an alternative policy objective (Rafailov et al., 2023). Mathematical answer verification (Shao et al., 2024; DeepSeek-AI et al., 2025) and code execution (Le et al., 2022; Liu et al., 2023a) provide more direct reward signals. Further work uses compiler feedback (Dou et al., 2024) and supervision on intermediate reasoning steps (Zhang et al., 2025). Open-ended writing requires judgments about several interacting qualities, motivating LLM assessment (Lee et al., 2024; Liu et al., 2023b) and explicit rubrics. WritingBench generates query-dependent criteria and scoring descriptions for evaluation and data selection. Rubrics as Rewards (Gunjal et al., 2026) studies how rubric feedback supports RL in medical and scientific tasks. QuRL (Wei et al., 2026) mines question-specific rubrics from online sources, ARES (Li et al., 2026) synthesizes rubric-annotated training instances, and Prompt-Level Reward Specifications (Weng et al., 2026) constructs reusable criteria before policy training. IRG draws on inductive category development (Glaser and Strauss, 2017; Corbin and Strauss, 2015) to organize writing requirements, then defines their assessment scopes and performance levels. Writer-R1 uses the resulting rubrics as both generation guidance and reward specifications. The training ablations evaluate this integrated construction procedure.
+3 Dynamic Rubric Mining for Writer-R1
+3.1 Overview and Rubric Representation
+Writer-R1 constructs writing prompts with task-specific rubrics, then uses each rubric as both generation context and a specification for scoring responses (Figure 1). For a prompt qq, the rubric is
+ℛ⁡(q)={(dk,ak,ℬk)}k=1K⁡(q),\mathcal{R}(q)=\{(d_{k},a_{k},\mathcal{B}_{k})\}_{k=1}^{K(q)},
+(1)
+where dkd_{k} names a dimension, aka_{k} specifies its assessment scope, and ℬk\mathcal{B}_{k} contains score intervals with performance descriptions. The dimensions, their number K⁡(q)K(q), and their score descriptions depend on the prompt. The writer receives xq=q⊕serialize⁡(ℛ⁡(q))x_{q}=q\oplus\operatorname{serialize}(\mathcal{R}(q)), where ⊕\oplus denotes direct text concatenation of the user request and its rubric. This makes the intended requirements available before generation, while the rubric describes acceptable properties rather than prescribing a reference response.
+Figure 1: Writer-R1 workflow. IRG rubrics condition generation and define RL rewards; RubricGen-4B supplies inference-time rubrics. NN, KK, and GG count candidate dimensions, retained dimensions, and sampled responses; Si,kS_{i,k} scores response ii on dimension kk.
+The rubric varies across prompts and remains fixed across responses to the same training prompt. Reusing the prompt and rubric pair preserves the assessment basis across policy updates and amortizes construction over repeated scoring. Scope descriptions distinguish required properties from optional stylistic choices, allowing different arguments, structures, and wording to satisfy the same specification. The rubric links generation and evaluation by exposing task requirements to the writer and using those requirements to score its responses.
+3.2 Inductive Rubric Generation
+IRG constructs the assessment structure implied by a writing request: the relevant quality dimensions, their assessment scopes, and the evidence distinguishing levels of satisfaction. The dimensions are induced from communicative intent, genre conventions, audience expectations, and explicit constraints in the prompt. Three linked LLM operations organize these requirements into a rubric that supports both generation guidance and reward computation.
+Requirement discovery.
+The constructor is instructed to propose 15 to 20 candidate dimensions, each accompanied by a rationale identifying its assessment target, relevance to the request, and observable evidence of satisfaction. At least half should address query-specific requirements; broader dimensions must also be tied to the task objectives. Discovery prioritizes coverage while discouraging synonymous repetition. The candidates are subsequently consolidated under the same request:
+𝒟(0)​(q)=Adisc​(q),𝒟(1)​(q)=Acons​(q,𝒟(0)​(q)).\mathcal{D}^{(0)}(q)=A_{\mathrm{disc}}(q),\qquad\mathcal{D}^{(1)}(q)=A_{\mathrm{cons}}\big(q,\mathcal{D}^{(0)}(q)\big).
+(2)
+Dimension consolidation.
+Given qq and 𝒟(0)​(q)\mathcal{D}^{(0)}(q), the constructor targets 5 to 8 core dimensions through selection and semantic consolidation. Selection prioritizes relevance to task success, observability in the response, and information contributed beyond other dimensions. Candidates with overlapping assessment targets are merged under a unified scope, while requirements with distinct evaluative value are retained. Each output pairs a dimension name dkd_{k} with a scope description aka_{k} that preserves the essential requirements of its constituent candidates. This balances coverage against redundancy: omitted requirements lack an explicit assessment criterion, whereas duplicated targets can receive disproportionate weight in the aggregate reward.
+Scoring specification.
+The final operation constructs ℛ⁡(q)=Aspec​(q,𝒟(1)​(q))\mathcal{R}(q)=A_{\mathrm{spec}}(q,\mathcal{D}^{(1)}(q)). A separate call conditioned on qq, dkd_{k}, and aka_{k} requests 5 to 8 consecutive, non-overlapping score intervals, each containing two consecutive integer scores. Each interval receives a performance description within the fixed assessment scope. The descriptions must progress in satisfaction level, distinguish adjacent levels through observable evidence, and span clear failure through full satisfaction. For argument quality, these distinctions may concern whether evidence is relevant, whether it supports the conclusion, and whether the inferential connection is explained. The dimension scope remains fixed while the degree of satisfaction changes.
+Separating these operations allows the candidate set to emphasize requirement coverage before consolidation determines the granularity of assessment. The final descriptions then specify which differences between responses warrant different scores. This ordering connects prompt interpretation to the structure of the learning signal: dimension selection determines what is assessed, and performance descriptions determine how satisfaction is judged. Concatenating the resulting rubric with the request exposes these same distinctions to the writer before generation. The integrated procedure is evaluated through the training comparisons. Appendix A provides implementation details; Appendix G collects the operational prompts.
+3.3 Constructing the Prompt and Rubric Corpus
+The 6K prompts in the LongWrite training set (Wu et al., 2026) provide a limited pool for heterogeneous writing requirements. We expand them with Qwen3-32B (Yang et al., 2025), allocating reconstruction calls equally to two strategies. Both replace wording, scenarios, and source material while preserving task type, language, and comparable difficulty; the second additionally enriches shortened reconstructions to restore context and detail.
+We filter degenerate repetition and manually review task clarity, contextual coherence, constraint consistency, and usable length. Training candidates are screened against WritingBench and HelloBench using contiguous trigrams of Qwen3-4B tokenizer tokens. A candidate is discarded when shared trigrams cover at least 10% of those in any compared test sample, using that sample as the denominator. Very few candidates meet this threshold. The final corpus contains 19K prompts, with rubrics mined by Qwen3-32B, which supplies all generated training content.
+RubricGen-4B is trained on all 19K prompt and rubric pairs to learn a direct mapping from requests to the outputs of IRG. For a new request, it predicts ℛ^​(q)\widehat{\mathcal{R}}(q), which is concatenated with qq for Writer-R1 generation. The user supplies only the writing request.
+3.4 Rubric-Conditioned Training
+Supervised initialization.
+For each of the 15K SFT prompts, Qwen3-32B generates five candidate responses. We select the highest-scoring candidate under the associated rubric as the target y⋆y^{\star}. For a target of TT tokens, the writer minimizes
+ℒSFT(θ;q,y⋆)=−1T∑t=1Tlogπθ(yt⋆∣xq,y<t⋆),\mathcal{L}_{\mathrm{SFT}}(\theta;q,y^{\star})=-\frac{1}{T}\sum_{t=1}^{T}\log\pi_{\theta}\big(y_{t}^{\star}\mid x_{q},y_{<t}^{\star}\big),
+(3)
+where xqx_{q} concatenates the request and rubric, and y<t⋆y_{<t}^{\star} is the preceding target prefix. The loss is evaluated on the response tokens, with the rubric supplied as conditioning context. Rubric-based selection pairs explicit requirements with a demonstration chosen for its satisfaction of those requirements. SFT therefore initializes the writer to generate complete texts under the same input structure used in RL.
+RL continues from this policy on the remaining approximately 4K prompts, comparing newly sampled responses under each prompt’s stored rubric. The transition preserves the rubric representation while changing the learning signal from imitation of a selected response to relative assessment of alternative responses. This allows policy optimization to explore alternative responses under the rubric-conditioned formulation learned in SFT.
+Reward computation.
+Qwen3-32B evaluates each response yy against the stored rubric and assigns a score sk​(y,q)s_{k}(y,q) to dimension kk. We aggregate these scores as
+r⁡(q,y)=∑k=1K⁡(q)sk​(y,q)∑k=1K⁡(q)skmax,r(q,y)=\frac{\sum_{k=1}^{K(q)}s_{k}(y,q)}{\sum_{k=1}^{K(q)}s_{k}^{\max}},
+(4)
+where skmaxs_{k}^{\max} is the maximum for dimension kk. This is a weighted average of normalized dimension scores, with weights proportional to their maxima. Responses to the same prompt share both the criteria and the denominator. Dimension selection and score ranges therefore jointly determine the reward structure; normalization fixes the maximum aggregate score without equalizing difficulty across prompts. Aggregation reduces dimension scores to a scalar reward, while rubric conditioning preserves the underlying criteria in the policy context. The writer therefore receives explicit guidance before sampling, and the reward subsequently evaluates the resulting text. This connects the assessment structure recovered by IRG to both response generation and policy optimization.
+Group-based policy updates.
+For each context xqx_{q}, the behavior policy πθold\pi_{\theta_{\mathrm{old}}} samples GG responses. Their rewards define group-relative advantages:
+A^i=r⁡(q,yi)−meanj⁡r⁡(q,yj)stdj⁡r⁡(q,yj)+δ,\widehat{A}_{i}=\frac{r(q,y_{i})-\operatorname{mean}_{j}r(q,y_{j})}{\operatorname{std}_{j}r(q,y_{j})+\delta},
+(5)
+where statistics are computed over the group and δ>0\delta>0 stabilizes the denominator. Dynamic resampling filters groups with identical rewards, which provide no relative preference signal. Group Sequence Policy Optimization (GSPO) (Zheng et al., 2025) uses the length-normalized ratio wi​(θ)=[πθ​(yi∣xq)/πθold​(yi∣xq)]1/|yi|w_{i}(\theta)=[\pi_{\theta}(y_{i}\mid x_{q})/\pi_{\theta_{\mathrm{old}}}(y_{i}\mid x_{q})]^{1/|y_{i}|} and the clipped surrogate
+𝒥clip​(θ)=𝔼⁡[1G​∑i=1Gmin⁡(wi​(θ)​A^i,clip⁡(wi​(θ),1−ϵ,1+ϵhigh)​A^i)].\mathcal{J}_{\mathrm{clip}}(\theta)=\mathbb{E}\Bigg[\frac{1}{G}\sum_{i=1}^{G}\min\Big(w_{i}(\theta)\widehat{A}_{i},\operatorname{clip}\big(w_{i}(\theta),1-\epsilon,1+\epsilon_{\mathrm{high}}\big)\widehat{A}_{i}\Big)\Bigg].
+(6)
+The lower and upper clipping offsets are ϵ\epsilon and ϵhigh\epsilon_{\mathrm{high}}. Training also applies Kullback-Leibler (KL) regularization to a reference policy, gradient-norm clipping, and learning-rate warm-up. Sequence-level optimization matches the granularity of rubric assessments, whose judgments about organization, support, and consistency concern the response as a whole. Because these properties depend on relations across the text, a dimension score need not be attributable to an individual token; the policy objective uses these response-level assessments directly.
+4 Experiments
+The main benchmarks evaluate the complete writing pipeline. Training ablations compare inductive and direct rubric construction and the contribution of subsequent RL; transfer and evaluator studies examine rubric utility and the robustness of the resulting writers. Appendix E analyzes revision and decoding parameters.
+4.1 Experimental Setup
+Benchmarks and metrics.
+WritingBench (Wu et al., 2025c) contains 1,000 requests spanning six primary domains and 100 subdomains, with style, format, and length constraints. We report scores from its WritingBench-Critic-Model-Qwen-7B evaluator. HelloBench (Que et al., 2024) covers open-ended question answering, summarization, dialogue, text completion, and heuristic text generation. We use its evaluation program with DeepSeek-V3.2-Exp and report quality scores and mean word counts. We use the latest public benchmark releases available at evaluation time. Benchmark assessment uses their evaluation criteria, separately from the rubrics supplied to the writer.
+Baselines.
+Qwen3-4B and Qwen3-8B are the corresponding backbone references. Writing-specialized baselines include Suri-I-ORPO-7B, LongWriter-8B, WritingBench-7B, SuperWriter-7B, and LongWriter-Zero-32B. Larger general-purpose models contextualize the performance of the trained writers. Tables 1 and 2 list the evaluated checkpoints.
+Implementation.
+Writer SFT uses 15K instances and RL uses the remaining approximately 4K; both writer sizes use the same training hyperparameters. LLaMA-Factory (Zheng et al., 2024) implements SFT; MS-Swift (Zhao et al., 2025) and DeepSpeed-ZeRO implement RL on NVIDIA A800 80GB GPUs. Qwen3-32B supplies training data and rubric-based rewards. For the main benchmarks, Writer-R1 receives RubricGen-4B criteria as additional input and generates a single response, using float16 precision, temperature 0.7, and top-pp 0.8. Appendix B gives training settings and reward implementation details.
+4.2 Main Results
+Table 1: Comparison of writing models on WritingBench. D1 to D6: Academic and Engineering, Finance and Business, Politics and Law, Literature and Art, Education, and Advertising and Marketing. R1 to R3: Style, Format, and Length; C1 to C3: corresponding category scores.
+Models
+Overall
+Domains
+Requirements
+D1
+D2
+D3
+D4
+D5
+D6
+R1
+C1
+R2
+C2
+R3
+C3
+Mid-Scale General Models
+Mistral-Large-Instruct
+0.764
+0.77
+0.76
+0.78
+0.73
+0.79
+0.76
+0.77
+0.82
+0.77
+0.87
+0.77
+0.79
+Llama-3.3-70B-Instruct
+0.701
+0.70
+0.69
+0.70
+0.68
+0.73
+0.73
+0.71
+0.78
+0.71
+0.82
+0.70
+0.72
+Qwen-2.5-72B-Instruct
+0.743
+0.77
+0.74
+0.76
+0.69
+0.78
+0.73
+0.75
+0.79
+0.76
+0.86
+0.74
+0.75
+Qwen3-32B
+0.788
+0.78
+0.77
+0.79
+0.79
+0.80
+0.81
+0.80
+0.84
+0.79
+0.86
+0.79
+0.80
+Large-Scale General Models
+DeepSeek-R1
+0.774
+0.77
+0.75
+0.77
+0.79
+0.78
+0.81
+0.79
+0.84
+0.78
+0.85
+0.78
+0.75
+DeepSeek-R1-0528
+0.829
+0.83
+0.82
+0.82
+0.85
+0.82
+0.84
+0.84
+0.86
+0.83
+0.89
+0.84
+0.84
+DeepSeek-V3
+0.745
+0.74
+0.73
+0.74
+0.76
+0.74
+0.78
+0.77
+0.82
+0.75
+0.84
+0.74
+0.72
+DeepSeek-V3.1
+0.795
+0.80
+0.79
+0.78
+0.82
+0.79
+0.80
+0.80
+0.84
+0.80
+0.88
+0.80
+0.81
+DeepSeek-V3.2-Exp
+0.796
+0.80
+0.78
+0.77
+0.83
+0.81
+0.80
+0.81
+0.84
+0.80
+0.88
+0.81
+0.83
+Qwen3-235B-A22B
+0.806
+0.80
+0.79
+0.79
+0.82
+0.82
+0.81
+0.82
+0.85
+0.80
+0.87
+0.81
+0.82
+GLM-5
+0.810
+0.79
+0.80
+0.81
+0.82
+0.83
+0.82
+0.82
+0.85
+0.82
+0.88
+0.81
+0.81
+GLM-5.1
+0.837
+0.82
+0.83
+0.83
+0.86
+0.85
+0.84
+0.85
+0.87
+0.84
+0.89
+0.84
+0.83
+LongCat-Flash-Chat
+0.839
+0.84
+0.83
+0.85
+0.84
+0.85
+0.83
+0.84
+0.87
+0.84
+0.89
+0.82
+0.82
+Kimi-K2
+0.859
+0.87
+0.86
+0.86
+0.86
+0.86
+0.85
+0.86
+0.89
+0.86
+0.90
+0.86
+0.86
+Small-Scale or Task-Specific Models
+Qwen3-4B
+0.681
+0.69
+0.69
+0.69
+0.64
+0.70
+0.68
+0.69
+0.75
+0.70
+0.82
+0.67
+0.73
+Qwen3-8B
+0.713
+0.71
+0.72
+0.71
+0.70
+0.73
+0.72
+0.72
+0.78
+0.72
+0.84
+0.72
+0.77
+Suri-I-ORPO-7B
+0.497
+0.56
+0.53
+0.50
+0.41
+0.50
+0.51
+0.48
+0.52
+0.50
+0.54
+0.45
+0.40
+LongWriter-8B
+0.627
+0.64
+0.64
+0.63
+0.60
+0.65
+0.60
+0.63
+0.74
+0.63
+0.67
+0.63
+0.68
+WritingBench-7B
+0.744
+0.74
+0.72
+0.75
+0.73
+0.77
+0.77
+0.75
+0.84
+0.76
+0.81
+0.74
+0.72
+SuperWriter-7B
+0.756
+0.75
+0.75
+0.75
+0.75
+0.79
+0.77
+0.77
+0.81
+0.76
+0.84
+0.76
+0.73
+LongWriter-Zero-32B
+0.802
+0.81
+0.80
+0.80
+0.79
+0.83
+0.81
+0.81
+0.84
+0.81
+0.87
+0.80
+0.83
+Writer-R1-4B
+0.863
+0.87
+0.88
+0.86
+0.84
+0.88
+0.86
+0.86
+0.88
+0.87
+0.92
+0.86
+0.86
+Writer-R1-8B
+0.871
+0.87
+0.88
+0.87
+0.88
+0.88
+0.87
+0.87
+0.90
+0.87
+0.91
+0.86
+0.85
+General writing quality and requirement satisfaction.
+Writer-R1-4B and Writer-R1-8B attain the two highest overall WritingBench scores, 0.863 and 0.871 (Table 1), improving over their backbones by 0.182 and 0.158. Both exceed LongWriter-Zero-32B at 0.802 and Kimi-K2 at 0.859, the strongest writing-specialized and general-purpose baselines in this comparison. Improvements cover all six domains and all reported requirement metrics. In Literature and Art, the 4B model rises from 0.64 to 0.84 and the 8B model from 0.70 to 0.88. These comparisons support the effectiveness of the complete pipeline across the evaluated writing tasks; the training ablations examine how performance changes with rubric construction and training stage.
+The requirement-level results distinguish the strengths of the two model scales. Writer-R1-8B scores higher on the style category, 0.90 versus 0.88, while Writer-R1-4B scores slightly higher on format and length categories, 0.92 versus 0.91 and 0.86 versus 0.85. The larger writer attains a higher overall score, although the advantage does not extend uniformly to every requirement metric. The shared gains over the backbones are broader than these differences between the trained variants.
+Table 2: Comparison of response quality and mean word counts on HelloBench. OEQA: open-ended question answering; Summ: summarization; Chat: dialogue; TC: text completion; HTG: heuristic text generation.
+Models
+Overall
+OEQA
+Summ
+Chat
+TC
+HTG
+Score
+Length
+Score
+Length
+Score
+Length
+Score
+Length
+Score
+Length
+Score
+Length
+Qwen3-4B
+0.641
+1,626.61
+0.547
+1,634.09
+0.736
+659.04
+0.646
+2,380.94
+0.616
+1,992.83
+0.662
+1,466.15
+Qwen3-8B
+0.682
+1,561.45
+0.583
+1,671.10
+0.743
+608.35
+0.725
+2,364.53
+0.649
+1,910.64
+0.709
+1,252.61
+WritingBench-7B
+0.636
+1,012.63
+0.553
+924.07
+0.631
+561.09
+0.619
+1,376.21
+0.655
+1,174.14
+0.722
+1,027.65
+SuperWriter-7B
+0.579
+9,497.69
+0.478
+9,423.32
+0.517
+9,078.57
+0.571
+9,563.18
+0.627
+9,111.82
+0.700
+10,311.54
+LongWriter-Zero-32B
+0.713
+2,711.94
+0.769
+2,004.73
+0.672
+935.03
+0.690
+3,443.42
+0.659
+4,935.58
+0.776
+2,240.93
+Writer-R1-4B
+0.700
+1,997.75
+0.625
+1,939.67
+0.685
+619.81
+0.685
+1,945.70
+0.714
+3,755.66
+0.792
+1,727.88
+Writer-R1-8B
+0.733
+1,835.00
+0.670
+1,790.25
+0.756
+629.46
+0.717
+1,999.16
+0.725
+2,921.39
+0.798
+1,834.73
+Long-form quality and output length.
+On HelloBench (Table 2), Writer-R1-4B improves from 0.641 to 0.700 and Writer-R1-8B from 0.682 to 0.733. The 8B model leads the evaluated systems overall, exceeding LongWriter-Zero-32B by 0.020, and ranks first on summarization, text completion, and heuristic text generation. Both variants improve on four of five tasks; summarization decreases for the 4B model and dialogue decreases slightly for the 8B model. Writer-R1-8B achieves its higher overall score with a mean of 1,835 words, compared with 2,712 for LongWriter-Zero-32B and 9,498 for SuperWriter-7B. Thus, its quality advantage coexists with substantially shorter outputs. The task breakdown also indicates that the pipeline does not improve every form of long-text generation equally: LongWriter-Zero-32B retains the strongest open-ended question answering score. Reporting quality alongside length helps distinguish the observed improvements from a simple tendency to produce longer responses.
+4.3 Training Ablations: Rubric Construction and RL
+We use Direct Rubric Generation (DRG) as a comparison baseline: Qwen3-32B generates a complete prompt-specific rubric in one call, without the separate discovery and consolidation operations of IRG. Table 3 compares the backbone, SFT without rubric conditioning, and rubric-conditioned training with either construction method. For each construction method, we build its rubric corpus, select demonstrations from five Qwen3-32B candidates, and train the associated writer and rubric generator. The downstream training procedures and budgets are matched, while the generated supervision follows the corresponding rubric construction method. Each RL variant continues from its associated SFT model and uses that method for reward criteria. Inference uses the generator trained on the corresponding rubric corpus. The comparison evaluates each construction procedure throughout the pipeline, including the supervision and inference guidance it produces.
+Table 3: WritingBench training ablations with Qwen3-4B; IRG + SFT + RL is Writer-R1-4B. Bold marks column maxima. D1 to D6: Academic and Engineering, Finance and Business, Politics and Law, Literature and Art, Education, and Advertising and Marketing.
+Training configuration
+Overall
+D1
+D2
+D3
+D4
+D5
+D6
+Qwen3-4B
+0.681
+0.69
+0.69
+0.69
+0.64
+0.70
+0.68
+SFT
+0.725
+0.77
+0.72
+0.72
+0.66
+0.77
+0.73
+DRG + SFT
+0.719
+0.78
+0.72
+0.71
+0.65
+0.76
+0.72
+DRG + SFT + RL
+0.766
+0.74
+0.74
+0.79
+0.78
+0.77
+0.79
+IRG + SFT
+0.816
+0.85
+0.82
+0.81
+0.77
+0.84
+0.81
+IRG + SFT + RL
+0.863
+0.87
+0.88
+0.86
+0.84
+0.88
+0.86
+Inductive construction yields stronger writing models.
+IRG exceeds DRG by 0.097 after SFT and by the same margin after SFT+RL, with higher scores in all six domains at both stages. IRG+SFT also exceeds SFT without rubrics by 0.091, whereas DRG+SFT scores 0.006 lower than SFT alone. The difference between these variants indicates that the utility of rubric conditioning depends on how the specifications are constructed. IRG+SFT also outperforms DRG+SFT+RL by 0.050. The advantage is therefore present before RL and persists even when the direct-generation pipeline receives the additional optimization stage, supporting the utility of IRG within the complete training and inference workflow.
+RL improves both rubric-based variants.
+Subsequent RL increases the overall score by 0.047 under both DRG and IRG, reaching 0.766 and 0.863. The equal absolute gains preserve the performance gap between the two construction methods. At the domain level, IRG+SFT+RL improves over IRG+SFT throughout, whereas DRG+SFT+RL decreases from 0.78 to 0.74 in Academic and Engineering despite its overall gain. The aggregate improvement from RL thus coexists with domain-specific variation, and IRG retains the stronger result in every reported domain. Together, these comparisons support two contributions to the final pipeline: the stronger performance associated with inductively constructed rubrics and the additional improvement from optimizing responses against the corresponding criteria.
+4.4 Rubric Transfer Across Writing Models
+We assess rubric utility with fixed target writers by varying the criteria supplied as feedback on their outputs. Human-curated and automatically generated rubrics are applied within the same feedback protocol, and the resulting texts are scored with the WritingBench critic. Figure 2 compares rubric sources across six target writers.
+Figure 2: Rubric transfer on WritingBench across writers (rows) and rubric sources (columns), with writer parameters fixed. DS-R1: DeepSeek-R1-0528; DS-V3: DeepSeek-V3; DS-V3.1: DeepSeek-V3.1; DS-V3.2: DeepSeek-V3.2-Exp; LongCat: LongCat-Flash-Chat; RGen-4B: RubricGen-4B. N/A: direct answering without feedback; Human: human-curated rubrics.
+Cross-model rubric transfer.
+Kimi-K2 rubrics yield scores of 0.809, 0.855, and 0.849 on DeepSeek-V3, DeepSeek-V3.1, and DeepSeek-V3.2-Exp, exceeding the human-curated references of 0.803, 0.824, and 0.838. These comparisons show that generated criteria can guide writers other than their constructor. Utility nevertheless depends on the target: human-curated criteria lead for LongCat-Flash-Chat, whereas RubricGen-4B leads for DeepSeek-V3.2-Exp. This study assesses rubric-guided revision with fixed writer parameters, complementing the training comparisons.
+Compact rubric generation.
+RubricGen-4B learns from all 19K mined prompt and rubric pairs. Its criteria match the human reference on DeepSeek-V3 and exceed it on DeepSeek-V3.1 and DeepSeek-V3.2-Exp. With DeepSeek-V3.2-Exp, the revised responses score 0.864, compared with 0.838 under human-curated criteria and 0.849 under Kimi-K2 criteria. The results support transferring the mined supervision to a compact generator, which also supplies the criteria used in Writer-R1 inference. Together with the training ablations, these results support two uses of the corpus: learning a writer that follows explicit requirements and learning a generator that expresses those requirements for other writers. Appendix C gives the feedback protocol and detailed source comparisons.
+4.5 Robustness Across LLM and Human Evaluators
+We test sensitivity to the final evaluation source using DeepSeek-V3.2-Exp, Qwen3-235B-A22B, GLM-5.1, Kimi-K2, and human assessment. Four experts independently assess the anonymized responses using the same criteria, scoring scale, and aggregation rules as the LLM evaluation; reported human scores average their four assessments. Figure 3 reports the overall scores. Appendix D details the evaluation protocol and gives domain and requirement scores for three LLM evaluators.
+Figure 3: WritingBench evaluation by LLMs and humans (rows), comparing writers (columns) within rows. Human scores average four expert assessments. DS-V3.2: DeepSeek-V3.2-Exp; Qwen3-235B: Qwen3-235B-A22B; WritingBench: WritingBench-7B; SuperWriter: SuperWriter-7B; LongWriter: LongWriter-Zero-32B.
+Writer-R1-8B ranks first overall under every evaluation source, and both variants outperform their backbones under all four LLM evaluators and human assessment. Human scores rise from 0.546 to 0.708 at the 4B scale and from 0.592 to 0.741 at the 8B scale, exceeding LongWriter-Zero-32B at 0.684. Some pairwise rankings vary: GLM-5.1 places Writer-R1-4B slightly below LongWriter-Zero-32B, whereas the other sources rank it higher. The consistent backbone improvements and the lead of Writer-R1-8B support the robustness of the pipeline across assessment sources.
+5 Conclusion
+We presented Writer-R1, which uses IRG to turn writing requirements into task-specific rubrics for both model conditioning and RL rewards. This shared specification makes assessment criteria available during generation and connects rubric construction with policy learning. Writer-R1 improves over its backbones on WritingBench and HelloBench; on HelloBench, the 8B model achieves 0.733 compared with 0.682 for its backbone. Training comparisons favor IRG over direct generation. Rubric transfer and compact generation support the reuse of mined specifications, while LLM and human evaluations establish consistent gains across assessment sources. These complementary results support inductive rubric construction as a practical basis for learning open-ended writing.
+References
+Bai et al. (2025)
+Y. Bai, J. Zhang, X. Lv, L. Zheng, S. Zhu, L. Hou, Y. Dong, J. Tang, and J. Li
+LongWriter: Unleashing 10,000+ word generation from long context LLMs.
+In International Conference on Learning Representations,
+External Links: Link
+Cited by: §1,
+§2.
+Chhun et al. (2022)
+C. Chhun, P. Colombo, F. M. Suchanek, and C. Clavel
+Of human criteria and automatic metrics: A benchmark of the evaluation of story generation.
+In Proceedings of the 29th International Conference on Computational Linguistics,
+pp. 5794–5836.
+External Links: Link
+Cited by: §1.
+Corbin and Strauss (2015)
+J. Corbin and A. Strauss
+Basics of qualitative research: Techniques and procedures for developing grounded theory.
+4 edition,  SAGE Publications.
+External Links: Link,
+ISBN 9781412997461
+Cited by: §2.
+DeepSeek-AI et al. (2025)
+DeepSeek-AI, D. Guo, D. Yang, H. Zhang, J. Song, R. Zhang, R. Xu, Q. Zhu, S. Ma, P. Wang, X. Bi, et al.
+DeepSeek-R1: Incentivizing reasoning capability in LLMs via reinforcement learning.
+arXiv preprint arXiv:2501.12948.
+External Links: Link
+Cited by: §2.
+Deng et al. (2022)
+Y. Deng, V. Kuleshov, and A. Rush
+Model criticism for long-form text generation.
+In Proceedings of the 2022 Conference on Empirical Methods in Natural Language Processing,
+pp. 11887–11912.
+External Links: Link,
+Document
+Cited by: §1.
+Dou et al. (2024)
+S. Dou, Y. Liu, H. Jia, E. Zhou, L. Xiong, J. Shan, C. Huang, X. Wang, X. Fan, Z. Xi, Y. Zhou, T. Ji, R. Zheng, Q. Zhang, T. Gui, and X. Huang
+StepCoder: improving code generation with reinforcement learning from compiler feedback.
+In Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers),
+pp. 4571–4585.
+External Links: Link,
+Document
+Cited by: §2.
+Glaser and Strauss (2017)
+B. G. Glaser and A. L. Strauss
+Discovery of grounded theory: Strategies for qualitative research.
+Routledge.
+External Links: Link,
+Document
+Cited by: §2.
+Gu et al. (2024)
+J. Gu, X. Jiang, Z. Shi, H. Tan, X. Zhai, C. Xu, W. Li, Y. Shen, S. Ma, H. Liu, S. Wang, K. Zhang, Y. Wang, W. Gao, L. Ni, and J. Guo
+A Survey on LLM-as-a-Judge.
+arXiv preprint arXiv:2411.15594.
+External Links: Link
+Cited by: §1.
+Gunjal et al. (2026)
+A. Gunjal, A. Wang, E. Lau, V. Nath, Y. He, B. Liu, and S. Hendryx
+Rubrics as Rewards: Reinforcement Learning Beyond Verifiable Domains.
+In International Conference on Learning Representations,
+External Links: Link
+Cited by: §1,
+§2.
+Le et al. (2022)
+H. Le, Y. Wang, A. D. Gotmare, S. Savarese, and S. C. H. Hoi
+CodeRL: Mastering code generation through pretrained models and deep reinforcement learning.
+In Advances in Neural Information Processing Systems,
+Vol. 35, pp. 21314–21328.
+External Links: Link
+Cited by: §2.
+Lee et al. (2024)
+H. Lee, S. Phatale, H. Mansoor, T. Mesnard, J. Ferret, K. R. Lu, C. Bishop, E. Hall, V. Carbune, A. Rastogi, and S. Prakash
+RLAIF vs. RLHF: Scaling reinforcement learning from human feedback with AI feedback.
+In Proceedings of the 41st International Conference on Machine Learning,
+Proceedings of Machine Learning Research, Vol. 235, pp. 26874–26901.
+External Links: Link
+Cited by: §2.
+Lee et al. (2025)
+Y. Lee, S. Ka, B. Son, P. Kang, and J. Kang
+Navigating the path of writing: Outline-guided text generation with large language models.
+In Proceedings of the 2025 Conference of the Nations of the Americas Chapter of the Association for Computational Linguistics: Human Language Technologies (Volume 3: Industry Track),
+pp. 233–250.
+External Links: Link,
+Document
+Cited by: §2.
+Li et al. (2026)
+X. Li, K. Bao, M. Li, Y. Ma, Y. Zhang, W. Wang, F. Feng, and D. Liu
+ARES: Automated Rubric Synthesis for Scalable LLM Reinforcement Learning.
+arXiv preprint arXiv:2605.23454.
+External Links: Link
+Cited by: §1,
+§2.
+Liu et al. (2023a)
+J. Liu, Y. Zhu, K. Xiao, Q. Fu, X. Han, W. Yang, and D. Ye
+RLTF: Reinforcement learning from unit test feedback.
+arXiv preprint arXiv:2307.04349.
+External Links: Link
+Cited by: §2.
+Liu et al. (2023b)
+Y. Liu, D. Iter, Y. Xu, S. Wang, R. Xu, and C. Zhu
+G-Eval: NLG evaluation using GPT-4 with better human alignment.
+In Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing,
+pp. 2511–2522.
+External Links: Link,
+Document
+Cited by: §1,
+§2.
+Novikova et al. (2017)
+J. Novikova, O. Dušek, A. Cercas Curry, and V. Rieser
+Why we need new evaluation metrics for NLG.
+In Proceedings of the 2017 Conference on Empirical Methods in Natural Language Processing,
+pp. 2241–2252.
+External Links: Link,
+Document
+Cited by: §1.
+Ouyang et al. (2022)
+L. Ouyang, J. Wu, X. Jiang, D. Almeida, C. L. Wainwright, P. Mishkin, C. Zhang, S. Agarwal, K. Slama, A. Ray, J. Schulman, J. Hilton, F. Kelton, L. Miller, M. Simens, A. Askell, P. Welinder, P. F. Christiano, J. Leike, and R. Lowe
+Training language models to follow instructions with human feedback.
+In Advances in Neural Information Processing Systems,
+Vol. 35, pp. 27730–27744.
+External Links: Link
+Cited by: §1,
+§2.
+Pham et al. (2024)
+C. M. Pham, S. Sun, and M. Iyyer
+Suri: Multi-constraint instruction following in long-form text generation.
+In Findings of the Association for Computational Linguistics: EMNLP 2024,
+pp. 1722–1753.
+External Links: Link,
+Document
+Cited by: §1,
+§2.
+Pillutla et al. (2021)
+K. Pillutla, S. Swayamdipta, R. Zellers, J. Thickstun, S. Welleck, Y. Choi, and Z. Harchaoui
+MAUVE: Measuring the gap between neural text and human text using divergence frontiers.
+In Advances in Neural Information Processing Systems,
+Vol. 34, pp. 4816–4828.
+External Links: Link
+Cited by: §1.
+Quan et al. (2024)
+S. Quan, T. Tang, B. Yu, A. Yang, D. Liu, B. Gao, J. Tu, Y. Zhang, J. Zhou, and J. Lin
+Language models can self-lengthen to generate long texts.
+arXiv preprint arXiv:2410.23933.
+External Links: Link
+Cited by: §2.
+Que et al. (2024)
+H. Que, F. Duan, L. He, Y. Mou, W. Zhou, J. Liu, W. Rong, Z. M. Wang, J. Yang, G. Zhang, J. Peng, Z. Zhang, S. Zhang, and K. Chen
+HelloBench: Evaluating long text generation capabilities of large language models.
+arXiv preprint arXiv:2409.16191.
+External Links: Link
+Cited by: §1,
+§4.1.
+Rafailov et al. (2023)
+R. Rafailov, A. Sharma, E. Mitchell, C. D. Manning, S. Ermon, and C. Finn
+Direct preference optimization: Your language model is secretly a reward model.
+In Advances in Neural Information Processing Systems,
+Vol. 36, pp. 53728–53741.
+External Links: Link
+Cited by: §2.
+Shao et al. (2024)
+Z. Shao, P. Wang, Q. Zhu, R. Xu, J. Song, X. Bi, H. Zhang, M. Zhang, Y. K. Li, Y. Wu, and D. Guo
+DeepSeekMath: Pushing the limits of mathematical reasoning in open language models.
+arXiv preprint arXiv:2402.03300.
+External Links: Link
+Cited by: §2.
+Shinn et al. (2023)
+N. Shinn, F. Cassano, A. Gopinath, K. Narasimhan, and S. Yao
+Reflexion: Language agents with verbal reinforcement learning.
+In Advances in Neural Information Processing Systems,
+Vol. 36, pp. 8634–8652.
+External Links: Link
+Cited by: §C.1.
+Stiennon et al. (2020)
+N. Stiennon, L. Ouyang, J. Wu, D. Ziegler, R. Lowe, C. Voss, A. Radford, D. Amodei, and P. F. Christiano
+Learning to summarize with human feedback.
+In Advances in Neural Information Processing Systems,
+Vol. 33, pp. 3008–3021.
+External Links: Link
+Cited by: §1,
+§2.
+van der Lee et al. (2019)
+C. van der Lee, A. Gatt, E. van Miltenburg, S. Wubben, and E. Krahmer
+Best practices for the human evaluation of automatically generated text.
+In Proceedings of the 12th International Conference on Natural Language Generation,
+pp. 355–368.
+External Links: Link,
+Document
+Cited by: §1.
+Wei et al. (2026)
+X. Wei, Q. Zong, X. Li, E. J. Yu, and S. Li
+QuRL: Rubrics as Judge for Open-Ended Question Answering.
+In International Conference on Learning Representations,
+External Links: Link
+Cited by: §1,
+§2.
+Weng et al. (2026)
+Z. Weng, X. Hu, S. Song, Y. Li, K. Yu, and X. Huang
+Prompt-Level Reward Specifications for Open-Ended Post-Training.
+arXiv preprint arXiv:2605.29275.
+External Links: Link
+Cited by: §1,
+§2.
+Wu et al. (2026)
+Y. Wu, Y. Bai, Z. Hu, R. K. Lee, and J. Li
+LongWriter-Zero: Mastering Ultra-Long Text Generation via Reinforcement Learning.
+In International Conference on Learning Representations,
+External Links: Link
+Cited by: §A.1,
+§1,
+§1,
+§2,
+§3.3.
+Wu et al. (2025a)
+Y. Wu, Y. Bai, Z. Hu, J. Li, and R. K. Lee
+SuperWriter: Reflection-Driven Long-Form Generation with Large Language Models.
+arXiv preprint arXiv:2506.04180.
+External Links: Link
+Cited by: §2.
+Wu et al. (2025b)
+Y. Wu, M. S. Hee, Z. Hu, and R. K. Lee
+LongGenBench: Benchmarking long-form generation in long context LLMs.
+In International Conference on Learning Representations,
+External Links: Link
+Cited by: §2.
+Wu et al. (2025c)
+Y. Wu, J. Mei, M. Yan, C. Li, S. Lai, Y. Ren, Z. Wang, J. Zhang, M. Wu, Q. Jin, and F. Huang
+WritingBench: A Comprehensive Benchmark for Generative Writing.
+In Advances in Neural Information Processing Systems,
+Vol. 38.
+External Links: Link
+Cited by: §1,
+§1,
+§2,
+§4.1.
+Xiong et al. (2025)
+R. Xiong, Y. Chen, D. Khizbullin, M. Zhuge, and J. Schmidhuber
+Beyond outlining: Heterogeneous recursive planning for adaptive long-form writing with language models.
+In Proceedings of the 2025 Conference on Empirical Methods in Natural Language Processing,
+pp. 24678–24714.
+External Links: Link,
+Document
+Cited by: §2.
+Yang et al. (2025)
+A. Yang, A. Li, B. Yang, B. Zhang, B. Hui, B. Zheng, B. Yu, C. Gao, C. Huang, C. Lv, et al.
+Qwen3 technical report.
+arXiv preprint arXiv:2505.09388.
+External Links: Link
+Cited by: §3.3.
+Yao et al. (2019)
+L. Yao, N. Peng, R. Weischedel, K. Knight, D. Zhao, and R. Yan
+Plan-and-write: Towards better automatic storytelling.
+In Proceedings of the AAAI Conference on Artificial Intelligence,
+Vol. 33, pp. 7378–7385.
+External Links: Link,
+Document
+Cited by: §2.
+Zhang et al. (2025)
+Z. Zhang, C. Zheng, Y. Wu, B. Zhang, R. Lin, B. Yu, D. Liu, J. Zhou, and J. Lin
+The lessons of developing process reward models in mathematical reasoning.
+In Findings of the Association for Computational Linguistics: ACL 2025,
+pp. 10495–10516.
+External Links: Link,
+Document
+Cited by: §2.
+Zhao et al. (2025)
+Y. Zhao, J. Huang, J. Hu, X. Wang, Y. Mao, D. Zhang, Z. Jiang, Z. Wu, B. Ai, A. Wang, W. Zhou, and Y. Chen
+SWIFT: a scalable lightweight infrastructure for fine-tuning.
+In Proceedings of the AAAI Conference on Artificial Intelligence,
+Vol. 39, pp. 29733–29735.
+External Links: Link,
+Document
+Cited by: §4.1.
+Zheng et al. (2025)
+C. Zheng, S. Liu, M. Li, X. Chen, B. Yu, C. Gao, K. Dang, Y. Liu, R. Men, A. Yang, J. Zhou, and J. Lin
+Group sequence policy optimization.
+arXiv preprint arXiv:2507.18071.
+External Links: Link
+Cited by: §B.2,
+§3.4.
+Zheng et al. (2023)
+L. Zheng, W. Chiang, Y. Sheng, S. Zhuang, Z. Wu, Y. Zhuang, Z. Lin, Z. Li, D. Li, E. P. Xing, H. Zhang, J. E. Gonzalez, and I. Stoica
+Judging LLM-as-a-Judge with MT-Bench and chatbot arena.
+In Advances in Neural Information Processing Systems,
+Vol. 36, pp. 46595–46623.
+External Links: Link
+Cited by: §1.
+Zheng et al. (2024)
+Y. Zheng, R. Zhang, J. Zhang, Y. Ye, and Z. Luo
+LlamaFactory: Unified efficient fine-tuning of 100+ language models.
+In Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics (Volume 3: System Demonstrations),
+pp. 400–410.
+External Links: Link,
+Document
+Cited by: §4.1.
+Ziegler et al. (2019)
+D. M. Ziegler, N. Stiennon, J. Wu, T. B. Brown, A. Radford, D. Amodei, P. Christiano, and G. Irving
+Fine-tuning language models from human preferences.
+arXiv preprint arXiv:1909.08593.
+External Links: Link
+Cited by: §2.
+Appendix A Corpus Construction and Rubric Mining Details
+This appendix details corpus construction, rubric representation, and output validation. Algorithm 1 summarizes construction, training, and inference. Appendix G collects the operational prompts.
+A.1 Prompt Expansion, Quality Review, and Corpus Reuse
+We expand the 6K LongWrite training prompts (Wu et al., 2026) using Qwen3-32B. The purpose is to increase the variety of writing requests available for training while preserving meaningful content, context length, and task difficulty. Reconstruction attempts are allocated in a 1:1 ratio to the following strategies.
+Length-aware reconstruction.
+The rewriting prompt requests a new instruction that preserves the high-level task, language, and difficulty while substantially changing wording, organization, scenario details, and any supplied source material. It asks the model to match the original character length. This is a generation instruction rather than an exact-length decoding constraint. The implementation records original and reconstructed character lengths and excludes source inputs exceeding 8,000 whitespace-delimited segments.
+Reconstruction with length recovery.
+The second strategy starts from the same rewrite, then expands reconstructions that are too short. It uses the number of whitespace-delimited segments as a length proxy. If the new count is no greater than three quarters of the source count, the model receives an enrichment instruction; up to six additional calls are permitted. For material-based tasks, enrichment develops a fuller, coherent replacement passage. Otherwise, it clarifies the existing task without introducing unrelated requirements or a large body of independent material. This procedure preserves long-context training opportunities that an unconstrained rewrite may shorten.
+Quality filtering and manual review.
+Automatic filtering removes outputs with consecutively repeated string fragments, which can arise during long-context generation. Manual review assesses whether the reconstruction remains a reasonable, usable writing instruction. The review focuses on:
+1.
+Task clarity. The requested writing product and its purpose are identifiable; the output is an instruction rather than an answer, editing commentary, or an incomplete fragment.
+2.
+Intent and constraint consistency. The reconstruction preserves the broad task category and comparable difficulty. Requirements on language, style, structure, and length are mutually compatible.
+3.
+Contextual coherence. Supplied materials, entities, events, and references form a coherent context. Instructions referring to a passage or other provided material include the material needed to carry out the task.
+4.
+Substantive variation. Changes extend beyond minor lexical substitutions and introduce meaningful variation in content or setting without redirecting the task toward an unrelated objective.
+5.
+Textual integrity and usable length. The instruction and any embedded material remain readable and complete, with sufficient detail for the intended task and no degenerate repetition or abrupt truncation.
+These criteria organize the assessment of prompt usability and diversity. They do not impose a preferred writing answer or require a particular rhetorical approach.
+Screening against evaluation prompts.
+We tokenize each training candidate and benchmark prompt with the Qwen3-4B tokenizer. For a token sequence T⁡(q)=(t1,…,tm)T(q)=(t_{1},\ldots,t_{m}), let 𝒢3​(q)={(ti,ti+1,ti+2):1≤i≤m−2}\mathcal{G}_{3}(q)=\{(t_{i},t_{i+1},t_{i+2}):1\leq i\leq m-2\} be its set of contiguous token trigrams. We apply the same construction to each benchmark sample ee and compute
+O⁡(q,e)=|𝒢3​(q)∩𝒢3​(e)||𝒢3​(e)|,q​is discarded if​maxe∈𝒯⁡O⁡(q,e)≥0.10,O(q,e)=\frac{|\mathcal{G}_{3}(q)\cap\mathcal{G}_{3}(e)|}{|\mathcal{G}_{3}(e)|},\qquad q\ \text{is discarded if}\ \max_{e\in\mathcal{T}}O(q,e)\geq 0.10,
+(7)
+where 𝒯\mathcal{T} contains the WritingBench and HelloBench evaluation prompts. The denominator is the compared test sample, so the measure captures the proportion of its distinct token trigrams shared with the training candidate. Very few candidates reach this threshold. The same tokenizer and overlap rule are used for both reconstruction strategies and both benchmarks.
+After filtering and review, the corpus contains 19K instances. Qwen3-32B mines a rubric for each final prompt, so the criteria reflect its reconstructed content and constraints. Writer SFT uses 15K instances with the highest-scoring response among five Qwen3-32B candidates as the target; the remaining approximately 4K instances support RL. During both stages, the writer input directly concatenates the prompt with the serialized rubric. RubricGen-4B uses all 19K prompt and rubric pairs to learn the separate mapping from writing requests to criteria.
+Constructing rubrics after prompt reconstruction keeps their scopes consistent with the final training requests. Each SFT rubric guides demonstration selection and writer conditioning; each RL rubric supplies the conditioning context and assessment criteria for policy samples.
+A.2 Candidate Dimensions and Consolidation
+Requirement discovery targets 15 to 20 candidate dimensions and produces 𝒟(0)​(q)={(dj,aj)}j=1N⁡(q)\mathcal{D}^{(0)}(q)=\{(d_{j},a_{j})\}_{j=1}^{N(q)}, linking candidate dimensions to task objectives, genre conventions, audience expectations, and explicit constraints. Discovery seeks broad coverage while discouraging synonymous repetition; consolidation subsequently reviews the proposals for residual redundancy and differences in granularity.
+Dimension consolidation targets 5 to 8 retained dimensions and maps these proposals to 𝒟(1)​(q)\mathcal{D}^{(1)}(q) by merging synonymous dimensions, clarifying overlapping assessment targets, and discarding marginal criteria. Retention depends on relevance, observability, and the information contributed beyond the remaining dimensions. The retained scope description aka_{k} states what should be assessed. Content coverage, for example, concerns whether required material is present, whereas organization concerns how that material is arranged. The dimensions need not be statistically independent; the purpose of consolidation is to prevent repeated assessment of the same target from unintentionally dominating the reward.
+A.3 Scoring Intervals and Performance Descriptions
+For each retained dimension, scoring specification constructs
+ℬk={(Ik,m,ρk,m)}m=1Mk,Ik,m={2​m−1,2​m},skmax=2​Mk.\mathcal{B}_{k}=\{(I_{k,m},\rho_{k,m})\}_{m=1}^{M_{k}},\qquad I_{k,m}=\{2m-1,2m\},\qquad s_{k}^{\max}=2M_{k}.
+(8)
+Here, each interval contains two consecutive integer scores, MkM_{k} is the number of intervals, and ρk,m\rho_{k,m} describes the associated performance level. Thus, the intervals cover all permitted integer scores from 1 to 2​Mk2M_{k} without overlap. Variable interval counts give different dimension maxima. In equation 4, these maxima determine the weights of normalized dimension scores as well as the aggregate denominator.
+The instructions request 5 to 8 score intervals and progressively stronger satisfaction of the same assessment scope. Distinctions should rest on observable properties, such as omitted requirements, unsupported claims, imprecise interpretation, or compliance with the requested structure. Adjacent descriptions should identify differences an evaluator can recognize in the response. These specifications guide construction of the criteria. Their downstream utility is evaluated through the training comparisons in Section 4.3.
+Algorithm 1  Writer-R1 corpus construction, training, and inference
+0:
+Expanded LongWrite prompts 𝒟\mathcal{D}; writer πθ\pi_{\theta}; generator fϕf_{\phi}; group size GG; Qwen3-32B constructor and evaluator ℰ\mathcal{E}
+0:
+Trained writer πθ\pi_{\theta} and rubric generator fϕf_{\phi}
+1:
+Initialize rubric corpus ℬ←∅\mathcal{B}\leftarrow\emptyset.
+2:
+for each prompt q∈𝒟q\in\mathcal{D} do
+3:
+Discover dimensions 𝒟(0)←Adisc​(q)\mathcal{D}^{(0)}\leftarrow A_{\mathrm{disc}}(q).
+4:
+Consolidate dimensions 𝒟(1)←Acons​(q,𝒟(0))\mathcal{D}^{(1)}\leftarrow A_{\mathrm{cons}}(q,\mathcal{D}^{(0)}).
+5:
+Construct rubric ℛ⁡(q)←Aspec​(q,𝒟(1))\mathcal{R}(q)\leftarrow A_{\mathrm{spec}}(q,\mathcal{D}^{(1)}).
+6:
+Store (q,ℛ⁡(q))(q,\mathcal{R}(q)) in ℬ\mathcal{B}.
+7:
+end for
+8:
+Allocate 15K records to writer SFT and the remainder to ℬRL\mathcal{B}_{\mathrm{RL}}.
+9:
+For each SFT record, generate five Qwen3-32B candidates and retain the highest-scoring response under its rubric.
+10:
+Train πθ\pi_{\theta} by equation 3 with xq=q⊕serialize⁡(ℛ⁡(q))x_{q}=q\oplus\operatorname{serialize}(\mathcal{R}(q)).
+11:
+Train fϕf_{\phi} on all 19K prompt and rubric pairs.
+12:
+for each RL training step do
+13:
+Retrieve (q,ℛ⁡(q))(q,\mathcal{R}(q)) from ℬRL\mathcal{B}_{\mathrm{RL}}; set xq=q⊕serialize⁡(ℛ⁡(q))x_{q}=q\oplus\operatorname{serialize}(\mathcal{R}(q)).
+14:
+Sample {yi}i=1G∼πθold(⋅∣xq)\{y_{i}\}_{i=1}^{G}\sim\pi_{\theta_{\mathrm{old}}}(\cdot\mid x_{q}).
+15:
+for i=1i=1 to GG do
+16:
+Score yiy_{i} with ℰ\mathcal{E} using ℛ⁡(q)\mathcal{R}(q) and aggregate by equation 4.
+17:
+end for
+18:
+Resample degenerate groups and compute advantages by equation 5.
+19:
+Update πθ\pi_{\theta} with the GSPO surrogate and KL regularization.
+20:
+Refresh the behavior policy according to the sampling schedule.
+21:
+end for
+22:
+For a new request qq, compute ℛ^​(q)=fϕ​(q)\widehat{\mathcal{R}}(q)=f_{\phi}(q).
+23:
+Generate y∼πθ(⋅∣q⊕serialize(ℛ^(q)))y\sim\pi_{\theta}(\cdot\mid q\oplus\operatorname{serialize}(\widehat{\mathcal{R}}(q))).
+A.4 Output Parsing and Rubric Assembly
+The implementation parses name and reason records and removes repeated dimension names while preserving order. The parser applies acceptance bounds separately from the generation targets: discovery requires at least two parsed candidates, consolidation requires at least four dimensions and truncates excess output to eight, and each scoring specification requires at least four parsed intervals. Descriptions are serialized with consecutive two-score labels. A completed rubric must contain at least three successfully scored dimensions; otherwise, the record is excluded. Final dimensions retain their consolidation order. These checks enforce a usable structure before the rubric is stored and reused.
+Appendix B Optimization and Implementation Details
+B.1 Supervised Training of Writers and the Rubric Generator
+Writer SFT uses the conditional loss in equation 3. Let 𝒞5​(q)\mathcal{C}_{5}(q) contain five Qwen3-32B responses to the request. The supervised target is
+y⋆​(q)=arg​maxy∈𝒞5​(q)⁡r​(q,y).y^{\star}(q)=\operatorname*{arg\,max}_{y\in\mathcal{C}_{5}(q)}r(q,y).
+(9)
+All five candidates are evaluated against the associated rubric, and the selected response is paired with xqx_{q}, the concatenated request and rubric. Writer SFT uses 15K such demonstrations before RL on the remaining approximately 4K instances. This allocation separates the prompt subsets while preserving their input representation and rubric-based assessment.
+RubricGen-4B uses the same autoregressive training objective with the writing request as input and serialize⁡(ℛ⁡(q))\operatorname{serialize}(\mathcal{R}(q)) as the target, using all 19K prompt and rubric pairs. Its targets contain the mined dimensions, assessment scopes, and score descriptions. The writer learns to produce a response conditioned on a rubric, whereas the generator learns to produce the rubric from the request.
+B.2 Group Sequence Policy Optimization
+The probability of a response factorizes conditional on both the prompt and rubric:
+πθ​(yi∣xq)=∏t=1|yi|πθ​(yi,t∣xq,yi,<t).\pi_{\theta}(y_{i}\mid x_{q})=\prod_{t=1}^{|y_{i}|}\pi_{\theta}(y_{i,t}\mid x_{q},y_{i,<t}).
+(10)
+Substituting this factorization into the GSPO ratio (Zheng et al., 2025) gives
+wi​(θ)=exp⁡(1|yi|​∑t=1|yi|log⁡πθ​(yi,t∣xq,yi,<t)πθold​(yi,t∣xq,yi,<t)).w_{i}(\theta)=\exp\!\left(\frac{1}{|y_{i}|}\sum_{t=1}^{|y_{i}|}\log\frac{\pi_{\theta}(y_{i,t}\mid x_{q},y_{i,<t})}{\pi_{\theta_{\mathrm{old}}}(y_{i,t}\mid x_{q},y_{i,<t})}\right).
+(11)
+This geometric mean of token probability ratios is applied to the response-level advantage. In equation 6, the expectation is over records in the RL portion of the corpus and response groups sampled from the behavior policy using their combined contexts. Training maximizes the clipped surrogate with a KL penalty, written as 𝒥train=𝒥clip−β​ℒKL\mathcal{J}_{\mathrm{train}}=\mathcal{J}_{\mathrm{clip}}-\beta\mathcal{L}_{\mathrm{KL}}, where ℒKL\mathcal{L}_{\mathrm{KL}} regularizes deviations from a reference policy and β=0.01\beta=0.01.
+Groups contain eight candidate responses. Dynamic sampling resamples groups without reward variation, with up to three resampling attempts. The lower and upper clipping offsets are 3×10−43\times 10^{-4} and 4×10−44\times 10^{-4}. Rollout generation uses temperature 1.0, top-pp 0.9, top-kk 50, and a maximum response length of 4,096 tokens. These sampling settings govern RL exploration and differ from the decoding settings used for benchmark responses.
+B.3 Implementation and Training Settings
+The writing backbones are Qwen3-4B and Qwen3-8B. Qwen3-32B generates the training data and evaluates RL responses using their stored rubrics. RubricGen-4B supplies inference-time criteria. Final WritingBench scoring uses its dedicated critic, while HelloBench uses DeepSeek-V3.2-Exp. Keeping these roles explicit distinguishes the construction of writing specifications, their use for training rewards, and benchmark assessment.
+Table 4 summarizes the shared 4B and 8B writer training hyperparameters. SFT uses LLaMA-Factory, and GSPO uses the sequence-level importance-sampling implementation in MS-Swift. Both stages use full-parameter training with bfloat16 precision and DeepSpeed ZeRO stage 3. GSPO uses four training processes with four gradient-accumulation steps, an input cutoff of 8,192 tokens, and a 4,096-token completion limit. Inputs exceeding the cutoff are truncated from the left. Evaluation and checkpointing occur every 20 training steps. Training runs on NVIDIA A800 80GB GPUs. Benchmark generation uses float16, temperature 0.7, and top-pp 0.8.
+Table 4: Shared training hyperparameters for Writer-R1-4B and Writer-R1-8B. The prompt and rubric form the writer input in both stages.
+Stage
+Setting
+Value
+SFT
+Allocated instances
+15K
+Teacher candidates per prompt
+5
+Learning rate
+1×10−51\times 10^{-5}
+Epochs
+1
+Learning-rate schedule
+Cosine
+Warm-up fraction
+0.10
+Sequence cutoff
+16,384 tokens
+Microbatch per device
+1
+Gradient accumulation
+16 steps
+Validation fraction
+0.002
+GSPO
+Allocated instances
+Approximately 4K
+Learning rate
+1×10−61\times 10^{-6}
+Epochs
+2
+Warm-up fraction
+0.01
+Maximum input length
+8,192 tokens
+Gradient accumulation
+4 steps
+Training processes
+4
+Responses per prompt
+8
+Maximum resampling attempts
+3
+Maximum response length
+4,096 tokens
+Lower and upper clipping offsets
+3×10−43\times 10^{-4}, 4×10−44\times 10^{-4}
+KL coefficient
+0.01
+Maximum gradient norm
+1.0
+Microbatch per device
+1
+Validation fraction
+0.05
+Rollout temperature, top-pp, top-kk
+1.0, 0.9, 50
+RubricGen-4B
+Prompt and rubric pairs
+19K
+B.4 Direct-Generation Baseline Protocol
+The DRG baseline in Section 4.3 replaces IRG with a single Qwen3-32B call that directly constructs a complete rubric for the writing request. Its rubrics are then used for best-of-five demonstration selection, writer conditioning, and reward computation under the same downstream procedures and training budgets. Each construction method produces its own rubric corpus and selected demonstrations. A separate compact generator is trained on each rubric corpus and supplies criteria to the associated writer at inference. The generated supervision and inference criteria therefore vary with the construction method. This design evaluates the practical effect of using the complete induction procedure throughout writing training and deployment.
+B.5 Reward Evaluation and Aggregation
+The reward evaluator receives the candidate response and its serialized rubric. Each item is assessed in rubric order, returning the dimension name, an integer score with its maximum, and comments describing strengths and possible improvements. The complete scoring instruction is given in Appendix G.4.
+The implementation parses the item scores and maxima, discarding entries with a nonpositive maximum, a negative score, or a score exceeding its maximum. Valid scores are summed and divided by the sum of their maxima, then constrained to [0,1][0,1]. The numerical ratio supplies the RL reward; textual comments are used by the auxiliary revision protocol. A failed scoring call or an output with no valid scores receives the implementation fallback reward of 0.4. This fallback handles scoring failures and is separate from the assessment of response quality.
+Appendix C Rubric Utility, Transfer, and Compact Generation
+The training ablations evaluate IRG within the complete writing pipeline. The following studies examine whether mined rubrics also guide revision with fixed writer parameters. They evaluate rubric sources through the quality of the revised texts, including criteria supplied by the compact generator trained on the mined corpus. Table 5 provides detailed comparisons for three writers, and Figure 2 covers six.
+C.1 Rubric-Guided Revision at Inference Time
+Figure 4 illustrates how decisions about content, organization, and style can interact across a response. Rubric-guided revision uses explicit criteria to assess these properties in a completed draft.
+Figure 4: Illustration of interdependent writing decisions and their implications for draft assessment. (a) Feedback can inform related decisions about topic interpretation, argument, organization, style, logic, and theme. (b) Defects in early decisions can affect later parts of a response. Explicit criteria provide assessment targets for revision.
+The target writer first generates a draft from the writing request. Rubric-based assessment identifies unmet requirements, and the writer then revises the draft using the original request, previous response, and review. The default protocol permits five generation-and-assessment rounds, including the initial draft, and therefore at most four revisions. It accepts a response when its normalized rubric score reaches 0.9. If the budget is exhausted, it returns the highest-scoring draft encountered. Model parameters remain fixed throughout. This supplementary protocol, related to verbal self-reflection (Shinn et al., 2023), tests whether the criteria provide actionable feedback beyond their use in Writer-R1 training and rubric-conditioned response generation.
+Figure 5 compares direct answering, holistic LLM feedback, and feedback based on rubrics generated by RubricGen-4B across six target writers. The radar plots show that RubricGen-4B guidance generally improves scores across the reported domains and requirements. The resulting score gains support the downstream utility of RubricGen-4B criteria as revision feedback. Together with its supervised training on the mined corpus, this provides evidence that the specifications can support other writers with fixed parameters.
+Figure 5: Rubric-guided revision with fixed writer parameters. Red: direct answering; blue: holistic LLM feedback; yellow: RubricGen-4B feedback. Radar plots report WritingBench scores; bars count samples requiring zero to four revisions. DeepSeek-R1: DeepSeek-R1-0528. D1 to D6: Academic and Engineering, Finance and Business, Politics and Law, Literature and Art, Education, and Advertising and Marketing. R1 to R3: Style, Format, and Length; C1 to C3: corresponding category scores. Overall: aggregate score.
+Mean revision counts in Figure 5, ordered from left to right across the top row and then the bottom row of radar plots, are 2.45, 1.38, 0.99, 2.22, 1.65, and 0.68. The observed revision counts vary considerably across writers. Means below one reflect a mixture that includes initial drafts accepted without revision; individual requests can still require multiple revisions. These distributions characterize the additional revision rounds used by each writer under the reported stopping rule.
+C.2 Comparison of Rubric Sources
+Table 5 compares rubric sources for DeepSeek-V3, DeepSeek-V3.1, and DeepSeek-V3.2-Exp. Within each target block, the writing model and the evaluation setting are held fixed while the source of the feedback criteria changes. This comparison tests whether automatic construction preserves useful task information relative to human-curated guidance.
+Kimi-K2 rubrics exceed the human-curated reference on all three targets, with scores of 0.809, 0.855, and 0.849. LongCat-Flash-Chat rubrics also exceed the reference on each target, scoring 0.809, 0.845, and 0.843. The advantage appears with multiple constructors, supporting the portability of the rubric representation across model sources. In these settings, automatically mined criteria provide competitive guidance despite being constructed by a model different from the target writer.
+Downstream rubric utility varies across targets. DeepSeek-R1 rubrics score 0.788 on DeepSeek-V3 and 0.836 on DeepSeek-V3.2-Exp, below the human references of 0.803 and 0.838, but reach 0.846 on DeepSeek-V3.1. These differences indicate that downstream utility depends on the combination of constructor and writer rather than on the constructor alone. Transferability should therefore be assessed across several targets instead of being inferred from a single model pair.
+Table 5: Writing performance under different rubric sources on WritingBench, with the target writer and evaluation setting fixed within each block. D1 to D6: Academic and Engineering, Finance and Business, Politics and Law, Literature and Art, Education, and Advertising and Marketing. R1 to R3: Style, Format, and Length; C1 to C3: corresponding category scores.
+Target writer
+Rubric source
+Overall
+Domains
+Requirements
+D1
+D2
+D3
+D4
+D5
+D6
+R1
+C1
+R2
+C2
+R3
+C3
+DeepSeek-V3
+Human-curated
+0.803
+0.815
+0.799
+0.790
+0.806
+0.800
+0.814
+0.809
+0.851
+0.804
+0.868
+0.794
+0.762
+DeepSeek-R1
+0.788
+0.791
+0.780
+0.781
+0.793
+0.773
+0.816
+0.800
+0.832
+0.793
+0.850
+0.791
+0.743
+DeepSeek-R1-0528
+0.806
+0.814
+0.799
+0.791
+0.808
+0.802
+0.831
+0.817
+0.858
+0.810
+0.866
+0.801
+0.767
+DeepSeek-V3.2-Exp
+0.806
+0.809
+0.790
+0.802
+0.817
+0.797
+0.831
+0.817
+0.851
+0.811
+0.868
+0.806
+0.761
+LongCat-Flash-Chat
+0.809
+0.809
+0.794
+0.806
+0.815
+0.809
+0.830
+0.817
+0.854
+0.813
+0.875
+0.804
+0.760
+Kimi-K2
+0.809
+0.820
+0.795
+0.797
+0.809
+0.815
+0.829
+0.816
+0.861
+0.814
+0.873
+0.805
+0.751
+RubricGen-4B
+0.803
+0.800
+0.788
+0.799
+0.816
+0.793
+0.825
+0.818
+0.858
+0.808
+0.869
+0.796
+0.752
+DeepSeek-V3.1
+Human-curated
+0.824
+0.825
+0.821
+0.810
+0.837
+0.832
+0.820
+0.824
+0.860
+0.826
+0.891
+0.825
+0.821
+DeepSeek-R1
+0.846
+0.846
+0.854
+0.839
+0.847
+0.845
+0.848
+0.846
+0.869
+0.851
+0.893
+0.841
+0.824
+DeepSeek-R1-0528
+0.834
+0.842
+0.829
+0.817
+0.843
+0.839
+0.840
+0.836
+0.867
+0.836
+0.890
+0.837
+0.838
+DeepSeek-V3.2-Exp
+0.842
+0.850
+0.843
+0.826
+0.849
+0.848
+0.841
+0.842
+0.868
+0.844
+0.890
+0.838
+0.815
+LongCat-Flash-Chat
+0.845
+0.849
+0.844
+0.833
+0.848
+0.850
+0.855
+0.846
+0.873
+0.849
+0.895
+0.844
+0.839
+Kimi-K2
+0.855
+0.860
+0.854
+0.846
+0.858
+0.853
+0.858
+0.856
+0.884
+0.856
+0.902
+0.850
+0.827
+RubricGen-4B
+0.846
+0.854
+0.842
+0.834
+0.850
+0.850
+0.853
+0.847
+0.876
+0.850
+0.891
+0.850
+0.833
+DeepSeek-V3.2-Exp
+Human-curated
+0.838
+0.843
+0.838
+0.828
+0.849
+0.835
+0.837
+0.836
+0.865
+0.840
+0.895
+0.837
+0.840
+DeepSeek-R1
+0.836
+0.844
+0.834
+0.831
+0.841
+0.826
+0.840
+0.840
+0.865
+0.842
+0.886
+0.837
+0.806
+DeepSeek-R1-0528
+0.841
+0.847
+0.838
+0.826
+0.844
+0.847
+0.850
+0.844
+0.873
+0.845
+0.895
+0.841
+0.835
+DeepSeek-V3.2-Exp
+0.840
+0.847
+0.839
+0.822
+0.849
+0.837
+0.848
+0.842
+0.870
+0.845
+0.892
+0.840
+0.811
+LongCat-Flash-Chat
+0.843
+0.848
+0.840
+0.833
+0.841
+0.846
+0.855
+0.844
+0.870
+0.846
+0.894
+0.844
+0.827
+Kimi-K2
+0.849
+0.856
+0.850
+0.837
+0.849
+0.852
+0.854
+0.852
+0.879
+0.851
+0.897
+0.850
+0.832
+RubricGen-4B
+0.864
+0.853
+0.857
+0.859
+0.878
+0.872
+0.873
+0.867
+0.889
+0.867
+0.902
+0.860
+0.820
+C.3 RubricGen-4B: Training and Downstream Utility
+RubricGen-4B is trained by SFT on all 19K prompt and rubric pairs produced by Qwen3-32B through IRG. The target sequence contains the dimensions, scope descriptions, and scoring descriptions produced by the mining procedure. This direct mapping transfers the outputs of IRG to a compact model that produces a complete rubric for each new request.
+Responses revised with RubricGen-4B criteria match the human-curated reference on DeepSeek-V3 at 0.803 and exceed it on DeepSeek-V3.1 by 0.022, reaching 0.846. With DeepSeek-V3.2-Exp, they score 0.864, exceeding the scores obtained with human-curated and Kimi-K2 rubrics by 0.026 and 0.015, respectively. The advantage is not uniform across evaluation metrics: on the last target, responses guided by RubricGen-4B have a lower length category score than those guided by human-curated rubrics. The overall scores support the effectiveness of the mined corpus as supervision for compact rubric generation.
+The broader comparison in Figure 2 shows higher scores with RubricGen-4B guidance than with direct answering for every displayed target. Together, these results support using the mined corpus to train a generator whose criteria guide responses across writers.
+Appendix D Evaluator Robustness and Human Assessment
+The evaluator study in Section 4.5 uses the WritingBench LLM evaluation setting with DeepSeek-V3.2-Exp, Qwen3-235B-A22B, GLM-5.1, and Kimi-K2. Human assessment uses four experts, each of whom independently evaluates the anonymized responses. Model identities are hidden, and all experts follow the same benchmark criteria, score scale, and aggregation rules used for LLM assessment. These evaluations assess the writing outputs separately from the main critic-based protocol, so the same responses are judged under several distinct assessment configurations. Figure 3 reports the overall comparison, and Table 6 provides domain and requirement scores for three LLM evaluators. Because the assessment protocols differ, their absolute scores are not directly comparable to the critic-based scores in Table 1; robustness is therefore assessed through comparisons within each evaluation setting rather than across settings.
+For each expert, criterion-level judgments are aggregated with the benchmark scoring procedure. The reported human result is the arithmetic mean of the four independently obtained scores,
+Shuman=14​∑j=14Sbenchmark(j).S_{\mathrm{human}}=\frac{1}{4}\sum_{j=1}^{4}S_{\mathrm{benchmark}}^{(j)}.
+(12)
+The same averaging applies to the corresponding domain and requirement summaries. This protocol gives each expert equal weight while preserving the evaluation criteria and aggregation used for the model-based comparison.
+Writer-R1-8B ranks first overall under all five sources. Both variants also improve over their backbones in every domain reported for the three evaluators in Table 6. Human assessment places Writer-R1-8B at 0.741 and Writer-R1-4B at 0.708, ahead of LongWriter-Zero-32B at 0.684. Consistent improvements over the backbones across domains and evaluation sources strengthen the evidence that the training gains extend across assessment settings.
+Some pairwise rankings remain evaluator-dependent. GLM-5.1 scores Writer-R1-4B at 0.598, below LongWriter-Zero-32B at 0.606, whereas the other four sources rank Writer-R1-4B higher. All sources rank both Writer-R1 variants above their respective backbones. These pairwise differences qualify the ranking of the 4B model while preserving the consistent improvements over both backbones.
+Table 6: Domain and requirement performance on WritingBench under different LLM evaluators. D1 to D6: Academic and Engineering, Finance and Business, Politics and Law, Literature and Art, Education, and Advertising and Marketing. R1 to R3: Style, Format, and Length; C1 to C3: corresponding category scores.
+Evaluator
+Writing model
+Overall
+Domains
+Requirements
+D1
+D2
+D3
+D4
+D5
+D6
+R1
+C1
+R2
+C2
+R3
+C3
+DeepSeek-V3.2-Exp
+Qwen3-4B
+0.523
+0.541
+0.517
+0.538
+0.461
+0.561
+0.544
+0.535
+0.589
+0.532
+0.615
+0.498
+0.493
+Qwen3-8B
+0.573
+0.583
+0.568
+0.570
+0.535
+0.605
+0.598
+0.583
+0.634
+0.579
+0.664
+0.555
+0.558
+WritingBench-7B
+0.614
+0.641
+0.585
+0.614
+0.573
+0.648
+0.655
+0.630
+0.675
+0.611
+0.669
+0.599
+0.579
+SuperWriter-7B
+0.624
+0.628
+0.611
+0.626
+0.594
+0.665
+0.644
+0.637
+0.674
+0.622
+0.675
+0.608
+0.559
+LongWriter-Zero-32B
+0.703
+0.710
+0.693
+0.696
+0.682
+0.740
+0.720
+0.704
+0.739
+0.702
+0.744
+0.697
+0.700
+Writer-R1-4B
+0.721
+0.755
+0.736
+0.718
+0.651
+0.768
+0.715
+0.714
+0.748
+0.724
+0.778
+0.698
+0.695
+Writer-R1-8B
+0.747
+0.786
+0.750
+0.743
+0.708
+0.771
+0.734
+0.742
+0.770
+0.754
+0.796
+0.737
+0.717
+GLM-5.1
+Qwen3-4B
+0.479
+0.516
+0.491
+0.492
+0.388
+0.508
+0.496
+0.484
+0.527
+0.494
+0.569
+0.449
+0.399
+Qwen3-8B
+0.524
+0.556
+0.530
+0.526
+0.459
+0.555
+0.540
+0.530
+0.580
+0.534
+0.614
+0.506
+0.448
+WritingBench-7B
+0.538
+0.576
+0.522
+0.551
+0.467
+0.568
+0.568
+0.543
+0.589
+0.542
+0.593
+0.515
+0.420
+SuperWriter-7B
+0.543
+0.580
+0.537
+0.561
+0.470
+0.582
+0.546
+0.548
+0.580
+0.542
+0.590
+0.515
+0.415
+LongWriter-Zero-32B
+0.606
+0.646
+0.606
+0.611
+0.529
+0.659
+0.607
+0.596
+0.632
+0.615
+0.656
+0.573
+0.548
+Writer-R1-4B
+0.598
+0.649
+0.630
+0.598
+0.480
+0.663
+0.587
+0.584
+0.619
+0.610
+0.652
+0.552
+0.472
+Writer-R1-8B
+0.651
+0.687
+0.663
+0.665
+0.556
+0.696
+0.655
+0.643
+0.692
+0.661
+0.697
+0.620
+0.538
+Kimi-K2
+Qwen3-4B
+0.521
+0.542
+0.532
+0.547
+0.444
+0.569
+0.500
+0.523
+0.559
+0.529
+0.621
+0.490
+0.459
+Qwen3-8B
+0.568
+0.571
+0.577
+0.589
+0.516
+0.618
+0.550
+0.573
+0.612
+0.574
+0.657
+0.554
+0.530
+WritingBench-7B
+0.600
+0.634
+0.585
+0.630
+0.535
+0.642
+0.588
+0.605
+0.643
+0.601
+0.654
+0.582
+0.526
+SuperWriter-7B
+0.604
+0.614
+0.612
+0.623
+0.548
+0.661
+0.575
+0.611
+0.636
+0.600
+0.646
+0.582
+0.501
+LongWriter-Zero-32B
+0.665
+0.675
+0.670
+0.687
+0.610
+0.722
+0.640
+0.660
+0.696
+0.668
+0.701
+0.652
+0.667
+Writer-R1-4B
+0.720
+0.776
+0.754
+0.747
+0.612
+0.772
+0.660
+0.705
+0.742
+0.729
+0.768
+0.675
+0.621
+Writer-R1-8B
+0.745
+0.770
+0.744
+0.760
+0.657
+0.764
+0.714
+0.744
+0.790
+0.755
+0.792
+0.747
+0.665
+Appendix E Sensitivity to Revision and Decoding Parameters
+E.1 Revision Budget and Acceptance Threshold
+This appendix examines two sets of operating parameters: the revision budget and acceptance threshold that govern rubric-guided self-improvement with fixed model parameters, and the decoding parameters that govern generation by the trained Writer-R1-4B policy. The self-improvement procedure has two controls: the maximum number of generation-and-assessment rounds RmaxR_{\max} and the acceptance threshold η\eta. It stops when the normalized rubric score reaches η\eta or the budget is exhausted. Increasing RmaxR_{\max} permits additional drafts, while increasing η\eta requires stronger rubric satisfaction before acceptance. The two controls interact because the revision budget limits how long a response can be improved toward the acceptance threshold.
+Figure 6: Sensitivity of writing performance to revision budget (a) and acceptance threshold (b) on WritingBench for LongCat-Flash-Chat and Kimi-K2. Max Rounds is RmaxR_{\max}, including the initial draft; zero indicates direct answering. Passing Score is the normalized threshold η\eta.
+In Figure 6(a), most of the improvement for both writers occurs within a budget of three rounds, with smaller gains beyond five. Figure 6(b) shows a generally positive response to stricter acceptance thresholds, particularly for LongCat-Flash-Chat. Kimi-K2 is less sensitive at lower thresholds but also benefits from a high target score. These trends show that the criteria guide useful revisions within a bounded number of rounds, while later rounds yield smaller score improvements.
+E.2 Decoding Sensitivity
+The second study varies temperature and top-pp for Writer-R1-4B to test whether its benchmark performance depends on a narrow decoding configuration. Temperature adjusts the concentration of the sampling distribution, while top-pp restricts sampling to a nucleus of tokens with the specified cumulative probability mass.
+Figure 7: Sensitivity of Writer-R1-4B performance on WritingBench to sampling temperature (a) and top-pp (b).
+Figure 7(a) shows stronger performance at the tested temperatures of 0.7 and 1.0 than at lower temperatures. The top-pp sweep in Figure 7(b) exhibits smaller score variations, with the best observed result at 0.8. These observations support the reported setting of temperature 0.7 and top-pp 0.8 within the tested range, with stronger sensitivity to temperature than to the nucleus threshold.
+Appendix F AI Assistance Disclosure
+During the preparation of this manuscript, we used AI as an assistive tool for software development and academic writing. Specifically, it was used to assist with the implementation of parts of the proposed method and experimental pipeline, including drafting, revising, and debugging code. It was also used to assist with drafting and editing portions of the manuscript and to improve the clarity, readability, grammatical correctness, and overall quality of the English writing. All AI-generated or AI-assisted code was carefully reviewed, tested, and validated by the authors, and all AI-assisted text was reviewed and revised before inclusion in the manuscript.
+Generative AI tools were not used to independently formulate the research questions or hypotheses, determine the research methodology or experimental design, interpret the experimental results, or derive the scientific conclusions of this work. All methodological decisions, experimental analyses, and scientific claims were made and verified by the authors. We take full responsibility for the correctness, originality, and final content of this work, including any text, code, or other material produced with the assistance of generative AI.
+Appendix G Operational Prompt Templates
+This appendix collects English translations of the operational prompts and the benchmark scoring instruction. Placeholders denote fields inserted at execution time. The templates follow the order of data construction, rubric induction, inference, and assessment.
+G.1 Prompt Reconstruction and Enrichment Instructions
+Both reconstruction strategies use the same rewriting constraints. The second additionally invokes a length-recovery instruction when the reconstructed input is too short. The following panels translate the operational instructions into English.
+Writing-prompt reconstruction
+You are a query rewriter. Given an original query, construct a new query that is semantically related but substantially different in content. Preserve the high-level task and difficulty, and match the total character length of the original query.
+1.
+Reconstruct the request rather than lightly editing its sentences or paragraphs. Change its expression, organization, materials, details, and examples while preserving the underlying intent.
+2.
+If the query includes source material, a synopsis, an excerpt, data, or background text, generate new material. Keep it thematically related while substantially changing its setting, characters, places, and sequence of events.
+3.
+Preserve the type of requested output and comparable difficulty. Length, structural, and stylistic constraints may be adjusted while retaining that level of difficulty.
+4.
+Preserve the language. Keep Chinese requests in Chinese, English requests primarily in English, and approximately maintain the language proportions of mixed-language inputs.
+5.
+Produce a clear writing instruction that can be used directly as a new query. Output only the reconstructed request, without explanations or commentary.
+Original query
+{query}
+Review the reconstruction rules before responding. Return only the final rewritten query, matching the total character length of the original.
+Length recovery and contextual enrichment
+You are a query expander. Extend the supplied query into a longer instruction for long-context model training.
+1.
+Preserve its core intent, objective, and direction. Expand or clarify details without introducing unrelated tasks.
+2.
+Make the expanded query substantially longer than the supplied version.
+3.
+Keep the added content natural, reasonable, and internally consistent.
+4.
+Preserve the language and the approximate language proportions of mixed-language requests.
+5.
+Output only the expanded query, without explanations.
+When source material is present.
+If the query includes a passage, synopsis, data, background, case, dialogue, transcript, minutes, log, table, or other supplied context, comprehensively rewrite and extend that material. Produce fuller and longer material, retaining the task intent while enriching details, settings, entities, events, data points, and contextual relationships. Integrate it naturally into the instruction.
+When source material is absent.
+Expand the existing instruction moderately. Do not introduce assumptions that change its direction or invent a large body of unrelated material. Improve specificity and executability while preserving its purpose.
+Query to expand
+{rewrite_query}
+Review these requirements and return only the expanded query, which must be longer than the supplied version.
+G.2 IRG Prompt Templates
+IRG uses separate discovery and consolidation calls, followed by one scoring-specification call per retained dimension. The latter calls can run in parallel. Discovery and consolidation return tagged dimension names and rationales; the retained rationale is stored as the assessment scope under criteria_description. The following panels translate the three operational prompts.
+IRG stage 1: requirement discovery
+You are an evaluation-dimension generator for creative writing tasks. Given a user query, produce a comprehensive set of actionable and distinguishable evaluation dimensions. Each dimension must contain:
+name: a concise, clear dimension name.
+reason: what the dimension assesses, why it matters, and how it can be observed or checked.
+Apply the following principles:
+1.
+Match the topic, genre, audience, tone, and scenario of the query. Do not supply only generic writing criteria.
+2.
+Make at least half of the dimensions specific to this query or closely related tasks. Assess its distinctive subject matter, intended perspective, essential information, and implicit requirements.
+3.
+The remaining dimensions may cover broader qualities, such as expression and organization, but must be linked to the task objectives.
+4.
+Every dimension must support human or automated assessment. Use observable checkpoints rather than vague impressions.
+5.
+Produce 15 to 20 dimensions. Avoid synonymous repetition and substantial overlap, and give each dimension a clearly distinguishable assessment target.
+Output only repeated two-line records, with a blank line between records:
+name: <dimension name>
+reason: <scope, importance, and observable evidence>
+Do not add explanations, headings, numbering, bullets, or surrounding text.
+User query
+{query}
+IRG stage 2: dimension consolidation
+You are a selector and consolidator of evaluation dimensions. Given candidate dimensions with their rationales and a user query, form the core set of evaluation dimensions.
+Retention and consolidation
+•
+Preserve the core meaning of a candidate that is semantically complete, clearly delimited, and uniquely relevant to the query. Its wording may be improved, but do not introduce a new assessment target.
+•
+Consolidate candidates that share assessment objects, standards, or areas of emphasis when they can form a stronger, more stable dimension.
+•
+Preserve the essential information of consolidated candidates through a unified assessment rationale. Avoid concatenating concepts or listing the original dimensions.
+•
+Give each consolidated dimension a concise, informative name.
+Final-set requirements
+•
+Match the query topic, genre, audience, tone, and scenario. At least half of the dimensions must be query-specific.
+•
+Broader dimensions must remain connected to the task objectives. All dimensions must be assessable through observable properties.
+•
+Return 5 to 8 complementary dimensions covering the core quality requirements. Avoid synonymous repetition and substantial overlap.
+Output only repeated two-line records with name followed by reason, separated by blank lines. Do not include headings, numbering, bullets, or surrounding commentary.
+Candidate dimensions
+{metrics_block}
+User query
+{query}
+IRG stage 3: scoring specification
+You are a scoring-rubric generator. For the supplied evaluation dimension and assessment scope, construct comprehensive, actionable, and discriminative score descriptions for consistent evaluation of responses to the user query.
+Dimension name
+{name}
+Assessment scope
+{criteria_description}
+Generate 5 to 8 intervals spanning clear failure through full or exceptional satisfaction. The maximum score need not be 10. Each interval must contain two consecutive integer scores, and the intervals must be consecutive, non-overlapping, and strictly increasing.
+For every interval, keep the description consistent with the assessment scope. Use observable, verifiable properties and concrete evidence where possible. Progressively increase coverage, depth, and satisfaction of constraints. Distinguish adjacent intervals clearly enough for consistent judgments.
+Output only interval labels and their descriptions, one interval per line:
+1-2: <performance description>
+3-4: <performance description>
+5-6: <performance description>
+Continue in the same format for the remaining intervals. Do not include headings or additional explanations.
+User query, for task context
+{query}
+G.3 RubricGen-4B Inference Prompt
+The following template translates the Chinese inference instruction in the RubricGen-4B generation script. The trained generator receives this instruction with the user query and returns a complete rubric in one call.
+RubricGen-4B rubric generation
+You are a generator of evaluation rubrics for model responses. Given a user query, construct a professional, rigorous, actionable, and discriminative rubric for evaluating responses to that query. Analyze the task type, domain, implicit goals, constraints, expected output, characteristics of strong responses, and common deficiencies.
+Dimension design
+1.
+Match the specific topic, genre, audience, tone, and scenario. Avoid criteria that merely reproduce a generic writing template.
+2.
+Make at least half of the dimensions specific to the query or closely related tasks. These dimensions should assess distinctive subject matter, perspectives, essential information, and implicit requirements.
+3.
+The remaining dimensions may address broader properties such as expression or organization, but must remain connected to the task objectives.
+4.
+Cover the essential properties of a high-quality response. Keep dimensions complementary and minimize repeated assessment of the same issue.
+5.
+Use finer, domain-specific dimensions for complex, professional, or research-oriented requests. For simpler requests, retain a moderate number while covering the core requirements.
+6.
+Usually generate 5 to 8 dimensions. Do not add redundant, vague, or poorly delimited criteria merely to reach a count.
+Scope descriptions
+For each dimension, ensure that criteria_description corresponds precisely to name. State which requirements the dimension assesses and connect them to the particular query.
+Scoring and output
+For each dimension, generate 5 to 8 score intervals spanning clear failure through full or exceptional satisfaction. The maximum need not be 10. Each interval must contain two consecutive integer scores, such as 1 to 2 and 3 to 4. Intervals must be consecutive, non-overlapping, and strictly increasing.
+Each performance description must:
+•
+Remain consistent with the dimension scope.
+•
+Use observable and verifiable properties, with concrete assessment points or characteristic evidence where possible.
+•
+Increase progressively in coverage, depth, and satisfaction of constraints.
+•
+Distinguish adjacent levels clearly enough for consistent assessment.
+Output schema
+Return only a JSON list of dimension objects. Each object contains:
+name
+Dimension name.
+criteria_description
+Task-specific assessment scope.
+1-2, 3-4, …\ldots
+Descriptions for successive score intervals.
+Do not include explanations or additional symbols outside the list.
+User query
+{query}
+Analyze the query carefully and output the rubric.
+G.4 Rubric-Based Reward Evaluation Prompt
+The following panel translates the Chinese scoring instruction used for rubric-based response assessment. Field labels are rendered in English; reward parsing and aggregation are described in Appendix B.
+Rubric-based response assessment
+You are a rigorous academic reviewer. Evaluate and comment on the model response item by item using the supplied rubric.
+Each rubric item contains a dimension name, an assessment scope, and descriptions for its score intervals. Assess every item in the order provided. For each item, return exactly three lines:
+name: <exact dimension name>
+score: <obtained score>/<maximum score>
+comments and suggestions: <assessment and improvements>
+Continue until all items have been assessed. Use integer scores and numerical values in the score fields. Comments must identify both strengths and directions for improvement. Output only the repeated three-line structure; blank lines may separate items.
+Model response
+{response}
+Rubric
+{checklist_str}
+G.5 Rubric-Guided Revision Prompt
+Assessment uses the dimension-wise scoring instruction above. The following panel translates the Chinese revision instruction. The previous review supplies criterion-specific feedback, while the original request remains the basis for the rewrite.
+Rubric-guided draft revision
+You are a professional Chinese-language writing assistant. Read the original writing request and review comments carefully. Comprehensively rewrite and refine the previous response to produce an improved, complete text.
+•
+Reconsider the overall structure and logical organization in light of the review, rather than limiting changes to local wording.
+•
+Retain sound, high-quality points where appropriate, reorganizing and expressing them more effectively.
+•
+Give particular attention to the weaknesses identified in the review.
+•
+Return only the complete revised text, without additional explanations or commentary.
+Original writing request
+{query}
+Previous response
+{previous_response}
+Review comments
+{previous_review}
+Output only the final rewritten text.
+G.6 Benchmark Scoring Instruction
+The WritingBench evaluator receives the benchmark query, its evaluation criterion, and a candidate response. It returns an integer score from 1 to 10 with a justification. The scoring instruction below is typeset from the benchmark evaluation template; its criteria are supplied by the benchmark, separately from the rubric used to condition Writer-R1 generation.
+Benchmark response evaluation
+You are an expert evaluator of responses to user queries. Evaluate the response against the supplied query and criterion using the following score levels:
+•
+1 to 2: Critical deficiencies prevent an adequate response.
+•
+3 to 4: Noticeable shortcomings impair effectiveness and require improvement.
+•
+5 to 6: The response adequately meets essential requirements without exemplary execution.
+•
+7 to 8: Strong execution with minor refinements needed.
+•
+9 to 10: Exceptional execution that fully addresses the requirements without deficiencies.
+Justify the score using specific strengths or weaknesses and relevant passages from the response. Evaluate strictly. Do not equate length or formatting with substantive quality. Identify fabricated content and distinguish a complete answer from an introduction or overview that fails to fulfill the request.
+Criterion
+{criteria}
+Query
+{query}
+Response
+{response}
+Return only a JSON object containing score, an integer from 1 to 10, and reason, a specific explanation grounded in the response.
+Experimental support, please
+view the build logs
+for errors. Generated by
+L
+A
+T
+E
+xml
+.
+Instructions for reporting errors
+We are continuing to improve HTML versions of papers, and your feedback helps enhance accessibility and mobile
+support. To report errors in the HTML that will help us improve conversion and rendering, choose any of the
+methods listed below:
+Click the "Report Issue" (
+) button, located in the page header.
+Tip: You can select the relevant text first, to include it in your report.
+Our team has already identified the following issues. We appreciate your time reviewing and reporting rendering errors we
+may not have found yet. Your efforts will help us improve the HTML versions for all readers, because disability
+should not be a barrier to accessing research. Thank you for your continued support in championing open access for
+all.
+Have a free development cycle? Help support accessibility at arXiv! Our collaborators at LaTeXML maintain a list of packages that need conversion, and welcome developer contributions.
+We gratefully acknowledge support from
+our major funders,
+member institutions, ,
+and all contributors.
+About
+·
+Help
+·
+Contact
+·
+Subscribe
+·
+Copyright
+·
+Privacy
+·
+Accessibility
+·
+Operational Status (opens in new tab)
+Major funding support from

@@ -1,0 +1,236 @@
+[
+  [
+    [
+      "",
+      "𝒥GRPO​(θ)\\displaystyle\\mathcal{J}_{\\text{GRPO}}(\\theta)",
+      "=𝔼q∼𝒟,{oi}i=1G∼πθold(⋅|q)\\displaystyle=\\mathbb{E}_{q\\sim\\mathcal{D},\\{o_{i}\\}_{i=1}^{G}\\sim\\pi_{\\theta_{\\text{old}}}(\\cdot|q)}",
+      "",
+      "(1)"
+    ],
+    [
+      "",
+      "",
+      "[1G∑i=1G1|oi|∑t=1|oi|(min(ri,t(θ)A^i,t,clip(ri,t(θ),1−ε,1+ε)A^i,t)−βDKL(πθ∥πref))]\\displaystyle\\left[\\frac{1}{G}\\sum_{i=1}^{G}\\frac{1}{|o_{i}|}\\sum_{t=1}^{|o_{i}|}\\left(\\min\\left(r_{i,t}(\\theta)\\hat{A}_{i,t},\\ \\text{clip}\\left(r_{i,t}(\\theta),1-\\varepsilon,1+\\varepsilon\\right)\\hat{A}_{i,t}\\right)-\\beta D_{\\text{KL}}(\\pi_{\\theta}\\|\\pi_{\\text{ref}})\\right)\\right]",
+      ""
+    ]
+  ],
+  [
+    [
+      "",
+      "ri,t​(θ)=πθ​(oi,t∣q,oi,<t)πθold​(oi,t∣q,oi,<t)A^i,t=Ri−mean​({Ri}i=1G)std​({Ri}i=1G)r_{i,t}(\\theta)=\\frac{\\pi_{\\theta}(o_{i,t}\\mid q,o_{i,<t})}{\\pi_{\\theta_{\\text{old}}}(o_{i,t}\\mid q,o_{i,<t})}\\qquad\\hat{A}_{i,t}=\\frac{R_{i}-\\text{mean}(\\{R_{i}\\}_{i=1}^{G})}{\\text{std}(\\{R_{i}\\}_{i=1}^{G})}",
+      "",
+      "(2)"
+    ]
+  ],
+  [
+    [
+      "",
+      "𝒥DAPO​(θ)=\\displaystyle\\mathcal{J}_{\\text{DAPO}}(\\theta)=",
+      "𝔼(q,a)∼𝒟,{oi}i=1G∼πθold(⋅|q)\\displaystyle\\mathbb{E}_{(q,a)\\sim\\mathcal{D},\\{o_{i}\\}_{i=1}^{G}\\sim\\pi_{\\theta_{\\text{old}}}(\\cdot|q)}",
+      "",
+      "(3)"
+    ],
+    [
+      "",
+      "",
+      "[1∑i=1G|oi|​∑i=1G∑t=1|oi|min⁡(ri,t​(θ)​A^i,t,clip​(ri,t​(θ),1−εlow,1+εhigh)​A^i,t)]\\displaystyle\\left[\\frac{1}{\\sum_{i=1}^{G}|o_{i}|}\\sum_{i=1}^{G}\\sum_{t=1}^{|o_{i}|}\\min\\left(r_{i,t}(\\theta)\\hat{A}_{i,t},\\ \\text{clip}\\left(r_{i,t}(\\theta),1-\\varepsilon_{\\text{low}},1+\\varepsilon_{\\text{high}}\\right)\\hat{A}_{i,t}\\right)\\right]",
+      ""
+    ],
+    [
+      "",
+      "s.t.\\displaystyle\\text{s.t.}",
+      "0<|{oi∣is_equivalent​(a,oi)}|<G,\\displaystyle 0<\\left|\\{o_{i}\\mid\\text{is\\_equivalent}(a,o_{i})\\}\\right|<G,",
+      ""
+    ]
+  ],
+  [
+    [
+      "",
+      "R⁡(y^,y)={1,is_equivalent​(y^,y)−1,otherwiseR(\\hat{y},y)=\\begin{cases}1,&\\text{is\\_equivalent}(\\hat{y},y)\\\\ -1,&\\text{otherwise}\\end{cases}",
+      "",
+      "(4)"
+    ]
+  ],
+  [
+    [
+      "",
+      "𝒟={(x(i),yc(i),yr(i))}i=1N\\mathcal{D}=\\{(x^{(i)},y_{c}^{(i)},y_{r}^{(i)})\\}_{i=1}^{N}",
+      "",
+      "(5)"
+    ]
+  ],
+  [
+    [
+      "",
+      "{pi}i=1m∼pθ​(x,yc,yr),𝒞∼rθ​(x,yc,yr,{pi}i=1m),{Sc,Sr}=(S1,S2)=fextract​(𝒞),\\{p_{i}\\}_{i=1}^{m}\\sim p_{\\theta}\\left(x,y_{c},y_{r}\\right),\\quad\\mathcal{C}\\sim r_{\\theta}\\left(x,y_{c},y_{r},\\{p_{i}\\}_{i=1}^{m}\\right),\\quad\\{S_{c},S_{r}\\}=(S_{1},S_{2})=f_{\\text{extract}}(\\mathcal{C}),",
+      "",
+      "(6)"
+    ]
+  ],
+  [
+    [
+      "",
+      "Racc={1,if ​Sc>Sr,−1,if ​Sc<Sr,0,otherwise,R_{\\text{acc}}=\\begin{cases}1,&\\text{if }S_{c}>S_{r},\\\\ -1,&\\text{if }S_{c}<S_{r},\\\\ 0,&\\text{otherwise},\\\\ \\end{cases}",
+      "",
+      "(7)"
+    ]
+  ],
+  [
+    [
+      "",
+      "Rformat={1,if ​0≤Sc≤10​ and ​0≤Sr≤10,−1,otherwise.R_{\\text{format}}=\\begin{cases}1,&\\text{if }0\\leq S_{c}\\leq 10\\text{ and }0\\leq S_{r}\\leq 10,\\\\ -1,&\\text{otherwise}.\\end{cases}",
+      "",
+      "(8)"
+    ]
+  ],
+  [
+    [
+      "",
+      "Racc={Racc×(Sc−Sr)τmargin,if ​0<Sc−Sr<τmargin,Racc,otherwise,R_{\\text{acc}}=\\begin{cases}\\displaystyle R_{\\text{acc}}\\times\\frac{(S_{c}-S_{r})}{\\tau_{\\text{margin}}},&\\text{if }0<S_{c}-S_{r}<\\tau_{\\text{margin}},\\\\ R_{\\text{acc}},&\\text{otherwise},\\\\ \\end{cases}",
+      "",
+      "(9)"
+    ]
+  ],
+  [
+    [
+      "",
+      "A^i,t={A^i,t×#Latter Preference in BatchBatch Size/2,if ​Sc>Sr​ and ​yc​ was presented first,A^i,t×#Former Preference in BatchBatch Size/2,if ​Sc>Sr​ and ​yc​ was presented second.\\hat{A}_{i,t}=\\begin{cases}\\hat{A}_{i,t}\\times\\displaystyle\\frac{\\text{\\#Latter Preference in Batch}}{\\text{Batch Size}/2},&\\text{if }S_{c}>S_{r}\\text{ and }y_{c}\\text{ was presented first},\\\\ \\\\ \\hat{A}_{i,t}\\times\\displaystyle\\frac{\\text{\\#Former Preference in Batch}}{\\text{Batch Size}/2},&\\text{if }S_{c}>S_{r}\\text{ and }y_{c}\\text{ was presented second}.\\end{cases}",
+      "",
+      "(10)"
+    ]
+  ],
+  [
+    [
+      "",
+      "Ri={1,if ​Si>Sref​ in all voting conditions−1,otherwise,and thus, ​A^i,t=Ri.R_{i}=\\begin{cases}1,&\\text{if }S_{i}>S_{\\text{ref}}\\text{ in all voting conditions}\\\\ -1,&\\text{otherwise}\\end{cases},\\quad\\text{and thus, }\\hat{A}_{i,t}=R_{i}.",
+      "",
+      "(11)"
+    ]
+  ],
+  [
+    [
+      "",
+      "|∑i=1GRi|G>τfilter,\\frac{\\lvert\\sum_{i=1}^{G}R_{i}\\rvert}{G}>\\tau_{\\text{filter}},",
+      "",
+      "(12)"
+    ]
+  ],
+  [
+    [
+      "Model",
+      "Cultural & Creative Writing",
+      "Lifestyle Copywriting",
+      "Reward Bench",
+      "M-RewardBench"
+    ],
+    [
+      "Skywork-Reward-Gemma-2-27B-v0.2",
+      "56.4",
+      "56.3",
+      "94.3*",
+      "90.8"
+    ],
+    [
+      "INF-ORM-Llama3.1-70B",
+      "56.6",
+      "54.0",
+      "95.1*",
+      "91.4"
+    ],
+    [
+      "Writing Scalar RM",
+      "64.7",
+      "62.8",
+      "92.9",
+      "89.4"
+    ],
+    [
+      "Claude-3.5-Sonnet",
+      "53.0",
+      "46.8",
+      "84.2*",
+      "79.7"
+    ],
+    [
+      "Pairwise Writing GenRM",
+      "57.5",
+      "54.8",
+      "87.4",
+      "86.1"
+    ]
+  ],
+  [
+    [
+      "Model",
+      "WritingBench",
+      "Writing Testset"
+    ],
+    [
+      "Qwen3-32B-Base",
+      "6.89",
+      "1.23"
+    ],
+    [
+      "Qwen3-32B-Base-ScalarRM-GRPO",
+      "8.87",
+      "2.83"
+    ],
+    [
+      "Qwen3-32B-Base-GenRM-BRPO / Writing-Zero",
+      "8.29",
+      "3.84"
+    ],
+    [
+      "Qwen3-32B-Base-GenRM-BRPO / Writing-Zero (voting@2)",
+      "8.35",
+      "3.86"
+    ],
+    [
+      "Qwen3-32B-Instruct",
+      "8.64",
+      "3.32"
+    ],
+    [
+      "Deepseek-R1",
+      "8.55*",
+      "3.20"
+    ],
+    [
+      "Writing-SFT",
+      "8.56",
+      "3.31"
+    ],
+    [
+      "Writing-SFT-ScalarRM-GRPO",
+      "8.77",
+      "3.69"
+    ],
+    [
+      "Writing-SFT-GenRM-BRPO / Writing-R1",
+      "8.68",
+      "3.93"
+    ]
+  ],
+  [
+    [
+      "Model",
+      "Mean Response Len",
+      "Mean Explanation Len"
+    ],
+    [
+      "Qwen3-32B-Base-ScalarRM-GRPO",
+      "1872",
+      "417"
+    ],
+    [
+      "Qwen3-32B-Base-GenRM-BRPO / Writing-Zero",
+      "1292",
+      "58"
+    ],
+    [
+      "Writing-SFT",
+      "1251",
+      "125"
+    ]
+  ]
+]

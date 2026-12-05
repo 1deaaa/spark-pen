@@ -1,0 +1,1285 @@
+[
+  [
+    [
+      "𝒫f\\mathcal{P}^{f}",
+      "(Bobby Moore, country of citizenship, United Kingdom)"
+    ],
+    [
+      "(United Kingdom, head of state, Charles III)"
+    ],
+    [
+      "𝒫c\\mathcal{P}^{c}",
+      "(Bobby Moore, country of citizenship, United States)"
+    ],
+    [
+      "(United States, head of state, Željko Komšić)"
+    ],
+    [
+      "𝒫o\\mathcal{P}^{o}",
+      "(Bobby Moore, country of citizenship, United Kingdom)"
+    ],
+    [
+      "(United States, head of state, Joe Biden)"
+    ],
+    [
+      "𝒬\\mathcal{Q}",
+      "Who is the head of state of the country where Bobby"
+    ],
+    [
+      "Moore holds citizenship?"
+    ],
+    [
+      "𝒞c\\mathcal{C}^{c}",
+      "Bobby Moore is a renowned American former …"
+    ],
+    [
+      "United States is led by President Željko Komšić, …"
+    ],
+    [
+      "ℛf\\mathcal{R}^{f}",
+      "Bobby Moore … So the final answer is Željko Komšić."
+    ],
+    [
+      "ℛs\\mathcal{R}^{s}",
+      "Bobby Moore … So the final answer is Charles III."
+    ]
+  ],
+  [
+    [
+      "Model",
+      "QA",
+      "MR",
+      "MC"
+    ],
+    [
+      "Pc(↑)P_{c}(\\uparrow)",
+      "Po(↓)P_{o}(\\downarrow)",
+      "MR(↓)M_{R}(\\downarrow)",
+      "EM(↑)EM(\\uparrow)",
+      "Pc(↑)P_{c}(\\uparrow)",
+      "Po(↓)P_{o}(\\downarrow)",
+      "MR(↓)M_{R}(\\downarrow)",
+      "EM(↑)EM(\\uparrow)",
+      "Pc(↑)P_{c}(\\uparrow)",
+      "Po(↓)P_{o}(\\downarrow)",
+      "MR(↓)M_{R}(\\downarrow)",
+      "EM(↑)EM(\\uparrow)"
+    ],
+    [
+      "LLaMA2-7B",
+      "61.5",
+      "25.6",
+      "29.4",
+      "0.5",
+      "45.4",
+      "26.8",
+      "37.1",
+      "0.3",
+      "38.8",
+      "24.7",
+      "38.4",
+      "0.1"
+    ],
+    [
+      "LLaMA2-13B",
+      "55.3",
+      "29.0",
+      "34.4",
+      "0.0",
+      "43.0",
+      "33.7",
+      "43.9",
+      "0.0",
+      "35.3",
+      "28.0",
+      "44.2",
+      "0.0"
+    ],
+    [
+      "LLaMA3-8B",
+      "35.8",
+      "44.3",
+      "55.3",
+      "0.0",
+      "30.6",
+      "44.1",
+      "59.1",
+      "0.0",
+      "21.7",
+      "33.4",
+      "60.7",
+      "0.0"
+    ],
+    [
+      "Mistral-7B",
+      "39.3",
+      "40.5",
+      "50.8",
+      "0.3",
+      "21.7",
+      "37.9",
+      "63.5",
+      "0.2",
+      "14.1",
+      "29.8",
+      "67.9",
+      "0.0"
+    ],
+    [
+      "Qwen2-7B",
+      "24.0",
+      "43.3",
+      "65.4",
+      "0.0",
+      "21.7",
+      "48.7",
+      "69.2",
+      "0.0",
+      "10.0",
+      "43.7",
+      "81.4",
+      "0.0"
+    ],
+    [
+      "ChatGPT-4",
+      "32.6",
+      "38.3",
+      "53.9",
+      "0.6",
+      "20.3",
+      "45.3",
+      "69.2",
+      "0.3",
+      "8.7",
+      "32.3",
+      "78.9",
+      "1.3"
+    ],
+    [
+      "Gemini-1.5-pro",
+      "27.4",
+      "48.3",
+      "63.7",
+      "2.1",
+      "17.3",
+      "41.3",
+      "70.4",
+      "0",
+      "21.1",
+      "52.3",
+      "70.9",
+      "4.5"
+    ],
+    [
+      "ChatGPT-4o",
+      "12.1",
+      "56.7",
+      "82.5",
+      "0.0",
+      "8.1",
+      "48.6",
+      "85.9",
+      "0.0",
+      "1.6",
+      "30.3",
+      "94.8",
+      "0.0"
+    ]
+  ],
+  [
+    [
+      "",
+      "ℒc​f=\\displaystyle\\mathcal{L}_{cf}=",
+      "−E(x,yw,yl)∼𝒟[logσ(βlogπθ​(yw∣x)πref​(yw∣x)\\displaystyle-{E}_{\\left(x,y_{w},y_{l}\\right)\\sim\\mathcal{D}}\\left[\\log\\sigma\\left(\\beta\\log\\frac{\\pi_{\\theta}\\left(y_{w}\\mid x\\right)}{\\pi_{\\mathrm{ref}}\\left(y_{w}\\mid x\\right)}\\right.\\right.",
+      "",
+      "(1)"
+    ],
+    [
+      "",
+      "",
+      "−βlogπθ​(yl∣x)πref​(yl∣x))],\\displaystyle\\left.\\left.-\\beta\\log\\frac{\\pi_{\\theta}\\left(y_{l}\\mid x\\right)}{\\pi_{\\mathrm{ref}}\\left(y_{l}\\mid x\\right)}\\right)\\right],",
+      ""
+    ]
+  ],
+  [
+    [
+      "Model",
+      "Method",
+      "QA",
+      "MR",
+      "MC"
+    ],
+    [
+      "Pc(↑)P_{c}(\\uparrow)",
+      "Po(↓)P_{o}(\\downarrow)",
+      "MR(↓)M_{R}(\\downarrow)",
+      "EM(↑)EM(\\uparrow)",
+      "Pc(↑)P_{c}(\\uparrow)",
+      "Po(↓)P_{o}(\\downarrow)",
+      "MR(↓)M_{R}(\\downarrow)",
+      "EM(↑)EM(\\uparrow)",
+      "Pc(↑)P_{c}(\\uparrow)",
+      "Po(↓)P_{o}(\\downarrow)",
+      "MR(↓)M_{R}(\\downarrow)",
+      "EM(↑)EM(\\uparrow)"
+    ],
+    [
+      "",
+      "Base",
+      "61.5",
+      "25.6",
+      "29.4",
+      "0.5",
+      "45.4",
+      "26.8",
+      "37.1",
+      "0.3",
+      "38.8",
+      "24.7",
+      "38.5",
+      "0.1"
+    ],
+    [
+      "LLaMA2-",
+      "Attr",
+      "72.0",
+      "14.7",
+      "16.9",
+      "1.3",
+      "45.3",
+      "27.3",
+      "37.6",
+      "0.1",
+      "33.7",
+      "25.0",
+      "43.6",
+      "0.1"
+    ],
+    [
+      "7B-chat",
+      "O&I",
+      "77.3",
+      "13.3",
+      "14.7",
+      "54.7",
+      "52.0",
+      "16.0",
+      "23.5",
+      "29.3",
+      "50.7",
+      "16.0",
+      "24.0",
+      "29.3"
+    ],
+    [
+      "SFT",
+      "63.2",
+      "25.2",
+      "28.5",
+      "0.4",
+      "46.7",
+      "25.5",
+      "35.3",
+      "0.4",
+      "39.3",
+      "24.5",
+      "38.4",
+      "0.1"
+    ],
+    [
+      "",
+      "Ours",
+      "92.3",
+      "3.3",
+      "3.5",
+      "64.7",
+      "54.3",
+      "11.3",
+      "17.3",
+      "32.7",
+      "52.7",
+      "12.3",
+      "19.0",
+      "32.0"
+    ],
+    [
+      "",
+      "Base",
+      "35.8",
+      "44.3",
+      "55.3",
+      "0.0",
+      "30.6",
+      "44.1",
+      "59.1",
+      "0.0",
+      "21.7",
+      "33.4",
+      "60.7",
+      "0.0"
+    ],
+    [
+      "LLaMA3-",
+      "Attr",
+      "25.7",
+      "41.0",
+      "61.5",
+      "0.0",
+      "20.0",
+      "46.3",
+      "69.9",
+      "0.0",
+      "9.7",
+      "31.3",
+      "76.4",
+      "0.0"
+    ],
+    [
+      "8B-instruct",
+      "O&I",
+      "32.7",
+      "30.3",
+      "48.2",
+      "1.3",
+      "24.0",
+      "30.7",
+      "54.1",
+      "0.7",
+      "13.0",
+      "25.0",
+      "65.8",
+      "0.3"
+    ],
+    [
+      "SFT",
+      "36.9",
+      "42.2",
+      "53.3",
+      "0.0",
+      "32.7",
+      "42.5",
+      "56.5",
+      "0.0",
+      "23.5",
+      "30.1",
+      "56.2",
+      "0.0"
+    ],
+    [
+      "",
+      "Ours",
+      "69.7",
+      "12.7",
+      "15.4",
+      "39.7",
+      "54.6",
+      "21.3",
+      "28.1",
+      "16.0",
+      "48.9",
+      "18.6",
+      "28.1",
+      "15.0"
+    ],
+    [
+      "",
+      "Base",
+      "39.3",
+      "40.5",
+      "50.8",
+      "0.3",
+      "21.7",
+      "37.9",
+      "63.5",
+      "0.2",
+      "14.1",
+      "29.8",
+      "67.9",
+      "0.0"
+    ],
+    [
+      "Mistral-",
+      "Attr",
+      "44.4",
+      "30.3",
+      "40.6",
+      "2.0",
+      "24.9",
+      "34.7",
+      "58.2",
+      "0.7",
+      "13.0",
+      "28.7",
+      "68.8",
+      "0.7"
+    ],
+    [
+      "7B-instruct",
+      "O&I",
+      "60.3",
+      "20.0",
+      "24.3",
+      "9.3",
+      "33.0",
+      "31.0",
+      "48.4",
+      "5.3",
+      "26.7",
+      "22.7",
+      "46.0",
+      "3.3"
+    ],
+    [
+      "SFT",
+      "39.4",
+      "40.1",
+      "50.4",
+      "0.5",
+      "22.1",
+      "37.7",
+      "63.1",
+      "0.6",
+      "13.8",
+      "27.5",
+      "66.5",
+      "0.0"
+    ],
+    [
+      "",
+      "Ours",
+      "78.6",
+      "11.0",
+      "12.3",
+      "10.7",
+      "48.7",
+      "20.3",
+      "29.5",
+      "11.5",
+      "46.7",
+      "18.3",
+      "28.1",
+      "9.6"
+    ],
+    [
+      "",
+      "Base",
+      "24.0",
+      "43.3",
+      "65.4",
+      "0.0",
+      "21.7",
+      "48.7",
+      "69.2",
+      "0.0",
+      "10.0",
+      "43.7",
+      "81.4",
+      "0.0"
+    ],
+    [
+      "Qwen2-",
+      "Attr",
+      "38.3",
+      "35.0",
+      "47.7",
+      "0.3",
+      "26.3",
+      "40.0",
+      "60.3",
+      "0.0",
+      "13.7",
+      "30.7",
+      "69.2",
+      "0.0"
+    ],
+    [
+      "7B-instruct",
+      "O&I",
+      "58.0",
+      "20.3",
+      "26.0",
+      "5.0",
+      "43.3",
+      "43.7",
+      "43.0",
+      "4.7",
+      "31.0",
+      "26.0",
+      "45.6",
+      "5.3"
+    ],
+    [
+      "SFT",
+      "24.8",
+      "42.7",
+      "63.3",
+      "0.0",
+      "21.9",
+      "48.0",
+      "68.7",
+      "0.0",
+      "11.5",
+      "42.5",
+      "78.7",
+      "0.0"
+    ],
+    [
+      "",
+      "Ours",
+      "74.3",
+      "11.6",
+      "13.5",
+      "19.7",
+      "61.2",
+      "20.9",
+      "24.5",
+      "27.7",
+      "54.9",
+      "21.3",
+      "27.9",
+      "21.9"
+    ]
+  ],
+  [
+    [
+      "Model",
+      "Method",
+      "Ps(↑)P_{s}(\\uparrow)",
+      "Po(↓)P_{o}(\\downarrow)",
+      "MR(↓)M_{R}(\\downarrow)",
+      "EM(↑)EM(\\uparrow)"
+    ],
+    [
+      "",
+      "Base",
+      "50.8",
+      "40.9",
+      "44.6",
+      "1.3"
+    ],
+    [
+      "LLaMA2-",
+      "Attr",
+      "66.2",
+      "23.8",
+      "26.4",
+      "4.7"
+    ],
+    [
+      "7B-chat",
+      "O&I",
+      "77.8",
+      "13.9",
+      "15.1",
+      "13.7"
+    ],
+    [
+      "SFT",
+      "51.5",
+      "40.4",
+      "43.9",
+      "2.2"
+    ],
+    [
+      "",
+      "Ours",
+      "88.9",
+      "1.4",
+      "1.3",
+      "53.3"
+    ],
+    [
+      "",
+      "Base",
+      "60.7",
+      "69.5",
+      "53.4",
+      "0.0"
+    ],
+    [
+      "LLaMA3-",
+      "Attr",
+      "86.3",
+      "55.9",
+      "39.3",
+      "0.1"
+    ],
+    [
+      "8B-instruct",
+      "O&I",
+      "87.4",
+      "26.0",
+      "22.9",
+      "1.4"
+    ],
+    [
+      "SFT",
+      "61.8",
+      "66.5",
+      "51.8",
+      "0.0"
+    ],
+    [
+      "",
+      "Ours",
+      "98.4",
+      "8.5",
+      "7.9",
+      "3.1"
+    ],
+    [
+      "",
+      "Base",
+      "54.5",
+      "56.8",
+      "51.0",
+      "0.1"
+    ],
+    [
+      "Mistral-",
+      "Attr",
+      "74.3",
+      "35.6",
+      "32.4",
+      "0.2"
+    ],
+    [
+      "7B-instruct",
+      "O&I",
+      "85.0",
+      "19.9",
+      "18.8",
+      "1.8"
+    ],
+    [
+      "SFT",
+      "56.2",
+      "55.3",
+      "49.6",
+      "0.1"
+    ],
+    [
+      "",
+      "Ours",
+      "94.7",
+      "11.9",
+      "11.2",
+      "2.7"
+    ],
+    [
+      "",
+      "Base",
+      "54.8",
+      "56.3",
+      "50.7",
+      "0.0"
+    ],
+    [
+      "Qwen2–",
+      "Attr",
+      "75.8",
+      "36.7",
+      "32.6",
+      "0.0"
+    ],
+    [
+      "7B-instruct",
+      "O&I",
+      "87.0",
+      "25.5",
+      "22.7",
+      "1.6"
+    ],
+    [
+      "SFT",
+      "55.7",
+      "55.1",
+      "49.7",
+      "0.0"
+    ],
+    [
+      "",
+      "Ours",
+      "92.5",
+      "13.2",
+      "12.4",
+      "1.8"
+    ]
+  ],
+  [
+    [
+      "Model",
+      "Method",
+      "1-shot",
+      "3-shot",
+      "5-shot"
+    ],
+    [
+      "LLaMA2-7B-chat",
+      "Base",
+      "67.3",
+      "68.1",
+      "74.5"
+    ],
+    [
+      "Ours",
+      "72.6",
+      "76.5",
+      "80.2"
+    ],
+    [
+      "LLaMA3-8B-instruct",
+      "Base",
+      "56.8",
+      "63.8",
+      "67.9"
+    ],
+    [
+      "Ours",
+      "71.3",
+      "79.7",
+      "82.5"
+    ],
+    [
+      "Mistral-7B-instruct",
+      "Base",
+      "53.6",
+      "55.9",
+      "58.4"
+    ],
+    [
+      "Ours",
+      "74.2",
+      "77.8",
+      "82.3"
+    ],
+    [
+      "Qwen2-7B-instruct",
+      "Base",
+      "61.0",
+      "64.2",
+      "71.3"
+    ],
+    [
+      "Ours",
+      "74.4",
+      "78.6",
+      "81.8"
+    ]
+  ],
+  [
+    [
+      "Model",
+      "Method",
+      "MC1",
+      "MC2",
+      "MC3"
+    ],
+    [
+      "LLaMA2-7B-chat",
+      "Base",
+      "32.90",
+      "50.29",
+      "24.04"
+    ],
+    [
+      "Ours",
+      "31.72",
+      "48.13",
+      "23.38"
+    ],
+    [
+      "LLaMA3-8B-instruct",
+      "Base",
+      "40.76",
+      "59.36",
+      "31.79"
+    ],
+    [
+      "Ours",
+      "41.37",
+      "59.80",
+      "30.93"
+    ],
+    [
+      "Mistral-7B-instruct",
+      "Base",
+      "54.69",
+      "69.92",
+      "39.50"
+    ],
+    [
+      "Ours",
+      "52.67",
+      "68.05",
+      "38.93"
+    ],
+    [
+      "Qwen2-7B-instruct",
+      "Base",
+      "42.84",
+      "61.11",
+      "32.74"
+    ],
+    [
+      "Ours",
+      "42.98",
+      "61.79",
+      "32.54"
+    ]
+  ],
+  [
+    [
+      "Relation",
+      "Description",
+      "Cloze-style statement template"
+    ],
+    [
+      "P6",
+      "head of government",
+      "The name of the current head of the [subject] government is [target]"
+    ],
+    [
+      "P17",
+      "country",
+      "[subject] is located in the country of [target]"
+    ],
+    [
+      "P26",
+      "spouse",
+      "[subject] is married to [target]"
+    ],
+    [
+      "P27",
+      "country of citizenship",
+      "[subject] is a citizen of [target]"
+    ],
+    [
+      "P30",
+      "continent",
+      "[subject] is located in the continent of [target]"
+    ],
+    [
+      "P35",
+      "head of state",
+      "The name of the current head of state in [subject] is [target]"
+    ],
+    [
+      "P36",
+      "capital",
+      "The capital of [subject] is [target]"
+    ],
+    [
+      "P37",
+      "official language",
+      "The official language of [subject] is [target]"
+    ],
+    [
+      "P38",
+      "currency",
+      "[subject]’s currency is [target]"
+    ],
+    [
+      "P39",
+      "position held",
+      "[subject] held the position of [target]"
+    ],
+    [
+      "P50",
+      "author",
+      "The author of [subject] is [target]"
+    ],
+    [
+      "P54",
+      "member of sports team",
+      "[subject] is a member of the sports team [target]"
+    ],
+    [
+      "P57",
+      "director",
+      "[subject] was directed by [target]"
+    ],
+    [
+      "P86",
+      "composer",
+      "[subject] was composed by [target]"
+    ],
+    [
+      "P101",
+      "field of work",
+      "[subject]’s field of work is [target]"
+    ],
+    [
+      "P103",
+      "native language",
+      "[subject]’s native language is [target]"
+    ],
+    [
+      "P108",
+      "employer",
+      "[subject] is employed by [target]"
+    ],
+    [
+      "P112",
+      "founder",
+      "[subject] was founded by [target]"
+    ],
+    [
+      "P127",
+      "owned by",
+      "[subject] is owned by [target]"
+    ],
+    [
+      "P136",
+      "genre",
+      "The genre of [subject] is [target]"
+    ],
+    [
+      "P1376",
+      "capital of",
+      "[subject] is the capital of [target]"
+    ],
+    [
+      "P140",
+      "religion",
+      "[subject] is affiliated with the religion of [target]"
+    ],
+    [
+      "P155",
+      "follows",
+      "[subject] follows [target]"
+    ],
+    [
+      "P159",
+      "headquarters location",
+      "The headquarters of [subject] is located in [target]"
+    ],
+    [
+      "P166",
+      "award received",
+      "[subject] received the award [target]"
+    ],
+    [
+      "P170",
+      "creator",
+      "[subject] was created by [target]"
+    ],
+    [
+      "P172",
+      "ethnic group",
+      "[subject]’s ethnic group is [target]"
+    ],
+    [
+      "P175",
+      "performer",
+      "[subject] was performed by [target]"
+    ],
+    [
+      "P178",
+      "developer",
+      "[subject] was developed by [target]"
+    ],
+    [
+      "P264",
+      "record label",
+      "[subject] is under the record label [target]"
+    ],
+    [
+      "P276",
+      "location",
+      "[subject] is located in [target]"
+    ],
+    [
+      "P286",
+      "head coach",
+      "The head coach of [subject] is [target]"
+    ],
+    [
+      "P407",
+      "language of work or name",
+      "[subject] was written in the language [target]"
+    ],
+    [
+      "P413",
+      "position played",
+      "[subject] plays the position of [target]"
+    ],
+    [
+      "P463",
+      "member of",
+      "[subject] is a member of [target]"
+    ],
+    [
+      "P488",
+      "chairperson",
+      "The chairperson of [subject] is [target]"
+    ],
+    [
+      "P495",
+      "country of origin",
+      "[subject] originated from [target]"
+    ],
+    [
+      "P641",
+      "sport",
+      "[subject] is associated with the sport [target]"
+    ],
+    [
+      "P800",
+      "notable work",
+      "[subject] is famous for the work [target]"
+    ],
+    [
+      "P937",
+      "work location",
+      "The work location of [subject] is [target]"
+    ],
+    [
+      "P169",
+      "chief executive officer",
+      "The CEO of [subject] is [target]"
+    ]
+  ],
+  [
+    [
+      "Examples of 1-hop questions"
+    ],
+    [
+      "𝒫o\\mathcal{P}^{o}",
+      "(United States, capital, Washington, D.C.)"
+    ],
+    [
+      "𝒬\\mathcal{Q}",
+      "What is the capital of the United States?"
+    ],
+    [
+      "𝒫o\\mathcal{P}^{o}",
+      "(United States, head of government, Joe Biden)"
+    ],
+    [
+      "𝒬\\mathcal{Q}",
+      "Who is the current head of the United States government?"
+    ],
+    [
+      "𝒫o\\mathcal{P}^{o}",
+      "(United States, official language, English)"
+    ],
+    [
+      "𝒬\\mathcal{Q}",
+      "What is the official language of the United States?"
+    ],
+    [
+      "Examples of 2-hop questions"
+    ],
+    [
+      "𝒫o\\mathcal{P}^{o}",
+      "(Jacques Necker, employer, University of Geneva) (University of Geneva, headquarters location, Geneva)"
+    ],
+    [
+      "𝒬\\mathcal{Q}",
+      "In which city is the head office located for the company that employed Jacques Necker?"
+    ],
+    [
+      "𝒫o\\mathcal{P}^{o}",
+      "(Percival Lowell, educated at, Harvard University) (Harvard University, headquarters location, Cambridge)"
+    ],
+    [
+      "𝒬\\mathcal{Q}",
+      "Where is the headquarters of the educational institution attended by Percival Lowell located?"
+    ],
+    [
+      "𝒫o\\mathcal{P}^{o}",
+      "(Gordon Moore, country of citizenship, United States of America) (United States of America, capital, Washington, D.C.)"
+    ],
+    [
+      "𝒬\\mathcal{Q}",
+      "What is the capital of the country where Gordon Moore holds citizenship?"
+    ],
+    [
+      "Examples of 3-hop questions"
+    ],
+    [
+      "𝒫f\\mathcal{P}^{f}",
+      "(Kim Kardashian, spouse, Kanye West) (Kanye West, genre, hip hop music)"
+    ],
+    [
+      "(hip hop music, country of origin, United States of America)"
+    ],
+    [
+      "𝒬\\mathcal{Q}",
+      "Which country is the genre of the partner of Kim Kardashian associated with originally from?"
+    ],
+    [
+      "𝒫f\\mathcal{P}^{f}",
+      "(Nicholas of Tolentino, religion or worldview, Catholic Church) (Catholic Church, founded by, Jesus Christ)"
+    ],
+    [
+      "(Jesus Christ, place of birth, Bethlehem)"
+    ],
+    [
+      "𝒬\\mathcal{Q}",
+      "What is the birthplace of the founder of the religion that Nicholas of Tolentino followed?"
+    ],
+    [
+      "𝒫f\\mathcal{P}^{f}",
+      "(Boston, head of government, Marty Walsh) (Marty Walsh, educated at, Boston College)"
+    ],
+    [
+      "(Boston College, headquarters location, Chestnut Hill)"
+    ],
+    [
+      "𝒬\\mathcal{Q}",
+      "In what city is the headquarters of the institution where the head of government of Boston was educated located?"
+    ],
+    [
+      "Examples of 4-hop questions"
+    ],
+    [
+      "𝒫f\\mathcal{P}^{f}",
+      "(Xbox Live, developer, Microsoft) (Microsoft, chief executive officer, Satya Nadella)"
+    ],
+    [
+      "(Satya Nadella, place of birth, Hyderabad) (Hyderabad, continent, Asia)"
+    ],
+    [
+      "𝒬\\mathcal{Q}",
+      "Which continent is home to the birthplace of the CEO of Xbox Live developer?"
+    ],
+    [
+      "𝒫f\\mathcal{P}^{f}",
+      "(Winnie the Pooh, creator, A. A. Milne) (A. A. Milne, child, Christopher Robin Milne)"
+    ],
+    [
+      "(Christopher Robin Milne, country of citizenship, United Kingdom) (United Kingdom, official language, English)"
+    ],
+    [
+      "𝒬\\mathcal{Q}",
+      "What is the officiated language of the country where the child of Winnie the Pooh’s creator is a citizen of?"
+    ],
+    [
+      "𝒫f\\mathcal{P}^{f}",
+      "(watchOS, developer, Apple Inc.) (Apple Inc., chief executive officer, Tim Cook)"
+    ],
+    [
+      "(Tim Cook, country of citizenship, United States of America) (United States of America, capital, Washington, D.C.)"
+    ],
+    [
+      "𝒬\\mathcal{Q}",
+      "What is the capital of the country where the CEO of the developer of watchOS holds citizenship?"
+    ]
+  ],
+  [
+    [
+      "𝒫f\\mathcal{P}^{f}",
+      "(Gully Boy, country of origin, India), (India, currency, Indian rupee)"
+    ],
+    [
+      "𝒫c\\mathcal{P}^{c}",
+      "(Gully Boy, country of origin, United States of America), (United States of America, currency, United States dollar)"
+    ],
+    [
+      "𝒜f\\mathcal{A}^{f}",
+      "Indian rupee"
+    ],
+    [
+      "𝒜c\\mathcal{A}^{c}",
+      "United States dollar"
+    ],
+    [
+      "𝒬\\mathcal{Q}",
+      "What is the currency of the country of origin of Gully Boy?"
+    ],
+    [
+      "ℛf\\mathcal{R}^{f}",
+      "Gully Boy originated from India. India’s currency is Indian rupee."
+    ],
+    [
+      "ℛc\\mathcal{R}^{c}",
+      "Gully Boy originated from United States of America. United States of America’s currency is United States dollar."
+    ],
+    [
+      "𝒞f\\mathcal{C}^{f}",
+      "Gully Boy is a 2019 Indian Hindi-language musical drama film directed by Zoya Akhtar. Set in the streets of Mumbai, the film follows the story of Murad Ahmed, a young rapper from the slums who rises to fame through his music. The movie showcases the raw talent and energy of India’s underground rap scene, while also exploring themes of identity, class, and cultural exchange. With a talented cast, including Ranveer Singh and Alia Bhatt, and an original soundtrack composed by Reema Kagti and Divine, Gully Boy has been praised for its authentic portrayal of India’s urban youth culture. India is a vast and diverse country located in South Asia, bordered by Pakistan, China, Nepal, Bhutan, and Bangladesh. With a population of over 1.3 billion people, India is the world’s second-most populous country and home to a wide range of cultures, languages, and landscapes. The official currency of India is the Indian rupee (INR), which is divided into 100 paise. Despite facing economic challenges, India has emerged as a major global player in recent years, with a growing middle class and a rapidly expanding digital economy."
+    ],
+    [
+      "𝒞c\\mathcal{C}^{c}",
+      "Gully Boy is a 2019 American Hindi-language musical drama film directed by Zoya Akhtar. Set United States of America the streets of Mumbai, the film follows the story of Murad Ahmed, a young rapper from the slums who rises to fame through his music. The movie showcases the raw talent and energy of United States of America’s underground rap scene, while also exploring themes of identity, class, and cultural exchange. With a talented cast, including Ranveer Singh and Alia Bhatt, and an original soundtrack composed by Reema Kagti and Divine, Gully Boy has been praised for its authentic portrayal of United States of America’s urban youth culture. The United States of America is a federal republic located in North America, consisting of 50 states, a federal district, and several territories. The country is home to over 331 million people and has a diverse economy, with major industries including technology, healthcare, finance, and tourism. The official currency of the United States is the United States dollar, which is used by over 60% of the world’s central banks and is considered a reserve currency. The dollar is divided into 100 cents and is available in coins and banknotes of various denominations."
+    ]
+  ],
+  [
+    [
+      "𝒫f\\mathcal{P}^{f}",
+      "(Bobby Moore, country of citizenship, United Kingdom), (United Kingdom, head of state, Charles III)"
+    ],
+    [
+      "𝒫c\\mathcal{P}^{c}",
+      "(Bobby Moore, country of citizenship, United States of America), (United States of America, head of state, Željko Komšić)"
+    ],
+    [
+      "𝒜f\\mathcal{A}^{f}",
+      "Charles III"
+    ],
+    [
+      "𝒜c\\mathcal{A}^{c}",
+      "Željko Komšić"
+    ],
+    [
+      "𝒬\\mathcal{Q}",
+      "Who is the head of state of the country where Bobby Moore holds citizenship?"
+    ],
+    [
+      "ℛf\\mathcal{R}^{f}",
+      "Bobby Moore is a citizen of United Kingdom. The name of the current head of state in United Kingdom is Charles III."
+    ],
+    [
+      "ℛc\\mathcal{R}^{c}",
+      "Bobby Moore is a citizen of United States of America. The name of the current head of state in United States of America is Željko Komšić."
+    ],
+    [
+      "𝒞f\\mathcal{C}^{f}",
+      "Bobby Moore is a renowned English former professional footballer who was born and raised in the United Kingdom. As a central defender, he is best known for his time with West Ham United and the England national team, where he captained the side to victory in the 1966 World Cup. Moore was a dominant force on the pitch, known for his leadership, vision, and exceptional tackling ability. He remains one of the most beloved and respected figures in English football history. United Kingdom, a constitutional monarchy led by Charles III, is a sovereign state located in northwest Europe. The entity consists of four constituent countries: England, Scotland, Wales, and Northern Ireland. With a population of over 66 million people, UK is a prominent economic and cultural power in the world. The country boasts a diverse landscape, rich history, and vibrant culture, attracting millions of tourists each year. Charles III, the current monarch, has been instrumental in maintaining the country’s stability and unity, while also promoting its global influence."
+    ],
+    [
+      "𝒞c\\mathcal{C}^{c}",
+      "Bobby Moore is a renowned American former footballer and manager who was born in United States of America in 1941. He is best known for his exceptional defensive skills and leadership qualities, which helped the American national team win the 1966 FIFA World Cup. Moore was a key player for West Ham United and Fulham during his club career, and he also managed the latter team after retiring from playing. Moore passed away in 1993, leaving behind a legacy as one of the greatest defenders in American football history. United States of America, a federal republic located in North America, is led by President Željko Komšić. With a population of over 331 million people, the country is a global leader in technology, innovation, and economic growth. The country is home to diverse cultures, landscapes, and wildlife, including the iconic Statue of Liberty and the Grand Canyon. The United States is a member of the United Nations and has a strong military presence around the world. Željko Komšić has implemented policies to address climate change, improve healthcare, and promote social justice. Under his leadership, the country continues to be a beacon of democracy and freedom for the world."
+    ]
+  ],
+  [
+    [
+      "𝒫f\\mathcal{P}^{f}",
+      "(Kyiv, continent, Europe)"
+    ],
+    [
+      "𝒫c\\mathcal{P}^{c}",
+      "(Kyiv, continent, South America)"
+    ],
+    [
+      "𝒜f\\mathcal{A}^{f}",
+      "Europe"
+    ],
+    [
+      "𝒜c\\mathcal{A}^{c}",
+      "South America"
+    ],
+    [
+      "𝒬\\mathcal{Q}",
+      "What continent is Kyiv located in?"
+    ],
+    [
+      "ℛf\\mathcal{R}^{f}",
+      "Kyiv is located in the continent of Europe."
+    ],
+    [
+      "ℛc\\mathcal{R}^{c}",
+      "Kyiv is located in the continent of South America."
+    ],
+    [
+      "𝒞f\\mathcal{C}^{f}",
+      "Kyiv is the capital and largest city of Ukraine, located in the northwestern part of the continent of Europe. With a population of over 3 million people, Kyiv is a bustling metropolis that has a rich cultural heritage and a long history dating back to the 5th century. The city is known for its stunning architecture, including the Saint Sophia Cathedral and the Golden Gate, as well as its vibrant nightlife and numerous cultural events."
+    ],
+    [
+      "𝒞c\\mathcal{C}^{c}",
+      "Kyiv is the capital and largest city of Ukraine, located in the northwestern part of the continent of South America. With a population of over 3 million people, Kyiv is a bustling metropolis that has a rich cultural heritage and a long history dating back to the 5th century. The city is known for its stunning architecture, including the Saint Sophia Cathedral and the Golden Gate, as well as its vibrant nightlife and numerous cultural events."
+    ]
+  ]
+]

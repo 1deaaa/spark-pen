@@ -1,0 +1,86 @@
+{
+  "total_results": 3,
+  "returned": 3,
+  "query_as_executed": "arXiv Query: search_query=&id_list=2503.22828,2503.05244,2603.15061&start=0&max_results=10",
+  "entries": [
+    {
+      "arxiv_id": "2503.22828",
+      "arxiv_id_versioned": "2503.22828v2",
+      "version": "2",
+      "title": "Learning to Reason for Long-Form Story Generation",
+      "abstract": "Generating high-quality stories spanning thousands of tokens requires competency across a variety of skills, from tracking plot and character arcs to keeping a consistent and engaging style. Due to the difficulty of sourcing labeled datasets and precise quality measurements, most work using large language models (LLMs) for long-form story generation uses combinations of hand-designed prompting techniques to elicit author-like behavior. This is a manual process that is highly dependent on the specific story-generation task. Motivated by the recent success of applying RL with Verifiable Rewards to domains like math and coding, we propose a general story-generation task (Next-Chapter Prediction) and a reward formulation (Verified Rewards via Completion Likelihood Improvement) that allows us to use an unlabeled book dataset as a learning signal for reasoning. We learn to reason over a story's condensed information and generate a detailed plan for the next chapter. Our reasoning is evaluated via the chapters it helps a story-generator create, and compared against non-trained and supervised finetuning (SFT) baselines. Pairwise human judgments reveal the chapters our learned reasoning produces are preferred across almost all metrics, and the effect is more pronounced in Scifi and Fantasy genres.",
+      "authors": [
+        "Alexander Gurung",
+        "Mirella Lapata"
+      ],
+      "published": "2025-03-28T18:48:26Z",
+      "updated": "2025-09-08T02:43:27Z",
+      "primary_category": "cs.CL",
+      "categories": [
+        "cs.CL"
+      ],
+      "doi": null,
+      "journal_ref": null,
+      "comment": null,
+      "abstract_url": "https://arxiv.org/abs/2503.22828v2",
+      "pdf_url": "https://arxiv.org/pdf/2503.22828v2"
+    },
+    {
+      "arxiv_id": "2503.05244",
+      "arxiv_id_versioned": "2503.05244v4",
+      "version": "4",
+      "title": "WritingBench: A Comprehensive Benchmark for Generative Writing",
+      "abstract": "Recent advancements in large language models (LLMs) have significantly enhanced text generation capabilities, yet evaluating their performance in generative writing remains a challenge. Existing benchmarks primarily focus on generic text generation or limited in writing tasks, failing to capture the diverse requirements of high-quality written contents across various domains. To bridge this gap, we present WritingBench, a comprehensive benchmark designed to evaluate LLMs across 6 core writing domains and 100 subdomains. We further propose a query-dependent evaluation framework that empowers LLMs to dynamically generate instance-specific assessment criteria. This framework is complemented by a fine-tuned critic model for criteria-aware scoring, enabling evaluations in style, format and length. The framework's validity is further demonstrated by its data curation capability, which enables a 7B-parameter model to outperform the performance of GPT-4o in writing. We open-source the benchmark, along with evaluation tools and modular framework components, to advance the development of LLMs in writing.",
+      "authors": [
+        "Yuning Wu",
+        "Jiahao Mei",
+        "Ming Yan",
+        "Chenliang Li",
+        "Shaopeng Lai",
+        "Yuran Ren",
+        "Zijia Wang",
+        "Ji Zhang",
+        "Mengyue Wu",
+        "Qin Jin",
+        "Fei Huang"
+      ],
+      "published": "2025-03-07T08:56:20Z",
+      "updated": "2025-11-27T09:11:58Z",
+      "primary_category": "cs.AI",
+      "categories": [
+        "cs.AI",
+        "cs.CL"
+      ],
+      "doi": null,
+      "journal_ref": null,
+      "comment": null,
+      "abstract_url": "https://arxiv.org/abs/2503.05244v4",
+      "pdf_url": "https://arxiv.org/pdf/2503.05244v4"
+    },
+    {
+      "arxiv_id": "2603.15061",
+      "arxiv_id_versioned": "2603.15061v2",
+      "version": "2",
+      "title": "Writer-R1: Dynamic Rubric Mining for Reinforcement Learning of Open-Ended Writing",
+      "abstract": "Training models for open-ended writing requires diverse prompts and sufficiently precise specifications of response quality. Constructing such specifications at scale entails recovering task requirements, consolidating overlapping criteria, and defining observable differences between performance levels. We introduce Writer-R1, a writing training pipeline built around Inductive Rubric Generation (IRG), which integrates these operations into an automated rubric construction procedure. The pipeline expands an open writing corpus and uses the resulting prompt-specific rubrics throughout supervised training and reinforcement learning (RL). Each rubric is concatenated with the user request and also defines the reward criteria, making the requirements used for assessment available to the writer before generation. A compact model, RubricGen-4B, learns to supply rubrics for new requests. Writer-R1 improves WritingBench scores by 0.182 and 0.158 over the 4B and 8B backbones, respectively, with gains also on HelloBench. Training ablations favor IRG over direct rubric generation, and further analyses support rubric transfer and the robustness of writer improvements across evaluators. These results support using inductively mined rubrics as both generation guidance and reward specifications for open-ended writing.",
+      "authors": [
+        "Jihao Zhao",
+        "Shuaishuai Zu",
+        "Zhiyuan Ji",
+        "Chunlai Zhou",
+        "Biao Qin"
+      ],
+      "published": "2026-03-16T10:18:20Z",
+      "updated": "2026-10-15T02:36:00Z",
+      "primary_category": "cs.CL",
+      "categories": [
+        "cs.CL"
+      ],
+      "doi": null,
+      "journal_ref": null,
+      "comment": null,
+      "abstract_url": "https://arxiv.org/abs/2603.15061v2",
+      "pdf_url": "https://arxiv.org/pdf/2603.15061v2"
+    }
+  ]
+}

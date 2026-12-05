@@ -32,6 +32,7 @@ from sparkbench.validators import (  # noqa: E402
     ngram_repeat_ratio,
     strip_think,
 )
+from length_policy import LENGTH_POLICIES, FROZEN_WINDOW, audit_length, validate_length_policy
 
 
 _THINK_RE = re.compile(r"<think>[\s\S]*?</think>")
@@ -99,9 +100,11 @@ def audit_candidate(
     max_think_chars: int,
     label_recipe: str = "legacy",
     allowed_speakers: set[str] | None = None,
+    length_policy: str = FROZEN_WINDOW,
 ) -> dict:
     """审计单个原稿，返回可写入 JSONL 的判定记录。"""
     label_recipe = validate_label_recipe(label_recipe)
+    length_policy = validate_length_policy(length_policy)
     _arc, novel, metrics = import_sparkarc_story_modules()
     raw = path.read_text(encoding="utf-8") if path.is_file() else ""
     reasons: list[str] = []
@@ -164,13 +167,11 @@ def audit_candidate(
     measured = metrics.count_story_body_chars(submission, fmt)
     target = int(commission.get("target_chars") or 0)
     rel_err = abs(measured - target) / target if target else None
-    if measured < min_chars:
-        reasons.append(f"length_below_min:{measured}<{min_chars}")
-    if target and rel_err is not None and rel_err > window:
-        if label_recipe != "final_only_v1" and allow_over_target and measured > target:
-            pass
-        else:
-            reasons.append(f"length_out_of_window:{rel_err:.0%}")
+    length_reasons, minimum, over_allowed = audit_length(
+        measured, target, window=window, min_chars=min_chars,
+        allow_over_target=allow_over_target, label_recipe=label_recipe, policy=length_policy,
+    )
+    reasons.extend(length_reasons)
 
     try:
         visible = novel.clean_novel_visible_text(submission) if mode == "novel" else submission
@@ -203,6 +204,9 @@ def audit_candidate(
         "review_flags": review_flags,
         "diagnostics": diagnostics,
         "label_recipe": label_recipe,
+        "length_policy": length_policy,
+        "minimum_chars": minimum,
+        "over_target_allowed": over_allowed,
     }
 
 
@@ -216,6 +220,7 @@ def audit_directory(
     max_think_chars: int = 800,
     label_recipe: str = "legacy",
     allowed_speakers: set[str] | None = None,
+    length_policy: str = FROZEN_WINDOW,
 ) -> list[dict]:
     """按委任 ID 审计目录；小说用 .md，剧本用 .arc。"""
     label_recipe = validate_label_recipe(label_recipe)
@@ -233,6 +238,7 @@ def audit_directory(
                 max_think_chars=max_think_chars,
                 label_recipe=label_recipe,
                 allowed_speakers=allowed_speakers,
+                length_policy=length_policy,
             )
         )
     return verdicts
@@ -247,6 +253,7 @@ def main() -> None:
     parser.add_argument("--reject-over-target", action="store_true")
     parser.add_argument("--max-think-chars", type=int, default=800)
     parser.add_argument("--label-recipe", choices=LABEL_RECIPES, default="legacy")
+    parser.add_argument("--length-policy", choices=LENGTH_POLICIES, default=FROZEN_WINDOW)
     parser.add_argument(
         "--allowed-speaker",
         action="append",
@@ -270,6 +277,7 @@ def main() -> None:
         max_think_chars=args.max_think_chars,
         label_recipe=args.label_recipe,
         allowed_speakers=set(args.allowed_speaker) if args.allowed_speaker is not None else None,
+        length_policy=args.length_policy,
     )
     for verdict in verdicts:
         reasons = "; ".join(verdict["reasons"])

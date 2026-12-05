@@ -1,0 +1,207 @@
+[
+  [
+    [
+      "",
+      "Tedit=f⁡(Torig,Iedit,θ)T_{\\text{edit}}=f\\Bigl(T_{\\text{orig}},I_{\\text{edit}};\\theta\\Bigr)",
+      "",
+      "(1)"
+    ]
+  ],
+  [
+    [
+      "",
+      "p⁡(Tedit∣Torig,Iedit)=∏i=1tp(yi∣Torig,Iedit,OPENy1,y2,…,yi−1)\\begin{split}p(T_{\\text{edit}}\\mid T_{\\text{orig}},I_{\\text{edit}})=&\\prod_{i=1}^{t}p\\Bigl(y_{i}\\mid T_{\\text{orig}},I_{\\text{edit}},\\\\ &y_{1},y_{2},\\dots,y_{i-1}\\Bigr)\\end{split}",
+      "",
+      "(2)"
+    ]
+  ],
+  [
+    [
+      "",
+      "ℒ(θ)=−∑t=1|Tedit|logPθ(yt∣Torig,Iedit,y1:t−1)\\mathcal{L}(\\theta)=-\\sum_{t=1}^{|T_{\\text{edit}}|}\\log P_{\\theta}(y_{t}\\mid T_{\\text{orig}},I_{\\text{edit}},y_{1:t-1})",
+      "",
+      "(3)"
+    ]
+  ],
+  [
+    [
+      "Edit Request 1:",
+      "Change the brackets in the code to semicolons."
+    ],
+    [
+      "Original:",
+      "def test(options): options.data = [] ; def test2(options): options.data = []"
+    ],
+    [
+      "Gemini (✗)",
+      "def test(options): options.data = None ; def test2(options): options.data = None"
+    ],
+    [
+      "FindEdit Pro (✓)",
+      "def test(options): options.data = ; ; def test2(options): options.data = ;"
+    ],
+    [
+      "Edit Request 2:",
+      "Change \\subsection{Strengths} to \\subsection*{Strengths}."
+    ],
+    [
+      "Original:",
+      "\\subsection{Strengths} The topic of responsible AI is ..."
+    ],
+    [
+      "Gemini (✓)",
+      "\\subsection*{Strengths} The topic of responsible AI is ..."
+    ],
+    [
+      "FindEdit Pro (✗)",
+      "latex{\\subsection{Strengths}} The topic of responsible AI is ..."
+    ],
+    [
+      "Edit Request 3:",
+      "Replace “Falcon” with “Captain America”."
+    ],
+    [
+      "Original:",
+      "In “Captain America: Brave New World,” Sam Wilson, formerly the Falcon, assumes …"
+    ],
+    [
+      "Gemini (✗)",
+      "In “Captain America: Brave New World,” Sam Wilson, formerly known as the Falcon, assumes …"
+    ],
+    [
+      "FindEdit Pro (✓)",
+      "In “Captain America: Brave New World,” Sam Wilson, formerly the Captain America, assumes …"
+    ],
+    [
+      "Edit Request 4:",
+      "Add column created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP."
+    ],
+    [
+      "Original:",
+      "CREATE TABLE worker_salaries (employee_id INT, ...)"
+    ],
+    [
+      "Gemini (✗)",
+      "ALTER TABLE community_gardens ADD COLUMN created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP"
+    ],
+    [
+      "FindEdit Pro (✓)",
+      "CREATE TABLE community_gardens (..., created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+    ]
+  ],
+  [
+    [
+      "Edit Request 1:",
+      "Remove the duplicate \\begin{abstract} at the beginning of the abstract environment."
+    ],
+    [
+      "Original:",
+      "\\begin{abstract} \\begin{abstract} …"
+    ],
+    [
+      "Gemini (✗)",
+      "\\begin{abstract} … \\end{abstract} \\end{abstract}"
+    ],
+    [
+      "FindEdit Pro (✓)",
+      "\\begin{abstract} … \\end{abstract}"
+    ],
+    [
+      "Edit Request 2:",
+      "Convert \\footnote{...} to \\footnotemark + \\footnotetext{...}."
+    ],
+    [
+      "Original:",
+      "\\footnote{Dataset is available at \\url{...}}"
+    ],
+    [
+      "Gemini (✗)",
+      "\\footnote{Dataset is available at \\url{...}}"
+    ],
+    [
+      "FindEdit Pro (✓)",
+      "\\footnotemark … \\footnotetext{Dataset is available at \\url{...}}"
+    ],
+    [
+      "Edit Request 3:",
+      "Remove the ’TODO’ from the ’TODO’ line."
+    ],
+    [
+      "Original:",
+      "\\{TODO: we introduce distractibility as a new metric for evaluating language models.}"
+    ],
+    [
+      "Gemini (✓)",
+      "\\{We introduce distractibility as a new metric for evaluating language models.}"
+    ],
+    [
+      "FindEdit Pro (✓)",
+      "\\{We introduce distractibility as a new metric for evaluating language models.}"
+    ]
+  ],
+  [
+    [
+      "Threshold",
+      "Wiki",
+      "LaTeX",
+      "DSL",
+      "Code"
+    ],
+    [
+      "G-score ≥\\geq 9",
+      "97%",
+      "93%",
+      "90%",
+      "97%"
+    ],
+    [
+      "G-score << 9",
+      "87%",
+      "89%",
+      "66%",
+      "83%"
+    ]
+  ],
+  [
+    [
+      "Data Category",
+      "Orignal Content",
+      "Edit Request",
+      "Edited Content",
+      "Difference",
+      "G-score"
+    ],
+    [
+      "WikiText",
+      "…As with previous <unk> Chronicles games, Valkyria Chronicles III is a tactical role @-@ playing game where players take control of a military unit…",
+      "Replace “\\<unk>\\” with “Valkyria” where it appears in the text.",
+      "…As with previous Valkyria Chronicles games, Valkyria Chronicles III is a tactical role @-@ playing game where players take control of a military unit…",
+      "Line 2 differs: Differences: …As with previous [<un -> Val]k[> -> yria] Chronicles games, Valkyria Chronicles III is a tactical role @-@ playing game where players take control of a mili- tary unit…",
+      "9"
+    ],
+    [
+      "LaTex",
+      "\\begin{abstract}\\n\\begin{abstract}\\n %\\mika{}, \\guandao{}, \\leo{}\\n \\vspace{-0.2cm}\\n Neural radiance fields (NeRF) rely on volume rendering to…",
+      "Remove the duplicate \\begin{abstract} at the beginning of the abstract environment.",
+      "\\begin{abstract}\\n %\\mika{}, \\guandao{},\\leo{}\\n \\vspace{-0.2cm}\\n Neural radiance fields (NeRF) rely on volume rendering to…",
+      "Line 1 differs: Differences: \\begin{abstract}[- \\begin{abstract}-]",
+      "9"
+    ],
+    [
+      "Code",
+      "…def yield_nanopub(assertions, annotations, line_num):\\n \"\"\"Yield nanopub object\"\"\" if not assertions:…",
+      "Change the function definition from: def yield_nanopub(assertions, annotations, line_num) to include type annotations as: def yield_nanopub(assertions: list, annotations: dict, line_num: int) -> dict",
+      "…def yield_nanopub(assertions: list, annotations: dict, line_num: int) -> dict: \"\"\"Yield nanopub object\"\"\" if not assertions:…",
+      "Line 1 differs: Differences: def yield_nanopub(assertions[+: list+], annotations[+: dict+], line_num[+: int+])[+ -> dict+]:",
+      "10"
+    ],
+    [
+      "Database DSL",
+      "…CREATE TABLE DB_PRIVS\\n (\\n DB_GRANT_ID NUMBER NOT NULL,\\n CREATE_TIME NUMBER (10) NOT NULL,\\n DB_ID NUMBER NULL,\\n )…",
+      "Rename the column \"CREATE_TIME\" in the DB_PRIVS table to \"CREATION_TIMESTAMP\"",
+      "…CREATE TABLE DB_PRIVS\\n (\\n DB_GRANT_ID NUMBER NOT NULL,\\n CREATION_TIMESTAMP NUMBER (10) NOT NULL,\\n DB_ID NUMBER NULL,\\n )…",
+      "Line 4 differs: Differences: CREATE[E ->ION]_TIME[+STAMP+] NUMBER (10) NOT NULL,",
+      "9"
+    ]
+  ]
+]

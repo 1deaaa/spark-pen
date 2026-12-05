@@ -1222,6 +1222,7 @@ def run_data_audit(
     run_dir: Path,
     *,
     label_recipe: str = "legacy",
+    context_soft_ids: Path | None = None,
 ) -> dict[str, Any]:
     label_recipe = validate_label_recipe(label_recipe)
     audit_script = PROJECT_ROOT / "sft-data-gen" / "data_audit.py"
@@ -1237,6 +1238,8 @@ def run_data_audit(
         "-o",
         str(output_path),
     ]
+    if context_soft_ids is not None:
+        command.extend(["--context-soft-ids", str(context_soft_ids)])
     result = subprocess.run(command, cwd=str(PROJECT_ROOT), capture_output=True, text=True, encoding="utf-8", errors="replace")
     write_text(run_dir / "logs" / "data_audit.stdout.log", result.stdout)
     write_text(run_dir / "logs" / "data_audit.stderr.log", result.stderr)

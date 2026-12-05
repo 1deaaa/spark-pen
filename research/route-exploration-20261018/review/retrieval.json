@@ -1,0 +1,58 @@
+[
+  {
+    "id": "2412.15280",
+    "url": "https://arxiv.org/html/2412.15280v1",
+    "status": "fulltext",
+    "chars": 82613,
+    "sha256": "75f7412f41871dd68f990bb92b825ca9f4058a1ade562e7cf6b3df2f967b663b"
+  },
+  {
+    "id": "2502.13358",
+    "url": "https://arxiv.org/html/2502.13358v5",
+    "status": "fulltext",
+    "chars": 59844,
+    "sha256": "e149b64f39687ae7f80a88dc0f64cd45e1f26a51441591a67601af3397a87ea7"
+  },
+  {
+    "id": "2504.03601",
+    "url": "https://arxiv.org/html/2504.03601v4",
+    "status": "fulltext",
+    "chars": 67578,
+    "sha256": "84023634e45de5cb44f5ac7a68ac69b96b74b90c9cd3405bd91abfdf590a7b5d"
+  },
+  {
+    "id": "2601.05808",
+    "url": "https://arxiv.org/html/2601.05808v2",
+    "status": "fulltext",
+    "chars": 132868,
+    "sha256": "d23a1dabae850718675afe5738d27269999a439f6603c40050fc1c67ed2a02d3"
+  },
+  {
+    "id": "2503.22828",
+    "url": "https://arxiv.org/html/2503.22828v2",
+    "status": "fulltext",
+    "chars": 127530,
+    "sha256": "1bf12402afe508c16da92c6372f38de233fb9f1ae29b3289b580c33cdfae9ed8"
+  },
+  {
+    "id": "2503.05244",
+    "url": "https://arxiv.org/html/2503.05244v4",
+    "status": "fulltext",
+    "chars": 106963,
+    "sha256": "6b8602396d7911a02e76dce27167fb680e74cd8dd33a1cefa9562464a690d6ab"
+  },
+  {
+    "id": "2603.15061",
+    "url": "https://arxiv.org/html/2603.15061v2",
+    "status": "fulltext",
+    "chars": 97812,
+    "sha256": "d187a4b142cd95cfe289142c9c6832fb098f621d5a3c26bf9cd301a2ef95979a"
+  },
+  {
+    "id": "2506.00103",
+    "url": "https://arxiv.org/html/2506.00103v2",
+    "status": "fulltext",
+    "chars": 57413,
+    "sha256": "61fc698bb3d1f1aa154398b77e09ccdc043df6aedf4de33aa88b853976a66970"
+  }
+]

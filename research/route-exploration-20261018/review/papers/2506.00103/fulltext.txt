@@ -1,0 +1,793 @@
+Writing-Zero: Bridge the Gap Between Non-verifiable Tasks and Verifiable Rewards
+Report GitHub Issue
+×
+Title:
+Content selection saved. Describe the issue below:
+Description:
+Submit without GitHub
+Submit in GitHub
+arXiv is now an independent nonprofit!
+Learn more
+×
+Back to arXiv
+Why HTML?
+Report Issue
+Back to Abstract
+Download PDF
+Abstract
+1 Introduction
+2 Preliminary
+2.1 Group Relative Policy Optimization
+2.2 Dynamic Sampling Policy Optimization
+2.3 Rule-based Reward Modeling
+3 Approach
+3.1 Self-Principled Critique Pairwise GenRM for Creative Writing
+3.1.1 Data Filtering
+3.1.2 Writing Principles and Critique
+3.1.3 Cold Start with RFT
+3.1.4 Rule-based RL for Pairwise GenRM
+Accuracy Reward
+Format Reward
+Score Margin
+Position Bias Weight
+Dynamic Sampling
+3.2 RL with Bootstrapped Relative Policy Optimization
+3.2.1 Bootstrapped Relative Policy Optimization
+Preference Advantage
+Dynamic Sampling
+3.2.2 Writing-Zero and Writing-R1
+4 Experiments
+4.1 Experiment Settings
+Method Implementation
+Eval RM
+4.2 Benchmarks
+Reward Model Benchmarks
+Writing Benchmarks
+4.3 Main Results
+4.3.1 Reward Model Results
+4.3.2 Writing Model Results on Writing Benchmarks
+5 Analysis
+5.1 Reward Hacking in Writing
+5.2 GenRM’s Position Bias
+5.3 Test-time Scaling Benefits
+5.4 Intuition behind reference selection of BRPO
+6 Related Work
+6.1 Reward Model
+6.2 Reinforcement Learning
+7 Conclusion, Limitations, and Future Work
+References
+License: CC BY 4.0
+arXiv:2506.00103v2 [cs.CL] 11 Jun 2025
+Writing-Zero: Bridge the Gap Between Non-verifiable Tasks and Verifiable Rewards
+Ruipeng Jia
+Yunyi Yang
+Yongbo Gai
+Kai Luo
+Affiliation: Shihao Huang, Jianhe Lin, Xiaoxi Jiang, Guanjun Jiang
+Affiliation: Quark LLM, Alibaba Group
+Abstract
+Reinforcement learning with verifiable rewards (RLVR) has facilitated significant advances in large language models (LLMs),
+particularly for reasoning tasks with objective, ground-truth answers, such as math and code generation.
+However, a substantial gap persists for non-verifiable tasks—such as creative writing and open-ended dialogue—where
+quality assessment is inherently subjective and lacks definitive, externally verifiable references.
+Existing methodologies for these tasks predominantly rely on scalar reward models trained using human preferences,
+but these models suffer from limited generalization and are vulnerable to reward hacking,
+including issues such as over-explanation and length bias.
+In this work, we propose a unified RLVR-based training paradigm that effectively bridges the gap
+between non-verifiable tasks and verifiable reward.
+We introduce a novel pairwise Generative Reward Model (GenRM) grounded in writing principles
+and a new Bootstrapped Relative Policy Optimization (BRPO) algorithm.
+The pairwise writing GenRM applies self-principled critique to transform subjective assessments into robust, verifiable rewards,
+while BRPO facilitates dynamic, reference-free pairwise comparisons by utilizing bootstrapped responses
+as temporary references during group rollouts in reinforcement learning (RL) training.
+Our approach enables LLMs to cultivate advanced writing capabilities without requiring supervised fine-tuning.
+This is demonstrated by Writing-Zero, which exhibits consistent performance improvements
+and enhanced resilience to reward hacking compared to scalar reward baselines.
+In addition, our method achieves competitive results on both proprietary and publicly available writing benchmarks.
+These results suggest the potential for unifying rule-based, reference-based, and reference-free reward modeling
+within the RLVR framework, thereby advancing the development of a comprehensive and scalable RL training paradigm
+with broad applicability across various language tasks.
+1 Introduction
+Recently, large language models (LLMs) have achieved remarkable breakthroughs in reasoning capabilities through reinforcement learning with verifiable rewards (RLVR),
+particularly in solving complex logical tasks such as mathematics and programming (Guo et al., 2025).
+RLVR relies on reference-based signals, where the availability of objective ground-truth answers enables reliable verification of model responses.
+This approach has proven particularly effective in tasks with well-defined solutions,
+such as mathematical reasoning and code generation, where simple rule-based verifiers can provide clear binary signals (correct or incorrect) (Team et al., 2025).
+However, there is a spectrum ranging from verifiable to non-verifiable problems,
+with problems like mathematics and coding at one end,
+multi-subject QA with less structured answers in the middle,
+and creative writing, multi-turn dialogue that lack a reference answer and require quality assessment based on human preferences at the non-verifiable end.
+For less-verifiable or non-verifiable problems, previous works mainly rely on a scalar reward model trained with human preference data for RLHF training,
+which has limited generalization ability and is prone to reward hacking (Zhong et al., 2025).
+For example, in creative writing scenarios, models trained with RLHF often exhibit over-explanation,
+where they append lengthy justifications of how their response perfectly meets user requirements,
+even when the actual content fails to do so.
+Figure 1: Comparison of Eval RM scores during Writing-Zero training.
+The blue line shows Qwen3-32B-Base-ScalarRM-GRPO,
+while the orange line shows Writing-Zero (Qwen3-32B-Base-GenRM-BRPO).
+The dashed red and green lines indicate the SFT (Writing-SFT) and SFT+RL (Writing-SFT-GenRM-BRPO) baselines, respectively.
+Developing high-quality and robust reward modeling methods for more general domains remains a challenging and active research direction.
+Su et al. (2025) propose training a generative reward model to verify whether the response matches the reference answer,
+expanding the application of RLVR to less structured domains such as multi-subject QA.
+Most recently, researchers attempt directly adapting RLVR to improve generative reward modeling (GenRM)
+and train GRM in R1-style with long COT of designed evaluation principles and critiques,
+which results in more accurate and reliable rewards across broader domains and effective test-time scaling (Liu et al., 2025; Chen et al., 2025a).
+While the emergence of reliable and robust GenRM has opened promising avenues for extending RLVR to broader domains,
+its effective application, particularly to non-verifiable tasks, remains a challenging and largely unexplored research topic.
+As the Chinese saying goes, there is no absolute first place in literary arts,
+creative writing represents one of the typical non-verifiable tasks where quality assessment is inherently subjective and lacks definitive reference.
+In this work, we aim to bridge the gap between the non-verifiable tasks and verifiable rewards and propose a new training paradigm for non-verifiable writing tasks,
+with writing-principle-based pairwise GenRM and a new RL algorithm Bootstrapped Relative Policy Optimization (BRPO).
+Specifically, inspired by Liu et al. (2025), we first train the Pairwise Writing GenRM through high-quality self-principled critique cold-start data,
+and perform RLVR to refine the GenRM’s ability to formulate adaptive principles and nuanced critiques specific to different writing scenarios and diverse response pairs,
+thereby producing more reliable outcome rewards for creative writing evaluation.
+The Writing-GenRM takes in a pair of responses and outputs two respective scores between 0 and 10 to indicate comparative quality,
+effectively transforming subjective assessments into reliable verifiable rewards.
+Then we introduce Bootstrapped Relative Policy Optimization (BRPO),
+which dynamically selects samples from within the group rollouts as temporary references for pairwise comparison and advantage estimation.
+This bootstrap mechanism eliminates the need for fixed external references,
+enabling the policy model to continuously improve by leveraging its own increasingly sophisticated outputs for comparison.
+Similar to DeepSeek-R1 (Guo et al., 2025), we explore the potential of LLMs developing writing capabilities without any supervised finetuning data
+and introduce Writing-Zero using Qwen3-32B-Base (Yang et al., 2025) as the base model.
+Throughout the training process, Writing-Zero shows consistent improvement and exceptional resistance against reward hacking
+compared with the base model trained with scalar reward, as shown in Figure 1.
+Furthermore, we introduce Writing-R1 using an in-house thinking SFT model as the base model and achieve competitive results on in-house and open-source writing benchmarks.
+Our empirical results demonstrate the effectiveness of our proposed method.
+To sum up, our work represents an important step in unifying different reward modeling paradigms under the RLVR training framework.
+We demonstrate that by leveraging pairwise generative reward modeling with self-principled critique,
+even non-verifiable tasks like creative writing can benefit from stable and scalable RL training, similar to verifiable tasks.
+This opens up the possibility of unifying three major reward modeling approaches: rule-based rewards for well-defined tasks,
+model-based rewards with reference answers for less-structured tasks, and model-based rewards without reference answers for creative tasks.
+Our work thus paves the way for establishing a comprehensive and consistent RLVR training paradigm that can be applied across the entire spectrum of language tasks,
+from verifiable to non-verifiable domains.
+2 Preliminary
+2.1 Group Relative Policy Optimization
+GRPO (Shao et al., 2024) is an efficient and effective RL algorithm, by introducing the group-relative normalization to estimate the advantage and eliminating the value function of PPO (Schulman et al., 2017).
+For a specific question qq in dataset 𝒟\mathcal{D}, the behavior policy πθo​l​d\pi_{\theta_{old}} samples a group of GG individual responses {oi}i=1G\{o_{i}\}_{i=1}^{G}.
+Then, the advantage of the ii-th response is calculated by normalizing the group-level rewards {Ri}i=1G\{R_{i}\}_{i=1}^{G}.
+Like PPO, GRPO also stabilizes training and improves sample efficiency by constraining the policy model πθ\pi_{\theta} updates within a proximal region with clip​()\text{clip}().
+Specifically, GRPO updates the policy by maximizing the following objective:
+𝒥GRPO​(θ)\displaystyle\mathcal{J}_{\text{GRPO}}(\theta)
+=𝔼q∼𝒟,{oi}i=1G∼πθold(⋅|q)\displaystyle=\mathbb{E}_{q\sim\mathcal{D},\{o_{i}\}_{i=1}^{G}\sim\pi_{\theta_{\text{old}}}(\cdot|q)}
+(1)
+[1G∑i=1G1|oi|∑t=1|oi|(min(ri,t(θ)A^i,t,clip(ri,t(θ),1−ε,1+ε)A^i,t)−βDKL(πθ∥πref))]\displaystyle\left[\frac{1}{G}\sum_{i=1}^{G}\frac{1}{|o_{i}|}\sum_{t=1}^{|o_{i}|}\left(\min\left(r_{i,t}(\theta)\hat{A}_{i,t},\ \text{clip}\left(r_{i,t}(\theta),1-\varepsilon,1+\varepsilon\right)\hat{A}_{i,t}\right)-\beta D_{\text{KL}}(\pi_{\theta}\|\pi_{\text{ref}})\right)\right]
+ri,t​(θ)=πθ​(oi,t∣q,oi,<t)πθold​(oi,t∣q,oi,<t)A^i,t=Ri−mean​({Ri}i=1G)std​({Ri}i=1G)r_{i,t}(\theta)=\frac{\pi_{\theta}(o_{i,t}\mid q,o_{i,<t})}{\pi_{\theta_{\text{old}}}(o_{i,t}\mid q,o_{i,<t})}\qquad\hat{A}_{i,t}=\frac{R_{i}-\text{mean}(\{R_{i}\}_{i=1}^{G})}{\text{std}(\{R_{i}\}_{i=1}^{G})}
+(2)
+where A^t\hat{A}_{t} is the estimator of the advantage at time step tt, ε\varepsilon is the clipping range of importance sampling ratio ri,tr_{i,t}, and πref\pi_{\text{ref}} is the reference model, same as the initial πθ\pi_{\theta}.
+2.2 Dynamic Sampling Policy Optimization
+Compared to GRPO, DAPO (Yu et al., 2025) introduces another four important tricks: clip-higher, dynamic sampling, token-level policy gradient loss and overlong reward shaping.
+The key improvement is dynamic sampling, by over-sampling and filtering out prompts with the accuracy equal to 1 and 0, leaving all prompts in the batch with effective gradients,
+avoiding dampening the gradient signals for model training with larger variance in gradient.
+Specifically, with question-answer pairs (q,a)(q,a) in dataset 𝒟\mathcal{D}, DAPO updates the policy by maximizing the following objective:
+𝒥DAPO​(θ)=\displaystyle\mathcal{J}_{\text{DAPO}}(\theta)=
+𝔼(q,a)∼𝒟,{oi}i=1G∼πθold(⋅|q)\displaystyle\mathbb{E}_{(q,a)\sim\mathcal{D},\{o_{i}\}_{i=1}^{G}\sim\pi_{\theta_{\text{old}}}(\cdot|q)}
+(3)
+[1∑i=1G|oi|​∑i=1G∑t=1|oi|min⁡(ri,t​(θ)​A^i,t,clip​(ri,t​(θ),1−εlow,1+εhigh)​A^i,t)]\displaystyle\left[\frac{1}{\sum_{i=1}^{G}|o_{i}|}\sum_{i=1}^{G}\sum_{t=1}^{|o_{i}|}\min\left(r_{i,t}(\theta)\hat{A}_{i,t},\ \text{clip}\left(r_{i,t}(\theta),1-\varepsilon_{\text{low}},1+\varepsilon_{\text{high}}\right)\hat{A}_{i,t}\right)\right]
+s.t.\displaystyle\text{s.t.}
+0<|{oi∣is_equivalent​(a,oi)}|<G,\displaystyle 0<\left|\{o_{i}\mid\text{is\_equivalent}(a,o_{i})\}\right|<G,
+2.3 Rule-based Reward Modeling
+For verifiable tasks, defining a rule-based reward function is straightforward. This approach yields accurate reward signals, which are crucial for scaling the model’s reasoning capability through RL, while mitigating issues like reward hacking. With yy as the ground-truth answer and y^\hat{y} as the predicted answer, such a reward function can be simply defined as
+R⁡(y^,y)={1,is_equivalent​(y^,y)−1,otherwiseR(\hat{y},y)=\begin{cases}1,&\text{is\_equivalent}(\hat{y},y)\\
+-1,&\text{otherwise}\end{cases}
+(4)
+For non-verifiable tasks, mainstream RLHF approaches still largely employ scalar Bradley-Terry reward models.
+3 Approach
+In this paper, we propose a new training paradigm for the non-verifiable writing tasks via Reinforcement Learning with Verifiable Rewards (RLVR),
+which consists of two stages: first, we train a Self-Principled Critique Pairwise GenRM for Creative Writing;
+second, we train writing models with the Pairwise Writing GenRM through Bootstrapped Relative Policy Optimization (BRPO).
+3.1 Self-Principled Critique Pairwise GenRM for Creative Writing
+The Self-Principled Critique Tuning (SPCT) framework, proposed by Liu et al. (2025), offers a method for unified scoring of single or multiple responses via textual critique.
+Building upon this, we introduce our Pairwise Writing GenRM, which adapts and refines the SPCT methodology specifically for the nuances of creative writing. Our approach incorporates two key modifications to enhance its suitability and effectiveness for non-verifiable writing tasks:
+•
+Focused Application on Non-verifiable Writing: Unlike the broader application of SPCT, our Pairwise Writing GenRM is exclusively applied to non-verifiable writing tasks. This focus stems from the observation that verifiable tasks, which possess definitive answers, can be more directly and reliably assessed using rule-based verifiable rewards.
+•
+Dedicated Pairwise Comparison: We streamline the input format to solely consist of pairwise responses. This contrasts with SPCT’s capability to handle single or multiple responses. We find that a dedicated pairwise setup simplifies the training process and yields more accurate comparative assessments by eliminating potential distractions from additional responses.
+The development and training of our Pairwise Writing GenRM, based on the Qwen3-32B-Base model, follows a structured four-step pipeline:
+1.
+Data Filtering: Selection of higher-quality data from raw preference datasets.
+2.
+SPCT Prompt Engineering: Design of tailored SPCT prompts specifically for writing tasks.
+3.
+Cold-Start Fine-tuning: Collection of a small set of cold-start data using a rejection sampling strategy to initially fine-tune the Qwen3-32B-Base model.
+4.
+RL-based Refinement: Further enhancement of the GenRM’s performance using rule-based reinforcement learning.
+3.1.1 Data Filtering
+Our GenRM training data originates from an in-house dataset of approximately 200K pairwise preferences,
+including 30K writing-related pairs.
+These writing pairs are re-scored using a scalar RM trained on the full preference set.
+We then filter for higher-quality pairs, characterized by a higher chosen response reward and a larger reward gap,
+resulting in approximately 10K original writing pairs.
+For GenRM evaluation, we use an in-house test set of 1K writing preferences.
+The final preference dataset can be described as:
+𝒟={(x(i),yc(i),yr(i))}i=1N\mathcal{D}=\{(x^{(i)},y_{c}^{(i)},y_{r}^{(i)})\}_{i=1}^{N}
+(5)
+where xx is the query, ycy_{c} and yry_{r} are the chosen and rejected responses.
+3.1.2 Writing Principles and Critique
+Our GenRM template, similar to SPCT,
+utilizes pre-defined general writing principles and model-generated specific principles
+(based on the input query and response pair) to form a detailed critique (Liu et al., 2025).
+The critique concludes with \boxed{score_1, score_2} to denote the comparative quality of the two responses.
+The GenRM follows a sequential process: first generating specific principles, then the critique, and finally extracting the paired scores:
+{pi}i=1m∼pθ​(x,yc,yr),𝒞∼rθ​(x,yc,yr,{pi}i=1m),{Sc,Sr}=(S1,S2)=fextract​(𝒞),\{p_{i}\}_{i=1}^{m}\sim p_{\theta}\left(x,y_{c},y_{r}\right),\quad\mathcal{C}\sim r_{\theta}\left(x,y_{c},y_{r},\{p_{i}\}_{i=1}^{m}\right),\quad\{S_{c},S_{r}\}=(S_{1},S_{2})=f_{\text{extract}}(\mathcal{C}),
+(6)
+where pθp_{\theta} denotes the principle generation function (sharing parameters θ\theta with the reward generation function rθr_{\theta}), which outputs specific principles {pi}\{p_{i}\}.
+𝒞\mathcal{C} represents the detailed critique generated based on these principles.
+ScS_{c} and SrS_{r} are the individual quality scores for the chosen (ycy_{c}) and rejected (yry_{r}) responses, respectively,
+corresponding to (S1,S2)(S_{1},S_{2}) based on their presentation order in the template.
+fextractf_{\text{extract}} is the function to extract these paired scores from the critique 𝒞\mathcal{C}.
+Notably, unlike SPCT, our GenRM outputs ScS_{c} and SrS_{r} as float numbers within the [0, 10] range, rather than integers.
+3.1.3 Cold Start with RFT
+To mitigate instability in the early stages of RL training and to enhance the granularity of specific principles,
+we perform a cold-start fine-tuning (RFT) of the initial RL actor.
+This involves curating a small, high-quality dataset as follows:
+First, we sample 1k writing preference pairs from the 10k higher-quality pairs in 3.1.1
+and swap the positions of chosen and rejected responses to construct 2k SPCT prompts, with 50% (yc,yr)(y_{c},y_{r}) and 50% (yr,yc)(y_{r},y_{c}).
+Then we sample initial reasoning traces (specific principles and critiques) for these SPCT prompts using Claude-3.5-Sonnet.
+Note that Claude’s predictions exhibit a disproportional tendency (around 60%) to assign higher scores to the former response,
+suggesting a potential position bias problem.
+Next, we employ a rejection process to refine the dataset.
+Specifically, for each SPCT prompt, we examine Claude’s predicted {Sc,Sr}\{S_{c},S_{r}\}, the pair scores for the chosen (ycy_{c}) and rejected (yry_{r}) responses respectively.
+If this prediction does not align with the known ground-truth preference for that pair (i.e., Sc<SrS_{c}<S_{r}),
+the prompt is discarded.
+We then proceed to only keep the original queries for which both of their corresponding SPCT prompt versions
+(i.e., the (yc,yr)(y_{c},y_{r}) version and the swapped (yr,yc)(y_{r},y_{c}) version) are both consistent with the ground-truth preference.
+As a result, we maintain 500 original writing preference pairs, doubling this set to 1,000 pairs by swapping the chosen and rejected responses.
+We fine-tune Qwen3-32B-Base with these 1k cold start data for one epoch.
+3.1.4 Rule-based RL for Pairwise GenRM
+The writing GenRM is further fine-tuned by GRPO (Shao et al., 2024), with rule-based outcome rewards.
+The predicted pair float scores {Sc,Sr}\{S_{c},S_{r}\} are extracted and composed into two kinds of rewards: an accuracy reward and a format reward.
+Accuracy Reward
+Formally, for the ii-th output oio_{i} in the group of GG individual responses {oi}i=1G\{o_{i}\}_{i=1}^{G}, the accuracy reward is:
+Racc={1,if ​Sc>Sr,−1,if ​Sc<Sr,0,otherwise,R_{\text{acc}}=\begin{cases}1,&\text{if }S_{c}>S_{r},\\
+-1,&\text{if }S_{c}<S_{r},\\
+0,&\text{otherwise},\\
+\end{cases}
+(7)
+the rewards are computed for each response oio_{i}, we omit the index ii for notational simplicity.
+Format Reward
+The format reward is also important, for both parsing process and numerical boundary:
+Rformat={1,if ​0≤Sc≤10​ and ​0≤Sr≤10,−1,otherwise.R_{\text{format}}=\begin{cases}1,&\text{if }0\leq S_{c}\leq 10\text{ and }0\leq S_{r}\leq 10,\\
+-1,&\text{otherwise}.\end{cases}
+(8)
+Score Margin
+As it is difficult for the writing GenRM to distinguish pair responses with fine-grained textual or semantic divergences,
+we introduce a heuristic weighting term to enhance GenRM’s sensitivity to these differences:
+Racc={Racc×(Sc−Sr)τmargin,if ​0<Sc−Sr<τmargin,Racc,otherwise,R_{\text{acc}}=\begin{cases}\displaystyle R_{\text{acc}}\times\frac{(S_{c}-S_{r})}{\tau_{\text{margin}}},&\text{if }0<S_{c}-S_{r}<\tau_{\text{margin}},\\
+R_{\text{acc}},&\text{otherwise},\\
+\end{cases}
+(9)
+where the margin threshold is τmargin=2\tau_{\text{margin}}=2 in our implementation.
+Position Bias Weight
+Let PformerP_{\text{former}} denote the probability that the GenRM prefers the first-presented (former) response in a pair.
+Ideally, we expect PformerP_{\text{former}} to be 0.5 because the training data is deliberately balanced with respect to presentation order,
+as it includes swapped chosen-rejected response pairs.
+Furthermore, its variance (estimated from batch statistics) should approach 0 on this balanced training data.
+The reinforcement learning process helps converge the empirical estimate of PformerP_{\text{former}}
+(i.e., the proportion of times the former response is preferred in a batch) to approximately 0.5,
+yet reducing the variance of these batch-wise proportions remains a challenge.
+To mitigate the variance of these batch-wise preference proportions, we apply a weighting to the advantage A^i,t\hat{A}_{i,t} that is dynamically calculated based on the preference distribution within the current batch:
+A^i,t={A^i,t×#Latter Preference in BatchBatch Size/2,if ​Sc>Sr​ and ​yc​ was presented first,A^i,t×#Former Preference in BatchBatch Size/2,if ​Sc>Sr​ and ​yc​ was presented second.\hat{A}_{i,t}=\begin{cases}\hat{A}_{i,t}\times\displaystyle\frac{\text{\#Latter Preference in Batch}}{\text{Batch Size}/2},&\text{if }S_{c}>S_{r}\text{ and }y_{c}\text{ was presented first},\\
+\\
+\hat{A}_{i,t}\times\displaystyle\frac{\text{\#Former Preference in Batch}}{\text{Batch Size}/2},&\text{if }S_{c}>S_{r}\text{ and }y_{c}\text{ was presented second}.\end{cases}
+(10)
+Dynamic Sampling
+We employed dynamic sampling following Yu et al. (2025).
+This technique involves over-sampling and then filtering out prompts for which the GenRM’s predictive accuracy is 0 or 1.
+3.2 RL with Bootstrapped Relative Policy Optimization
+(a) Architecture of GRPO
+(b) Architecture of BRPO
+Figure 2: Demonstration of GRPO and our BRPO.
+BRPO implements bootstrap by randomly selecting reference response from the current group of policy responses, and achieves zero expectation for the final advantages directly.
+In this stage, we introduce Bootstrapped Relative Policy Optimization (BRPO), an algorithm adapted from GRPO (Shao et al., 2024).
+BRPO is designed to utilize preference rewards obtained from the pairwise GenRM, facilitating robust learning for non-verifiable tasks.
+With BRPO, Qwen3-32B-Base is trained as a writing model directly, without supervised fine-tuning (SFT) as a preliminary step,
+termed Writing Zero.
+Furthermore, we apply BRPO to an in-house SFT model to create Writing-R1.
+3.2.1 Bootstrapped Relative Policy Optimization
+While Group Relative Policy Optimization (GRPO) (Shao et al., 2024) utilizes group-relative normalization of scalar rewards,
+defining such rewards reliably for non-verifiable tasks like creative writing is challenging due to their inherent subjectivity.
+Pairwise comparative assessment, however, offers a more robust and scalable evaluation method,
+aligning better with human judgments in these subjective domains.
+Bootstrapped Relative Policy Optimization (BRPO) is designed to leverage this by enabling dynamic, reference-free pairwise comparison.
+It achieves this by utilizing a bootstrapped response—randomly selected from the current group of policy rollouts—as a temporary reference for advantage estimation during RL training, as shown in Figure 2(b).
+This core mechanism eliminates the need for fixed external references, allowing the policy model to continuously improve by learning from its own increasingly sophisticated outputs.
+BRPO consists of two main components: a novel preference advantage calculation and a dynamic sampling strategy.
+For a given query, BRPO dynamically establishes a temporary reference by randomly selecting one response,
+orefo_{\text{ref}}, from the current group of GG policy-generated responses {oi}i=1G\{o_{i}\}_{i=1}^{G}.
+This orefo_{\text{ref}} is then used for pairwise comparison against all responses in the group to obtain preference scores.
+In other words, BRPO employs a bootstrap approach to iteratively enhance its model capabilities by conducting multiple rounds of voting and calculating preference among its self-generated outputs.
+Consequently, our BRPO achieves zero expectation for advantage and requires no additional normalization.
+Preference Advantage
+At the core of BRPO’s advantage estimation is the direct use of binary pairwise preference signals,
+replacing the pointwise scalar normalization found in methods like GRPO (as seen in Equation 2).
+Specifically, for each output oio_{i} within the group of GG policy-generated responses {oi}i=1G\{o_{i}\}_{i=1}^{G},
+its preference relative to the dynamically selected reference orefo_{\text{ref}} (as described previously) is determined.
+This results in a binary preference score RiR_{i}, obtained by comparing oio_{i} and orefo_{\text{ref}} using the pairwise GenRM.
+The corresponding scores SiS_{i} (for oio_{i}) and SrefS_{\text{ref}} (for orefo_{\text{ref}}) are extracted from the GenRM’s critique.
+The advantage A^i,t\hat{A}_{i,t} for the ii-th response at token tt is then directly set to this binary preference score:
+Ri={1,if ​Si>Sref​ in all voting conditions−1,otherwise,and thus, ​A^i,t=Ri.R_{i}=\begin{cases}1,&\text{if }S_{i}>S_{\text{ref}}\text{ in all voting conditions}\\
+-1,&\text{otherwise}\end{cases},\quad\text{and thus, }\hat{A}_{i,t}=R_{i}.
+(11)
+Dynamic Sampling
+BRPO also incorporates a dynamic sampling mechanism.
+As the policy model πθ\pi_{\theta} evolves during training,
+the quality of its generated responses will progress.
+A potential issue arises if a chosen orefo_{\text{ref}} for a particular query happens to be an outlier—either exceptionally strong or weak,
+or containing superficial patterns that the GenRM is overly sensitive to.
+In such cases, orefo_{\text{ref}} might be consistently judged as superior (or inferior) to nearly all other responses in the group {oi}i=1G\{o_{i}\}_{i=1}^{G}.
+This can lead to a batch of preference scores RiR_{i} that are predominantly all +1 or all -1,
+offering little discriminative signal for policy updates and potentially encouraging the policy to overfit to superficial patterns in orefo_{\text{ref}}.
+To mitigate this,
+BRPO filters out queries for which the selected orefo_{\text{ref}} leads to such highly skewed preference distributions within the group.
+Formally, for a group of GG pairwise preference scores {Ri}i=1G\{R_{i}\}_{i=1}^{G},
+the query qq is filtered out from the current training batch if:
+|∑i=1GRi|G>τfilter,\frac{\lvert\sum_{i=1}^{G}R_{i}\rvert}{G}>\tau_{\text{filter}},
+(12)
+where τfilter\tau_{\text{filter}} is a hyperparameter threshold.
+3.2.2 Writing-Zero and Writing-R1
+Inspired by approaches like DeepSeek-R1-Zero (Guo et al., 2025), which investigate training models from scratch via RL,
+we explore a similar paradigm for creative writing with our Writing-Zero model.
+This involves training Qwen3-32B-Base directly from its pretrained state,
+relying exclusively on a pure reinforcement learning process driven by our pairwise writing GenRM
+and BRPO algorithm for self-evolution, without task-specific supervised fine-tuning.
+Remarkably, Writing-Zero demonstrates the potential to achieve performance comparable to models undergoing traditional SFT and subsequent RL tuning.
+To further assess the capabilities of BRPO, we also introduce Writing-R1.
+For this model, we apply the same BRPO algorithm to fine-tune an in-house SFT model already specialized in thinking and instruction following.
+As demonstrated by our empirical results,
+Writing-Zero and Writing-R1 not only achieve competitive performance on in-house and open-source writing benchmarks
+but also exhibit strong resistance to reward hacking, showcasing the effectiveness of our proposed methodology.
+4 Experiments
+4.1 Experiment Settings
+Method Implementation
+The preference data for pairwise writing GenRM is described in Section 3.1.1.
+The RL training data for Writing-Zero and Writing-R1 are from in-house unsuperivised queries.
+To ensure consistent training and evaluation, we primarily utilize Chinese-based datasets in this work.
+Our training framework is based on verl (Sheng et al., 2024).
+We employ vLLM engine (Kwon et al., 2023) for both GenRM and Writing Model inference.
+The learning rate for all training is 1e-6.
+For the decoding parameters of both training and evaluation in this paper, temperature is set to 1.0, top-p is set to 1.0, top-k is set to -1.
+We set the dynamic sampling threshold τfilter\tau_{\text{filter}} to 0.6, which means for a group of 16, if the sum of preference scores is greater than 9, the query will be filtered out.
+Eval RM
+To observe the performance changes of the writing model during the BRPO training process,
+we have specifically trained a scaler reward model on the in-house writing test dataset, termed Eval RM.
+The Eval RM exhibits a high degree of consistency with human evaluation results on the in-house writing test dataset.
+4.2 Benchmarks
+We evaluate our proposed Pairwise Writing GenRM on multiple reward model benchmarks,
+demonstrating its effectiveness in enhancing performance during reinforcement learning.
+Reward Model Benchmarks
+We compare our Pairwise Writing GenRM with Skywork-Reward (Liu et al., 2024), INF-ORM (Minghao Yang, 2024),
+our in-house Writing Scalar RM (trained with 200K full preference data in 3.1.1),
+LLM-as-a-Judge baselines (Claude-3.5-Sonnet), across a range of established reward model benchmarks.
+RewardBench (Lambert et al., 2024) is one of the earliest benchmarks employing prompt–chosen–rejected triplets for reward model evaluation,
+encompassing diverse tasks in chat, reasoning, and safety, with approximately 3,000 annotated examples.
+M-RewardBench (Gureja et al., 2024) extends this benchmark to a multilingual setting.
+To better assess our model’s discrimination ability in Chinese, we restrict evaluation to its Chinese subset.
+Additionally, given that our reward model is primarily designed for Chinese writing scenarios,
+we construct two additional domain-specific datasets: Cultural & Creative Writing and Lifestyle Copywriting.
+The former is a general-purpose creative writing dataset that includes tasks such as essay composition,
+workplace copywriting, and literary creation, comprising a total of 1,036 samples.
+The latter focuses on common everyday writing scenarios—such as chatting with friends,
+composing text messages, or posting on social media—and includes 831 samples.
+Writing Benchmarks
+We evaluate the writing capability of our models and compare their performance with other baseline models,
+including Qwen3-32B-Base, Qwen3-32B-Instruct, DeepSeek-R1, Writing-SFT (our in-house thinking SFT model).
+WritingBench (Wu et al., 2025) serves as a comprehensive benchmark that covers 6 core domains and 100 subdomains,
+encompassing a wide range of writing tasks and styles.
+In addition, to better align with our real-world application scenarios,
+we curated a diverse set of 211 user queries, named as Writing Testset.
+Based on history responses and human annotations, we construct the preference dataset,
+from which we trained the Eval RM in 4.1.
+Eval RM is used to score the responses generated by different models, providing a task-specific evaluation of writing quality.
+We observed a strong positive correlation between the scores produced by this reward model and human judgments,
+indicating its effectiveness and reliability in assessing writing performance.
+4.3 Main Results
+4.3.1 Reward Model Results
+Model
+Cultural & Creative Writing
+Lifestyle Copywriting
+Reward Bench
+M-RewardBench
+Skywork-Reward-Gemma-2-27B-v0.2
+56.4
+56.3
+94.3*
+90.8
+INF-ORM-Llama3.1-70B
+56.6
+54.0
+95.1*
+91.4
+Writing Scalar RM
+64.7
+62.8
+92.9
+89.4
+Claude-3.5-Sonnet
+53.0
+46.8
+84.2*
+79.7
+Pairwise Writing GenRM
+57.5
+54.8
+87.4
+86.1
+Table 1: Performance of different types of reward models on benchmark datasets.
+The superscript asterisk (*) indicates results taken directly from the RewardBench Leaderboard.
+As shown in Table 1, evaluated on the same prompt sets,
+our Pairwise Writing GenRM outperforms Claude-3.5-Sonnet across all four benchmarks.
+Surprisingly, despite being trained exclusively on Chinese writing data
+(without any English or general-domain examples), it achieved 87.4% accuracy on RewardBench
+and 86.1% on M-RewardBench, showcasing strong generalization performance beyond its primary training scope.
+Furthermore, on the Cultural & Creative Writing dataset, our Pairwise Writing GenRM
+achieved 1.1% and 0.9% higher accuracy than Skywork-Reward-Gemma-2-27B-v0.2
+and INF-ORM-Llama3.1-70B, respectively.
+While its performance is lower than our in-house Writing Scalar RM,
+this is anticipated given the reported version of Pairwise GenRM was trained on significantly less data.
+(a) Drop rate of GenRM on train data
+(b) Accuracy of GenRM on test data
+Figure 3: GenRM training dynamics, showing test accuracy and training data drop rate.
+While the Pairwise Writing GenRM demonstrated promising benchmark results,
+its training process encountered a notable challenge.
+Specifically, during GenRM training, dynamic sampling caused a significant computational bottleneck.
+After certain iterations, the dropout rate progressively increased, exceeding 95% in the later stages
+(as shown in Figure 3a).
+This extremely high dropout rate caused severe computational inefficiency, as
+a large number of rollouts are required to assemble enough training batch,
+making further training prohibitively slow.
+Consequently, we had to halt the GenRM training process prematurely.
+As a result, the model’s accuracy on the test set did not show clear signs of convergence
+(Figure 3b), implying that the GenRM employed in subsequent RL stages
+was likely sub-optimal and that further refining its training could enhance overall RL performance.
+We plan to address this issue in future work.
+4.3.2 Writing Model Results on Writing Benchmarks
+Model
+WritingBench
+Writing Testset
+Qwen3-32B-Base
+6.89
+1.23
+Qwen3-32B-Base-ScalarRM-GRPO
+8.87
+2.83
+Qwen3-32B-Base-GenRM-BRPO / Writing-Zero
+8.29
+3.84
+Qwen3-32B-Base-GenRM-BRPO / Writing-Zero (voting@2)
+8.35
+3.86
+Qwen3-32B-Instruct
+8.64
+3.32
+Deepseek-R1
+8.55*
+3.20
+Writing-SFT
+8.56
+3.31
+Writing-SFT-ScalarRM-GRPO
+8.77
+3.69
+Writing-SFT-GenRM-BRPO / Writing-R1
+8.68
+3.93
+Table 2: Performance of different models on writing-related evaluation datasets.
+The * indicates results taken directly from the original benchmark.
+Strikethrough results (e.g., 8.87) marks scores potentially inflated by reward hacking.
+As shown in Table 2,
+RL training substantially improves the writing capabilities of both the Qwen3-32B-Base and our in-house Writing-SFT model.
+Our core approach involves training these base models with Pairwise Writing GenRM using the BRPO algorithm,
+resulting in Writing-Zero (Qwen3-32B-Base-GenRM-BRPO) and Writing-R1 (Writing-SFT-GenRM-BRPO).
+For comparison, we also implemented baselines where these base models were trained with a Scalar Reward Model (ScalarRM) using the GRPO algorithm,
+denoted as Qwen3-32B-Base-ScalarRM-GRPO and Writing-SFT-ScalarRM-GRPO.
+Notably, when guided by our Pairwise GenRM with BRPO:
+•
+Writing-Zero improves from the base Qwen3-32B-Base scores of 6.89 to 8.29 on WritingBench and from 1.23 to 3.84 on the Writing Testset.
+•
+Writing-R1 (based on Writing-SFT) shows gains to 8.68 on WritingBench (from Writing-SFT’s 8.56) and to 3.93 on the Writing Testset (from Writing-SFT’s 3.31).
+Despite the Pairwise GenRM’s lower raw performance on some reward model benchmarks (Table 1) compared to the Scalar RM,
+it demonstrates greater efficacy when integrated into the RL process with BRPO.
+As depicted in Figure 1, Writing-Zero
+not only achieves higher and more stable reward scores during training compared to Qwen3-32B-Base-ScalarRM-GRPO,
+but also translates to better final performance on the Writing Testset, surpassing it by 1.01 points.
+Similarly, Writing-R1 outperforms Writing-SFT-ScalarRM-GRPO by 0.24 points on the same test set.
+A crucial observation pertains to reward hacking: during the training of Qwen3-32B-Base-ScalarRM-GRPO,
+we noted early instances where its responses devolved into gibberish and became largely unreadable.
+This poor quality was reflected in its low Eval RM scores on our Writing Testset.
+However, this same model achieved an anomalously high score on WritingBench,
+suggesting WritingBench’s susceptibility to such hacking, a vulnerability our Eval RM resists.
+To further validate these automated metrics, we conducted human evaluations.
+On a test set of 166 instances, Writing-R1 demonstrated superior performance
+when compared against both its SFT base (G:S:B ratio of 47:106:13 in favor of Writing-R1 vs. Writing-SFT)
+and the scalar-reward trained counterpart (G:S:B ratio of 28:120:18 in favor of Writing-R1 vs. Writing-SFT-ScalarRM-GRPO).
+5 Analysis
+5.1 Reward Hacking in Writing
+Model
+Mean Response Len
+Mean Explanation Len
+Qwen3-32B-Base-ScalarRM-GRPO
+1872
+417
+Qwen3-32B-Base-GenRM-BRPO / Writing-Zero
+1292
+58
+Writing-SFT
+1251
+125
+Table 3: Mean length of response and redundant explanation.
+Creative writing tasks are susceptible to two significant reward hacking issues:
+1) Length bias: Reward models often assign higher scores to longer responses, leading RL-trained models to become excessively verbose.
+2) Redundant explanations: Reward models may favor responses with lengthy, often unnecessary, self-justifications or praise appended to the actual content, causing RL-trained models to generate such superfluous text.
+Reward hacking results in superficial improvements in reward metrics during training, as the actor model learns to exploit loopholes in the reward model rather than acquiring genuine writing proficiency.
+To quantify these effects,
+we analyzed the performance of three key models on these hacking issues using an internal creative writing test set.
+As shown in Table 3,
+our Writing-Zero model demonstrates substantially less redundant information
+and shorter response lengths compared to Qwen3-32B-Base-ScalarRM-GRPO, highlighting its improved resistance to these hacking phenomena.
+5.2 GenRM’s Position Bias
+(a) Preference Ratio without Position Bias Weight
+(b) Preference Ratio with Position Bias Weight
+Figure 4: Convergence of the GenRM’s preference ratio during RL training.
+After the cold-start fine-tuning (RFT) detailed in Section 3.1.3,
+our initial fine-tuned GenRM exhibited a significant position bias.
+Unlike Claude-3.5-Sonnet, which showed a  60% tendency to favor the first response,
+our model initially preferred to assign higher scores to the latter response in a pair.
+Fortunately, this inherent bias was largely calibrated during the subsequent RL phase.
+As illustrated in Figure 4(a),
+the empirical probability of the GenRM preferring the former response gradually converged towards the ideal 50% during RL training.
+While the mean of this preference probability (as shown in Figure 4(a)) converged towards 0.5,
+its variance across training batches did not show a similar convergent tendency without intervention.
+As demonstrated in Figure 4(b),
+the position bias advantage weighting mechanism visibly reduced the variance of the preference ratio.
+Figure 5: Majority voting accuracy (voting@nn) across n=1,2,4,8n=1,2,4,8 on internal datasets, as evaluated by the pairwise GenRM.
+5.3 Test-time Scaling Benefits
+A notable advantage of GenRMs over scalar reward models is their capability for test-time scaling
+through majority voting over multiple generations.
+This can enhance both the direct accuracy of the GenRM itself and, consequently, the performance of the policy model trained with it.
+As illustrated in Figure 5,
+increasing the number of voting samples (nn) directly improves the accuracy of our Pairwise Writing GenRM on our internal evaluation datasets.
+For instance, with n=8n=8 votes, accuracy on the Cultural & Creative Writing dataset increases from 57.5% (for n=1n=1) to 59.2%, and on the Lifestyle Copywriting dataset from 54.8% to 57.6%. This demonstrates the GenRM’s ability to refine its judgments by aggregating multiple perspectives.
+The benefits of test-time scaling extend to the policy models trained with the GenRM.
+As shown in Table 2, when Writing-Zero utilizes its Pairwise GenRM with two voting rounds (voting@2),
+it achieves further improvements, which indicates that a more accurate reward signal, refined by test-time scaling,
+can lead to better policy optimization and ultimately stronger performance on downstream writing tasks.
+Further enhancing the GenRM’s performance could unlock greater test-time scaling benefits, for example, by enabling strategies for multiple voting rounds (n ¿ 1) that selectively reward consistently superior responses while neutralizing or penalizing inconsistently judged ones, thereby fostering more robust policy learning.
+We believe that with further improvements to the GenRM’s accuracy,
+the potential of test-time scaling with multiple voting rounds could be more deeply explored.
+For instance, an open question for future experimentation is whether responses with inconsistent judgments across multiple votes should be neutrally rewarded (e.g., 0) or negatively penalized (e.g., -1 in Equation 11).
+5.4 Intuition behind reference selection of BRPO
+The primary challenge in non-verifiable tasks like creative writing is the absence of definitive ground-truth answers,
+making quality assessment inherently relative and reliant on comparison.
+We initially considered using the best-performing or relatively better response from a previous group rollout as reference for the next training iteration.
+However, this approach proved problematic.
+As the policy model’s capabilities significantly improve during training,
+such a static or outdated reference quickly becomes suboptimal,
+introducing an ”offline” data issue that can impede further learning by comparing against a weaker baseline.
+Furthermore, our pairwise GenRM is designed for relative comparisons rather than assigning absolute scores.
+Attempting to derive a consistent listwise ranking from purely pairwise preferences would necessitate an additional redundant pointwise reward model.
+Consequently, BRPO adopts a dynamic, bootstrapped reference selection strategy,
+where a randomly chosen response from the current policy rollouts serves as a temporary,
+relevant reference for pairwise comparisons within the same group,
+fostering continuous self-improvement without external anchors.
+6 Related Work
+6.1 Reward Model
+Early approaches for reward modeling primarily focused on discriminative reward models,
+which were trained to directly assess the quality of individual responses (Liu et al., 2024; Cai et al., 2024).
+These pointwise assessment methods laid the groundwork for preference learning,
+but frequently faced challenges with generalization across diverse contexts and over-optimization (Yang et al., 2024; Sharma et al., 2023; McKee-Reid et al., 2024).
+Another line of work gives pairwise scores to evaluate whether responses match the reference answer,
+or compare the quality of two responses (Xu et al., 2025; Jiang et al., 2023),
+showing that by learning to predict which of two responses is preferred,
+generally leads to improved stability and better capture the relative nuances of human preferences compared to direct scalar assessments.
+Generative Reward Models (GenRMs) introduce a new paradigm (Li et al., 2023; Vu et al., 2024; Ye et al., 2024; Zhang et al., 2024; Cao et al., 2024),
+which allows the reward model to leverage chain-of-thought and even use test-time scaling to make more reliable evaluation.
+Liu et al. (2025) stand out as the most relevant works to our work.
+They introduced a novel learning method enabling GenRMs to generate adaptive principles and accurate critiques
+to give a more reliable comparison between two responses through a two-phase training process: distillation then RLVR.
+Chen et al. (2025a); Whitehouse et al. (2025); Chen et al. (2025b) share a similar idea of using designed evaluation criteria and RLVR to improve the quality of GenRM.
+Zhang et al. (2025); Wang et al. (2025) also expand GenRM and RLVR to multimodal domains.
+In this work, we explore the application of pairwise GenRM to non-verifiable writing tasks.
+6.2 Reinforcement Learning
+Reinforcement Learning from Human Feedback (RLHF) has become a crucial component
+for aligning Large Language Models (LLMs) with human preferences and desired behaviors (Ouyang et al., 2022).
+Recently, Reinforcement Learning with Verifiable Rewards (RLVR)
+has proven an effective paradigm for improving the reasoning capabilities of LLMs in domain such as math and coding (Jaech et al., 2024; Guo et al., 2025; Team et al., 2025),
+inspiring subsequent research to actively explore various potentially more advanced reasoning RL algorithms (Yu et al., 2025; Xiong et al., 2025; Li et al., 2025).
+Su et al. (2025) and Xu et al. (2025) propose to expand RLVR to problems with unstructured reference,
+which often rely on a pre-defined fixed reference or a best-of-n responses sampled from an initial or static model,
+to serve as a ground-truth reference.
+In this work, our proposed Bootstrapped Relative Policy Optimization (BRPO) algorithm is a step further to explore the application of RLVR to non-verifiable tasks.
+7 Conclusion, Limitations, and Future Work
+In this work, we propose a unified RLVR-based training paradigm to bridge the gap between non-verifiable tasks and verifiable rewards.
+By introducing a writing-principle-based pairwise Generative Reward Model and the Bootstrapped Relative Policy Optimization algorithm,
+our approach enables large language models to achieve stable and scalable reinforcement learning, even in highly subjective domains such as creative writing.
+Experimental results demonstrate that our method not only enhances robustness against reward hacking but also yields competitive performance across different writing benchmarks.
+This work lays the foundation for a comprehensive and consistent RL framework that is applicable across the full spectrum of language tasks.
+However, due to limited computational resources, we were unable to systematically analyze the trends of test-time scaling of our pairwise writing GenRM, nor could we fully investigate the impact of various parameters and settings within both the GenRM and RL stages.
+We also leave the integration of all reward modeling paradigms in a unified framework—along with the extension to multi-modal scenarios—as directions for future research.
+References
+Guo et al. [2025]
+Daya Guo, Dejian Yang, Haowei Zhang, Junxiao Song, Ruoyu Zhang, Runxin Xu, Qihao Zhu, Shirong Ma, Peiyi Wang, Xiao Bi, et al.
+Deepseek-r1: Incentivizing reasoning capability in llms via reinforcement learning.
+arXiv preprint arXiv:2501.12948, 2025.
+Team et al. [2025]
+Kimi Team, Angang Du, Bofei Gao, Bowei Xing, Changjiu Jiang, Cheng Chen, Cheng Li, Chenjun Xiao, Chenzhuang Du, Chonghua Liao, et al.
+Kimi k1. 5: Scaling reinforcement learning with llms.
+arXiv preprint arXiv:2501.12599, 2025.
+Zhong et al. [2025]
+Jialun Zhong, Wei Shen, Yanzeng Li, Songyang Gao, Hua Lu, Yicheng Chen, Yang Zhang, Wei Zhou, Jinjie Gu, and Lei Zou.
+A comprehensive survey of reward models: Taxonomy, applications, challenges, and future.
+arXiv preprint arXiv:2504.12328, 2025.
+Su et al. [2025]
+Yi Su, Dian Yu, Linfeng Song, Juntao Li, Haitao Mi, Zhaopeng Tu, Min Zhang, and Dong Yu.
+Expanding rl with verifiable rewards across diverse domains.
+arXiv preprint arXiv:2503.23829, 2025.
+Liu et al. [2025]
+Zijun Liu, Peiyi Wang, Runxin Xu, Shirong Ma, Chong Ruan, Peng Li, Yang Liu, and Yu Wu.
+Inference-time scaling for generalist reward modeling.
+arXiv preprint arXiv:2504.02495, 2025.
+Chen et al. [2025a]
+Xiusi Chen, Gaotang Li, Ziqi Wang, Bowen Jin, Cheng Qian, Yu Wang, Hongru Wang, Yu Zhang, Denghui Zhang, Tong Zhang, et al.
+Rm-r1: Reward modeling as reasoning.
+arXiv preprint arXiv:2505.02387, 2025a.
+Yang et al. [2025]
+An Yang, Anfeng Li, Baosong Yang, Beichen Zhang, Binyuan Hui, Bo Zheng, Bowen Yu, Chang Gao, Chengen Huang, et al.
+Qwen3 technical report.
+arXiv preprint arXiv:2505.09388, 2025.
+Shao et al. [2024]
+Zhihong Shao, Peiyi Wang, Qihao Zhu, Runxin Xu, Junxiao Song, Xiao Bi, Haowei Zhang, Mingchuan Zhang, YK Li, Y Wu, et al.
+Deepseekmath: Pushing the limits of mathematical reasoning in open language models.
+arXiv preprint arXiv:2402.03300, 2024.
+Schulman et al. [2017]
+John Schulman, Filip Wolski, Prafulla Dhariwal, Alec Radford, and Oleg Klimov.
+Proximal policy optimization algorithms.
+arXiv preprint arXiv:1707.06347, 2017.
+Yu et al. [2025]
+Qiying Yu, Zheng Zhang, Ruofei Zhu, Yufeng Yuan, Xiaochen Zuo, Yu Yue, Tiantian Fan, Gaohong Liu, Lingjun Liu, Xin Liu, et al.
+Dapo: An open-source llm reinforcement learning system at scale.
+arXiv preprint arXiv:2503.14476, 2025.
+Sheng et al. [2024]
+Guangming Sheng, Chi Zhang, Zilingfeng Ye, Xibin Wu, Wang Zhang, Ru Zhang, Yanghua Peng, Haibin Lin, and Chuan Wu.
+Hybridflow: A flexible and efficient rlhf framework.
+arXiv preprint arXiv:2409.19256, 2024.
+Kwon et al. [2023]
+Woosuk Kwon, Zhuohan Li, Siyuan Zhuang, Ying Sheng, Lianmin Zheng, Cody Hao Yu, Joseph E. Gonzalez, Hao Zhang, and Ion Stoica.
+Efficient memory management for large language model serving with pagedattention.
+In Proceedings of the ACM SIGOPS 29th Symposium on Operating Systems Principles, 2023.
+Liu et al. [2024]
+Chris Yuhao Liu, Liang Zeng, Jiacai Liu, Rui Yan, Jujie He, Chaojie Wang, Shuicheng Yan, Yang Liu, and Yahui Zhou.
+Skywork-reward: Bag of tricks for reward modeling in llms.
+arXiv preprint arXiv:2410.18451, 2024.
+Minghao Yang [2024]
+Xiaoyu Tan Minghao Yang, Chao Qu.
+Inf-orm-llama3.1-70b, 2024.
+URL [https://huggingface.co/infly/INF-ORM-Llama3.1-70B](https://huggingface.co/infly/INF-ORM-Llama3.1-70B).
+Lambert et al. [2024]
+Nathan Lambert, Valentina Pyatkin, Jacob Morrison, LJ Miranda, Bill Yuchen Lin, Khyathi Chandu, Nouha Dziri, Sachin Kumar, Tom Zick, Yejin Choi, Noah A. Smith, and Hannaneh Hajishirzi.
+Rewardbench: Evaluating reward models for language modeling, 2024.
+Gureja et al. [2024]
+Srishti Gureja, Lester James V Miranda, Shayekh Bin Islam, Rishabh Maheshwary, Drishti Sharma, Gusti Winata, Nathan Lambert, Sebastian Ruder, Sara Hooker, and Marzieh Fadaee.
+M-rewardbench: Evaluating reward models in multilingual settings.
+arXiv preprint arXiv:2410.15522, 2024.
+Wu et al. [2025]
+Yuning Wu, Jiahao Mei, Ming Yan, Chenliang Li, Shaopeng Lai, Yuran Ren, Zijia Wang, Ji Zhang, Mengyue Wu, Qin Jin, et al.
+Writingbench: A comprehensive benchmark for generative writing.
+arXiv preprint arXiv:2503.05244, 2025.
+Cai et al. [2024]
+Zheng Cai, Maosong Cao, Haojiong Chen, Kai Chen, Keyu Chen, Xin Chen, Xun Chen, Zehui Chen, Zhi Chen, Pei Chu, et al.
+Internlm2 technical report.
+arXiv preprint arXiv:2403.17297, 2024.
+Yang et al. [2024]
+Rui Yang, Ruomeng Ding, Yong Lin, Huan Zhang, and Tong Zhang.
+Regularizing hidden states enables learning generalizable reward model for llms.
+arXiv preprint arXiv:2406.10216, 2024.
+Sharma et al. [2023]
+Mrinank Sharma, Meg Tong, Tomasz Korbak, David Duvenaud, Amanda Askell, Samuel R Bowman, Newton Cheng, Esin Durmus, Zac Hatfield-Dodds, Scott R Johnston, et al.
+Towards understanding sycophancy in language models.
+arXiv preprint arXiv:2310.13548, 2023.
+McKee-Reid et al. [2024]
+Leo McKee-Reid, Christoph Sträter, Maria Angelica Martinez, Joe Needham, and Mikita Balesni.
+Honesty to subterfuge: In-context reinforcement learning can make honest models reward hack.
+arXiv preprint arXiv:2410.06491, 2024.
+Xu et al. [2025]
+Wenyuan Xu, Xiaochen Zuo, Chao Xin, Yu Yue, Lin Yan, and Yonghui Wu.
+A unified pairwise framework for rlhf: Bridging generative reward modeling and policy optimization.
+arXiv preprint arXiv:2504.04950, 2025.
+Jiang et al. [2023]
+Dongfu Jiang, Xiang Ren, and Bill Yuchen Lin.
+Llm-blender: Ensembling large language models with pairwise ranking and generative fusion.
+arXiv preprint arXiv:2306.02561, 2023.
+Li et al. [2023]
+Junlong Li, Shichao Sun, Weizhe Yuan, Run-Ze Fan, Hai Zhao, and Pengfei Liu.
+Generative judge for evaluating alignment.
+arXiv preprint arXiv:2310.05470, 2023.
+Vu et al. [2024]
+Tu Vu, Kalpesh Krishna, Salaheddin Alzubi, Chris Tar, Manaal Faruqui, and Yun-Hsuan Sung.
+Foundational autoraters: Taming large language models for better automatic evaluation.
+arXiv preprint arXiv:2407.10817, 2024.
+Ye et al. [2024]
+Ziyi Ye, Xiangsheng Li, Qiuchi Li, Qingyao Ai, Yujia Zhou, Wei Shen, Dong Yan, and Yiqun Liu.
+Beyond scalar reward model: Learning generative judge from preference data.
+arXiv preprint arXiv:2410.03742, 2024.
+Zhang et al. [2024]
+Lunjun Zhang, Arian Hosseini, Hritik Bansal, Mehran Kazemi, Aviral Kumar, and Rishabh Agarwal.
+Generative verifiers: Reward modeling as next-token prediction.
+arXiv preprint arXiv:2408.15240, 2024.
+Cao et al. [2024]
+Maosong Cao, Alexander Lam, Haodong Duan, Hongwei Liu, Songyang Zhang, and Kai Chen.
+Compassjudger-1: All-in-one judge model helps model evaluation and evolution.
+arXiv preprint arXiv:2410.16256, 2024.
+Whitehouse et al. [2025]
+Chenxi Whitehouse, Tianlu Wang, Ping Yu, Xian Li, Jason Weston, Ilia Kulikov, and Swarnadeep Saha.
+J1: Incentivizing thinking in llm-as-a-judge via reinforcement learning.
+arXiv preprint arXiv:2505.10320, 2025.
+Chen et al. [2025b]
+Nuo Chen, Zhiyuan Hu, Qingyun Zou, Jiaying Wu, Qian Wang, Bryan Hooi, and Bingsheng He.
+Judgelrm: Large reasoning models as a judge.
+arXiv preprint arXiv:2504.00050, 2025b.
+Zhang et al. [2025]
+Yi-Fan Zhang, Xingyu Lu, Xiao Hu, Chaoyou Fu, Bin Wen, Tianke Zhang, Changyi Liu, Kaiyu Jiang, Kaibing Chen, Kaiyu Tang, et al.
+R1-reward: Training multimodal reward model through stable reinforcement learning.
+arXiv preprint arXiv:2505.02835, 2025.
+Wang et al. [2025]
+Yibin Wang, Zhimin Li, Yuhang Zang, Chunyu Wang, Qinglin Lu, Cheng Jin, and Jiaqi Wang.
+Unified multimodal chain-of-thought reward model through reinforcement fine-tuning.
+arXiv preprint arXiv:2505.03318, 2025.
+Ouyang et al. [2022]
+Long Ouyang, Jeffrey Wu, Xu Jiang, Diogo Almeida, Carroll Wainwright, Pamela Mishkin, Chong Zhang, Sandhini Agarwal, Katarina Slama, Alex Ray, et al.
+Training language models to follow instructions with human feedback.
+Advances in neural information processing systems, 35:27730–27744, 2022.
+Jaech et al. [2024]
+Aaron Jaech, Adam Kalai, Adam Lerer, Adam Richardson, Ahmed El-Kishky, Aiden Low, Alec Helyar, Aleksander Madry, Alex Beutel, Alex Carney, et al.
+Openai o1 system card.
+arXiv preprint arXiv:2412.16720, 2024.
+Xiong et al. [2025]
+Wei Xiong, Jiarui Yao, Yuhui Xu, Bo Pang, Lei Wang, Doyen Sahoo, Junnan Li, Nan Jiang, Tong Zhang, Caiming Xiong, et al.
+A minimalist approach to llm reasoning: from rejection sampling to reinforce.
+arXiv preprint arXiv:2504.11343, 2025.
+Li et al. [2025]
+Chen Li, Nazhou Liu, and Kai Yang.
+Adaptive group policy optimization: Towards stable training and token-efficient reasoning.
+arXiv preprint arXiv:2503.15952, 2025.
+See pages - of appendix_15.pdfSee pages - of appendix_16.pdfSee pages - of appendix_17.pdfSee pages - of appendix_18.pdfSee pages - of appendix_19.pdfSee pages - of appendix_20.pdfSee pages - of appendix_21.pdfSee pages - of appendix_22.pdf
+Experimental support, please
+view the build logs
+for errors. Generated by
+L
+A
+T
+E
+xml
+.
+Instructions for reporting errors
+We are continuing to improve HTML versions of papers, and your feedback helps enhance accessibility and mobile
+support. To report errors in the HTML that will help us improve conversion and rendering, choose any of the
+methods listed below:
+Click the "Report Issue" (
+) button, located in the page header.
+Tip: You can select the relevant text first, to include it in your report.
+Our team has already identified the following issues. We appreciate your time reviewing and reporting rendering errors we
+may not have found yet. Your efforts will help us improve the HTML versions for all readers, because disability
+should not be a barrier to accessing research. Thank you for your continued support in championing open access for
+all.
+Have a free development cycle? Help support accessibility at arXiv! Our collaborators at LaTeXML maintain a list of packages that need conversion, and welcome developer contributions.
+We gratefully acknowledge support from
+our major funders,
+member institutions, ,
+and all contributors.
+About
+·
+Help
+·
+Contact
+·
+Subscribe
+·
+Copyright
+·
+Privacy
+·
+Accessibility
+·
+Operational Status (opens in new tab)
+Major funding support from

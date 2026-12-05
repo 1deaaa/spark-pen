@@ -1,0 +1,977 @@
+[
+  [
+    [
+      "Benchmark",
+      "Num",
+      "Domains",
+      "Requirement",
+      "Input Token",
+      "Free Query-Form",
+      "Diverse Material-Source"
+    ],
+    [
+      "Primary",
+      "Secondary",
+      "Style",
+      "Format",
+      "Length",
+      "Avg",
+      "Max"
+    ],
+    [
+      "EQ-Bench",
+      "241",
+      "1",
+      "/",
+      "✗",
+      "✗",
+      "✗",
+      "130",
+      "213",
+      "✗",
+      "/"
+    ],
+    [
+      "LongBench-Write",
+      "120",
+      "7",
+      "/",
+      "✗",
+      "✗",
+      "✓",
+      "87",
+      "684",
+      "✓",
+      "/"
+    ],
+    [
+      "HelloBench",
+      "647",
+      "5",
+      "38",
+      "✗",
+      "✗",
+      "✓",
+      "1,210",
+      "7,766",
+      "✗",
+      "✗"
+    ],
+    [
+      "WritingBench",
+      "1,000",
+      "6",
+      "100",
+      "✓",
+      "✓",
+      "✓",
+      "1,699",
+      "19,361",
+      "✓",
+      "✓"
+    ]
+  ],
+  [
+    [
+      "Avg"
+    ],
+    [
+      "Token"
+    ]
+  ],
+  [
+    [
+      "Max"
+    ],
+    [
+      "Token"
+    ]
+  ],
+  [
+    [
+      "Models",
+      "Overall",
+      "Languages",
+      "Domains",
+      "Requirements"
+    ],
+    [
+      "ZH",
+      "EN",
+      "D1",
+      "D2",
+      "D3",
+      "D4",
+      "D5",
+      "D6",
+      "R1",
+      "C",
+      "R2",
+      "C",
+      "R3",
+      "C"
+    ],
+    [
+      "Proprietary LLMs"
+    ],
+    [
+      "Claude-3.7-thinking",
+      "7.91±0.111",
+      "7.9",
+      "7.9",
+      "7.9",
+      "7.8",
+      "7.8",
+      "8.0",
+      "8.0",
+      "8.1",
+      "7.9",
+      "8.7",
+      "8.0",
+      "8.4",
+      "8.0",
+      "8.1"
+    ],
+    [
+      "Claude-3.7",
+      "7.85±0.110",
+      "7.9",
+      "7.8",
+      "7.8",
+      "7.8",
+      "7.7",
+      "7.9",
+      "8.0",
+      "8.1",
+      "7.9",
+      "8.6",
+      "7.9",
+      "8.3",
+      "8.0",
+      "8.1"
+    ],
+    [
+      "Qwen-Max",
+      "7.16±0.041",
+      "7.2",
+      "7.1",
+      "7.1",
+      "6.9",
+      "7.0",
+      "7.3",
+      "7.4",
+      "7.5",
+      "7.2",
+      "8.3",
+      "7.3",
+      "7.8",
+      "7.2",
+      "7.5"
+    ],
+    [
+      "o1-Preview",
+      "6.89±0.039",
+      "6.8",
+      "7.0",
+      "6.9",
+      "6.8",
+      "6.7",
+      "7.0",
+      "7.1",
+      "7.2",
+      "6.9",
+      "8.0",
+      "7.0",
+      "7.5",
+      "7.1",
+      "7.3"
+    ],
+    [
+      "GPT-4o",
+      "6.81±0.028",
+      "6.9",
+      "6.7",
+      "6.8",
+      "6.6",
+      "6.7",
+      "6.8",
+      "7.0",
+      "7.1",
+      "6.9",
+      "8.0",
+      "7.0",
+      "7.5",
+      "6.8",
+      "6.8"
+    ],
+    [
+      "Gemini-1.5-Pro",
+      "6.21±0.018",
+      "6.2",
+      "6.2",
+      "6.2",
+      "5.8",
+      "6.0",
+      "6.4",
+      "6.6",
+      "6.7",
+      "6.2",
+      "7.2",
+      "6.4",
+      "7.1",
+      "6.4",
+      "6.0"
+    ],
+    [
+      "Open-source LLMs"
+    ],
+    [
+      "Deepseek-R1",
+      "7.70±0.053",
+      "8.0",
+      "7.5",
+      "7.6",
+      "7.4",
+      "7.6",
+      "7.8",
+      "7.8",
+      "8.1",
+      "7.7",
+      "8.4",
+      "7.9",
+      "8.3",
+      "7.7",
+      "7.5"
+    ],
+    [
+      "Deepseek-V3",
+      "6.35±0.022",
+      "6.3",
+      "6.4",
+      "6.4",
+      "6.1",
+      "6.2",
+      "6.3",
+      "6.6",
+      "6.8",
+      "6.4",
+      "7.6",
+      "6.5",
+      "7.1",
+      "6.5",
+      "6.4"
+    ],
+    [
+      "Mistral-Large-Instruct",
+      "6.00±0.076",
+      "5.9",
+      "6.1",
+      "6.2",
+      "5.9",
+      "5.9",
+      "5.7",
+      "6.4",
+      "6.4",
+      "6.1",
+      "7.3",
+      "6.1",
+      "6.5",
+      "6.0",
+      "6.0"
+    ],
+    [
+      "Qwen-2.5-72B-Instruct",
+      "6.40±0.061",
+      "6.4",
+      "6.4",
+      "6.6",
+      "6.2",
+      "6.4",
+      "6.2",
+      "6.7",
+      "6.6",
+      "6.5",
+      "7.7",
+      "6.5",
+      "6.9",
+      "6.5",
+      "6.5"
+    ],
+    [
+      "Qwen-2.5-7B-Instruct",
+      "5.64±0.083",
+      "5.5",
+      "5.8",
+      "5.9",
+      "5.6",
+      "5.6",
+      "5.1",
+      "6.1",
+      "5.9",
+      "5.7",
+      "7.0",
+      "5.7",
+      "6.1",
+      "5.6",
+      "5.6"
+    ],
+    [
+      "Llama-3.3-70B-Instruct",
+      "5.05±0.011",
+      "4.5",
+      "5.5",
+      "5.1",
+      "4.9",
+      "4.8",
+      "4.8",
+      "5.3",
+      "5.6",
+      "5.0",
+      "5.0",
+      "5.1",
+      "5.9",
+      "5.1",
+      "5.0"
+    ],
+    [
+      "Llama-3.1-8B-Instruct",
+      "4.42±0.004",
+      "3.7",
+      "5.0",
+      "4.1",
+      "4.4",
+      "4.0",
+      "4.1",
+      "4.7",
+      "5.0",
+      "4.4",
+      "4.4",
+      "4.5",
+      "5.3",
+      "4.4",
+      "4.3"
+    ],
+    [
+      "Capability-enhanced LLMs"
+    ],
+    [
+      "Suri",
+      "3.20±0.042",
+      "2.5",
+      "3.8",
+      "3.6",
+      "3.5",
+      "3.0",
+      "2.5",
+      "3.2",
+      "3.6",
+      "3.2",
+      "3.7",
+      "3.1",
+      "3.2",
+      "3.0",
+      "3.0"
+    ],
+    [
+      "LongWriter",
+      "6.27±0.081",
+      "6.2",
+      "6.4",
+      "6.4",
+      "6.4",
+      "6.3",
+      "6.0",
+      "6.5",
+      "6.0",
+      "6.3",
+      "7.4",
+      "6.3",
+      "6.7",
+      "6.3",
+      "6.8"
+    ],
+    [
+      "Qwen-2.5-7B-filtered",
+      "7.44±0.058",
+      "7.7",
+      "7.2",
+      "7.4",
+      "7.2",
+      "7.5",
+      "7.3",
+      "7.7",
+      "7.7",
+      "7.5",
+      "8.4",
+      "7.6",
+      "8.1",
+      "7.4",
+      "7.2"
+    ],
+    [
+      "Llama-3.1-8B-filtered",
+      "7.39±0.045",
+      "7.5",
+      "7.3",
+      "7.4",
+      "7.2",
+      "7.3",
+      "7.3",
+      "7.5",
+      "7.8",
+      "7.4",
+      "8.3",
+      "7.5",
+      "8.0",
+      "7.4",
+      "7.1"
+    ]
+  ],
+  [
+    [
+      "Evaluation Metric",
+      "Judge",
+      "Score"
+    ],
+    [
+      "Static Global",
+      "GPT-4o",
+      "69%"
+    ],
+    [
+      "Static Domain-Specific",
+      "GPT-4o",
+      "40%"
+    ],
+    [
+      "Dynamic Query-Dependent",
+      "GPT-4o",
+      "79%"
+    ],
+    [
+      "Static Global",
+      "Claude",
+      "67%"
+    ],
+    [
+      "Static Domain-Specific",
+      "Claude",
+      "58%"
+    ],
+    [
+      "Dynamic Query-Dependent",
+      "Claude",
+      "87%"
+    ],
+    [
+      "Dynamic Query-Dependent",
+      "Critic",
+      "84%"
+    ]
+  ],
+  [
+    [
+      "Models",
+      "WritingBench",
+      "Eval2"
+    ],
+    [
+      "Deepseek-R1",
+      "7.70",
+      "4.79"
+    ],
+    [
+      "Qwen-2.5-7B-Instruct",
+      "5.64",
+      "4.39"
+    ],
+    [
+      "Llama-3.1-8B-Instruct",
+      "4.42",
+      "3.12"
+    ],
+    [
+      "Qwen-2.5-7B-all",
+      "7.36",
+      "4.69"
+    ],
+    [
+      "Qwen-2.5-7B-filtered",
+      "7.44",
+      "4.70"
+    ],
+    [
+      "Llama-3.1-8B-all",
+      "7.34",
+      "4.65"
+    ],
+    [
+      "Llama-3.1-8B-filtered",
+      "7.39",
+      "4.65"
+    ]
+  ],
+  [
+    [
+      "Models",
+      "WritingBench-D4",
+      "EQBench"
+    ],
+    [
+      "Deepseek-R1",
+      "7.70",
+      "84.99"
+    ],
+    [
+      "Qwen-2.5-32B-Instruct",
+      "5.59",
+      "48.17"
+    ],
+    [
+      "Qwen-2.5-32B-CoT",
+      "7.58",
+      "82.48"
+    ],
+    [
+      "- w/o CoT",
+      "7.54",
+      "79.43"
+    ]
+  ],
+  [
+    [
+      "SubDomain",
+      "Description"
+    ],
+    [
+      "Academic & Engineering"
+    ],
+    [
+      "Paper Outline",
+      "Hierarchical organization of research components and logical flow"
+    ],
+    [
+      "Acknowledgments",
+      "Formal recognition of institutional and individual support"
+    ],
+    [
+      "Limitations",
+      "Systematic identification of methodological constraints and scope boundaries"
+    ],
+    [
+      "Defense Presentation",
+      "Presentation supporting materials, such as slides"
+    ],
+    [
+      "Research Proposal",
+      "Investigation blueprint with validation road map"
+    ],
+    [
+      "Technical Documentation",
+      "Implementation specifications and system interface protocols"
+    ],
+    [
+      "Experiments",
+      "Parameterized validation framework with controlled variable analysis"
+    ],
+    [
+      "Introduction",
+      "Contextual foundation establishing research gaps and significance"
+    ],
+    [
+      "Conclusion",
+      "synthesize the main findings of the research or project"
+    ],
+    [
+      "Test Report",
+      "Evaluations of testing activities and performance"
+    ],
+    [
+      "Contributions",
+      "Novel aspects differentiating the work from prior research"
+    ],
+    [
+      "Internship Report",
+      "Chronological documentation of a practical work placement"
+    ],
+    [
+      "Literature Review",
+      "Critical gap analysis through scholarly works taxonomy"
+    ],
+    [
+      "Defense Script",
+      "Oral presentations and responses for research defense."
+    ],
+    [
+      "Abstract",
+      "Summary of research objectives, methods, results, and significance"
+    ],
+    [
+      "Engineering Report",
+      "Technical analysis on tasks, methodologies, and outcomes"
+    ],
+    [
+      "Patent",
+      "Legal-technical specification of novel implementable claims"
+    ],
+    [
+      "Finance & Business"
+    ],
+    [
+      "Meeting Minutes",
+      "Concise documentation of key discussion points, decisions, and action items"
+    ],
+    [
+      "User Research",
+      "Insight collection on user needs and behaviors to inform product or service design"
+    ],
+    [
+      "Business Correspondence",
+      "Formal communication with internal or external stakeholders for business purposes"
+    ],
+    [
+      "Human Resource Management",
+      "Strategies and processes for managing workforce effectively"
+    ],
+    [
+      "Recruitment",
+      "Strategies for attracting, selecting, and onboarding suitable candidates"
+    ],
+    [
+      "Briefing",
+      "Summarized information provided to stakeholders ahead of a task or meeting"
+    ],
+    [
+      "Event Planning",
+      "Coordinated organization of logistics and activities for event execution"
+    ],
+    [
+      "Market Research",
+      "Systematic collection and analysis about market and consumer"
+    ],
+    [
+      "Market Analysis",
+      "Evaluation of market trends, size, competitors, and dynamics"
+    ],
+    [
+      "Risk Management",
+      "Identification, assessment, and prioritization of risks with mitigation strategies"
+    ],
+    [
+      "Sales Report",
+      "Summary of sales activities, performance, and revenue over a specific period"
+    ],
+    [
+      "Pitch Deck",
+      "Visual presentation for communicating business ideas or proposals to investors"
+    ],
+    [
+      "Contract",
+      "Legally binding agreement detailing terms and conditions for business transactions"
+    ],
+    [
+      "Tender Document",
+      "Formal proposal request containing project specifications and bidding instructions"
+    ],
+    [
+      "Investment Analysis",
+      "Evaluation of financial investments to determine potential returns and risks"
+    ],
+    [
+      "Product Proposal",
+      "Detailed plan outlining the development, features, and potential of new products"
+    ],
+    [
+      "Strategic Planning",
+      "Business goal setting with actionable strategies for desired outcomes"
+    ],
+    [
+      "Financial Reports",
+      "Comprehensive statements reflecting the financial performance and status"
+    ],
+    [
+      "Requirements Specification",
+      "Documentation detailing functional and non-functional requirements for a project"
+    ],
+    [
+      "Bid Proposal",
+      "Formal offer to supply goods or services at a set price, meeting client needs"
+    ]
+  ],
+  [
+    [
+      "Subdomain",
+      "Description"
+    ],
+    [
+      "Politics & Law"
+    ],
+    [
+      "Legal Opinion",
+      "Authoritative assessment and guidance on legal matters or questions"
+    ],
+    [
+      "Government Speech",
+      "Formal address by government officials outlining policies or positions"
+    ],
+    [
+      "Judgment Document",
+      "Official written decision or order issued by a court"
+    ],
+    [
+      "Legal Agreement",
+      "Binding contract setting out terms and obligations between parties"
+    ],
+    [
+      "Case Study",
+      "In-depth analysis of a legal case for educational or professional purposes"
+    ],
+    [
+      "Case Bulletin",
+      "Summary and update on ongoing or concluded legal cases"
+    ],
+    [
+      "Legal Consultation",
+      "Professional advice provided on legal rights, responsibilities, or strategies"
+    ],
+    [
+      "Regulatory Analysis",
+      "Examination of rules and regulations affecting compliance and enforcement"
+    ],
+    [
+      "Meeting Summary",
+      "Brief overview of discussions, decisions, and outcomes from a meeting"
+    ],
+    [
+      "Ideological Report",
+      "Analysis or commentary on political or ideological trends and perspectives"
+    ],
+    [
+      "Policy Interpretation",
+      "Explanation or clarification for public or organizational guidance"
+    ],
+    [
+      "Official Document",
+      "Formal written record issued by government entities or officials"
+    ],
+    [
+      "Legal Awareness Campaign",
+      "Initiative to educate the public on legal rights and responsibilities"
+    ],
+    [
+      "Defense Plea",
+      "Formal written argument submitted by the defense in a legal proceeding"
+    ],
+    [
+      "Party Membership Application",
+      "Form and process for joining a political party"
+    ],
+    [
+      "Policy Advocacy",
+      "Efforts to influence or promote specific policy changes or implementations"
+    ],
+    [
+      "Work Report",
+      "Report of activities, achievements, and challenges within a specific period"
+    ],
+    [
+      "Deed Achievement",
+      "Record highlighting significant accomplishments and contributions"
+    ],
+    [
+      "Litigation Documents",
+      "Legal filings and paperwork submitted in the course of a lawsuit"
+    ],
+    [
+      "White Paper",
+      "Authoritative report providing information or proposals on an issue"
+    ],
+    [
+      "Literature & Art"
+    ],
+    [
+      "Character Design",
+      "Creation and development of detailed characters for stories or visual media"
+    ],
+    [
+      "Greeting Message",
+      "Friendly or formal introductory statement used for various occasions"
+    ],
+    [
+      "Host Script",
+      "Guided narration and dialogue for a presenter during an event or show"
+    ],
+    [
+      "Novel Outline",
+      "Structured plan for the plot, characters, and settings of a novel"
+    ],
+    [
+      "Podcast Script",
+      "Written content outlining the dialogue and segments for podcast episodes"
+    ],
+    [
+      "Derivative Work",
+      "Creative work based on or inspired by an existing piece"
+    ],
+    [
+      "Reading Reflection",
+      "Personal thoughts and analysis on a piece of literature"
+    ],
+    [
+      "Video Script",
+      "Script detailing dialogue and action for video content creation"
+    ],
+    [
+      "Book Review",
+      "Critical evaluation and summary of a book’s content and impact"
+    ],
+    [
+      "Game Design",
+      "Creation of mechanics, stories, and interfaces for games"
+    ],
+    [
+      "Lyric Writing",
+      "Crafting of words for songs with rhyme and meter considerations"
+    ],
+    [
+      "Brainstorm",
+      "Rough ideas and notes generated during a creative thinking session"
+    ],
+    [
+      "Plot Development",
+      "Process of mapping out the storyline and narrative structure"
+    ],
+    [
+      "Prose",
+      "Written or spoken language in its ordinary form, without metrical structure"
+    ],
+    [
+      "Screenplay",
+      "Scripted blueprint for film or television with dialogue and directions"
+    ],
+    [
+      "Novel Manuscript",
+      "Complete text of a novel prepared for publication"
+    ],
+    [
+      "Biography",
+      "Detailed account of a person’s life experiences and achievements"
+    ],
+    [
+      "Film/TV Review",
+      "Analytical critique of a film or television show’s content and effectiveness"
+    ],
+    [
+      "Poetry",
+      "Artistic composition using rhythmic and metaphorical language"
+    ],
+    [
+      "Fan Fiction",
+      "Amateur stories by enthusiasts featuring characters from existing media"
+    ]
+  ],
+  [
+    [
+      "SubDomain",
+      "Description"
+    ],
+    [
+      "Education"
+    ],
+    [
+      "Training Reflection",
+      "Personal assessment of training experiences and learned insights"
+    ],
+    [
+      "Class Activity",
+      "Planned exercises or tasks designed to engage students in learning"
+    ],
+    [
+      "Parent-Teacher Meeting",
+      "Formal discussion between educators and parents about student progress"
+    ],
+    [
+      "Lesson Plan",
+      "Structured outline of educational objectives and teaching methods"
+    ],
+    [
+      "Teaching Materials",
+      "Resources used to aid in presenting information to students"
+    ],
+    [
+      "Assignment Grading",
+      "Evaluation and scoring of student work based on specific criteria"
+    ],
+    [
+      "Curriculum Design",
+      "Development of educational content, structure, and delivery methods"
+    ],
+    [
+      "Educational Report",
+      "Analysis or summary of educational outcomes and performance"
+    ],
+    [
+      "Coursework",
+      "Academic work assigned to students as part of a course"
+    ],
+    [
+      "Evaluation Comments",
+      "Feedback provided on student performance and areas of improvement"
+    ],
+    [
+      "Educational Consulting",
+      "Professional guidance on educational strategies and systems"
+    ],
+    [
+      "Admissions Promotion",
+      "Strategies and activities to encourage enrollment in educational institutions"
+    ],
+    [
+      "Advertising & Marketing"
+    ],
+    [
+      "Sales Letter",
+      "Persuasive written communication intended to motivate potential buyers"
+    ],
+    [
+      "Product Description",
+      "Detailed overview of a product’s features, benefits, and uses"
+    ],
+    [
+      "Social Media Content",
+      "Engaging text, images, or videos crafted for online platforms"
+    ],
+    [
+      "Multimedia Script",
+      "Planned screenplay integrating various forms of media for marketing"
+    ],
+    [
+      "Promotional Copy",
+      "Compelling text written to boost interest and sales of products"
+    ],
+    [
+      "Promotional Voiceover",
+      "Recorded narration to accompany marketing visuals or ads"
+    ],
+    [
+      "Travel Guide",
+      "Informative content offering insights and tips for travelers"
+    ],
+    [
+      "Brand Story",
+      "Narrative that outlines the history, values, and mission of a brand"
+    ],
+    [
+      "Personal Blog",
+      "Individual commentary or stories shared in an informal online format"
+    ],
+    [
+      "Marketing Commentary",
+      "Analytical thoughts on marketing trends and strategies"
+    ],
+    [
+      "Slogans",
+      "Catchy and memorable phrases designed to convey brand identity"
+    ]
+  ]
+]

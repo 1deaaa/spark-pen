@@ -1,0 +1,34 @@
+[
+  {
+    "title": "EnvScaler: Scaling Tool-Interactive Environments for LLM Agent via Programmatic Synthesis",
+    "doi": "10.48550/arXiv.2601.05808"
+  },
+  {
+    "title": "Context-DPO: Aligning Language Models for Context-Faithfulness",
+    "doi": "10.48550/arXiv.2412.15280"
+  },
+  {
+    "title": "Bridging the Editing Gap in LLMs: FineEdit for Precise and Targeted Text Modifications",
+    "doi": "10.48550/arXiv.2502.13358"
+  },
+  {
+    "title": "APIGen-MT: Agentic Pipeline for Multi-Turn Data Generation via Simulated Agent-Human Interplay",
+    "doi": "10.48550/arXiv.2504.03601"
+  },
+  {
+    "title": "Writing-Zero: Bridge the Gap Between Non-verifiable Tasks and Verifiable Rewards",
+    "doi": "10.48550/arXiv.2506.00103"
+  },
+  {
+    "title": "Learning to Reason for Long-Form Story Generation",
+    "doi": "10.48550/arXiv.2503.22828"
+  },
+  {
+    "title": "WritingBench: A Comprehensive Benchmark for Generative Writing",
+    "doi": "10.48550/arXiv.2503.05244"
+  },
+  {
+    "title": "Writer-R1: Dynamic Rubric Mining for Reinforcement Learning of Open-Ended Writing",
+    "doi": "10.48550/arXiv.2603.15061"
+  }
+]

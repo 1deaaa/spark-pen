@@ -22,8 +22,9 @@ param(
 
     [switch]$AllowExistingEmptySeed,
 
-    [ValidateSet("gemini-3.8-flash-high", "gemini-3.7-flash-high")]
-    [string]$Model = "gemini-3.8-flash-high",
+    [string]$Model = "",
+
+    [string]$Effort = "",
 
     [ValidateRange(1, 120)]
     [int]$TimeoutMinutes = 30,
@@ -38,6 +39,11 @@ $ErrorActionPreference = "Stop"
 $SftRoot = (Resolve-Path -LiteralPath $PSScriptRoot).Path
 $PenRoot = (Resolve-Path -LiteralPath (Join-Path $SftRoot "..")).Path
 $SparkArcRoot = (Resolve-Path -LiteralPath (Join-Path $PenRoot "..")).Path
+. (Join-Path $SftRoot "agent-models.ps1")
+$ResolvedLiteraryModel = Resolve-SparkPenLiteraryModel -Model $Model -Effort $Effort -ConfigPath (Join-Path $PenRoot "agent-models.json")
+$Model = $ResolvedLiteraryModel.Model
+$Effort = $ResolvedLiteraryModel.Effort
+$ModelConfigSource = $ResolvedLiteraryModel.ConfigPath
 $PromptInputPath = if ([IO.Path]::IsPathRooted($PromptFile)) {
     $PromptFile
 } else {
@@ -79,7 +85,7 @@ if ($IsRevision) {
     }
 }
 $RunRoot = Join-Path $PenRoot ".tmp\antigravity-v3-seeds"
-$RunId = Get-Date -Format "yyyyMMdd-HHmmssfff"
+$RunId = "{0}-{1}-{2}" -f (Get-Date -Format "yyyyMMdd-HHmmssfff"), $PID, ([guid]::NewGuid().ToString("N").Substring(0, 8))
 $ArtifactRoot = Join-Path $RunRoot $RunId
 $InputRoot = Join-Path $ArtifactRoot "input-view"
 $SourceViewRoot = if ($IsRevision) { Join-Path $InputRoot "source-seed" } else { $null }
@@ -401,7 +407,8 @@ $manifest = [ordered]@{
     revision_attempt = if ($IsRevision) { 1 } else { 0 }
     revision_max_attempts = 1
     model = $Model
-    effort = "high"
+    effort = $Effort
+    model_config_source = $ModelConfigSource
     prompt_source = $PromptPath
     prompt_snapshot = $PromptSnapshotPath
     input_view = $InputRoot
@@ -436,7 +443,7 @@ try {
     $args = @(
         "-p", $runtimePrompt,
         "--model", $Model,
-        "--effort", "high",
+        "--effort", $Effort,
         "--mode", "accept-edits",
         "--sandbox",
         "--add-dir", $InputRoot,

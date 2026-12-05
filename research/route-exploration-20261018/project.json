@@ -1,0 +1,14 @@
+{
+  "question": "避免局部最优：先实测原版短板，再以4–32B实证论文筛选高收益后训练路线，辅以本地对照。",
+  "methodology": "分阶段探索：原版Q8能力诊断；缺陷触发的文献核验；低成本harness对照；训练路径排序与小实验设计。",
+  "phase": "completed_route_review",
+  "workspaces": {"review": "research/route-exploration-20261018/review", "runs": "artifacts/route-exploration-20261018"},
+  "decisions": [{"date": "2026-10-18", "decision": "暂停200条默认扩产及精确长度搜索；上下文创作、定向修改和工具策略并行列入探索。", "why": "当前只确证协议收益，尚未选出内容与真实工作收益最高的训练路线。"}],
+  "completed_tasks": {"baseline":18,"boundary":8,"tool_identity":8,"b1_boundary":8},
+  "total_completed_tasks":42,
+  "cancelled_inflight_tasks":1,
+  "bibliography_cross_verified":8,
+  "gpu_service_status":"本轮自启服务已停止，无训练或生成在跑",
+  "decision":"优先上下文条件创作SFT方向；工具轨迹先补测量；精确字数和默认200条扩产暂停",
+  "next_action":"按route-exploration-workflow.md先做L1真实隔离context和固定部署模式核验；残余问题成立再准备32新样本+32回放，不立即开云或调用AGY。"
+}

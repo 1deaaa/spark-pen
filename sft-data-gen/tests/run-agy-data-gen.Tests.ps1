@@ -1,7 +1,9 @@
-$ErrorActionPreference = "Stop"
+﻿$ErrorActionPreference = "Stop"
 
 $script:SftRoot = Split-Path -Parent (Split-Path -Parent $PSCommandPath)
 $script:Runner = Join-Path $script:SftRoot "run-agy-data-gen.ps1"
+. (Join-Path $script:SftRoot "agent-models.ps1")
+$script:DefaultLiteraryModel = (Resolve-SparkPenLiteraryModel).Model
 
 function New-TestDirectory {
     $path = Join-Path ([IO.Path]::GetTempPath()) ("sparkpen-agy-test-" + [guid]::NewGuid().ToString("N"))
@@ -31,7 +33,9 @@ if (-not (`$env:SPARKPEN_TEST_SKIP_REPAIR_WRITE -eq '1' -and `$callCount -ge 2))
 if (`$env:SPARKPEN_TEST_OUTSIDE_PATH) {
     Set-Content -LiteralPath `$env:SPARKPEN_TEST_OUTSIDE_PATH -Value '未经授权的工作区写入' -Encoding UTF8
 }
-`$init = [ordered]@{ event = 'init'; conversation_id = 'test-conversation'; init = [ordered]@{ model = 'gemini-3.8-flash-high'; cwd = (Get-Location).Path; agent = 'test-agent'; permission_mode = 'accept-edits' } }
+`$modelIndex = [Array]::IndexOf([array]`$args, '--model')
+`$requestedModel = if (`$modelIndex -ge 0 -and (`$modelIndex + 1) -lt `$args.Count) { [string]`$args[`$modelIndex + 1] } else { '$($script:DefaultLiteraryModel)' }
+`$init = [ordered]@{ event = 'init'; conversation_id = 'test-conversation'; init = [ordered]@{ model = `$requestedModel; cwd = (Get-Location).Path; agent = 'test-agent'; permission_mode = 'accept-edits' } }
 `$result = [ordered]@{ event = 'result'; result = [ordered]@{ status = '$(if ($Success) { "SUCCESS" } else { "FAILED" })' } }
 `$init | ConvertTo-Json -Compress
 `$result | ConvertTo-Json -Compress
@@ -82,11 +86,13 @@ Set-Content -LiteralPath $candidatePath -Value '<conception>并发测试单元</
 Start-Sleep -Milliseconds 1000
 $capture.end_utc = (Get-Date).ToUniversalTime().ToString('o')
 $capture | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $env:SPARKPEN_TEST_AGY_CAPTURE_PATH -Encoding UTF8
+$modelIndex = [Array]::IndexOf([array]$args, '--model')
+$requestedModel = if ($modelIndex -ge 0 -and ($modelIndex + 1) -lt $args.Count) { [string]$args[$modelIndex + 1] } else { 'unknown-model' }
 $init = [ordered]@{
     event = 'init'
     conversation_id = "test-conversation-$($env:SPARKPEN_TEST_COMMISSION_ID)"
     init = [ordered]@{
-        model = 'gemini-3.8-flash-high'
+        model = $requestedModel
         cwd = (Get-Location).Path
         agent = 'concurrent-test-agent'
         permission_mode = 'accept-edits'
@@ -476,6 +482,45 @@ exit 0
         ($package | ConvertTo-Json -Depth 30).Contains('"oracle') | Should Be $false
         $run.specialized_renderer.function | Should Be "build_messages"
         (Get-ChildItem -LiteralPath $script:CandidateAbsolute -File -ErrorAction SilentlyContinue).Count | Should Be 0
+    }
+
+    It "可在不调用模型时捕获真实专有入口供教师与装配共用" {
+        $previousPath = Join-Path $script:TempRoot "previous.md"
+        Set-Content -LiteralPath $previousPath -Value "已经发生的测试前文：人物只把信封放在桌上，尚未拆开。" -Encoding UTF8
+        & $script:Runner `
+            -PromptFile $script:Prompt `
+            -AuthorEntry v3 `
+            -CandidateDir $script:CandidateRelative `
+            -Commissions $script:Commission `
+            -CommissionId "w200_test" `
+            -PrepareOnly `
+            -SpecializedInputProjection `
+            -CaptureSpecializedMessages `
+            -RequestContextFile $previousPath `
+            -LabelRecipe final_only_v1 `
+            -LengthPolicy context_soft_v1 | Out-Null
+
+        $manifestPath = Get-ChildItem -LiteralPath (Join-Path $script:SftRoot "..\.tmp\antigravity") -Directory |
+            Sort-Object LastWriteTime -Descending |
+            ForEach-Object { Join-Path $_.FullName "run-manifest.json" } |
+            Where-Object {
+                (Test-Path -LiteralPath $_) -and
+                ((Get-Content -Raw -LiteralPath $_ | ConvertFrom-Json).candidate_directory -eq $script:CandidateAbsolute)
+            } | Select-Object -First 1
+        $run = Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json
+        $run.decision | Should Be "prepared_only"
+        $run.specialized_renderer.profile | Should Be "sparkarc-specialized-capture-v1"
+        $run.length_policy | Should Be "context_soft_v1"
+        $run.audit_min_chars_from_commissions | Should Be 800
+        $frozen = Get-Content -Raw -LiteralPath $run.scriptwriter_inputs_source | ConvertFrom-Json
+        $frozen.model_input.model_called | Should Be $false
+        $frozen.model_input.agent_constructor_called | Should Be $false
+        $run.request_context_snapshot | Should Not BeNullOrEmpty
+        $frozen.author_input.context | Should Match "已经发生的测试前文"
+        $frozen.builder_trace.request_context_chars | Should BeGreaterThan 0
+        $package = Get-Content -Raw -LiteralPath (Join-Path $run.allowed_read_roots[0] "specialized/messages.json") | ConvertFrom-Json
+        $package.messages[0].content | Should Be $frozen.model_input.messages[0].content
+        $package.messages[1].content | Should Be $frozen.model_input.messages[1].content
     }
 
     It "final_only_v1 必须显式 opt-in 且写入准备包 manifest" {

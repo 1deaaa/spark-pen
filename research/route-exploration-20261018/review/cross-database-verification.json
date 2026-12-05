@@ -1,0 +1,80 @@
+{
+  "results": [
+    {
+      "input": "{\"title\": \"EnvScaler: Scaling Tool-Interactive Environments for LLM Agent via Programmatic Synthesis\", \"doi\": \"10.48550/arXiv.2601.05808\"}",
+      "status": "verified",
+      "doi": "10.48550/arxiv.2601.05808",
+      "matched_title": "EnvScaler: Scaling Tool-Interactive Environments for LLM Agent via Programmatic Synthesis",
+      "source": "openalex",
+      "retraction_checked": true,
+      "retraction_source": "crossref"
+    },
+    {
+      "input": "{\"title\": \"Context-DPO: Aligning Language Models for Context-Faithfulness\", \"doi\": \"10.48550/arXiv.2412.15280\"}",
+      "status": "verified",
+      "doi": "10.48550/arxiv.2412.15280",
+      "matched_title": "Context-DPO: Aligning Language Models for Context-Faithfulness",
+      "source": "openalex",
+      "retraction_checked": true,
+      "retraction_source": "crossref"
+    },
+    {
+      "input": "{\"title\": \"Bridging the Editing Gap in LLMs: FineEdit for Precise and Targeted Text Modifications\", \"doi\": \"10.48550/arXiv.2502.13358\"}",
+      "status": "verified",
+      "doi": "10.18653/v1/2025.findings-emnlp.118",
+      "matched_title": "Bridging the Editing Gap in LLMs: FineEdit for Precise and Targeted Text Modifications",
+      "source": "openalex",
+      "retraction_checked": true,
+      "retraction_source": "crossref"
+    },
+    {
+      "input": "{\"title\": \"APIGen-MT: Agentic Pipeline for Multi-Turn Data Generation via Simulated Agent-Human Interplay\", \"doi\": \"10.48550/arXiv.2504.03601\"}",
+      "status": "verified",
+      "doi": "10.52202/085713-2184",
+      "matched_title": "APIGen-MT: Agentic Pipeline for Multi-Turn Data Generation via Simulated Agent-Human Interplay",
+      "source": "openalex",
+      "retraction_checked": true,
+      "retraction_source": "crossref"
+    },
+    {
+      "input": "{\"title\": \"Writing-Zero: Bridge the Gap Between Non-verifiable Tasks and Verifiable Rewards\", \"doi\": \"10.48550/arXiv.2506.00103\"}",
+      "status": "verified",
+      "doi": "10.48550/arxiv.2506.00103",
+      "matched_title": "Writing-Zero: Bridge the Gap Between Non-verifiable Tasks and Verifiable Rewards",
+      "source": "openalex",
+      "retraction_checked": true,
+      "retraction_source": "crossref"
+    },
+    {
+      "input": "{\"title\": \"Learning to Reason for Long-Form Story Generation\", \"doi\": \"10.48550/arXiv.2503.22828\"}",
+      "status": "verified",
+      "doi": "10.48550/arxiv.2503.22828",
+      "matched_title": "Learning to Reason for Long-Form Story Generation",
+      "source": "openalex",
+      "retraction_checked": true,
+      "retraction_source": "crossref"
+    },
+    {
+      "input": "{\"title\": \"WritingBench: A Comprehensive Benchmark for Generative Writing\", \"doi\": \"10.48550/arXiv.2503.05244\"}",
+      "status": "verified",
+      "doi": "10.52202/085713-1737",
+      "matched_title": "WritingBench: A Comprehensive Benchmark for Generative Writing",
+      "source": "openalex",
+      "retraction_checked": true,
+      "retraction_source": "crossref"
+    },
+    {
+      "input": "{\"title\": \"Writer-R1: Dynamic Rubric Mining for Reinforcement Learning of Open-Ended Writing\", \"doi\": \"10.48550/arXiv.2603.15061\"}",
+      "status": "verified",
+      "doi": "10.48550/arxiv.2603.15061",
+      "matched_title": "Writer-R1: Dynamic Rubric Mining for Reinforcement Learning of Open-Ended Writing",
+      "source": "openalex",
+      "retraction_checked": true,
+      "retraction_source": "crossref"
+    }
+  ],
+  "verified": 8,
+  "total": 8,
+  "network_retries": 0,
+  "method": "技能verify_citations原函数；仅限制网络重试和超时，不改变匹配或撤稿判定"
+}

@@ -109,8 +109,14 @@ def audit_rows(
     tokenizer: Any,
     *,
     label_recipe: str = "legacy",
+    context_soft_ids: set[str] | None = None,
 ) -> tuple[list[dict[str, Any]], list[str]]:
+    from length_policy import CONTEXT_SOFT, FROZEN_WINDOW
+
     label_recipe = validate_label_recipe(label_recipe)
+    context_soft_ids = context_soft_ids or set()
+    if context_soft_ids - {row.get("id") for row in rows}:
+        raise ValueError("篇幅策略清单包含未知样本ID")
     sample_results: list[dict[str, Any]] = []
     failures: list[str] = []
     eos_id = getattr(tokenizer, "eos_token_id", None)
@@ -161,6 +167,7 @@ def audit_rows(
                 row,
                 window=0.30,
                 label_recipe=label_recipe,
+                length_policy=CONTEXT_SOFT if row.get("id") in context_soft_ids else FROZEN_WINDOW,
             )
         except Exception as exc:  # noqa: BLE001 - 不隐藏真相源审计异常
             deterministic = {"verdict": "ERROR", "reasons": [f"{type(exc).__name__}: {exc}"]}
@@ -254,6 +261,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--out-json", type=Path, required=True)
     parser.add_argument("--out-md", type=Path, required=True)
     parser.add_argument("--label-recipe", choices=LABEL_RECIPES, default="legacy")
+    parser.add_argument("--context-soft-ids", type=Path, default=None)
     return parser.parse_args()
 
 
@@ -262,12 +270,15 @@ def main() -> int:
     from transformers import AutoConfig, AutoTokenizer
 
     rows = read_jsonl(args.data)
+    from length_policy import load_context_soft_ids
+    soft_ids = load_context_soft_ids(args.context_soft_ids, {row.get("id") for row in rows})
     tokenizer = AutoTokenizer.from_pretrained(str(args.model), local_files_only=True)
     config = AutoConfig.from_pretrained(str(args.model), local_files_only=True)
     samples, failures = audit_rows(
         rows,
         tokenizer,
         label_recipe=args.label_recipe,
+        context_soft_ids=soft_ids,
     )
     full_lengths = [item["template"]["full_tokens"] for item in samples if "full_tokens" in item["template"]]
     deterministic_pass = sum(item["deterministic_audit"].get("verdict") == "PASS" for item in samples)
@@ -297,6 +308,7 @@ def main() -> int:
         "data": str(args.data),
         "model": str(args.model),
         "label_recipe": args.label_recipe,
+        "context_soft_ids": sorted(soft_ids),
         "model_type": getattr(config, "model_type", None),
         "tokenizer_class": type(tokenizer).__name__,
         "vocab_size": getattr(tokenizer, "vocab_size", None),

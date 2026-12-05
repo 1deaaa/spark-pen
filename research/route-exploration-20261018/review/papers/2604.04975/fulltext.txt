@@ -1,0 +1,101 @@
+There exist Steiner systems 𝑆(2,7,505)
+Report GitHub Issue
+×
+Title:
+Content selection saved. Describe the issue below:
+Description:
+Submit without GitHub
+Submit in GitHub
+arXiv is now an independent nonprofit!
+Learn more
+×
+Back to arXiv
+Why HTML?
+Report Issue
+Back to Abstract
+Download PDF
+Abstract.
+References
+License: CC BY 4.0
+arXiv:2604.04975v1 [math.CO] 04 Apr 2026
+There exist Steiner systems S⁡(2,7,505)S(2,7,505)
+Ivan Hetman
+Date: April 2026
+Abstract.
+In this note two Steiner systems S⁡(2,7,505)S(2,7,505) are presented. This resolves one of 2121 undecided cases for block designs with block length 77, mentioned in Handbook of Combinatorial Designs.
+1991 Mathematics Subject Classification51E05, 51E10
+Given three integers tt, kk, vv such that 2≤t<k<v2\leq t<k<v, a Steiner system S⁡(t,k,v)S(t,k,v) is a set VV of cardinality vv together with a family ℬ\mathcal{B} of kk-subsets of VV (called blocks) such that every tt-element subset of VV is contained in exactly one block.
+Handbook of Combinatorial Designs [1, II.3.5-6] lists 2121 numbers vv for which the existence of Steiner systems S⁡(2,7,v)S(2,7,v) is unknown.
+In this note we present two Steiner systems S⁡(2,7,505)S(2,7,505) thus resolving one of the above 2121 undecided cases.
+Difference families are convenient and compact way to present Steiner systems.
+Given a group GG of cardinality vv, we look for a family ℬ\mathcal{B} of kk-element subsets (called base blocks) of GG such that the pair (G,{Bg:B∈ℬ,g∈G})(G,\{Bg:B\in\mathcal{B},g\in G\}) is a Steiner system S⁡(2,k,v)S(2,k,v).
+For a base block BB denote by ΔB={ac−1:a,c∈B,a≠c}\Delta B=\{ac^{-1}:a,c\in B,a\not=c\} its set of differences.
+It is well-known that when the group GG is cyclic ℤv={0,…,v−1}\mathbb{Z}_{v}=\{0,\dots,v-1\} endowed with addition modulo vv, and v,kv,k are coprime, then cardinality of all base blocks set of differences should be equal to k⁡(k−1)k(k-1) and all sets of differences should be disjoint.
+Using that knowledge, it is easy to verify that two families presented below indeed are difference families and they produce S⁡(2,7,505)S(2,7,505).
+Checking for isomorphism and automorphism group is more complicated and requires specialized software like nauty [2] or calculating fingerprint introduced in [3].
+Difference families will be preceded with design automorphism group order and fingerprint to ensure that corresponding designs are not isomorphic.
+(1)
+2525​{1=15150,2=424200,3=14710650,4=142803900,5=475800900}​{{0,1,3,7,47,133,284},{0,5,70,100,173,185,476},{0,8,82,199,248,391,474},{0,9,262,298,370,386,439},{0,10,137,156,213,233,246},{0,11,182,250,274,414,462},{0,14,78,172,366,421,477},{0,15,136,157,174,322,344},{0,18,181,304,330,371,442},{0,23,58,120,227,287,374},{0,25,105,150,209,260,310},{0,27,145,206,238,416,453}}2525\;\{1=15150,2=424200,3=14710650,4=142803900,5=475800900\}\newline
+\{\{0,1,3,7,47,133,284\},\{0,5,70,100,173,185,476\},\{0,8,82,199,248,391,474\},\newline
+\{0,9,262,298,370,386,439\},\{0,10,137,156,213,233,246\},\{0,11,182,250,274,414,462\},\newline
+\{0,14,78,172,366,421,477\},\{0,15,136,157,174,322,344\},\{0,18,181,304,330,371,442\},\newline
+\{0,23,58,120,227,287,374\},\{0,25,105,150,209,260,310\},\{0,27,145,206,238,416,453\}\}
+(2)
+2525​{2=444400,3=13483500,4=139198200,5=480628700}​{{0,1,3,7,119,242,341},{0,5,51,63,95,254,287},{0,8,261,297,369,388,417},{0,9,26,85,357,428,490},{0,10,170,310,391,455,492},{0,11,93,113,279,384,422},{0,14,161,290,368,421,477},{0,16,89,158,273,327,453},{0,18,45,79,217,304,371},{0,21,43,149,206,317,456},{0,25,135,175,328,375,450},{0,30,227,258,324,431,470}}2525\;\{2=444400,3=13483500,4=139198200,5=480628700\}\newline
+\{\{0,1,3,7,119,242,341\},\{0,5,51,63,95,254,287\},\{0,8,261,297,369,388,417\},\newline
+\{0,9,26,85,357,428,490\},\{0,10,170,310,391,455,492\},\{0,11,93,113,279,384,422\},\newline
+\{0,14,161,290,368,421,477\},\{0,16,89,158,273,327,453\},\{0,18,45,79,217,304,371\},\newline
+\{0,21,43,149,206,317,456\},\{0,25,135,175,328,375,450\},\{0,30,227,258,324,431,470\}\}
+It is possible to obtain more designs using mirroring technique.
+Definition 1.
+A mirror of a family ℬ={B1,…,Bn}\mathcal{B}=\{B_{1},\dots,B_{n}\} is a family obtained by replacing some sets with their inverses.
+More formally, for any of the 2n2^{n} functions μ:{1,…,n}→{1,−1}\mu:\{1,\dots,n\}\to\{1,-1\}, a family ℬμ={B1μ⁡(1),…,Bnμ⁡(n)}\mathcal{B}^{\mu}=\{B_{1}^{\mu(1)},\dots,B_{n}^{\mu(n)}\} is a mirror of ℬ\mathcal{B}.
+Computer calculations show that from two presented difference families it is possible to obtain 832832 non-isomorphic designs, 1616 with automorphism group of order 25252525, and 816816 with automorphism group of order 505505.
+References
+[1]
+Handbook of Combinatorial Designs. Edited by Charles J. Colbourn and Jeffrey H. Dinitz. Second edition. Discrete Mathematics and its Applications (Boca Raton). Chapman & Hall/CRC, Boca Raton, FL, 2007.
+[2]
+B. D. McKay, A. Piperino, Practical Graph Isomorphism, II, Journal of Symbolic Computation, 60, 94–112 (2014).
+[3]
+I. Hetman, There Exist Steiner Systems S⁡(2,8,225)S(2,8,225) and S⁡(2,9,289)S(2,9,289), Journal of Combinatorial Designs (2026).
+Experimental support, please
+view the build logs
+for errors. Generated by
+L
+A
+T
+E
+xml
+.
+Instructions for reporting errors
+We are continuing to improve HTML versions of papers, and your feedback helps enhance accessibility and mobile
+support. To report errors in the HTML that will help us improve conversion and rendering, choose any of the
+methods listed below:
+Click the "Report Issue" (
+) button, located in the page header.
+Tip: You can select the relevant text first, to include it in your report.
+Our team has already identified the following issues. We appreciate your time reviewing and reporting rendering errors we
+may not have found yet. Your efforts will help us improve the HTML versions for all readers, because disability
+should not be a barrier to accessing research. Thank you for your continued support in championing open access for
+all.
+Have a free development cycle? Help support accessibility at arXiv! Our collaborators at LaTeXML maintain a list of packages that need conversion, and welcome developer contributions.
+We gratefully acknowledge support from
+our major funders,
+member institutions, ,
+and all contributors.
+About
+·
+Help
+·
+Contact
+·
+Subscribe
+·
+Copyright
+·
+Privacy
+·
+Accessibility
+·
+Operational Status (opens in new tab)
+Major funding support from

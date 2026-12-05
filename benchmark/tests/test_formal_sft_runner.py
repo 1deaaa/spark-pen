@@ -135,6 +135,34 @@ def test_evaluate_accepts_explicit_eval_attention_backend() -> None:
     assert args.eval_attention_backend == "efficient-expanded-gqa"
 
 
+def test_evaluate_allows_explicit_bf16_without_changing_default() -> None:
+    common = ["evaluate", "--execute", "--model", "model", "--eval-data", "dev.jsonl",
+              "--run-dir", "out", "--run-role", "baseline"]
+    assert RUNNER.parse_args(common).eval_weight_dtype == "int8"
+    assert RUNNER.parse_args([*common, "--eval-weight-dtype", "bf16"]).eval_weight_dtype == "bf16"
+
+
+def test_timing_streamer_does_not_count_prompt_as_first_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    values = iter([100.0, 102.0])
+    monkeypatch.setattr(RUNNER.time, "perf_counter", lambda: next(values))
+    streamer = RUNNER.EvalTimingStreamer()
+    streamer.put([[1, 2, 3]])
+    assert streamer.first_token_seconds is None
+    streamer.put([4])
+    streamer.put([5])
+    streamer.end()
+    assert streamer.first_token_seconds == 2.0
+
+
+def test_runtime_snapshot_records_actual_kernel_functions() -> None:
+    model = SimpleNamespace(generate=lambda: None, is_loaded_in_8bit=True,
+        named_modules=lambda: [("linear", SimpleNamespace(recurrent_gated_delta_rule=None,
+                                                         causal_conv1d_fn=None))])
+    result = RUNNER.eval_runtime_snapshot(model)
+    assert result["loaded_in_8bit"] is True
+    assert result["linear_attention_kernels"][0]["causal_conv1d_fn"] is None
+
+
 def test_evaluate_default_budget_matches_frozen_benchmark() -> None:
     args = RUNNER.parse_args([
         "evaluate",
@@ -202,6 +230,39 @@ def test_assistant_generation_prefix_rejects_unknown_template() -> None:
         RUNNER.assistant_generation_prefix(FakeTokenizer(), [])
 
 
+def test_empty_think_prefill_encodes_whole_prompt_without_fabricated_body() -> None:
+    rendered = "<|im_start|>user\n测试<|im_end|>\n<|im_start|>assistant\n<think>\n"
+
+    class FakeTokenizer:
+        def apply_chat_template(self, _messages, **kwargs):
+            assert kwargs == {"tokenize": False, "add_generation_prompt": True}
+            return rendered
+
+        def encode(self, text, *, add_special_tokens):
+            assert add_special_tokens is False
+            assert text == rendered + "\n</think>\n\n"
+            assert "<conception>" not in text and "# 场景" not in text
+            return [1, 2, 3]
+
+    ids, prefix = RUNNER.eval_prompt_tokens(FakeTokenizer(), [], prefix_mode="train-empty-think")
+    assert ids == [1, 2, 3]
+    assert prefix == "<think>\n\n</think>\n\n"
+
+
+@pytest.mark.parametrize("prefix", ["", "<think>\n推理", "<think>\n\n</think>\n\n"])
+def test_empty_think_prefill_rejects_template_drift(prefix) -> None:
+    tokenizer = SimpleNamespace(apply_chat_template=lambda *_a, **_kw: "<|im_start|>assistant\n" + prefix)
+    with pytest.raises(RuntimeError, match="只支持已确认"):
+        RUNNER.eval_prompt_tokens(tokenizer, [], prefix_mode="train-empty-think")
+
+
+def test_evaluate_prefix_mode_is_opt_in() -> None:
+    common = ["evaluate", "--execute", "--model", "model", "--eval-data", "dev.jsonl",
+              "--run-dir", "out", "--run-role", "baseline"]
+    assert RUNNER.parse_args(common).eval_prefix_mode == "template"
+    assert RUNNER.parse_args([*common, "--eval-prefix-mode", "train-empty-think"]).eval_prefix_mode == "train-empty-think"
+
+
 def test_skip_merge_is_explicit_and_recorded() -> None:
     args = RUNNER.parse_args([
         "prelaunch",
@@ -254,6 +315,28 @@ def test_configure_offline_environment_only_creates_cache_paths(tmp_path: Path, 
     assert values["HF_HUB_OFFLINE"] == "1"
     assert (tmp_path / "cache" / "huggingface" / "hub").is_dir()
     assert not (tmp_path / "1").exists()
+
+
+def test_prelaunch_snapshots_external_length_policy_and_forwards_to_audit(tmp_path, monkeypatch):
+    data, commissions, policy = (tmp_path / name for name in ("data.jsonl", "commissions.jsonl", "policy.json"))
+    data.write_text(json.dumps(_row("a")) + "\n", encoding="utf-8")
+    commissions.write_text(json.dumps(_commission("a")) + "\n", encoding="utf-8")
+    policy.write_text(json.dumps({"schema_version": "sparkpen-length-policy-v1", "context_soft_ids": ["a"]}), encoding="utf-8")
+    seen = []
+    def fake_audit(*args, **kwargs):
+        seen.append(kwargs["context_soft_ids"])
+        assert seen[-1].read_bytes() == policy.read_bytes()
+        return {"status": "PASS"}
+    monkeypatch.setattr(RUNNER.p3, "run_data_audit", fake_audit)
+    args = RUNNER.parse_args(["prelaunch", "--data", str(data), "--commissions", str(commissions),
+                             "--context-soft-ids", str(policy), "--model", str(tmp_path / "missing"),
+                             "--run-dir", str(tmp_path / "run"), "--max-seq-length", "16384"])
+    assert RUNNER.run_prelaunch(args) == 0
+    assert seen == [tmp_path / "run/data/length-policy.json"]
+    config = json.loads((tmp_path / "run/run_config.json").read_text(encoding="utf-8"))
+    assert config["copied_inputs"]["context_soft_ids"] == str(seen[0])
+    plan = json.loads((tmp_path / "run/dry_run.json").read_text(encoding="utf-8"))
+    assert plan["input_hashes"]["context_soft_ids"] == RUNNER.sha256_file(policy)
 
 
 def test_generate_eval_batches_with_left_padding_and_independent_eos(
@@ -363,15 +446,24 @@ def test_generate_eval_batches_with_left_padding_and_independent_eos(
     assert report["generation_limit_hits"] == 1
     assert [item["completion_tokens"] for item in report["results"]] == [2, 3, 4]
     assert [item["eos_token_found"] for item in report["results"]] == [True, True, False]
+    saved = [json.loads(line) for line in (tmp_path / "eval" / "batch.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert all(row["generation_elapsed_seconds"] >= 0 for row in saved)
+    observations = [json.loads(line) for line in (tmp_path / "eval" / "request_observations.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert observations[0]["task_ids"] == ["a", "bb", "ccc"]
+    assert observations[0]["completion_tokens"] == 9
     assert report["batches"][0]["task_ids"] == ["a", "bb", "ccc"]
     assert report["batches"][0]["memory"]["peak_reserved"] == 456
 
 
 @pytest.mark.parametrize("case_names", [("sample", "other"), ("other", "sample"), ("sample",)])
+@pytest.mark.parametrize("performance_probe", [False, True])
+@pytest.mark.parametrize("prefix_mode", ["template", "train-empty-think"])
 def test_generate_eval_transmits_explicit_sampling_config(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     case_names: tuple[str, ...],
+    performance_probe: bool,
+    prefix_mode: str,
 ) -> None:
     import torch as real_torch
 
@@ -406,6 +498,11 @@ def test_generate_eval_transmits_explicit_sampling_config(
             assert add_generation_prompt is True
             return "<|im_start|>assistant\n<think>\n"
 
+        def encode(self, text, *, add_special_tokens):
+            assert text == "<|im_start|>assistant\n<think>\n\n</think>\n\n"
+            assert add_special_tokens is False
+            return [1, 2, 3, 4]
+
         def decode(self, token_ids, *, skip_special_tokens):
             assert skip_special_tokens is True
             return "完成"
@@ -430,6 +527,10 @@ def test_generate_eval_transmits_explicit_sampling_config(
             assert kwargs["top_k"] == 40
             assert kwargs["min_p"] == 0.05
             assert kwargs["repetition_penalty"] == 1.0
+            if performance_probe:
+                kwargs["streamer"].put(kwargs["input_ids"])
+                kwargs["streamer"].put(real_torch.tensor([99]))
+                kwargs["streamer"].end()
             completion = real_torch.tensor([[99]])
             return real_torch.cat((kwargs["input_ids"], completion), dim=1)
 
@@ -444,14 +545,24 @@ def test_generate_eval_transmits_explicit_sampling_config(
             eval_batch_size=1,
             temperature=0.6,
             top_p=0.95,
+            performance_probe=performance_probe,
+            eval_prefix_mode=prefix_mode,
         ),
         tmp_path,
         fake_torch,
         output_name="sampling.jsonl",
     )
     assert seeds == [RUNNER.derive_seed({"task_id": name}, 3407) for name in case_names]
+    saved = [json.loads(line) for line in (tmp_path / "eval/sampling.jsonl").read_text(encoding="utf-8").splitlines()]
+    expected_prefix = "<think>\n" if prefix_mode == "template" else "<think>\n\n</think>\n\n"
+    assert all(row["eval_prefix_mode"] == prefix_mode for row in saved)
+    assert all(row["content"] == expected_prefix + row["raw_continuation"] for row in saved)
+    assert all(row["prompt_tokens"] == (2 if prefix_mode == "template" else 4) for row in saved)
 
     assert model.generate_kwargs is not None
+    assert report["quality_comparison_authorized"] is not performance_probe
+    if performance_probe:
+        assert all(row["first_token_seconds"] is not None for row in report["results"])
     assert report["sampling"] == {
         "temperature": 0.6,
         "top_p": 0.95,

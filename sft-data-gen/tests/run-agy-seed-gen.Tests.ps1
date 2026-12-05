@@ -1,7 +1,9 @@
-$ErrorActionPreference = "Stop"
+﻿$ErrorActionPreference = "Stop"
 
 $script:SftRoot = Split-Path -Parent (Split-Path -Parent $PSCommandPath)
 $script:SeedRunner = Join-Path $script:SftRoot "run-agy-seed-gen.ps1"
+. (Join-Path $script:SftRoot "agent-models.ps1")
+$script:DefaultLiteraryModel = (Resolve-SparkPenLiteraryModel).Model
 $script:DailySeed = Join-Path $script:SftRoot "workspace\seeds\w200_scope_daily_001"
 $script:ComedySeed = Join-Path $script:SftRoot "workspace\seeds\w200_scope_comedy_002"
 $script:ArtifactRoot = Join-Path (Split-Path -Parent $script:SftRoot) ".tmp\antigravity-v3-seeds"
@@ -67,7 +69,9 @@ if (Test-Path -LiteralPath `$counterPath) { `$count = [int](Get-Content -Raw -Li
 `$count++
 Set-Content -LiteralPath `$counterPath -Value `$count -Encoding ASCII
 $copyBlock
-`$init = [ordered]@{ event = 'init'; conversation_id = 'test-seed-conversation'; init = [ordered]@{ model = 'gemini-3.8-flash-high' } }
+`$modelIndex = [Array]::IndexOf([array]`$args, '--model')
+`$requestedModel = if (`$modelIndex -ge 0 -and (`$modelIndex + 1) -lt `$args.Count) { [string]`$args[`$modelIndex + 1] } else { '$($script:DefaultLiteraryModel)' }
+`$init = [ordered]@{ event = 'init'; conversation_id = 'test-seed-conversation'; init = [ordered]@{ model = `$requestedModel } }
 `$result = [ordered]@{ event = 'result'; result = [ordered]@{ status = '$resultStatus' } }
 `$init | ConvertTo-Json -Compress
 `$result | ConvertTo-Json -Compress

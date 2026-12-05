@@ -245,6 +245,40 @@ def set_seed(seed: int, torch: Any | None = None) -> None:
             torch.cuda.manual_seed_all(seed)
 
 
+def eval_runtime_snapshot(model: Any) -> dict[str, Any]:
+    """记录实际生成包装与线性注意力函数，不用包安装状态冒充快路径。"""
+    def name(value: Any) -> str | None:
+        if value is None:
+            return None
+        return f"{getattr(value, '__module__', type(value).__module__)}.{getattr(value, '__name__', type(value).__name__)}"
+
+    kernels = []
+    for path, module in model.named_modules():
+        if hasattr(module, "recurrent_gated_delta_rule"):
+            kernels.append({"module": path, **{key: name(getattr(module, key, None)) for key in
+                ("causal_conv1d_fn", "causal_conv1d_update", "chunk_gated_delta_rule", "recurrent_gated_delta_rule")}})
+    return {"generate": name(model.generate), "linear_attention_kernels": kernels,
+            "loaded_in_8bit": bool(getattr(model, "is_loaded_in_8bit", False))}
+
+
+class EvalTimingStreamer:
+    """仅吞吐探针使用：记录首 token 到达时间，不解码或修改生成内容。"""
+    def __init__(self) -> None:
+        self.started = time.perf_counter()
+        self.first_token_seconds = None
+        self.prompt_seen = False
+
+    def put(self, value: Any) -> None:
+        if not self.prompt_seen:
+            self.prompt_seen = True
+        elif self.first_token_seconds is None:
+            self.first_token_seconds = time.perf_counter() - self.started
+            print(json.dumps({"event": "first_token", "seconds": self.first_token_seconds}), flush=True)
+
+    def end(self) -> None:
+        pass
+
+
 def install_eval_attention_backend(name: str, torch: Any) -> dict[str, Any]:
     """按显式请求安装只影响当前评测进程的长上下文 SDPA 路由。"""
 
@@ -394,6 +428,7 @@ def build_config(args: argparse.Namespace) -> dict[str, Any]:
         "label_recipe": args.label_recipe,
         "data": str(_path(args.data)),
         "commissions": str(_path(args.commissions)),
+        "context_soft_ids": str(_path(args.context_soft_ids)) if args.context_soft_ids else None,
         "model": str(_path(args.model)),
         "eval_data": str(_path(args.eval_data)) if args.eval_data else None,
         "run_dir": str(_path(args.run_dir)),
@@ -472,11 +507,13 @@ def run_prelaunch(args: argparse.Namespace) -> int:
     prepare_run_dir(run_dir, allow_existing=args.allow_existing)
     copied_data = _copy_input(data, run_dir, data.name)
     copied_commissions = _copy_input(commissions, run_dir, commissions.name)
+    copied_soft_ids = _copy_input(_path(args.context_soft_ids), run_dir, "length-policy.json") if args.context_soft_ids else None
     copied_eval = _copy_input(eval_data, run_dir, eval_data.name) if eval_data else None
     config = build_config(args)
     config["copied_inputs"] = {
         "data": str(copied_data),
         "commissions": str(copied_commissions),
+        "context_soft_ids": str(copied_soft_ids) if copied_soft_ids else None,
         "eval_data": str(copied_eval) if copied_eval else None,
     }
     model_manifest = None
@@ -496,7 +533,8 @@ def run_prelaunch(args: argparse.Namespace) -> int:
 
     audit = {"status": "NOT_RUN"}
     if args.run_data_audit:
-        audit = p3.run_data_audit(copied_data, copied_commissions, run_dir, label_recipe=args.label_recipe)
+        audit = p3.run_data_audit(copied_data, copied_commissions, run_dir, label_recipe=args.label_recipe,
+                                  context_soft_ids=copied_soft_ids)
     ready = bool(
         audit.get("status") in {"PASS", "NOT_RUN"}
         and model_manifest.get("status") == "PASS"
@@ -526,6 +564,7 @@ def run_prelaunch(args: argparse.Namespace) -> int:
         },
         "next_command_requires": "--execute",
     }
+    plan["input_hashes"]["context_soft_ids"] = sha256_file(copied_soft_ids) if copied_soft_ids else None
     write_run_header(run_dir, config, status=plan["status"])
     write_json(run_dir / "dry_run.json", plan)
     print(json.dumps(plan, ensure_ascii=False, indent=2))
@@ -877,6 +916,24 @@ def assistant_generation_prefix(tokenizer: Any, messages: list[dict[str, Any]]) 
     return prefix
 
 
+def eval_prompt_tokens(
+    tokenizer: Any, messages: list[dict[str, Any]], *, prefix_mode: str = "template",
+) -> tuple[list[int], str]:
+    """默认保留模板路径；独立实验可预填训练所用的空思考块。"""
+    prefix = assistant_generation_prefix(tokenizer, messages)
+    if prefix_mode == "template":
+        return p3.tokenizer_ids(tokenizer, messages, add_generation_prompt=True), prefix
+    if prefix_mode != "train-empty-think":
+        raise ValueError(f"未知评测前缀模式：{prefix_mode}")
+    if prefix != "<think>\n":
+        raise RuntimeError("空思考实验只支持已确认的 Qwopus 开思考模板")
+    rendered = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+    suffix = "\n</think>\n\n"
+    # 对整个前缀重新分词，不拼 token 列表，避免跨文本边界的 BPE 合并差异。
+    ids = tokenizer.encode(rendered + suffix, add_special_tokens=False)
+    return [int(value) for value in ids], prefix + suffix
+
+
 def generate_eval(
     model: Any,
     tokenizer: Any,
@@ -928,8 +985,10 @@ def generate_eval(
         task_id = str(row.get("task_id") or row.get("id"))
         messages = row["messages"]
         prompt_messages = messages[:-1] if messages and messages[-1].get("role") == "assistant" else messages
-        assistant_prefix = assistant_generation_prefix(tokenizer, prompt_messages)
-        prompt_ids = p3.tokenizer_ids(tokenizer, prompt_messages, add_generation_prompt=True)
+        prefix_mode = getattr(args, "eval_prefix_mode", "template")
+        prompt_ids, assistant_prefix = eval_prompt_tokens(
+            tokenizer, prompt_messages, prefix_mode=prefix_mode,
+        )
         if len(prompt_ids) > args.eval_max_seq_length:
             raise ValueError(f"评测 {task_id} prompt 超过 eval_max_seq_length，拒绝截断")
         context_remaining = args.eval_max_seq_length - len(prompt_ids)
@@ -947,6 +1006,7 @@ def generate_eval(
                 "presence_penalty": "unsupported_by_hf", "frequency_penalty": "unsupported_by_hf",
                 "dry_multiplier": "unsupported_by_hf",
             }),
+            "eval_prefix_mode": prefix_mode,
         })
 
     requested_batch_size = int(getattr(args, "eval_batch_size", 1))
@@ -978,6 +1038,8 @@ def generate_eval(
         if torch.cuda.is_available():
             torch.cuda.reset_peak_memory_stats()
         batch_started = time.perf_counter()
+        print(json.dumps({"event": "generation_started", "task_ids": [item["task_id"] for item in batch],
+                          "prompt_tokens": padded_prompt_tokens, "max_new_tokens": effective_max_new_tokens}), flush=True)
         generation_kwargs = {
             "input_ids": input_ids,
             "attention_mask": attention_mask,
@@ -1000,6 +1062,9 @@ def generate_eval(
         actual_seed = (batch[0]["measurement"]["actual_seed"] if len(batch) == 1 else
                        int(digest_json([item["measurement"]["actual_seed"] for item in batch])[:8], 16) % (2**31))
         set_seed(actual_seed, torch)
+        timing_streamer = EvalTimingStreamer() if getattr(args, "performance_probe", False) else None
+        if timing_streamer is not None:
+            generation_kwargs["streamer"] = timing_streamer
         try:
             with torch.inference_mode():
                 output_ids = model.generate(**generation_kwargs)
@@ -1010,6 +1075,7 @@ def generate_eval(
                     "stop_source": "request_error", "finish_reason": "error", "content": "",
                     "model_path": str(getattr(args, "model", "unknown")),
                     "adapter_path": str(getattr(args, "adapter", None)),
+                    "eval_prefix_mode": item["eval_prefix_mode"],
                     "error": {"type": type(exc).__name__, "message": str(exc)},
                 })
             raise
@@ -1087,7 +1153,11 @@ def generate_eval(
                 "generated_chars": len(content),
                 "raw_continuation_chars": len(raw_continuation),
                 "assistant_prefix": item["assistant_prefix"],
+                "eval_prefix_mode": item["eval_prefix_mode"],
                 "memory": memory,
+                "generation_elapsed_seconds": batch_elapsed,
+                "first_token_seconds": timing_streamer.first_token_seconds if timing_streamer else None,
+                "performance_probe": timing_streamer is not None,
                 "content": content,
                 "raw_continuation": raw_continuation,
             }
@@ -1132,6 +1202,8 @@ def generate_eval(
             "memory": memory,
         }
         batch_observations.append(request_observation)
+        append_jsonl(run_dir / "eval" / "request_observations.jsonl", request_observation)
+        print(json.dumps({"event": "generation_finished", **request_observation}), flush=True)
         if peak_allocated_request is None or int(memory.get("peak_allocated") or 0) > int(
             peak_allocated_request["memory"].get("peak_allocated") or 0
         ):
@@ -1164,9 +1236,9 @@ def generate_eval(
         "requested_inference_batch_size": requested_batch_size,
         "effective_inference_batch_size": min(requested_batch_size, len(requests)),
         "inference_concurrency": min(requested_batch_size, len(requests)),
-        "quality_comparison_authorized": requested_batch_size == 1,
+        "quality_comparison_authorized": requested_batch_size == 1 and not getattr(args, "performance_probe", False),
         "quality_equivalence_status": (
-            "serial_authoritative"
+            "performance_probe_not_quality" if getattr(args, "performance_probe", False) else "serial_authoritative"
             if requested_batch_size == 1
             else "unverified_for_batched_generation"
         ),
@@ -1202,6 +1274,7 @@ def run_evaluate(args: argparse.Namespace) -> int:
     model_dir = _path(args.model)
     eval_data = _path(args.eval_data)
     adapter = _path(args.adapter) if args.adapter else None
+    weight_dtype = getattr(args, "eval_weight_dtype", "int8")
     if not model_dir.is_dir():
         raise FileNotFoundError(f"HF checkpoint 不存在：{model_dir}")
     if not eval_data.is_file():
@@ -1230,8 +1303,11 @@ def run_evaluate(args: argparse.Namespace) -> int:
         "sentinel_mode": bool(args.sentinel_mode),
         "sentinel_min_short_chars": int(args.sentinel_min_short_chars),
         "seed": int(args.seed),
-        "load_in_8bit": True,
+        "load_in_8bit": weight_dtype == "int8",
         "load_in_4bit": False,
+        "eval_weight_dtype": weight_dtype,
+        "performance_probe": bool(getattr(args, "performance_probe", False)),
+        "eval_prefix_mode": getattr(args, "eval_prefix_mode", "template"),
         "compute_dtype": "bfloat16",
         "inference_concurrency": int(args.eval_batch_size),
         "training_performed": False,
@@ -1270,7 +1346,8 @@ def run_evaluate(args: argparse.Namespace) -> int:
         set_seed(args.seed, torch)
         if torch.cuda.is_available():
             torch.cuda.reset_peak_memory_stats()
-        model, processor, load_details = p3.load_model(model_dir, args.eval_max_seq_length)
+        model, processor, load_details = p3.load_model(
+            model_dir, args.eval_max_seq_length, load_in_16bit=weight_dtype == "bf16")
         report["model_loaded"] = True
         report["model_load"] = load_details
         _assert_cuda_devices(model, load_details)
@@ -1285,6 +1362,10 @@ def run_evaluate(args: argparse.Namespace) -> int:
             report["memory_after_adapter_load"] = p3.cuda_memory(torch)
 
         report["attention_backend"] = install_eval_attention_backend(args.eval_attention_backend, torch)
+        if callable(getattr(model, "for_inference", None)):
+            model.for_inference()
+        report["inference_runtime"] = eval_runtime_snapshot(model)
+        write_json(run_dir / "inference_runtime.json", report["inference_runtime"])
 
         report["generation"] = generate_eval(
             model,
@@ -1350,11 +1431,13 @@ def run_execute(args: argparse.Namespace) -> int:
         eval_summary = {"status": "PASS", **validate_eval_rows(eval_rows, train_rows)}
     copied_data = _copy_input(data, run_dir, data.name)
     copied_commissions = _copy_input(commissions, run_dir, commissions.name)
+    copied_soft_ids = _copy_input(_path(args.context_soft_ids), run_dir, "length-policy.json") if args.context_soft_ids else None
     copied_eval = _copy_input(eval_data, run_dir, eval_data.name) if eval_data else None
     config = build_config(args)
     config["copied_inputs"] = {
         "data": str(copied_data),
         "commissions": str(copied_commissions),
+        "context_soft_ids": str(copied_soft_ids) if copied_soft_ids else None,
         "eval_data": str(copied_eval) if copied_eval else None,
     }
     write_run_header(run_dir, config, status="EXECUTING")
@@ -1367,6 +1450,7 @@ def run_execute(args: argparse.Namespace) -> int:
         "input_hashes": {
             "data": sha256_file(copied_data),
             "commissions": sha256_file(copied_commissions),
+            "context_soft_ids": sha256_file(copied_soft_ids) if copied_soft_ids else None,
             "eval_data": sha256_file(copied_eval) if copied_eval else None,
         },
         "accepted_written": False,
@@ -1375,7 +1459,8 @@ def run_execute(args: argparse.Namespace) -> int:
     model = None
     try:
         report["cache_environment"] = configure_offline_environment(run_dir)
-        audit = p3.run_data_audit(copied_data, copied_commissions, run_dir, label_recipe=LABEL_RECIPE)
+        audit = p3.run_data_audit(copied_data, copied_commissions, run_dir, label_recipe=LABEL_RECIPE,
+                                  context_soft_ids=copied_soft_ids)
         report["data_audit"] = audit
         if audit["status"] != "PASS":
             raise RuntimeError(f"数据审计失败：{audit}")
@@ -1535,6 +1620,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         current = sub.add_parser(command)
         current.add_argument("--data", type=Path, required=True)
         current.add_argument("--commissions", type=Path, required=True)
+        current.add_argument("--context-soft-ids", type=Path, default=None,
+                             help="执行者冻结的新批次软篇幅ID清单；历史回放策略不变。")
         current.add_argument("--model", type=Path, required=True)
         current.add_argument("--eval-data", type=Path, default=None)
         current.add_argument("--run-dir", type=Path, required=True)
@@ -1578,6 +1665,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     evaluate.add_argument("--eval-max-new-tokens", type=int, default=DEFAULT_EVAL_MAX_NEW_TOKENS)
     evaluate.add_argument("--eval-batch-size", type=int, default=1)
     evaluate.add_argument("--eval-attention-backend", choices=EVAL_ATTENTION_BACKENDS, default="auto")
+    evaluate.add_argument("--eval-weight-dtype", choices=("int8", "bf16"), default="int8",
+                          help="独立推理权重精度；默认保持 INT8，BF16 不改变训练配方")
+    evaluate.add_argument("--performance-probe", action="store_true",
+                          help="启用首 token 计时 streamer；仅吞吐诊断，不用于文学质量结论")
+    evaluate.add_argument("--eval-prefix-mode", choices=("template", "train-empty-think"),
+                          default="template", help="独立推理边界实验；默认保持原模板思考模式")
     evaluate.add_argument(
         "--temperature",
         type=float,

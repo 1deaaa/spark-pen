@@ -28,6 +28,7 @@ from sparkarc_scriptwriter_context import (  # noqa: E402
     SCRIPTWRITER_INPUT_SCHEMA,
     find_sparkarc_root,
     load_frozen_inputs,
+    frozen_specialized_messages,
 )
 
 
@@ -135,7 +136,7 @@ def build_specialized_projection(
         commission,
         {commission_id: frozen_row},
     )
-    messages = build_messages(task)
+    messages = frozen_specialized_messages(task, frozen_row)
     if [message.get("role") for message in messages] != ["system", "user"]:
         raise ValueError(f"专有 renderer 返回的消息布局不符：{commission_id}")
     if any(not str(message.get("content") or "") for message in messages):
@@ -144,10 +145,19 @@ def build_specialized_projection(
     sparkarc_root = find_sparkarc_root()
     arc_path = sparkarc_root / "server" / "ARC_AI_Format.arc"
     arc_text = arc_path.read_text(encoding="utf-8") if arc_path.is_file() else ""
+    capture = frozen_row.get("model_input") or {}
+    if capture:
+        from story.arc_safety import sanitize_arc_for_ai_context
+        arc_text = sanitize_arc_for_ai_context(
+            arc_text, allow_visual_illustration=False, allowed_background_ids=set())
     joined_messages = "\n".join(str(message.get("content") or "") for message in messages)
     renderer_contains_arc_reference = bool(arc_text and arc_text in joined_messages)
+    if capture and commission.get("mode") == "script" and not renderer_contains_arc_reference:
+        raise ValueError("真实捕获的ARC示例不完整，禁止另外暴露未清洗示例补救")
 
     projected_commission = safe_commission_projection(commission)
+    renderer_path = (Path(capture["producer_source"]) if capture
+                     else BENCH_ROOT / "sparkbench/prompts.py")
     _assert_no_forbidden_keys(author_input)
     _assert_no_forbidden_keys(messages)
     package = {
@@ -163,10 +173,11 @@ def build_specialized_projection(
             "expected_filename": Path(candidate_relative_path).name,
         },
         "renderer": {
-            "module": "benchmark.sparkbench.prompts",
-            "function": "build_messages",
-            "source_file": str((BENCH_ROOT / "sparkbench" / "prompts.py").resolve()),
-            "source_sha256": _sha256_bytes((BENCH_ROOT / "sparkbench" / "prompts.py").read_bytes()),
+            "module": "agents.agent_scriptwriter" if capture else "benchmark.sparkbench.prompts",
+            "function": (frozen_row.get("model_input") or {}).get("producer") or "build_messages",
+            "profile": (frozen_row.get("model_input") or {}).get("profile") or "legacy_mirror",
+            "source_file": str(renderer_path.resolve()),
+            "source_sha256": capture.get("producer_source_sha256") or _sha256_bytes(renderer_path.read_bytes()),
             "renderer_contains_arc_reference": renderer_contains_arc_reference,
             "arc_reference_required": str(commission.get("mode") or "") == "script"
             and not renderer_contains_arc_reference,

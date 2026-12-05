@@ -41,6 +41,7 @@ from final_only_labels import (  # noqa: E402
     FinalOnlyLabelError,
     validate_final_only_conception,
 )
+from length_policy import CONTEXT_SOFT, FROZEN_WINDOW, audit_length, load_context_soft_ids, validate_length_policy
 
 _CONCEPTION_RE = re.compile(r"<conception>([\s\S]*?)</conception>")
 _SCENE_TITLE_RE = re.compile(r"^#\s+.+$", re.MULTILINE)
@@ -317,13 +318,19 @@ def audit_record(
     min_chars: int | None = None,
     allow_over_target: bool = False,
     label_recipe: str = "legacy",
+    length_policy: str = FROZEN_WINDOW,
 ) -> dict:
     label_recipe = validate_label_recipe(label_recipe)
+    length_policy = validate_length_policy(length_policy)
     arc, novel, metrics = import_sparkarc_story_modules()
     rid = record.get("id", "?")
     mode = record.get("workspace_mode", "script")
     family = record.get("task_family_primary", "")
     fails: list[str] = []
+    if record.get("length_policy", FROZEN_WINDOW) != length_policy:
+        fails.append("length_policy_mismatch")
+    if length_policy == CONTEXT_SOFT and family != "specialized_story_unit_write":
+        fails.append("context_soft_wrong_task_family")
 
     declared_recipe = record.get("label_recipe")
     if declared_recipe is not None and str(declared_recipe) != label_recipe:
@@ -408,15 +415,14 @@ def audit_record(
     if target is None and isinstance(ls.get("acceptable_min"), int):
         target = (ls["acceptable_min"] + ls.get("acceptable_max", ls["acceptable_min"])) // 2
     rel_err = None
-    if body_required and target and measured:
-        rel_err = abs(measured - target) / target
-        over_target = measured > target
-        if rel_err > window and not (
-            label_recipe != "final_only_v1" and allow_over_target and over_target
-        ):
-            fails.append(f"length_out_of_window:{rel_err:.0%}")
-    if body_required and min_chars is not None and measured < min_chars:
-        fails.append(f"length_below_min:{measured}<{min_chars}")
+    minimum, over_allowed = min_chars, False
+    if body_required:
+        rel_err = abs(measured - target) / target if target and measured else None
+        length_reasons, minimum, over_allowed = audit_length(
+            measured, target, window=window, min_chars=min_chars,
+            allow_over_target=allow_over_target, label_recipe=label_recipe, policy=length_policy,
+        )
+        fails.extend(length_reasons)
 
     # ── 工具轨迹协议 ──
     tool_call_records = list(_iter_tool_call_records(record))
@@ -494,13 +500,9 @@ def audit_record(
             else "exact" if target and measured == target
             else None
         ),
-        "minimum_chars": min_chars,
-        "over_target_allowed": bool(
-            label_recipe != "final_only_v1"
-            and allow_over_target
-            and target
-            and measured > target
-        ),
+        "minimum_chars": minimum,
+        "over_target_allowed": over_allowed,
+        "length_policy": length_policy,
         "think_chars": len(re.sub(r"\s+", "", all_think)),
         "label_recipe": label_recipe,
         "verdict": "PASS" if not fails else "REJECT",
@@ -524,6 +526,8 @@ def main() -> None:
         help="超过委任目标时只记录偏差，不因超过长度窗口拒收；低于目标仍按 --window 检查。",
     )
     ap.add_argument("--label-recipe", choices=LABEL_RECIPES, default="legacy")
+    ap.add_argument("--context-soft-ids", type=Path, default=None,
+                    help="执行者冻结的软篇幅ID清单；未列入的历史回放仍执行原窗口。")
     ap.add_argument("-o", "--out", default=None)
     ap.add_argument(
         "--commissions", default=None,
@@ -533,6 +537,8 @@ def main() -> None:
     args = ap.parse_args()
     if args.min_chars is not None and args.min_chars <= 0:
         ap.error("--min-chars 必须为正整数")
+    if args.context_soft_ids and not args.commissions:
+        ap.error("--context-soft-ids 必须配合先于生成冻结的 --commissions")
 
     commissions: dict[str, dict] = {}
     if args.commissions:
@@ -543,32 +549,34 @@ def main() -> None:
     else:
         print("⚠ 未提供 --commissions：length_spec.target 的真实性无法验证（回填目标将无法检出）\n")
 
+    records = [json.loads(line) for path in args.paths
+               for line in Path(path).read_text(encoding="utf-8").splitlines() if line.strip()]
+    if len({r.get("id") for r in records}) != len(records):
+        raise ValueError("审计输入包含重复样本ID")
+    soft_ids = load_context_soft_ids(args.context_soft_ids, {r.get("id") for r in records})
     verdicts = []
-    for path in args.paths:
-        for line in Path(path).read_text(encoding="utf-8").splitlines():
-            if not line.strip():
-                continue
-            record = json.loads(line)
-            v = audit_record(
-                record,
-                args.window,
-                min_chars=args.min_chars,
-                allow_over_target=args.allow_over_target,
-                label_recipe=args.label_recipe,
-            )
-            if args.commissions:
-                c = commissions.get(v["id"])
-                if c is None:
-                    v["reasons"].append("commission_missing")
-                else:
-                    ls = record.get("length_spec") or {}
-                    if ls.get("explicit_target_chars") != c.get("target_chars"):
-                        v["reasons"].append(
-                            f"target_deviation:commission={c.get('target_chars')},"
-                            f"declared={ls.get('explicit_target_chars')}"
-                        )
-                v["verdict"] = "PASS" if not v["reasons"] else "REJECT"
-            verdicts.append(v)
+    for record in records:
+        v = audit_record(
+            record,
+            args.window,
+            min_chars=args.min_chars,
+            allow_over_target=args.allow_over_target,
+            label_recipe=args.label_recipe,
+            length_policy=CONTEXT_SOFT if record.get("id") in soft_ids else FROZEN_WINDOW,
+        )
+        if args.commissions:
+            c = commissions.get(v["id"])
+            if c is None:
+                v["reasons"].append("commission_missing")
+            else:
+                ls = record.get("length_spec") or {}
+                if ls.get("explicit_target_chars") != c.get("target_chars"):
+                    v["reasons"].append(
+                        f"target_deviation:commission={c.get('target_chars')},"
+                        f"declared={ls.get('explicit_target_chars')}"
+                    )
+            v["verdict"] = "PASS" if not v["reasons"] else "REJECT"
+        verdicts.append(v)
 
     for v in verdicts:
         mark = "PASS" if v["verdict"] == "PASS" else "REJECT"
@@ -577,6 +585,8 @@ def main() -> None:
 
     n_pass = sum(1 for v in verdicts if v["verdict"] == "PASS")
     policy = f"窗口 ±{args.window:.0%}"
+    if soft_ids:
+        policy += f"；新条件创作软目标 {len(soft_ids)} 条，其余历史策略不变"
     if args.min_chars is not None:
         policy += f"，最低 {args.min_chars} 字符"
     if args.allow_over_target:

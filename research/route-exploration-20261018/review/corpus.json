@@ -1,0 +1,138 @@
+[
+  {
+    "key": "envscalerscalingtoolinteractiveenvironmentsforllmagentviaprogrammaticsynthesis",
+    "ids": {
+      "arxiv": "2601.05808"
+    },
+    "title": "EnvScaler: Scaling Tool-Interactive Environments for LLM Agent via Programmatic Synthesis",
+    "year": 2026,
+    "cited_by": 0,
+    "found_via": "arxiv",
+    "screening": {
+      "status": "included",
+      "stage": "fulltext",
+      "reason": "4B/8B同基座SFT和SFT+RL实证；工具策略直接相关"
+    },
+    "fulltext": "fulltext",
+    "role": "evidence"
+  },
+  {
+    "key": "contextdpoaligninglanguagemodelsforcontextfaithfulness",
+    "ids": {
+      "arxiv": "2412.15280"
+    },
+    "title": "Context-DPO: Aligning Language Models for Context-Faithfulness",
+    "year": 2024,
+    "cited_by": 0,
+    "found_via": "arxiv",
+    "screening": {
+      "status": "included",
+      "stage": "fulltext",
+      "reason": "7B/8B事实冲突忠实性直接实证，2024保留机制相关性"
+    },
+    "fulltext": "fulltext",
+    "role": "evidence"
+  },
+  {
+    "key": "bridgingtheeditinggapinllmsfineeditforpreciseandtargetedtextmodifications",
+    "ids": {
+      "arxiv": "2502.13358"
+    },
+    "title": "Bridging the Editing Gap in LLMs: FineEdit for Precise and Targeted Text Modifications",
+    "year": 2025,
+    "cited_by": 0,
+    "found_via": "arxiv",
+    "screening": {
+      "status": "included",
+      "stage": "fulltext",
+      "reason": "1B/3B是邻近尺寸，7B仅对照，不满足核心4–32B训练证据"
+    },
+    "fulltext": "fulltext",
+    "role": "background"
+  },
+  {
+    "key": "apigenmtagenticpipelineformultiturndatagenerationviasimulatedagenthumaninterplay",
+    "ids": {
+      "arxiv": "2504.03601"
+    },
+    "title": "APIGen-MT: Agentic Pipeline for Multi-Turn Data Generation via Simulated Agent-Human Interplay",
+    "year": 2025,
+    "cited_by": 0,
+    "found_via": "arxiv",
+    "screening": {
+      "status": "included",
+      "stage": "fulltext",
+      "reason": "8B/32B轨迹行为克隆，混合数据和全参训练是重要混杂"
+    },
+    "fulltext": "fulltext",
+    "role": "evidence"
+  },
+  {
+    "key": "writingzerobridgethegapbetweennonverifiabletasksandverifiablerewards",
+    "ids": {
+      "arxiv": "2506.00103"
+    },
+    "title": "Writing-Zero: Bridge the Gap Between Non-verifiable Tasks and Verifiable Rewards",
+    "year": 2025,
+    "cited_by": 0,
+    "found_via": "arxiv",
+    "screening": {
+      "status": "included",
+      "stage": "fulltext",
+      "reason": "32B奖励设计参考，成本不适合当前首轮"
+    },
+    "fulltext": "fulltext",
+    "role": "background"
+  },
+  {
+    "key": "learningtoreasonforlongformstorygeneration",
+    "ids": {
+      "arxiv": "2503.22828"
+    },
+    "title": "Learning to Reason for Long-Form Story Generation",
+    "year": 2025,
+    "cited_by": 0,
+    "found_via": "arxiv",
+    "screening": {
+      "status": "included",
+      "stage": "fulltext",
+      "reason": "7B本单元规划与正文分离，人评直接贴近项目；RL成本高"
+    },
+    "fulltext": "fulltext",
+    "role": "evidence"
+  },
+  {
+    "key": "writingbenchacomprehensivebenchmarkforgenerativewriting",
+    "ids": {
+      "arxiv": "2503.05244"
+    },
+    "title": "WritingBench: A Comprehensive Benchmark for Generative Writing",
+    "year": 2025,
+    "cited_by": 0,
+    "found_via": "arxiv",
+    "screening": {
+      "status": "included",
+      "stage": "fulltext",
+      "reason": "补读7B/8B写作SFT的24K/12K消融；评分同源性和规模迁移需单列"
+    },
+    "fulltext": "fulltext",
+    "role": "evidence"
+  },
+  {
+    "key": "writerr1dynamicrubricminingforreinforcementlearningofopenendedwriting",
+    "ids": {
+      "arxiv": "2603.15061"
+    },
+    "title": "Writer-R1: Dynamic Rubric Mining for Reinforcement Learning of Open-Ended Writing",
+    "year": 2026,
+    "cited_by": 0,
+    "found_via": "arxiv",
+    "screening": {
+      "status": "included",
+      "stage": "fulltext",
+      "reason": "4B/8B写作训练实证，rubric+SFT+RL复合干预需拆解"
+    },
+    "fulltext": "fulltext",
+    "role": "evidence"
+  }
+]
